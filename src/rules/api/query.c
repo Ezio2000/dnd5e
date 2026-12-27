@@ -219,7 +219,7 @@ FN(away)
 FN(in_storm)
 {
     const ent *e = who(c, a[0]);
-    const map_rec *m = e != nullptr && e->pos.map < MAX_MAPS ? &c->s->w.hdr->maps[e->pos.map] : nullptr;
+    const map_rec *m = e != nullptr ? map_info(&c->s->w, e->pos.map) : nullptr;
     *ret = m != nullptr && m->strong_wind && m->heavy_rain;
     return DND_OK;
 }
@@ -502,18 +502,13 @@ FN(knows_mastery)
 }
 FN(weapon_is) // property test on a weapon item: weapon_is(weapon, "light")
 {
-    static const char *const names[] = {
-#define X(n, s) s,
-        WPROP_LIST(X)
-#undef X
-    };
     const item *i = item_get(&c->s->w, (item_id)a[0]);
     def_id base = 0;
     if (i == nullptr)
         return DND_OK;
     const u32 props = weapon_of(c->s, i, &base)->wprops;
     for (u32 k = 0; k < WPB_COUNT; k++)
-        if (sv_is(sv_from(names[k]), db_str(c->s->db, (str_id)a[1])))
+        if (c->s->db->wprop_name[k] == (str_id)a[1])
             *ret = (props >> k) & 1;
     return DND_OK;
 }

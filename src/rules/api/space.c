@@ -122,7 +122,7 @@ FN(flee) // runs as far from a creature as its movement allows
     session *s = c->s;
     ent *e = who(c, a[0]);
     const ent *o = who(c, a[1]);
-    if (!on_grid(e) || o == nullptr)
+    if (!on_grid(e) || o == nullptr || !same_map(e, o))
         return DND_OK;
     stride k;
     const i32 steps = begin_stride(s, e, 0, &k) / 5;
@@ -130,7 +130,7 @@ FN(flee) // runs as far from a creature as its movement allows
     for (i32 i = 0; i < steps && st == DND_OK; i++) {
         e = who(c, a[0]);
         o = who(c, a[1]);
-        if (e == nullptr || e->dead || o == nullptr)
+        if (e == nullptr || e->dead || o == nullptr || !same_map(e, o))
             break;
         point best = e->pos;
         i32 score = point_distance(e->pos, o->pos) * 100 + iabs(e->pos.x - o->pos.x) + iabs(e->pos.y - o->pos.y);

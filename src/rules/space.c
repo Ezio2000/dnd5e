@@ -373,7 +373,7 @@ u8 light_at(session *s, point p)
     const cell *c = map_cell(&s->w, p.map, p.x, p.y);
     if (c == nullptr)
         return p.map == 0 ? 3 : 1;
-    u8 level = c->light != 0 ? c->light : s->w.hdr->maps[p.map].light;
+    u8 level = c->light != 0 ? c->light : map_info(&s->w, p.map)->light;
     if (level == 0)
         level = 3;
     i32 dark_level = -1;
@@ -448,7 +448,7 @@ bool in_sunlight(session *s, ent *e)
     const point p = e->pos;
     if (p.map == 0 || p.map >= MAX_MAPS || light_at(s, p) < 3)
         return p.map == 0 && s->w.hdr->maps[0].sunlit;
-    if (s->w.hdr->maps[p.map].sunlit)
+    if (map_info(&s->w, p.map)->sunlit)
         return true;
     const str_id sun = str_find(&s->db->strings, SV("sunlight"));
     if (sun == 0)
@@ -474,7 +474,7 @@ u8 obscurement_at(session *s, point p)
 {
     const terrain_def *t = terrain_at(s, p);
     u8 o = t != nullptr ? t->obscured : 0;
-    if (p.map != 0 && s->w.hdr->maps[p.map].heavy_rain)
+    if (map_info(&s->w, p.map)->heavy_rain)
         o = (u8)imax(o, 1);
     FOR_ROWS(&s->w, TB_ZONE, zone, z) {
         const zone_def *d = db_zone(s->db, z->def);

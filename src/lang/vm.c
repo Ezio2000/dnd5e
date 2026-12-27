@@ -225,7 +225,7 @@ static status field_get(rctx *c, enum field_id f, i64 *out)
     case F_IN_COMBAT: v = self != nullptr ? self->in_combat : s->w.hdr->combat.active; break;
     case F_MY_TURN: v = is_turn_of(s, c->self); break;
     case F_IN_LAIR:
-        v = self != nullptr && self->pos.map != 0 && s->w.hdr->maps[self->pos.map].lair;
+        v = self != nullptr && map_info(&s->w, self->pos.map)->lair;
         break;
     case F_ACTOR: v = c->use != nullptr ? c->use->actor : 0; break;
     case F_TARGETS: {
@@ -407,7 +407,7 @@ static i64 ent_prop(session *s, enum prop_id p, ent *e)
     case P_E_IN_WATER: {
         const terrain_def *t = terrain_at(s, e->pos);
         return (t != nullptr && t->liquid) ||
-               (e->pos.map != 0 && s->w.hdr->maps[e->pos.map].underwater);
+               map_info(&s->w, e->pos.map)->underwater;
     }
     case P_E_SPELL_MOD: {
         const u32 a = spell_ability_of(s, e, 0);

@@ -316,6 +316,7 @@ typedef struct choice_rec {
     def_id effect;   // the feature that offered the choice
     str_id key;
     u8 kind;         // choice_kind
+    u8 level;        // character level at which it was made
     u32 value;       // definition id or registry index
 } choice_rec;
 
@@ -417,3 +418,4 @@ void row_free(world *w, enum table_id t, u32 id);
 // --- maps ----------------------------------------------------------------------------------------
 [[nodiscard]] status map_create(world *w, u8 map, u16 width, u16 height, u8 terrain, u8 light);
 [[nodiscard]] cell *map_cell(const world *w, u8 map, i32 x, i32 y); // nullptr outside
+[[nodiscard]] const map_rec *map_info(const world *w, u8 map); // elsewhere: a featureless one

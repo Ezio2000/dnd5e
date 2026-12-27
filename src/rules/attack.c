@@ -286,7 +286,7 @@ static void circumstances(session *s, const attack_req *r, ent *e, ent *t, atk_c
         q->dis++;
     if (!can_see(s, t, e))
         q->adv++;
-    const map_rec *map = &s->w.hdr->maps[e->pos.map];
+    const map_rec *map = map_info(&s->w, e->pos.map);
     const terrain_def *here = terrain_at(s, e->pos);
     const bool under = map->underwater || (here != nullptr && here->liquid && here->deep);
     if (!a->melee) {

@@ -4,20 +4,29 @@
 constexpr i32 STEP = 5;
 
 // --- costs ------------------------------------------------------------------------------------------------
-// Feet of movement per foot that zones demand for entering a cell.
-static i32 zone_drag(session *s, ent *e, point p)
-{
-    i32 most = 1;
-    FOR_ROWS(&s->w, TB_ZONE, zone, z) {
-        const zone_def *d = db_zone(s->db, z->def);
-        if (d->difficult <= most)
-            continue;
-        const area_inst a = zone_area(s, z);
-        if (area_has_cell(s, &a, p) && zone_affects(s, z, e))
-            most = d->difficult;
-    }
-    return most;
-}
+// What a creature brings to every step it takes and whatever could be in its way, looked up once.
+typedef struct obstacle {
+    point pos;
+    i32 n;        // cells per side
+    bool solid;   // can't be passed
+    bool slows;
+} obstacle;
+typedef struct zone_edge {
+    area_inst area;
+    i32 difficult;
+    bool blocks, confines, inside;
+} zone_edge;
+typedef struct walker {
+    i32 n;
+    bool ghost, water_walk, fast_climb, sure_footed, crawls, ice_walk;
+    bool swims, climbs;
+    i32 drag;     // extra feet per step for a creature held in a grapple
+    obstacle *obst;
+    zone_edge *edges;
+    u32 n_obst, n_edges;
+    void *mem;
+    usize bytes;
+} walker;
 
 static bool may_pass(session *s, ent *e, ent *o)
 {
@@ -27,44 +36,102 @@ static bool may_pass(session *s, ent *e, ent *o)
            has_flag(s, e, FL_SHARED_SPACE) || has_flag(s, o, FL_SHARED_SPACE);
 }
 
+static i32 grapple_drag(session *s, ent *e)
+{
+    FOR_ROWS(&s->w, TB_EFFECT, effect, f)
+        if (f->def == s->db->wk.grappled && f->source == e->h.id && f->owner != e->h.id) {
+            ent *held = E(s, f->owner);
+            if (held != nullptr && size_of(s, held) != SZ_TINY && size_of(s, e) - size_of(s, held) < 2 &&
+                !(size_of(s, held) <= size_of(s, e) && has_tagged_effect(s, e, "fast_wrestler")))
+                return STEP;
+        }
+    return 0;
+}
+
+static status walker_open(session *s, ent *e, walker *w)
+{
+    *w = (walker){
+        .n = space_of(s, e),
+        .ghost = has_flag(s, e, FL_INCORPOREAL),
+        .water_walk = has_flag(s, e, FL_WATER_WALK),
+        .fast_climb = has_flag(s, e, FL_FAST_CLIMB),
+        .sure_footed = has_flag(s, e, FL_IGNORE_DIFFICULT) || has_flag(s, e, FL_FREE_MOVE),
+        .crawls = has_flag(s, e, FL_CRAWL),
+        .ice_walk = has_tagged_effect(s, e, "ice_walk"),
+        .swims = speed_of(s, e, MM_SWIM) > 0,
+        .climbs = speed_of(s, e, MM_CLIMB) > 0,
+        .drag = grapple_drag(s, e),
+    };
+    const table_state *t = s->w.hdr->t;
+    w->bytes = t[TB_ZONE].live * sizeof(zone_edge) + t[TB_ENT].live * sizeof(obstacle) + 1;
+    w->mem = mem_realloc(&s->alloc, nullptr, 0, w->bytes);
+    if (w->mem == nullptr)
+        return DND_E_NOMEM;
+    w->edges = w->mem;
+    w->obst = (obstacle *)(void *)(w->edges + t[TB_ZONE].live);
+    FOR_ROWS(&s->w, TB_ZONE, zone, z) {
+        const zone_def *d = db_zone(s->db, z->def);
+        if ((d->difficult > 1 || d->blocks_move || d->confines) && zone_affects(s, z, e))
+            w->edges[w->n_edges++] = (zone_edge){.area = zone_area(s, z), .difficult = d->difficult,
+                                                 .blocks = d->blocks_move, .confines = d->confines,
+                                                 .inside = zone_covers(s, z, e)};
+    }
+    FOR_ROWS(&s->w, TB_ENT, ent, o) {
+        if (o->h.id == e->h.id || o->dead || o->pos.map != e->pos.map || o->h.id == e->mount ||
+            o->h.id == e->rider || o->carrier != 0)
+            continue;
+        const bool pass = may_pass(s, e, o), slows = size_of(s, o) != SZ_TINY && !is_ally(s, e, o);
+        if (!pass || slows)
+            w->obst[w->n_obst++] = (obstacle){.pos = o->pos, .n = space_of(s, o), .solid = !pass, .slows = slows};
+    }
+    return DND_OK;
+}
+static void walker_close(session *s, walker *w) { mem_free(&s->alloc, w->mem, w->bytes); }
+
 typedef struct step_info {
     bool ok;
     i32 cost;
     enum move_mode mode; // speed that pays for the step
 } step_info;
 
-static bool footprint_clear(session *s, ent *e, point to, bool *difficult)
+static bool footprint_clear(session *s, const walker *w, point to, bool *difficult)
 {
-    const i32 n = space_of(s, e);
-    if (!can_stand(s, e, to, true))
-        return false;
-    FOR_ROWS(&s->w, TB_ENT, ent, o) {
-        if (o->h.id == e->h.id || o->dead || o->pos.map != to.map || o->h.id == e->mount ||
-            o->h.id == e->rider || o->carrier != 0)
+    for (i32 y = 0; y < w->n; y++)
+        for (i32 x = 0; x < w->n; x++) {
+            const point q = {.x = (i16)(to.x + x), .y = (i16)(to.y + y), .z = to.z, .map = to.map};
+            const terrain_def *t = terrain_at(s, q);
+            if (t == nullptr || (t->blocks_move && !w->ghost) || q.z < height_at(s, q))
+                return false;
+            for (u32 i = 0; i < w->n_edges; i++) {
+                const zone_edge *z = &w->edges[i];
+                if ((z->blocks || z->confines) && area_has_cell(s, &z->area, q) != z->inside &&
+                    (z->inside ? z->confines : z->blocks))
+                    return false;
+            }
+        }
+    for (u32 i = 0; i < w->n_obst; i++) {
+        const obstacle *o = &w->obst[i];
+        if (!(o->pos.x < to.x + w->n && to.x < o->pos.x + o->n && o->pos.y < to.y + w->n &&
+              to.y < o->pos.y + o->n && o->pos.z < to.z + w->n && to.z < o->pos.z + o->n))
             continue;
-        const i32 on = space_of(s, o);
-        if (!(o->pos.x < to.x + n && to.x < o->pos.x + on && o->pos.y < to.y + n && to.y < o->pos.y + on &&
-              o->pos.z < to.z + n && to.z < o->pos.z + on))
-            continue;
-        if (!may_pass(s, e, o))
+        if (o->solid)
             return false;
-        if (size_of(s, o) != SZ_TINY && !is_ally(s, e, o))
-            *difficult = true;
+        *difficult |= o->slows;
     }
     return true;
 }
 
-static step_info step_cost(session *s, ent *e, point from, point to, bool flying)
+static step_info step_cost(session *s, const walker *w, point from, point to, bool flying)
 {
     step_info r = {.cost = STEP, .mode = MM_WALK};
     const i32 dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
     if (from.map != to.map || imax(imax(iabs(dx), iabs(dy)), iabs(dz)) != 1)
         return r;
     bool difficult = false;
-    if (!footprint_clear(s, e, to, &difficult))
+    if (!footprint_clear(s, w, to, &difficult))
         return r;
     // Diagonal movement can't cut the corner of something that fills its space.
-    if (dx != 0 && dy != 0 && !has_flag(s, e, FL_INCORPOREAL)) {
+    if (dx != 0 && dy != 0 && !w->ghost) {
         const point a = {.x = (i16)(from.x + dx), .y = from.y, .z = from.z, .map = from.map};
         const point b = {.x = from.x, .y = (i16)(from.y + dy), .z = from.z, .map = from.map};
         const terrain_def *ta = terrain_at(s, a), *tb = terrain_at(s, b);
@@ -72,38 +139,34 @@ static step_info step_cost(session *s, ent *e, point from, point to, bool flying
             return r;
     }
     const terrain_def *t = terrain_at(s, to);
-    const bool liquid = t->liquid || s->w.hdr->maps[to.map].underwater;
+    const bool liquid = t->liquid || map_info(&s->w, to.map)->underwater;
     if (flying) {
         r.mode = MM_FLY;
     } else if (liquid && t->deep) {
-        r.mode = speed_of(s, e, MM_SWIM) > 0 ? MM_SWIM : MM_WALK;
-        if (r.mode == MM_WALK && !has_flag(s, e, FL_WATER_WALK))
+        r.mode = w->swims ? MM_SWIM : MM_WALK;
+        if (r.mode == MM_WALK && !w->water_walk)
             r.cost += STEP;
     } else if (t->climb || dz > 0) {
-        r.mode = speed_of(s, e, MM_CLIMB) > 0 ? MM_CLIMB : MM_WALK;
-        if (r.mode == MM_WALK && !has_flag(s, e, FL_FAST_CLIMB))
+        r.mode = w->climbs ? MM_CLIMB : MM_WALK;
+        if (r.mode == MM_WALK && !w->fast_climb)
             r.cost += STEP;
-    } else if (liquid && !has_flag(s, e, FL_WATER_WALK) && speed_of(s, e, MM_SWIM) == 0) {
+    } else if (liquid && !w->water_walk && !w->swims) {
         difficult = true; // shin- to waist-deep
     }
-    if (!flying && (t->difficult || t->ice) && !(t->ice && has_tagged_effect(s, e, "ice_walk")))
+    if (!flying && (t->difficult || t->ice) && !(t->ice && w->ice_walk))
         difficult = true;
     if (t->blocks_move) // walking through walls
         difficult = true;
-    if (!has_flag(s, e, FL_IGNORE_DIFFICULT) && !has_flag(s, e, FL_FREE_MOVE))
-        r.cost += STEP * (imax(zone_drag(s, e, to), difficult ? 2 : 1) - 1);
-    if (has_flag(s, e, FL_CRAWL) && !flying)
+    if (!w->sure_footed) {
+        i32 factor = difficult ? 2 : 1;
+        for (u32 i = 0; i < w->n_edges; i++)
+            if (w->edges[i].difficult > factor && area_has_cell(s, &w->edges[i].area, to))
+                factor = w->edges[i].difficult;
+        r.cost += STEP * (factor - 1);
+    }
+    if (w->crawls && !flying)
         r.cost += STEP;
-    // Dragging a grappled creature.
-    FOR_ROWS(&s->w, TB_EFFECT, effect, f)
-        if (f->def == s->db->wk.grappled && f->source == e->h.id && f->owner != e->h.id) {
-            ent *held = E(s, f->owner);
-            if (held != nullptr && size_of(s, held) != SZ_TINY && size_of(s, e) - size_of(s, held) < 2 &&
-                !(size_of(s, held) <= size_of(s, e) && has_tagged_effect(s, e, "fast_wrestler"))) {
-                r.cost += STEP;
-                break;
-            }
-        }
+    r.cost += w->drag;
     r.ok = true;
     return r;
 }
@@ -267,7 +330,10 @@ status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mo
         if (to.x == from.x && to.y == from.y && to.z == from.z)
             continue;
         const bool fly = mode == MM_FLY || (e->flying && mode != MM_WALK);
-        const step_info st = step_cost(s, e, from, to, fly || jump);
+        walker w;
+        TRY(walker_open(s, e, &w));
+        const step_info st = step_cost(s, &w, from, to, fly || jump);
+        walker_close(s, &w);
         if (!st.ok)
             return refuse(s, DND_E_BLOCKED, "path_blocked", 0, who, (i32)i);
         const enum move_mode pay = mode == MM_BURROW ? MM_BURROW : jump ? MM_WALK : st.mode;
@@ -526,7 +592,7 @@ status find_path(session *s, ent *e, point dest, i32 stop_within, enum move_mode
 {
     *n_out = 0;
     *cost_out = 0;
-    if (e->pos.map == 0 || (dest.map != 0 && dest.map != e->pos.map))
+    if (e->pos.map == 0 || e->pos.map == MAP_ELSEWHERE || (dest.map != 0 && dest.map != e->pos.map))
         return DND_OK;
     const map_rec *m = &s->w.hdr->maps[e->pos.map];
     const u32 cells = (u32)m->w * m->h;
@@ -534,6 +600,12 @@ status find_path(session *s, ent *e, point dest, i32 stop_within, enum move_mode
     u8 *mem = mem_realloc(&s->alloc, nullptr, 0, bytes);
     if (mem == nullptr)
         return DND_E_NOMEM;
+    walker w;
+    const status opened = walker_open(s, e, &w);
+    if (opened != DND_OK) {
+        mem_free(&s->alloc, mem, bytes);
+        return opened;
+    }
     heap_node *heap = (heap_node *)(void *)mem;
     i32 *best = (i32 *)(void *)(mem + (usize)cells * 8 * sizeof(heap_node));
     u8 *from = (u8 *)(best + cells);
@@ -555,8 +627,8 @@ status find_path(session *s, ent *e, point dest, i32 stop_within, enum move_mode
         p.z = (i16)(cur.cell == start ? e->pos.z : fly ? level : height_at(s, p));
         const i32 away = imax(iabs(p.x - dest.x), iabs(p.y - dest.y)) * STEP;
         const bool near = stop_within == 0 ? away == 0
-                                           : imax(gap_cells(p.x, space_of(s, e), dest.x),
-                                                  gap_cells(p.y, space_of(s, e), dest.y)) * STEP <= stop_within;
+                                           : imax(gap_cells(p.x, w.n, dest.x),
+                                                  gap_cells(p.y, w.n, dest.y)) * STEP <= stop_within;
         if (near && (cur.cell == start || can_stand(s, e, p, false))) {
             goal = cur.cell;
             break;
@@ -571,7 +643,7 @@ status find_path(session *s, ent *e, point dest, i32 stop_within, enum move_mode
                 base.z = q.z; // climbing to cruising altitude is charged when moving
             if (!fly && q.z < base.z - 1)
                 continue; // don't walk off ledges
-            const step_info st = step_cost(s, e, base, q, fly);
+            const step_info st = step_cost(s, &w, base, q, fly);
             if (!st.ok)
                 continue;
             const i32 cost = cur.cost + st.cost;
@@ -616,6 +688,7 @@ status find_path(session *s, ent *e, point dest, i32 stop_within, enum move_mode
             *cost_out = best[goal] + (i32)rise * STEP;
         }
     }
+    walker_close(s, &w);
     mem_free(&s->alloc, mem, bytes);
     return DND_OK;
 }

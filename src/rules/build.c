@@ -10,6 +10,7 @@ status record_choice(session *s, ent_id who, def_id eff, str_id key, u8 kind, u3
     k->effect = eff;
     k->key = key;
     k->kind = kind;
+    k->level = e->level;
     k->value = value;
     k->next = e->choice_first;
     e->choice_first = id_index(k->h.id);
@@ -249,6 +250,23 @@ static void collect_options(session *s, ent *e, const choice_def *ch, def_id fea
     }
 }
 
+// What a pick adds to the list of known spells, and the class it counts for: features of a class
+// work with the class, feats stand on their own.
+static u8 spell_flags(const session *s, const choice_def *ch, def_id spell)
+{
+    return db_spell(s->db, spell)->level == 0 ? KN_CANTRIP | KN_ALWAYS
+           : ch->kind == CH_SPELLBOOK         ? KN_BOOK
+           : ch->at_will                      ? KN_ALWAYS | KN_AT_WILL
+           : ch->always                       ? KN_ALWAYS
+                                              : KN_PREPARED;
+}
+static def_id spell_owner(session *s, const ent *e, def_id feature, def_id origin)
+{
+    const dnd_content *db = s->db;
+    const def_id cls = db_def(db, origin)->kind == K_SUBCLASS ? DB_GET(db, subclass, origin)->cls : origin;
+    return db_def(db, feature)->cat != CAT_FEAT && caster_spec_of(s, e, cls) != nullptr ? cls : feature;
+}
+
 static status take_option(session *s, ent_id who, const choice_def *ch, def_id feature, def_id origin,
                           const dnd_option *o)
 {
@@ -276,7 +294,8 @@ static status take_option(session *s, ent_id who, const choice_def *ch, def_id f
     case CH_CANTRIP:
     case CH_SPELL:
     case CH_SPELLBOOK: {
-        const caster_spec *k = caster_spec_of(s, e, cls);
+        const def_id owner = spell_owner(s, e, feature, origin);
+        const caster_spec *k = caster_spec_of(s, e, owner);
         u8 ability = k != nullptr ? k->ability : NO_INDEX;
         for (u32 row = e->choice_first; row != 0;) { // Magic Initiate picks its own ability
             const choice_rec *q = row_at(&s->w, TB_CHOICE, row);
@@ -284,12 +303,8 @@ static status take_option(session *s, ent_id who, const choice_def *ch, def_id f
                 ability = (u8)q->value;
             row = q->next;
         }
-        const u8 flags = db_spell(db, (def_id)o->value)->level == 0 ? KN_CANTRIP
-                         : ch->kind == CH_SPELLBOOK ? KN_BOOK
-                         : ch->at_will              ? KN_ALWAYS | KN_AT_WILL
-                         : ch->always               ? KN_ALWAYS
-                                                    : KN_PREPARED;
-        TRY(learn_spell(s, who, (def_id)o->value, k != nullptr ? cls : feature, flags, ability, ch->free_per));
+        TRY(learn_spell(s, who, (def_id)o->value, owner, spell_flags(s, ch, (def_id)o->value), ability,
+                        ch->free_per));
         break;
     }
     case CH_SUBCLASS: {
@@ -337,13 +352,13 @@ static status make_choice(session *s, ent_id who, const choice_def *ch, def_id f
 static status rechoose(session *s, ent_id who, const choice_def *ch, def_id feature, def_id origin,
                        bool *kept)
 {
-    // Swap one earlier pick for another.
+    // Swap one earlier pick for another. "Whenever you gain a level" doesn't mean this very pick.
     ent *e = E(s, who);
     dnd_option o[64];
     u32 rows[64], n = 0;
     for (u32 row = e->choice_first; row != 0 && n < 63;) {
         const choice_rec *k = row_at(&s->w, TB_CHOICE, row);
-        if (k->effect == feature && k->kind == ch->kind) {
+        if (k->effect == feature && k->kind == ch->kind && (ch->renew != RENEW_LEVEL || k->level < e->level)) {
             const def_kind kind = k->kind == CH_SKILL || k->kind == CH_EXPERTISE ? K_SKILL
                                   : k->kind == CH_DAMAGE                         ? K_DAMAGE
                                                                                  : K_NONE;
@@ -368,14 +383,8 @@ static status rechoose(session *s, ent_id who, const choice_def *ch, def_id feat
         TRY(eff_remove(s, f));
     }
     if (ch->kind == CH_CANTRIP || ch->kind == CH_SPELL)
-        for (u32 row = e->spell_first; row != 0;) {
-            known_spell *k = row_at(&s->w, TB_KNOWN, row);
-            if (k->spell == (def_id)o[pick].value) {
-                k->flags &= KN_BOOK;
-                k->free_per = PER_NONE;
-            }
-            row = k->next;
-        }
+        forget_spells(s, e, spell_owner(s, e, feature, origin), (def_id)o[pick].value,
+                      spell_flags(s, ch, (def_id)o[pick].value));
     forget_choice(s, E(s, who), rows[pick]);
     return make_choice(s, who, ch, feature, origin, 1);
 }
@@ -502,12 +511,8 @@ static status give_up_spell(session *s, ent_id who, def_id cls, u8 flag, const c
     o[n] = (dnd_option){.label = "keep"};
     u32 pick = n;
     TRY(ask_option(s, who, prompt, cls, o, n + 1, &pick));
-    for (u32 row = pick < n ? E(s, who)->spell_first : 0; row != 0;) {
-        known_spell *q = row_at(&s->w, TB_KNOWN, row);
-        if (q->spell == o[pick].def && q->cls == cls)
-            q->flags &= (u8)~flag;
-        row = q->next;
-    }
+    if (pick < n)
+        forget_spells(s, E(s, who), cls, o[pick].def, flag);
     return DND_OK;
 }
 
@@ -892,7 +897,7 @@ static status wear_gear(session *s, ent_id who)
             derive(s, E(s, who));
             if (fits && (d->armor == ARMOR_NONE || (E(s, who)->d.armor_prof & (1u << d->armor)))) {
                 const i64 now = s->w.hdr->time;
-                TRY(equip_item(s, who, id, SLOT_NONE));
+                TRY(equip_now(s, who, id, SLOT_NONE));
                 s->w.hdr->time = now; // dressing before the story starts takes no time
                 break;
             }

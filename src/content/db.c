@@ -385,6 +385,28 @@ static void close_conditions(dnd_content *db)
     }
 }
 
+// Lets queries skip effects that have no say in the statistic they ask for.
+static void index_stats(dnd_content *db)
+{
+    static_assert(ST_COUNT <= 128 && WPB_COUNT <= 32);
+    for (u32 pass = 0; pass < 2; pass++)
+        for (u32 i = 0; i < db->by_kind[K_EFFECT].len; i++) {
+            effect_def *d = db->defs.data[db->by_kind[K_EFFECT].data[i]].data;
+            for (u32 k = 0; k < d->mods.n && pass == 0; k++)
+                d->stats.w[d->mods.p[k].stat / 64] |= bit64(d->mods.p[k].stat % 64);
+            if (pass == 1)
+                FOR_BITS(k, d->conditions)
+                    flags_merge(&d->stats, db_effect(db, db->conditions[k])->stats);
+        }
+    static const char *const names[] = {
+#define X(n, s) s,
+        WPROP_LIST(X)
+#undef X
+    };
+    for (u32 k = 0; k < WPB_COUNT; k++)
+        db->wprop_name[k] = str_find(&db->strings, sv_from(names[k]));
+}
+
 status db_link(dnd_content *db)
 {
     if (db->linked)
@@ -395,6 +417,7 @@ status db_link(dnd_content *db)
             return st;
     }
     close_conditions(db);
+    index_stats(db);
     for (u32 i = 0; i < db->by_kind[K_ACTION].len; i++) {
         const def_id id = db->by_kind[K_ACTION].data[i];
         if (db_action(db, id)->flags & AF_UNIVERSAL)

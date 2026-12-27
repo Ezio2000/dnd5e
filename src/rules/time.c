@@ -47,7 +47,7 @@ static bool can_breathe(session *s, ent *e)
     if (has_flag(s, e, FL_NO_BREATH) || e->pos.map == 0 || e->pos.map >= MAX_MAPS)
         return true;
     const terrain_def *t = terrain_at(s, e->pos);
-    const bool under = s->w.hdr->maps[e->pos.map].underwater ||
+    const bool under = map_info(&s->w, e->pos.map)->underwater ||
                        (t != nullptr && t->deep && speed_of(s, e, MM_SWIM) == 0 && !has_flag(s, e, FL_WATER_WALK) &&
                         e->pos.z <= height_at(s, e->pos));
     return under ? has_flag(s, e, FL_BREATHE_WATER) : !has_flag(s, e, FL_BREATHE_AIR_NOT);

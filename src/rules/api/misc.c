@@ -29,7 +29,7 @@ FN(pick_weapon_type) // a mundane weapon with these properties
 }
 FN(equip)
 {
-    return equip_item(c->s, (ent_id)a[0], (item_id)a[1], SLOT_NONE);
+    return equip_now(c->s, (ent_id)a[0], (item_id)a[1], SLOT_NONE);
 }
 FN(enchant)
 {

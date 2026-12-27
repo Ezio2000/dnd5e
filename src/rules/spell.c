@@ -678,6 +678,27 @@ status learn_spell(session *s, ent_id who, def_id spell, def_id cls, u8 flags, u
     return DND_OK;
 }
 
+// Clears flags of the spells a class provides (spell 0 = all); what no flag keeps is forgotten.
+void forget_spells(session *s, ent *e, def_id cls, def_id spell, u8 flags)
+{
+    for (u32 *at = &e->spell_first; *at != 0;) {
+        known_spell *k = row_at(&s->w, TB_KNOWN, *at);
+        if (k->cls == cls && (spell == 0 || k->spell == spell)) {
+            k->flags &= (u8)~flags;
+            if (flags & KN_ALWAYS)
+                k->free_per = PER_NONE;
+        }
+        if (k->flags != 0) {
+            at = &k->next;
+            continue;
+        }
+        const u32 next = k->next;
+        row_free(&s->w, TB_KNOWN, k->h.id);
+        *at = next;
+    }
+    mark_dirty(s, e);
+}
+
 static const class_level *level_in(const ent *e, def_id cls)
 {
     for (u32 i = 0; i < e->n_cls; i++)
@@ -774,12 +795,7 @@ status prepare_spells(session *s, const dnd_command *c)
         return refuse(s, DND_E_LIMIT, "wrong_number_of_cantrips", c->def, c->actor, had);
     if (option(s, "strict_preparation") != 0 && ((k->prepare_one && changed > 1) || new_cantrips > 1))
         return refuse(s, DND_E_LIMIT, "only_one_spell_may_change", c->def, c->actor, changed);
-    for (u32 row = e->spell_first; row != 0;) {
-        known_spell *q = row_at(&s->w, TB_KNOWN, row);
-        row = q->next;
-        if (q->cls == c->def)
-            q->flags &= (u8)~(KN_PREPARED | (cantrips > 0 ? KN_CANTRIP : 0));
-    }
+    forget_spells(s, e, c->def, 0, (u8)(KN_PREPARED | (cantrips > 0 ? KN_CANTRIP : 0)));
     for (u32 i = 0; i < c->target_count; i++)
         TRY(learn_spell(s, c->actor, c->targets[i], c->def,
                         db_spell(s->db, c->targets[i])->level == 0 ? KN_CANTRIP : KN_PREPARED, k->ability,

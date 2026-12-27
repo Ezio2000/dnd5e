@@ -68,7 +68,7 @@ i32 action_uses_max(session *s, ent *e, def_id action, eff_id via)
     const action_def *a = db_action(s->db, action);
     if (a->shared_use != 0)
         a = db_action(s->db, a->shared_use);
-    const bool lair = e->pos.map != 0 && e->pos.map < MAX_MAPS && s->w.hdr->maps[e->pos.map].lair;
+    const bool lair = map_info(&s->w, e->pos.map)->lair;
     return lair && a->uses_lair > 0 ? a->uses_lair : num_now(s, e->h.id, via, a->uses);
 }
 
@@ -166,7 +166,7 @@ status action_ready(session *s, ent *e, def_id action, eff_id via, item_id item_
         return refuse(s, DND_E_REQUIREMENT, "no_magic_actions", action, who, 0);
     if ((a->flags & AF_TURN_ONLY) && s->w.hdr->combat.active && !is_turn_of(s, who))
         return refuse(s, DND_E_NOT_TURN, "not_your_turn", action, who, 0);
-    if ((a->flags & AF_LAIR_ONLY) && !(e->pos.map < MAX_MAPS && s->w.hdr->maps[e->pos.map].lair))
+    if ((a->flags & AF_LAIR_ONLY) && !map_info(&s->w, e->pos.map)->lair)
         return refuse(s, DND_E_REQUIREMENT, "only_in_lair", action, who, 0);
     if (a->requires.at != 0) {
         const effect *f = eff_get(&s->w, via);

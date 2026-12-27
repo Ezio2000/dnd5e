@@ -23,7 +23,7 @@ void reset_turn(session *s, ent *e)
     e->turn = (turn_state){};
     const monster_def *m = e->monster != 0 ? db_monster(s->db, e->monster) : nullptr;
     if (m != nullptr) {
-        const bool lair = e->pos.map != 0 && s->w.hdr->maps[e->pos.map].lair;
+        const bool lair = map_info(&s->w, e->pos.map)->lair;
         e->legendary_left = lair ? m->legendary_lair : m->legendary;
     }
 }
@@ -178,9 +178,28 @@ static bool acts_before(session *s, ent *a, ent *b)
     return id_index(a->h.id) < id_index(b->h.id);
 }
 
+// Drops the places of the departed and of second turns, or only that of `just`.
+static void tidy_order(session *s, ent_id just)
+{
+    combat_state *c = &s->w.hdr->combat;
+    u32 n = 0, current = c->current;
+    for (u32 i = 0; i < c->n; i++) {
+        const ent *e = E(s, c->order[i]);
+        if (just != 0 ? c->order[i] == just : c->extra[i] || e == nullptr || !e->in_combat) {
+            current -= i < c->current;
+            continue;
+        }
+        c->order[n] = c->order[i];
+        c->extra[n++] = c->extra[i];
+    }
+    c->n = n;
+    c->current = current;
+}
+
 static status insert_combatant(session *s, ent_id who, i32 total, ent_id right_after)
 {
     combat_state *c = &s->w.hdr->combat;
+    tidy_order(s, who); // somebody who fell and is back takes a new place
     if (c->n == MAX_ORDER)
         return refuse(s, DND_E_LIMIT, "too_many_combatants", 0, who, 0);
     ent *e = E(s, who);
@@ -366,12 +385,7 @@ static status next_turn(session *s)
     for (u32 tries = 0; tries <= 2 * c->n && c->active; tries++) {
         c->current++;
         if (c->current >= c->n) {
-            u32 n = 0; // second turns of the first round don't come again
-            for (u32 i = 0; i < c->n; i++)
-                if (!c->extra[i])
-                    c->order[n++] = c->order[i];
-            c->n = n;
-            memset(c->extra, 0, sizeof c->extra);
+            tidy_order(s, 0);
             c->current = 0;
             c->round++;
             s->w.hdr->time += 6;

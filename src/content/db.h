@@ -141,6 +141,7 @@ typedef struct effect_def {
     SLICE(modifier) mods;
     SLICE(hook) hooks;
     duration dur;
+    flagset stats;      // statistics that it or its conditions modify: bits by stat_id
     code_ref active;    // the whole effect is dormant while this is false
     code_ref requires;  // prerequisite (feats, invocations)
     code_ref var_init[EFFECT_VARS];
@@ -671,6 +672,7 @@ struct dnd_content {
     def_id conditions[64];  // condition index -> definition
     u32 n_conditions;
     u32 n_options;
+    str_id wprop_name[32];  // weapon property bit -> its name in scripts
     well_known wk;
     u64 fingerprint;        // hash over all sources; identifies compatible saves
     u32 errors;

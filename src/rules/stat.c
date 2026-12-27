@@ -2,7 +2,14 @@
 #include "engine/session.h"
 
 // --- effect iteration -------------------------------------------------------------------------------
-eff_iter eff_begin(session *s, const ent *e) { return (eff_iter){.s = s, .next = e->eff_first}; }
+eff_iter eff_begin(session *s, const ent *e)
+{
+    return (eff_iter){.s = s, .next = e->eff_first, .stat = -1};
+}
+eff_iter eff_begin_stat(session *s, const ent *e, stat_id st)
+{
+    return (eff_iter){.s = s, .next = e->eff_first, .stat = st};
+}
 
 const effect_def *eff_next(eff_iter *it, effect **f, def_id *def)
 {
@@ -26,6 +33,8 @@ const effect_def *eff_next(eff_iter *it, effect **f, def_id *def)
             ((e->state & EFS_ITEM) || ((e->state & EFS_PERMANENT) && !(owner->form_keep & FORM_KEEP_FEATURES))))
             continue; // another shape: gear melds into it, features stay behind unless kept
         const effect_def *d = db_effect(s->db, e->def);
+        if (it->stat >= 0 && !(d->stats.w[it->stat / 64] & bit64((u32)it->stat % 64)))
+            continue;
         const bool magical = (e->state & EFS_MAGICAL) != 0;
         if (magical && owner != nullptr && owner->null_magic > 0 && !flag_in(d->flags, FL_ANTIMAGIC))
             continue; // suppressed by an antimagic field
@@ -192,7 +201,7 @@ i32 stat_value(session *s, ent *e, stat_id st, u32 sel_bit, i32 base, dnd_term *
     effect *f;
     def_id def;
     const effect_def *d;
-    for (eff_iter it = eff_begin(s, e); (d = eff_next(&it, &f, &def)) != nullptr;) {
+    for (eff_iter it = eff_begin_stat(s, e, st); (d = eff_next(&it, &f, &def)) != nullptr;) {
         for (u32 i = 0; i < d->mods.n; i++) {
             const modifier *m = &d->mods.p[i];
             if (m->stat != st || (m->sel & bit64(sel_bit)) == 0 || m->is_dice ||

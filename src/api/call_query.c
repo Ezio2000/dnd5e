@@ -238,16 +238,20 @@ static void write_magic(jw *w, session *s, ent *e)
     for (u32 row = e->spell_first; row != 0;) {
         const known_spell *k = row_at(&s->w, TB_KNOWN, row);
         row = k->next;
-        if (k->flags == 0)
-            continue;
         jw_open(w, '{');
         write_def(w, s, "spell", k->spell);
         write_def(w, s, "class", k->cls);
         JW_INT(w, "level", db_spell(s->db, k->spell)->level);
         if (k->flags & (KN_PREPARED | KN_ALWAYS | KN_CANTRIP))
             JW_BOOL(w, "prepared", true);
+        if (k->flags & KN_ALWAYS)
+            JW_BOOL(w, "always", true);
+        if (k->flags & KN_AT_WILL)
+            JW_BOOL(w, "at_will", true);
         if (k->flags & KN_BOOK)
             JW_BOOL(w, "in_spellbook", true);
+        if (k->ability != NO_INDEX)
+            write_def(w, s, "ability", s->db->enum_def[K_ABILITY][k->ability]);
         jw_close(w, '}');
     }
     jw_close(w, ']');
@@ -763,7 +767,7 @@ static status query_encounter(session *s, const json *req, jw *w)
                 total[i] += budget[iclamp(e->level, 1, 20)][i];
         else if (e->monster != 0 && !e->dead && e->summoner == 0 && e->kind == ENT_CREATURE) {
             const monster_def *m = db_monster(s->db, e->monster);
-            const bool lair = e->pos.map != 0 && e->pos.map < MAX_MAPS && s->w.hdr->maps[e->pos.map].lair;
+            const bool lair = map_info(&s->w, e->pos.map)->lair;
             xp += lair && m->xp_lair > 0 ? m->xp_lair : m->xp;
         }
     }

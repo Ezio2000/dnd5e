@@ -157,3 +157,9 @@ cell *map_cell(const world *w, u8 map, i32 x, i32 y)
         return nullptr;
     return row_at(w, TB_CELL, m->first + (u32)y * m->w + (u32)x);
 }
+
+const map_rec *map_info(const world *w, u8 map)
+{
+    static const map_rec nowhere = {};
+    return map < MAX_MAPS ? &w->hdr->maps[map] : &nowhere;
+}

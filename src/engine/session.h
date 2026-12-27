@@ -353,8 +353,10 @@ typedef struct eff_iter {
     eff_id next;
     effect *f;
     u64 conds;
+    i32 stat;        // only effects that modify this statistic, -1 = all
 } eff_iter;
 [[nodiscard]] eff_iter eff_begin(session *s, const ent *e);
+[[nodiscard]] eff_iter eff_begin_stat(session *s, const ent *e, stat_id st);
 [[nodiscard]] const effect_def *eff_next(eff_iter *it, effect **f, def_id *def);
 
 // --- effects -------------------------------------------------------------------------------------
@@ -589,6 +591,7 @@ void regain_slot(session *s, ent *e, u32 level, i32 n);
 [[nodiscard]] status prepare_spells(session *s, const dnd_command *c);
 [[nodiscard]] status learn_spell(session *s, ent_id who, def_id spell, def_id cls, u8 flags,
                                  u8 ability, u8 free_per);
+void forget_spells(session *s, ent *e, def_id cls, def_id spell, u8 flags);
 typedef struct spell_access {
     bool ok;
     def_id cls;
@@ -628,6 +631,7 @@ typedef struct spell_access {
 [[nodiscard]] status take_item(session *s, item_id id, i32 qty); // consumes or destroys
 [[nodiscard]] status spend_charges(session *s, item_id id, i32 n);
 [[nodiscard]] status equip_item(session *s, ent_id who, item_id id, enum item_slot slot);
+[[nodiscard]] status equip_now(session *s, ent_id who, item_id id, enum item_slot slot); // no time passes
 [[nodiscard]] status unequip_item(session *s, ent_id who, item_id id);
 [[nodiscard]] status item_command(session *s, const dnd_command *c);
 [[nodiscard]] item_id equipped(session *s, const ent *e, enum item_slot slot);

@@ -321,6 +321,18 @@ static status stow(session *s, ent_id who, enum item_slot slot)
 
 status equip_item(session *s, ent_id who, item_id id, enum item_slot slot)
 {
+    const item *i = item_get(&s->w, id);
+    def_id def = 0;
+    const item_def *d = i != nullptr ? weapon_of(s, i, &def) : nullptr;
+    const bool worn = i != nullptr && i->slot == SLOT_ARMOR;
+    if (d != nullptr && i->owner == who && !worn && slot != SLOT_CARRIED && d->armor != ARMOR_NONE &&
+        d->armor != ARMOR_SHIELD && !s->w.hdr->combat.active && d->don_s > 0)
+        TRY(pass_time(s, d->don_s)); // putting on armor takes minutes
+    return equip_now(s, who, id, slot);
+}
+
+status equip_now(session *s, ent_id who, item_id id, enum item_slot slot)
+{
     static const char *const names[] = {
 #define X(n, t) t,
         SLOT_LIST(X)
@@ -348,8 +360,6 @@ status equip_item(session *s, ent_id who, item_id id, enum item_slot slot)
     if (slot == SLOT_CARRIED || i->slot == slot)
         return DND_OK;
     TRY(swap_cost(s, e, d));
-    if (d->armor != ARMOR_NONE && d->armor != ARMOR_SHIELD && !s->w.hdr->combat.active && d->don_s > 0)
-        TRY(pass_time(s, d->don_s));
     if (slot == SLOT_BOTH) {
         TRY(stow(s, who, SLOT_MAIN));
         TRY(stow(s, who, SLOT_OFF));
