@@ -134,6 +134,7 @@ enum sel_kind : u8 { SEL_NONE, SEL_ABILITY, SEL_CHECK, SEL_DAMAGE, SEL_CONDITION
     X(LANGUAGE, "language", SEL_LANG)                                                              \
     X(MIN_D20, "min_d20", SEL_CHECK)                                                               \
     X(JUMP, "jump", SEL_NONE)                                                                      \
+    X(BREATH, "breath", SEL_NONE)                                                                  \
     X(HEALING, "healing", SEL_NONE)                                                                \
     X(ATTUNEMENT, "attunement", SEL_NONE)                                                          \
     X(PREPARED, "prepared_spells", SEL_NONE)                                                       \
@@ -220,7 +221,7 @@ typedef enum mod_op mod_op;
     X(ONE_ATTACK, "one_attack")           /* Slow: a single attack per turn */                     \
     X(MOVE_OR_ACT, "move_or_act")         /* may only move, act or take a Bonus Action */          \
     X(BURNING, "burning")                                                                          \
-    X(OBJECT_RESIST, "siege")             /* double damage to objects and structures */            \
+    X(SIEGE, "siege")                     /* double damage to objects and structures */            \
     X(FALL_SAFE, "no_fall_damage")                                                                 \
     X(MAX_HP_SAFE, "max_hp_safe")         /* the Hit Point maximum can't be reduced */             \
     X(HEALED_MAX, "healed_to_maximum")    /* healing dice show their maximum for this creature */  \
@@ -231,7 +232,8 @@ typedef enum mod_op mod_op;
     X(SEES_INVISIBLE, "sees_invisible")   /* also into the Ethereal Plane */                       \
     X(REVEALED, "revealed_to_source")     /* can't hide or be unseen from the effect's source */   \
     X(SEALED, "sealed")                   /* nothing passes in or out: Resilient Sphere */         \
-    X(NO_SHAPECHANGE, "no_shapechange")
+    X(NO_SHAPECHANGE, "no_shapechange")                                                            \
+    X(INSIDE, "inside_source")            /* swallowed: Total Cover from everything outside */
 
 enum flag_id : u8 {
 #define X(n, s) FL_##n,

@@ -104,6 +104,8 @@ static status set_property(session *s, const dnd_command *c)
             m->strong_wind = v != 0;
         else if (sv_is(key, "heavy_rain"))
             m->heavy_rain = v != 0;
+        else if (sv_is(key, "sunlight"))
+            m->sunlit = v != 0;
         else if (sv_is(key, "light"))
             m->light = (u8)iclamp(v, 1, 3);
         else if (sv_is(key, "time"))

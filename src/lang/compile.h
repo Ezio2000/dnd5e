@@ -118,7 +118,7 @@ typedef struct sig_param {
     bool optional;
     i64 def;
 } sig_param;
-constexpr u32 SIG_MAX = 10;
+constexpr u32 SIG_MAX = 12;
 typedef struct signature {
     sig_param params[SIG_MAX];
     u32 n;

@@ -444,7 +444,7 @@ static i64 prop_get(session *s, enum prop_id p, i64 ref)
     case P_I_CHARGES: return i != nullptr ? i->charges : 0;
     case P_I_DEF: return i != nullptr ? i->def : 0;
     case P_I_MAGIC:
-        return i != nullptr && (db_item(db, i->def)->rarity != RARITY_NONE || i->bonus != 0);
+        return i != nullptr && (db_item(db, i->def)->rarity != RARITY_NONE || i->bonus > 0);
     case P_I_HOLDER: return i != nullptr ? i->owner : 0;
     case P_F_SOURCE: return f != nullptr ? f->source : 0;
     case P_F_TARGET: return f != nullptr ? f->owner : 0;

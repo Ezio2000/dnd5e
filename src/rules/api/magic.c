@@ -117,6 +117,13 @@ FN(taking_extra_turn)
     *ret = e != nullptr && e->extra_turn;
     return DND_OK;
 }
+FN(spare_reactions)
+{
+    ent *e = who(c, a[0]);
+    if (e != nullptr)
+        e->turn.spare_reactions = (u8)iclamp((i32)a[1], 0, 20);
+    return DND_OK;
+}
 FN(lose_reaction)
 {
     ent *e = who(c, a[0]);
@@ -345,6 +352,7 @@ static const builtin TABLE[] = {
     {"lose_action", 0, "t:ent", lose_action, "The creature's action this turn is spent."},
     {"take_extra_turns", 0, "t:ent, n:int", take_extra_turns, "The creature takes this many turns in a row after the current one."},
     {"taking_extra_turn", 0, "t:ent -> bool", taking_extra_turn, "The current turn is such an extra turn."},
+    {"spare_reactions", 0, "t:ent, n:int", spare_reactions, "Extra Reactions until its next turn, for Opportunity Attacks only."},
     {"lose_reaction", 0, "t:ent", lose_reaction, "The creature can't take Reactions until its next turn."},
     {"refresh_reaction", 0, "t:ent", refresh_reaction, "The creature regains its Reaction."},
     {"refresh_bonus_action", 0, "t:ent", refresh_bonus, "The creature regains its Bonus Action."},

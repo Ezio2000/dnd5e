@@ -127,6 +127,7 @@ typedef struct dmg_ctx {
     // per target
     i32 amount;     // sum after adjustments; hooks may change it
     i32 by_type[64];
+    i32 faced[64];  // the same before immunity
     bool negated;
     i32 reduction;
     i32 num, den;   // multiplier requested by hooks
@@ -434,6 +435,7 @@ void dmg_add(dmg_ctx *d, dice_t dice, u32 type, def_id from);
 [[nodiscard]] status stabilize(session *s, ent_id who);
 [[nodiscard]] status death_save(session *s, ent_id who);
 [[nodiscard]] status lower_max_hp(session *s, ent_id who, i32 amount);
+[[nodiscard]] status lose_hp(session *s, ent_id who, i32 amount, def_id cause); // not damage
 [[nodiscard]] status clamp_hp(session *s, ent *e);
 
 // --- space ---------------------------------------------------------------------------------------
@@ -658,6 +660,8 @@ typedef struct spawn_args {
 [[nodiscard]] status spawn(session *s, const spawn_args *a, ent_id *out);
 [[nodiscard]] status remove_entity(session *s, ent_id who);
 [[nodiscard]] status assume_form(session *s, ent_id who, def_id monster, eff_id eff);
+[[nodiscard]] status carry(session *s, ent_id who, ent_id by); // attached or swallowed: moves along
+[[nodiscard]] status set_down(session *s, ent_id who);
 [[nodiscard]] status clone_entity(session *s, ent_id of, ent_id maker, ent_id *out); // Simulacrum
 [[nodiscard]] status change_species(session *s, ent_id who, def_id species); // Reincarnate
 [[nodiscard]] status create_character(session *s, const dnd_command *c);
@@ -675,6 +679,9 @@ typedef struct spawn_args {
 
 // --- time, rest, exploration ---------------------------------------------------------------------------
 [[nodiscard]] status pass_time(session *s, i64 seconds);
+[[nodiscard]] status breathe(session *s, ent_id who, i64 seconds); // drowning and suffocation
+[[nodiscard]] bool in_sunlight(session *s, ent *e);
+[[nodiscard]] i32 effect_glow(session *s, const effect *f, i32 *bright, i32 *dim); // feet, both together
 [[nodiscard]] status short_rest(session *s, const dnd_command *c);
 [[nodiscard]] status rest_benefits(session *s, ent_id who); // those of a finished Short Rest
 [[nodiscard]] i32 food_needed(session *s, ent *e);          // tenths of a pound per day

@@ -197,7 +197,7 @@ FN(bears_magic)
     }
     for (item_id id = e != nullptr ? e->item_first : 0; id != 0 && *ret == 0;) {
         const item *i = item_get(&c->s->w, id);
-        *ret = i->bonus != 0 || db_item(c->s->db, i->def)->rarity != RARITY_NONE;
+        *ret = i->bonus > 0 || db_item(c->s->db, i->def)->rarity != RARITY_NONE;
         id = i->next;
     }
     return DND_OK;
@@ -220,6 +220,26 @@ FN(occupied)
     const point p = point_unpack(a[0]);
     const terrain_def *t = terrain_at(c->s, p);
     *ret = (t != nullptr && t->blocks_move) || entity_at(c->s, p, 0) != 0;
+    return DND_OK;
+}
+FN(in_sunlight_)
+{
+    ent *e = who(c, a[0]);
+    *ret = e != nullptr && in_sunlight(c->s, e);
+    return DND_OK;
+}
+FN(movement_left_)
+{
+    ent *e = who(c, a[0]);
+    *ret = e == nullptr ? 0 : e->in_combat ? movement_left(c->s, e, MM_WALK) : speed_of(c->s, e, MM_WALK);
+    return DND_OK;
+}
+FN(stored_dice) { *ret = a[0]; return DND_OK; }
+FN(on_terrain)
+{
+    const ent *e = who(c, a[0]);
+    const cell *k = e != nullptr ? map_cell(&c->s->w, e->pos.map, e->pos.x, e->pos.y) : nullptr;
+    *ret = k != nullptr && k->terrain == a[1];
     return DND_OK;
 }
 FN(never_sleeps)
@@ -317,6 +337,24 @@ FN(both)
             all[k++] = v;
     }
     return list_new(c->s, all, k, ret);
+}
+FN(grappled_by)
+{
+    i64 all[MAX_TARGETS];
+    u32 n = 0;
+    FOR_ROWS(&c->s->w, TB_EFFECT, effect, f)
+        if (f->def == c->s->db->wk.grappled && f->source == (ent_id)a[0] && f->owner != f->source && n < countof(all))
+            all[n++] = f->owner;
+    return list_new(c->s, all, n, ret);
+}
+FN(carried_by)
+{
+    i64 all[MAX_TARGETS];
+    u32 n = 0;
+    FOR_ROWS(&c->s->w, TB_ENT, ent, e)
+        if (e->carrier == (ent_id)a[0] && n < countof(all))
+            all[n++] = e->h.id;
+    return list_new(c->s, all, n, ret);
 }
 FN(summons_of)
 {
@@ -540,6 +578,10 @@ static const builtin TABLE[] = {
     {"away", 0, "t:ent -> bool", away, "Currently on another plane or otherwise out of the scene."},
     {"in_storm", 0, "t:ent -> bool", in_storm, "Outdoors in strong wind and heavy rain."},
     {"occupied", 0, "p:point -> bool", occupied, "Something solid or a creature fills the space."},
+    {"in_sunlight", 0, "t:ent -> bool", in_sunlight_, "Stands in sunlight, natural or magical."},
+    {"on_terrain", 0, "t:ent, what:terrain -> bool", on_terrain, "Stands on this kind of terrain."},
+    {"movement_left", 0, "t:ent -> int", movement_left_, "Feet of movement the creature has left this turn."},
+    {"stored_dice", 0, "v:var -> dmg", stored_dice, "Reads dice kept in a variable."},
     {"never_sleeps", 0, "t:ent -> bool", never_sleeps, "Doesn't sleep, or is immune to Exhaustion."},
     {"imposes", 0, "e:eff, what:effect -> bool", imposes, "The effect confers this condition."},
     {"in_same_zone", 0, "a:ent, b:ent, z:zone -> bool", in_same_zone, "Both creatures are inside the zone."},
@@ -552,6 +594,8 @@ static const builtin TABLE[] = {
     {"creatures_near", 0, "t:ent, feet:int -> ents", creatures_near, "Other creatures within a distance."},
     {"both", 0, "a:ents, b:ents -> ents", both, "Two lists joined, without duplicates."},
     {"summons_of", 0, "t:ent -> ents", summons_of, "Creatures it has summoned."},
+    {"grappled_by", 0, "t:ent -> ents", grappled_by, "Creatures it holds in a grapple."},
+    {"carried_by", 0, "t:ent -> ents", carried_by, "Creatures attached to it or swallowed by it."},
     {"allies_near", 0, "t:ent, feet:int -> ents", allies_near, "Allies within a distance, not the creature itself."},
     {"enemies_near", 0, "t:ent, feet:int -> ents", enemies_near, "Enemies within a distance."},
     {"creatures_at", 0, "p:point, radius:int -> ents", creatures_at, "Creatures in a sphere."},

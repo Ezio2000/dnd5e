@@ -172,16 +172,21 @@ FN(perform_action)
 {
     session *s = c->s;
     const ent_id me = actor_of(c);
-    const action_def *d = db_action(s->db, (def_id)a[0]);
-    if (d->per == PER_RECHARGE && uses_spent(s, me, 0, (def_id)a[0]) > 0)
-        return refuse(s, DND_E_NO_USES, "no_uses_left", (def_id)a[0], me, 0);
-    use_ctx u = {.actor = me, .action = (def_id)a[0], .act = d, .ability = d->cast_ability, .cost = COST_FREE,
-                 .readied = true};
+    const def_id id = (def_id)a[0];
+    const action_def *d = db_action(s->db, id);
+    ent *e = E(s, me);
+    if (e == nullptr || (d->per != PER_NONE && uses_spent(s, me, 0, id) >= action_uses_max(s, e, id, 0)))
+        return DND_OK;
+    use_ctx u = {.actor = me, .action = id, .act = d, .ability = d->cast_ability, .cost = COST_FREE, .readied = true};
+    inherit_numbers(s, e, &u);
     if (a[1] != 0) {
         u.targets[0] = (ent_id)a[1];
         u.n = 1;
     }
-    return perform(s, &u, nullptr);
+    const status st = perform(s, &u, nullptr);
+    *ret = st == DND_OK;
+    // Nobody in reach is no reason to undo the rest of the action.
+    return st == DND_E_TARGET || st == DND_E_RANGE || st == DND_E_NO_SIGHT || st == DND_E_BLOCKED ? DND_OK : st;
 }
 
 // --- damage and healing -------------------------------------------------------------------------------------------------
@@ -370,6 +375,7 @@ static bool saved_by_ward(rctx *c, i64 id, status *st) // Death Ward stops effec
         }
     return false;
 }
+FN(lose_hp_) { return lose_hp(c->s, (ent_id)a[0], (i32)a[1], cause_of(c)); }
 FN(kill)
 {
     status st = DND_OK;
@@ -555,8 +561,8 @@ FN(scale_damage)
 FN(negate) { c->dmg->negated = true; return DND_OK; }
 FN(dealt_type) // amount of one damage type in the damage at hand
 {
-    *ret = c->dmg->by_type[a[0] & 63];
-    for (u32 i = 0; *ret == 0 && i < c->dmg->n; i++)
+    *ret = c->dmg->applying ? c->dmg->faced[a[0] & 63] : c->dmg->by_type[a[0] & 63];
+    for (u32 i = 0; !c->dmg->applying && *ret == 0 && i < c->dmg->n; i++)
         if (c->dmg->t[i].type == a[0])
             *ret = c->dmg->t[i].value;
     return DND_OK;
@@ -605,7 +611,8 @@ static const builtin TABLE[] = {
     {"rolled_doubles", CX_USE, "-> bool", rolled_doubles, "The latest damage roll showed a number more than once."},
     {"strike", 0, "who:ent, t:ent, with:item=0, adv:int=0, no_mod:bool=0 -> bool", strike, "A full weapon attack outside the Attack action."},
     {"unarmed_strike", 0, "who:ent, t:ent -> bool", unarmed_strike, "A full Unarmed Strike."},
-    {"perform", 0, "a:action, t:ent=0", perform_action, "Uses another action of the actor at no cost."},
+    {"perform", 0, "a:action, t:ent=0 -> bool", perform_action,
+     "Uses another action of the actor at no cost; false if it wasn't possible."},
     // damage and healing
     {"damage", 0, "t:ent, d:dmgs, always:bool=0 -> int", damage, "Deals damage; returns the amount taken."},
     {"damage_all", 0, "t:ents, d:dmgs -> int", damage_all, "Rolls once, damages everyone."},
@@ -619,6 +626,7 @@ static const builtin TABLE[] = {
     {"clear_temp_hp", 0, "t:ent", clear_temp_hp, "Removes Temporary Hit Points."},
     {"drain_max_hp", 0, "t:ent, n:int", drain_max_hp, "Lowers the Hit Point maximum until a Long Rest."},
     {"restore_max_hp", 0, "t:ent, n:int=0", restore_max_hp, "Undoes drain_max_hp (0 = entirely)."},
+    {"lose_hp", 0, "t:ent, n:int", lose_hp_, "Hit Points lost without being damaged."},
     {"kill", 0, "t:ent", kill, "Kills outright."},
     {"destroy", 0, "t:ent", destroy, "Destroys an object, or kills a creature without leaving a body."},
     {"revive", 0, "t:ent, hp:int=1, needs_body:bool=1 -> bool", revive, "Returns a dead creature to life; false if it can't be."},

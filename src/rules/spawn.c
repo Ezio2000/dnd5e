@@ -86,6 +86,9 @@ status remove_entity(session *s, ent_id who)
         TRY(leave_mount(s, e->rider, false));
     if (e->mount != 0)
         TRY(leave_mount(s, who, false));
+    FOR_ROWS(&s->w, TB_ENT, ent, o)
+        if (o->carrier == who)
+            TRY(set_down(s, o->h.id));
     // Whatever it holds, hosts or conjures goes with it.
     FOR_ROWS(&s->w, TB_ZONE, zone, z)
         if (z->host == who)
@@ -128,6 +131,28 @@ status remove_entity(session *s, ent_id who)
     return cast_release(s, cast);
 }
 
+// Attached to or swallowed by another creature: shares its space until set down.
+status carry(session *s, ent_id who, ent_id by)
+{
+    ent *e = E(s, who);
+    const ent *b = E(s, by);
+    if (e == nullptr || b == nullptr || who == by)
+        return DND_OK;
+    e->carrier = by;
+    e->flying = false;
+    return relocate(s, who, b->pos, true);
+}
+
+status set_down(session *s, ent_id who)
+{
+    ent *e = E(s, who);
+    if (e == nullptr || e->carrier == 0)
+        return DND_OK;
+    e->carrier = 0;
+    return e->pos.map != 0 && e->pos.map != MAP_ELSEWHERE ? relocate(s, who, nearest_free(s, e, e->pos), true)
+                                                          : DND_OK;
+}
+
 // A copy with the original's statistics but without belongings, as a new creature next to its maker.
 status clone_entity(session *s, ent_id of, ent_id maker, ent_id *out)
 {
@@ -147,7 +172,7 @@ status clone_entity(session *s, ent_id of, ent_id maker, ent_id *out)
     e->summon_cast = e->concentration = 0;
     e->form = e->form_eff = 0;
     e->form_keep = 0;
-    e->mount = e->rider = 0;
+    e->mount = e->rider = e->carrier = 0;
     e->pc = e->in_combat = e->inspired = false;
     e->null_magic = e->extra_turns = 0;
     e->eff_first = e->eff_last = e->item_first = 0;

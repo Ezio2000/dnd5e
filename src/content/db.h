@@ -151,7 +151,8 @@ typedef struct effect_def {
     SLICE(spell_grant) spells;
     SLICE(choice_def) choices;
     SLICE(def_id) lists; // class lists that also count as the list of the class granting this
-    i16 light_bright, light_dim; // radius in feet
+    bool shines;
+    num light_bright, light_dim; // radius in feet
     str_id requires_text;
 } effect_def;
 
@@ -184,6 +185,11 @@ typedef struct dmg_term {
     code_ref code;
 } dmg_term;
 
+typedef struct extra_damage {
+    dmg_term what;
+    code_ref when;
+} extra_damage;
+
 typedef struct multi_group {
     SLICE(def_id) options;
     num count;
@@ -208,7 +214,6 @@ enum action_flag : u32 {
     AF_HIDDEN = 1u << 8,    // not offered, only invoked by scripts
     AF_LAIR_ONLY = 1u << 9,
     AF_TURN_ONLY = 1u << 10,
-    AF_EXCLUSIVE = 1u << 11, // legendary: can't repeat until the next turn
     AF_NO_COVER = 1u << 12,
     AF_SAVES = 1u << 13,     // its script calls for saving throws
     AF_DAMAGES = 1u << 14,   // ... deals damage
@@ -253,6 +258,8 @@ typedef struct action_def {
     i16 reach;
     u32 wprops;
     SLICE(dmg_term) damage;
+    SLICE(extra_damage) extra; // added to a hit when circumstances allow
+    code_ref edge;     // Advantage while this holds
     code_ref on_hit, on_miss;
     // composites
     SLICE(multi_group) multi;

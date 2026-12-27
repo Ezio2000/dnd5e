@@ -231,6 +231,15 @@ hazard suffocating "Suffocation" {
   on end { exhaust(self, -gained) }
 }
 
+// Out of air; the kernel counts the levels gained, see breathe() in time.c.
+hazard drowning "Drowning" {
+  vars gained = 0
+  on end { exhaust(self, -gained) }
+}
+
+// Temporarily immune to one ability of one creature, see immunize().
+effect seasoned "Immune" (key) { multi; secret }
+
 hazard dehydration "Dehydration" { }
 hazard malnutrition "Malnutrition" { }
 
@@ -391,6 +400,24 @@ action escape_grapple "Escape a Grapple" {
   }
 }
 
+// Anybody within reach can wake a sleeper.
+action shake_awake "Shake a Creature Awake" {
+  universal
+  target creature other where tagged(it, "shaken_awake")
+  range touch
+  use { end_effect(effect_tagged(target, "shaken_awake")) }
+}
+
+action stanch_wound "Stanch a Wound" {
+  universal
+  target creature with_self where tagged(it, "stanchable")
+  range touch
+  use {
+    let wound = effect_tagged(target, "stanchable")
+    if check(self, medicine, wound.dc) { end_effect(wound) }
+  }
+}
+
 // --- weapon mastery properties -----------------------------------------------------------------------------
 mastery cleave "Cleave" {
   on attack_done ask "cleave" when hit && melee && !acted(self, 3) && count(cleave_targets(target)) > 0 {
@@ -452,6 +479,7 @@ terrain door_closed "Closed Door" { blocks_move; blocks_sight; cover total }
 terrain door_open "Open Door"
 terrain shallow_water "Shallow Water" { liquid }
 terrain deep_water "Deep Water" { deep }
+terrain running_water "Running Water" { liquid }
 terrain ladder "Ladder" { climb }
 terrain cliff_face "Cliff Face" { climb }
 terrain stairs "Steep Stairs" { difficult }

@@ -181,11 +181,12 @@ FN(pick_monster) { return pick_stat_block(c, bit64((u32)a[0] & 63), a[1], a[2], 
 FN(pick_any_monster)
 {
     const i64 *items;
-    const u32 n = list_get(c->s, a[2], &items);
-    u64 types = UINT64_MAX;
-    for (u32 i = 0; i < n; i++)
-        types &= ~bit64((u32)items[i] & 63);
-    return pick_stat_block(c, types, a[0], a[1], true, ret);
+    u64 only = 0, not = 0;
+    for (u32 i = 0, n = list_get(c->s, a[2], &items); i < n; i++)
+        not |= bit64((u32)items[i] & 63);
+    for (u32 i = 0, n = list_get(c->s, a[3], &items); i < n; i++)
+        only |= bit64((u32)items[i] & 63);
+    return pick_stat_block(c, only != 0 ? only : ~not, a[0], a[1], true, ret);
 }
 FN(pick_form)
 {
@@ -278,7 +279,7 @@ FN(pick_item)
         const item *i = item_get(&s->w, id);
         def_id base = 0;
         const item_def *d = weapon_of(s, i, &base);
-        const bool magic = db_item(s->db, i->def)->rarity != RARITY_NONE || i->bonus != 0;
+        const bool magic = db_item(s->db, i->def)->rarity != RARITY_NONE || i->bonus > 0;
         const bool fits = a[0] == 0   ? true
                           : a[0] == 1 ? d->cat == ITEM_WEAPON
                           : a[0] == 2 ? d->armor != ARMOR_NONE
@@ -317,8 +318,8 @@ static const builtin TABLE[] = {
     {"pick_point", 0, "range:int, seen:bool=1 -> point", pick_point, "Chooses a point within range."},
     {"pick_monster", 0, "type:ctype, max_cr8:int, max_size:size=5, fly:bool=1 -> monster", pick_monster,
      "Chooses a stat block by creature type and Challenge Rating (in eighths)."},
-    {"pick_any_monster", 0, "max_cr8:int, max_size:size=5, except:ints=0 -> monster", pick_any_monster,
-     "Chooses a stat block of any creature type but the listed ones."},
+    {"pick_any_monster", 0, "max_cr8:int, max_size:size=5, except:ints=0, only:ints=0 -> monster", pick_any_monster,
+     "Chooses a stat block of any creature type but the listed ones, or only of these."},
     {"pick_form", 0, "-> monster", pick_form, "Chooses one of the forms learned with `choose form`."},
     {"pick_spell", 0, "list:class, max:int, min:int=0 -> spell", pick_spell,
      "Chooses a spell of a class list by level; spells cast as Reactions are left out."},

@@ -647,8 +647,9 @@ bool effect_prop(cc *c, sv key, void *data)
     } else if (sv_is(key, "category")) {
         e->feat_cat = (u8)imax(feat_category(c), 0);
     } else if (sv_is(key, "light")) {
-        e->light_bright = (i16)cc_int(c);
-        e->light_dim = cc_at_end(c) ? 0 : (i16)cc_int(c);
+        e->shines = true;
+        e->light_bright = cc_num(c, CX_EFF);
+        e->light_dim = cc_at_end(c) ? (num){} : cc_num(c, CX_EFF);
     } else if (sv_is(key, "grants")) {
         cc_expect(c, '[');
         while (!cc_is(c, ']') && c->tok.kind != TK_EOF) {

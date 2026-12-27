@@ -183,7 +183,7 @@ static u8 creature_cover(session *s, point from, ent_id from_ent, ent *target, i
     // Another creature in between grants Half Cover.
     FOR_ROWS(&s->w, TB_ENT, ent, o) {
         if (o->h.id == from_ent || o->h.id == target->h.id || o->dead || o->pos.map != from.map ||
-            o->h.id == target->mount || o->h.id == target->rider)
+            o->h.id == target->mount || o->h.id == target->rider || o->carrier != 0)
             continue;
         const i32 n = space_of(s, o);
         if (iabs(o->pos.z - target->pos.z) >= n && iabs(o->pos.z - from.z) >= n)
@@ -352,6 +352,14 @@ u32 area_entities(session *s, const area_inst *a, ent_id *out, u32 cap)
 }
 
 // --- light ---------------------------------------------------------------------------------------------------------------------
+i32 effect_glow(session *s, const effect *f, i32 *bright, i32 *dim)
+{
+    const effect_def *d = db_effect(s->db, f->def);
+    *bright = d->shines ? num_now(s, f->owner, f->h.id, d->light_bright) : 0;
+    *dim = d->shines ? num_now(s, f->owner, f->h.id, d->light_dim) : 0;
+    return *bright + *dim;
+}
+
 static void shine(i32 distance, i32 bright, i32 dim, u8 *level)
 {
     if (bright > 0 && distance <= bright)
@@ -420,8 +428,11 @@ u8 light_at(session *s, point p)
         def_id def;
         const effect_def *d;
         for (eff_iter it = eff_begin(s, e); (d = eff_next(&it, &f, &def)) != nullptr;) {
-            bright = imax(bright, d->light_bright);
-            dim = imax(dim, d->light_dim);
+            i32 b = 0, m = 0;
+            if (d->shines && def == f->def && effect_glow(s, f, &b, &m) > 0) {
+                bright = imax(bright, b);
+                dim = imax(dim, m);
+            }
         }
         if (bright + dim > 0 && point_distance(e->pos, p) <= bright + dim &&
             line_clear(s, e->pos, p, false))
@@ -430,6 +441,33 @@ u8 light_at(session *s, point p)
             break;
     }
     return level;
+}
+
+bool in_sunlight(session *s, ent *e)
+{
+    const point p = e->pos;
+    if (p.map == 0 || p.map >= MAX_MAPS || light_at(s, p) < 3)
+        return p.map == 0 && s->w.hdr->maps[0].sunlit;
+    if (s->w.hdr->maps[p.map].sunlit)
+        return true;
+    const str_id sun = str_find(&s->db->strings, SV("sunlight"));
+    if (sun == 0)
+        return false;
+    FOR_ROWS(&s->w, TB_ZONE, zone, z)
+        if (db_has_tag(s->db, z->def, sun)) {
+            const zone_def *d = db_zone(s->db, z->def);
+            const area_inst a = zone_area(s, z);
+            if (area_has_entity(s, &a, e) || point_distance(z->pos, p) <= d->light_bright + d->light_dim)
+                return true;
+        }
+    FOR_ROWS(&s->w, TB_EFFECT, effect, f)
+        if (db_has_tag(s->db, f->def, sun)) {
+            ent *o = E(s, f->owner);
+            i32 b = 0, m = 0;
+            if (o != nullptr && distance_ft(s, o, e) <= effect_glow(s, f, &b, &m))
+                return true;
+        }
+    return false;
 }
 
 u8 obscurement_at(session *s, point p)
@@ -546,7 +584,8 @@ static bool overlaps(session *s, ent *o, i32 x, i32 y, i32 z, i32 n)
 ent_id entity_at(session *s, point p, ent_id except)
 {
     FOR_ROWS(&s->w, TB_ENT, ent, o)
-        if (o->h.id != except && !o->dead && o->pos.map == p.map && overlaps(s, o, p.x, p.y, p.z, 1))
+        if (o->h.id != except && !o->dead && o->pos.map == p.map && o->carrier == 0 &&
+            overlaps(s, o, p.x, p.y, p.z, 1))
             return o->h.id;
     return 0;
 }
@@ -583,7 +622,7 @@ bool can_stand(session *s, ent *e, point p, bool ignore_creatures)
     const bool tiny = size_of(s, e) == SZ_TINY;
     FOR_ROWS(&s->w, TB_ENT, ent, o) {
         if (o->h.id == e->h.id || o->dead || o->pos.map != p.map || o->h.id == e->mount ||
-            o->h.id == e->rider)
+            o->h.id == e->rider || o->carrier != 0 || o->h.id == e->carrier)
             continue;
         if (!overlaps(s, o, p.x, p.y, p.z, n))
             continue;

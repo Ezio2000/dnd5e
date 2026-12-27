@@ -290,8 +290,12 @@ static status begin_turn(session *s, ent_id who)
     reset_turn(s, e);
     if (e->mount != 0 && E(s, e->mount) != nullptr)
         reset_turn(s, E(s, e->mount));
+    FOR_ROWS(&s->w, TB_ENT, ent, o) // some take a Reaction on every turn of a fight
+        if (o->turn.reaction_used && o->in_combat && has_tagged_effect(s, o, "reacts_every_turn"))
+            o->turn.reaction_used = false;
     EMIT(s, TURN_STARTED, turn_started, 0, .who = who, .round = (i32)s->w.hdr->combat.round);
     TRY(eff_expire_turn(s, who, true));
+    TRY(recharge_uses(s, E(s, who), PER_ROUND));
     TRY(recharge_rolls(s, who));
     TRY(death_save(s, who));
     TRY(turn_event(s, EV_TURN_START, who));
@@ -302,7 +306,7 @@ static status begin_turn(session *s, ent_id who)
 static status crowded_space(session *s, ent_id who)
 {
     ent *e = E(s, who);
-    if (e == nullptr || e->dead || e->pos.map == 0 || can_stand(s, e, e->pos, false) ||
+    if (e == nullptr || e->dead || e->pos.map == 0 || e->carrier != 0 || can_stand(s, e, e->pos, false) ||
         size_of(s, e) == SZ_TINY)
         return DND_OK;
     FOR_ROWS(&s->w, TB_ENT, ent, o)
@@ -336,8 +340,13 @@ static status legendary_actions(session *s, ent_id after)
         opts[n] = (dnd_option){.label = "decline"};
         u32 pick = n;
         TRY(ask_option(s, who, "legendary_action", 0, opts, n + 1, &pick));
-        if (pick < n)
-            TRY(use_action(s, who, opts[pick].def, nullptr));
+        if (pick == n)
+            continue;
+        const status st = use_action(s, who, opts[pick].def, nullptr);
+        if (st == DND_PENDING || st == DND_E_CAPACITY || st == DND_E_NOMEM)
+            return st;
+        if (st != DND_OK) // nobody in reach after all: the moment passes
+            note(s, who, "action_came_to_nothing", opts[pick].def, 0);
     }
     return DND_OK;
 }
@@ -391,6 +400,7 @@ status end_turn(session *s)
         TRY(zones_turn(s, who, false));
         TRY(eff_saves(s, who, SAVE_TURN_END));
         TRY(crowded_space(s, who));
+        TRY(breathe(s, who, 6));
     }
     TRY(eff_expire_turn(s, who, false));
     EMIT(s, TURN_ENDED, turn_ended, 0, .who = who);

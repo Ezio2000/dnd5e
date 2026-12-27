@@ -41,6 +41,52 @@ static status end_of_day(session *s, ent_id who)
     return eff_saves(s, who, SAVE_DAY);
 }
 
+// --- breathing ---------------------------------------------------------------------------------------------------
+static bool can_breathe(session *s, ent *e)
+{
+    if (has_flag(s, e, FL_NO_BREATH) || e->pos.map == 0 || e->pos.map >= MAX_MAPS)
+        return true;
+    const terrain_def *t = terrain_at(s, e->pos);
+    const bool under = s->w.hdr->maps[e->pos.map].underwater ||
+                       (t != nullptr && t->deep && speed_of(s, e, MM_SWIM) == 0 && !has_flag(s, e, FL_WATER_WALK) &&
+                        e->pos.z <= height_at(s, e->pos));
+    return under ? has_flag(s, e, FL_BREATHE_WATER) : !has_flag(s, e, FL_BREATHE_AIR_NOT);
+}
+
+// Air lasts for 1 minute plus 1 per point of the Constitution modifier, at least 30 seconds. After that
+// every 6 seconds cost a level of Exhaustion, all of which end with the first breath.
+status breathe(session *s, ent_id who, i64 seconds)
+{
+    ent *e = E(s, who);
+    const def_id drowning = db_find(s->db, K_EFFECT, "drowning");
+    if (e == nullptr || e->dead || e->kind == ENT_OBJECT || drowning == 0)
+        return DND_OK;
+    if (can_breathe(s, e)) {
+        e->breath = -1;
+        return eff_remove_def(s, who, drowning, nullptr);
+    }
+    if (e->breath < 0) {
+        const i32 held = imax(60 * (1 + ability_mod(s, e, 2)), 30);
+        e->breath = stat_value(s, e, ST_BREATH, 0, held, nullptr, nullptr);
+    }
+    const i64 over = seconds - e->breath;
+    e->breath = (i32)i64_max(-over, 0);
+    if (over <= 0)
+        return DND_OK;
+    eff_id id = eff_find(s, e, drowning, 0);
+    if (id == 0)
+        TRY(eff_apply(s, who, &(apply_args){.def = drowning, .source = who, .no_cast = true}, &id));
+    for (i64 n = (over + 5) / 6; n > 0; n--) {
+        effect *f = eff_get(&s->w, id);
+        e = E(s, who);
+        if (f == nullptr || e == nullptr || e->dead)
+            break;
+        f->vars[0]++; // levels to give back
+        TRY(add_exhaustion(s, who, 1, drowning));
+    }
+    return DND_OK;
+}
+
 // --- the clock --------------------------------------------------------------------------------------------------
 static status each_creature(session *s, event_id ev)
 {
@@ -90,6 +136,8 @@ status pass_time(session *s, i64 seconds)
         TRY(burn_items(s, step));
         TRY(eff_expire_time(s));
         TRY(dying_and_stable(s, &dying));
+        FOR_ROWS(&s->w, TB_ENT, ent, b)
+            TRY(breathe(s, b->h.id, step));
         if (h->time % HOUR != 0)
             continue;
         TRY(each_creature(s, EV_HOUR));
@@ -189,8 +237,11 @@ static status finish_study(session *s, ent_id who)
 
 status rest_benefits(session *s, ent_id who)
 {
-    TRY(spend_hit_dice(s, who));
     ent *e = E(s, who);
+    if (e == nullptr || has_tagged_effect(s, e, "no_short_rest"))
+        return DND_OK;
+    TRY(spend_hit_dice(s, who));
+    e = E(s, who);
     if (e == nullptr)
         return DND_OK;
     e->pact_used = 0;
@@ -243,9 +294,15 @@ status long_rest(session *s, const dnd_command *c)
         ent *e = E(s, who);
         if (e == nullptr || e->dead)
             continue;
+        if (has_tagged_effect(s, e, "no_long_rest")) {
+            note(s, who, "rest_brings_no_relief", 0, 0);
+            continue;
+        }
         const bool restless = has_tagged_effect(s, e, "restless");
-        const i32 lost = max_hp(s, e) + e->hp_reduced - e->hp;
-        e->hp_reduced = 0;
+        if (!has_tagged_effect(s, e, "maximum_stays_reduced"))
+            e->hp_reduced = 0;
+        mark_dirty(s, e);
+        const i32 lost = max_hp(s, e) - e->hp;
         mark_dirty(s, e);
         e->temp_hp = 0;
         for (u32 k = 0; k < e->n_cls; k++)

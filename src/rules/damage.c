@@ -152,8 +152,12 @@ status dmg_apply(session *s, dmg_ctx *d, ent_id target, i32 num_, i32 den_, use_
     }
     const u64 immune = damage_mask(s, e, ST_IMMUNE);
     d->amount = 0;
+    ent *smasher = e->kind == ENT_OBJECT ? E(s, d->dealer) : nullptr;
+    if (smasher != nullptr && has_flag(s, smasher, FL_SIEGE))
+        num_ *= 2; // siege monsters
+    memset(d->faced, 0, sizeof d->faced);
     FOR_BITS(t, types) {
-        d->by_type[t] = floor_div(imax(rolled[t], 0) * num_, den_);
+        d->by_type[t] = d->faced[t] = floor_div(imax(rolled[t], 0) * num_, den_);
         if (immune & bit64((u32)t))
             d->by_type[t] = 0;
         d->by_type[t] = imax(d->by_type[t] - (d->by_type[t] > 0 ? flat_reduction(s, e, (u32)t) : 0), 0);
@@ -238,6 +242,23 @@ status dmg_apply(session *s, dmg_ctx *d, ent_id target, i32 num_, i32 den_, use_
     return DND_OK;
 }
 
+// Hit Points lost outright, as from an infernal wound: nothing resists or absorbs them.
+status lose_hp(session *s, ent_id who, i32 amount, def_id cause)
+{
+    ent *e = E(s, who);
+    if (e == nullptr || e->dead || e->hp <= 0 || amount <= 0)
+        return DND_OK;
+    amount = imin(amount, e->hp);
+    EMIT(s, DAMAGE, damage, cause, .target = who, .amount = amount, .rolled = amount, .hp = e->hp - amount);
+    mark_dirty(s, e);
+    if (amount < e->hp) {
+        e->hp -= amount;
+        return DND_OK;
+    }
+    dmg_ctx d = {.target = who, .cause = cause};
+    return drop_to_zero(s, &d, who, 0);
+}
+
 status deal_simple(session *s, ent_id target, ent_id dealer, dice_t dice, u32 type, def_id cause,
                    bool magic, i32 *dealt)
 {
@@ -304,7 +325,7 @@ status heal_with(session *s, heal_ctx h, i32 *healed)
 status give_temp_hp(session *s, ent_id who, i32 amount, def_id cause)
 {
     ent *e = E(s, who);
-    if (e == nullptr || e->dead || amount <= e->temp_hp)
+    if (e == nullptr || e->dead || amount <= e->temp_hp || has_tagged_effect(s, e, "no_temporary_hit_points"))
         return DND_OK; // they don't stack; the larger pool is kept
     e->temp_hp = amount;
     EMIT(s, TEMP_HP, temp_hp, cause, .target = who, .amount = amount);

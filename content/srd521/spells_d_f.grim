@@ -569,13 +569,6 @@ fn gaze(t: ent) {
     }
   }
 }
-// Anybody within reach can wake a sleeper.
-action shake_awake "Shake a Creature Awake" {
-  universal
-  target creature other where tagged(it, "shaken_awake")
-  range touch
-  use { end_effect(effect_tagged(target, "shaken_awake")) }
-}
 
 spell fabricate "Fabricate" {
   level 4; school transmutation; classes [wizard]
@@ -1071,7 +1064,6 @@ spell freedom_of_movement "Freedom of Movement" {
   use { each t in targets { apply(t, unbound) } }
   effect unbound "Freedom of Movement" {
     flags [ignore_difficult free_movement]
-    immune_condition [paralyzed restrained]
     floor speed.swim self.speed
     action slip_free "Slip Free" {
       cost move 5

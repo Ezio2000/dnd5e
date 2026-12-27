@@ -238,6 +238,47 @@ FN(lift) // straight up, or down to the ground at most; whether it stays there i
     e->flying = to.z > ground;
     return to.z != e->pos.z ? relocate(s, (ent_id)a[0], to, true) : DND_OK;
 }
+FN(carry_) { return carry(c->s, (ent_id)a[0], (ent_id)a[1]); }
+FN(set_down_) { return set_down(c->s, (ent_id)a[0]); }
+FN(reposition) // moves the actor to a point of its choice within some feet, outside its normal movement
+{
+    session *s = c->s;
+    const ent_id id = actor_of(c);
+    ent *e = E(s, id);
+    if (!on_grid(e) || a[0] < 5 || has_flag(s, e, FL_CANT_ACT))
+        return DND_OK;
+    const i32 feet = imin((i32)a[0], 500);
+    const dnd_decision q = {.kind = DND_DECIDE_POINT, .entity = id, .prompt = "move_to", .def = cause_of(c),
+                            .origin = {e->pos.x, e->pos.y, e->pos.z, e->pos.map, 0}, .range = feet};
+    i64 v[4] = {};
+    u32 n = 0, steps = 0;
+    TRY(ask(s, &q, v, 4, &n));
+    const enum move_mode mode = e->flying || a[2] == MM_FLY ? MM_FLY : (enum move_mode)a[2];
+    point to = {.x = (i16)v[0], .y = (i16)v[1], .map = e->pos.map};
+    to.z = (i16)(mode == MM_FLY && n > 2 ? imax((i32)v[2], height_at(s, to)) : height_at(s, to));
+    point path[128];
+    i32 cost = 0;
+    TRY(find_path(s, e, to, 0, mode, feet, path, countof(path), &steps, &cost));
+    if (steps == 0)
+        return DND_OK;
+    eff_id calm = 0; // no Opportunity Attacks
+    if (a[1] != 0)
+        TRY(eff_apply(s, id, &(apply_args){.def = db_find(s->db, K_EFFECT, "disengage.disengaged"), .source = id,
+                                           .no_cast = true}, &calm));
+    e = E(s, id);
+    const i16 moved = e->turn.moved, extra = e->turn.extra_move;
+    e->turn.moved = 0;
+    e->turn.extra_move = (i16)(feet + 5); // whatever its Speed, the whole way is allowed
+    const status st = move_along(s, id, path, steps, mode, false);
+    e = E(s, id);
+    if (e != nullptr) {
+        e->turn.moved = moved;
+        e->turn.extra_move = extra;
+    }
+    if (fatal(st))
+        return st;
+    return calm != 0 ? eff_remove(s, calm) : DND_OK;
+}
 FN(pull_toward) { return push_entity(c->s, (ent_id)a[0], point_unpack(a[1]), (i32)a[2], true); }
 FN(send_away) // leaves the scene for another place or plane; the game master may place it again
 {
@@ -381,8 +422,8 @@ FN(dispel_light) // light made by weaker spells that touches the zone
             TRY(cast_end(s, z->cast));
     }
     FOR_ROWS(&s->w, TB_EFFECT, effect, f) {
-        const effect_def *d = db_effect(s->db, f->def);
-        const i32 glow = d->light_bright + d->light_dim;
+        i32 bright = 0, dim = 0;
+        const i32 glow = effect_glow(s, f, &bright, &dim);
         ent *e = glow > 0 && f->cast != 0 && f->level <= a[1] ? E(s, f->owner) : nullptr;
         if (e != nullptr && distance_point(s, e, p) <= reach + glow)
             TRY(cast_end(s, f->cast));
@@ -517,6 +558,10 @@ static const builtin TABLE[] = {
     {"hurl_to", 0, "t:ent, p:point", hurl_to, "Carries a creature or object to a point, even into the air."},
     {"lift", 0, "t:ent, feet:int", lift, "Raises (or with a negative number gently lowers) straight up."},
     {"pull_toward", 0, "t:ent, p:point, feet:int", pull_toward, "Pulls toward a point."},
+    {"carry", 0, "t:ent, by:ent", carry_, "Attaches a creature to another one, or puts it inside; they move together."},
+    {"set_down", 0, "t:ent", set_down_, "Ends carry()."},
+    {"reposition", 0, "feet:int, safely:bool=0, by:mode=0", reposition,
+     "The actor moves up to this many feet to a point of its choice; safely = without Opportunity Attacks."},
     {"send_away", 0, "t:ent", send_away, "Takes a creature out of the scene, to another place or plane."},
     {"place", 0, "t:ent, p:point", place, "Brings a creature back from elsewhere."},
     {"fall", 0, "t:ent, feet:int", fall_, "Falls."},

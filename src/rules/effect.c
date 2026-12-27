@@ -218,9 +218,17 @@ status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out)
                                                             : target;
     // Stacking.
     const bool per_source = d->cat == CAT_CONDITION || d->multi;
-    const eff_id old = d->multi && (a->state & (EFS_PERMANENT | EFS_ITEM))
-                           ? 0
-                           : eff_find(s, e, a->def, per_source ? source : 0);
+    eff_id old = d->multi && (a->state & (EFS_PERMANENT | EFS_ITEM)) ? 0
+                                                                     : eff_find(s, e, a->def, per_source ? source : 0);
+    if (d->multi && old != 0 && a->n_vars > 0) { // instances about different things coexist
+        old = 0;
+        for (eff_id id = e->eff_first; id != 0;) {
+            const effect *f = eff_get(&s->w, id);
+            if (f->def == a->def && f->source == source && f->vars[0] == a->vars[0] && !(f->state & EFS_ENDING))
+                old = id;
+            id = f->next;
+        }
+    }
     if (old != 0) {
         effect *f = eff_get(&s->w, old);
         if (d->max_stacks > 0) {

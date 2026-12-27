@@ -104,9 +104,10 @@ static i32 regained(session *s, ent *e, const use_count *u, enum usage_per rest)
                     per = (enum usage_per)k->spells.p[i].per;
     }
     switch (rest) {
-    case PER_SHORT: return per == PER_SHORT || per == PER_RECHARGE ? u->used : 0;
+    case PER_SHORT: return per == PER_ROUND || per == PER_SHORT || per == PER_RECHARGE ? u->used : 0;
     case PER_LONG:
-        return per == PER_SHORT || per == PER_LONG || per == PER_RECHARGE ? u->used : 0;
+        return per == PER_ROUND || per == PER_SHORT || per == PER_LONG || per == PER_RECHARGE ? u->used : 0;
+    case PER_ROUND: return per == PER_ROUND ? u->used : 0; // renewed at the start of its own turn
     case PER_DAWN: return per == PER_DAWN ? u->used : 0;
     case PER_COMBAT: return per == PER_COMBAT ? u->used : 0;
     default: return 0;

@@ -245,7 +245,7 @@ bool action_prop(cc *c, sv key, void *data)
         {"magic", AF_MAGIC}, {"utilize", AF_UTILIZE}, {"universal", AF_UNIVERSAL},
         {"while_incapacitated", AF_NO_ACT_CHECK}, {"verbal", AF_VERBAL}, {"hand", AF_HAND},
         {"hidden", AF_HIDDEN}, {"lair_only", AF_LAIR_ONLY}, {"turn_only", AF_TURN_ONLY},
-        {"exclusive", AF_EXCLUSIVE}, {"ignores_cover", AF_NO_COVER},
+        {"ignores_cover", AF_NO_COVER},
     };
     for (u32 i = 0; i < countof(flags); i++) {
         if (sv_is(key, flags[i].word)) {
@@ -315,6 +315,16 @@ bool action_prop(cc *c, sv key, void *data)
         parse_attack_line(c, a, ATKF_BOTH);
     } else if (sv_is(key, "hit")) {
         parse_damage_terms(c, a, CX_USE);
+    } else if (sv_is(key, "extra")) { // extra 2d6 piercing when charged(self) >= 20
+        const value_src v = cc_expr_value(c, VT_DMG, CX_USE, nullptr);
+        extra_damage x = {.what = {.dice = v.is_const ? v.k : 0, .code = v.code}};
+        if (cc_accept_id(c, "when"))
+            x.when = cc_expr_code(c, VT_BOOL, CX_USE | CX_ATK | CX_TEST);
+        slice_push(c, &a->extra, &x);
+    } else if (sv_is(key, "with_advantage")) { // with_advantage when has(target, grappled, self)
+        if (!cc_accept_id(c, "when"))
+            cc_error(c, "expected 'when'");
+        a->edge = cc_expr_code(c, VT_BOOL, CX_USE | CX_ATK | CX_TEST);
     } else if (sv_is(key, "on_hit")) {
         a->on_hit = cc_block_code(c, cx | CX_ATK | CX_TEST);
     } else if (sv_is(key, "on_miss")) {

@@ -40,7 +40,7 @@ static bool footprint_clear(session *s, ent *e, point to, bool *difficult)
         return false;
     FOR_ROWS(&s->w, TB_ENT, ent, o) {
         if (o->h.id == e->h.id || o->dead || o->pos.map != to.map || o->h.id == e->mount ||
-            o->h.id == e->rider)
+            o->h.id == e->rider || o->carrier != 0)
             continue;
         const i32 on = space_of(s, o);
         if (!(o->pos.x < to.x + n && to.x < o->pos.x + on && o->pos.y < to.y + n && to.y < o->pos.y + on &&
@@ -86,8 +86,10 @@ static step_info step_cost(session *s, ent *e, point from, point to, bool flying
     } else if (liquid && !has_flag(s, e, FL_WATER_WALK) && speed_of(s, e, MM_SWIM) == 0) {
         difficult = true; // shin- to waist-deep
     }
-    if ((t->difficult && !flying) || t->ice)
-        difficult |= !flying;
+    if (!flying && (t->difficult || t->ice) && !(t->ice && has_tagged_effect(s, e, "ice_walk")))
+        difficult = true;
+    if (t->blocks_move) // walking through walls
+        difficult = true;
     if (!has_flag(s, e, FL_IGNORE_DIFFICULT) && !has_flag(s, e, FL_FREE_MOVE))
         r.cost += STEP * (imax(zone_drag(s, e, to), difficult ? 2 : 1) - 1);
     if (has_flag(s, e, FL_CRAWL) && !flying)
@@ -162,12 +164,22 @@ status relocate(session *s, ent_id who, point to, bool forced)
         if (r != nullptr)
             r->pos = e->pos;
     }
+    bool carries = false;
+    FOR_ROWS(&s->w, TB_ENT, ent, o)
+        if (o->carrier == who) {
+            o->pos = e->pos;
+            carries = true;
+        }
     FOR_ROWS(&s->w, TB_ZONE, zone, z)
         if (z->host == who)
             z->pos = e->pos;
     TRY(zones_after_move(s, who, from));
     if (e->rider != 0)
         TRY(zones_after_move(s, e->rider, from));
+    if (carries)
+        FOR_ROWS(&s->w, TB_ENT, ent, o)
+            if (o->carrier == who)
+                TRY(zones_after_move(s, o->h.id, from));
     if (forced)
         TRY(check_grapples(s, who));
     return DND_OK;
@@ -185,7 +197,8 @@ static status provoke(session *s, ent_id mover, point to)
         m = E(s, mover);
         if (m == nullptr || m->dead || speed_of(s, m, MM_WALK) + speed_of(s, m, MM_FLY) == 0)
             return DND_OK;
-        if (o->h.id == mover || o->dead || !o->in_combat || !is_enemy(s, o, m) || o->turn.reaction_used ||
+        if (o->h.id == mover || o->dead || !o->in_combat || !is_enemy(s, o, m) ||
+            (o->turn.reaction_used && o->turn.spare_reactions == 0) || o->carrier != 0 ||
             has_flag(s, o, FL_CANT_ACT) || has_flag(s, o, FL_NO_REACTION) || has_flag(s, o, FL_CANT_OPPORTUNITY) ||
             !can_see(s, o, m))
             continue;
@@ -386,7 +399,7 @@ status push_entity(session *s, ent_id who, point from, i32 feet, bool toward)
 status settle(session *s, ent_id who)
 {
     ent *e = E(s, who);
-    if (e == nullptr || e->pos.map == 0 || e->pos.map == MAP_ELSEWHERE || e->mount != 0)
+    if (e == nullptr || e->pos.map == 0 || e->pos.map == MAP_ELSEWHERE || e->mount != 0 || e->carrier != 0)
         return DND_OK;
     const i32 ground = height_at(s, e->pos);
     if (e->pos.z <= ground) {

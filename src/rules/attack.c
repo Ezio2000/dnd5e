@@ -190,7 +190,7 @@ static status setup_weapon(session *s, const attack_req *r, ent *e, ent *t, atk_
                 db->enum_def[K_ABILITY][a->ability]);
     if (bonus != 0)
         dmg_add(&a->dmg, dice_make(0, 0, bonus), a->dmg_type, w != nullptr ? w->def : 0);
-    a->dmg.magic = w != nullptr && (bonus != 0 || db_item(db, w->def)->rarity != RARITY_NONE);
+    a->dmg.magic = w != nullptr && (bonus > 0 || db_item(db, w->def)->rarity != RARITY_NONE);
     return DND_OK;
 }
 
@@ -232,6 +232,29 @@ static status setup_stat_block(session *s, const attack_req *r, ent *e, ent *t, 
     }
     a->dmg_type = a->dmg.n > 0 ? a->dmg.t[0].type : NO_INDEX;
     a->dmg.magic = (d->flags & AF_MAGIC) != 0;
+    c.atk = a;
+    c.test = &a->test;
+    if (d->edge.at != 0 && vm_test(&c, d->edge))
+        a->test.adv++;
+    return DND_OK;
+}
+
+static status conditional_damage(session *s, atk_ctx *a, use_ctx *u)
+{
+    const action_def *d = db_action(s->db, a->action);
+    rctx c = ctx_for_entity(s, a->attacker);
+    c.use = u;
+    c.atk = a;
+    c.test = &a->test;
+    for (u32 i = 0; i < d->extra.n; i++) {
+        const extra_damage *x = &d->extra.p[i];
+        i64 dice = x->what.dice;
+        if (!vm_test(&c, x->when))
+            continue;
+        if (x->what.code.at != 0)
+            TRY(vm_run(&c, x->what.code, &dice));
+        dmg_add(&a->dmg, dice, DICE_UNTYPED, a->action);
+    }
     return DND_OK;
 }
 
@@ -481,6 +504,8 @@ status attack_resolve(session *s, atk_ctx *a)
     }
     if (a->hit) {
         a->dmg.crit = a->crit;
+        if (act != nullptr)
+            TRY(conditional_damage(s, a, u));
         if (a->dmg.n > 0) {
             TRY(dmg_roll_all(s, &a->dmg, a->use));
             TRY(dmg_apply(s, &a->dmg, a->target, 1, 1, a->use));
@@ -648,7 +673,11 @@ status opportunity_attack(session *s, ent_id attacker, ent_id target, bool *made
         return st;
     if (st != DND_OK)
         return DND_OK;
-    TRY(pay_cost(s, E(s, attacker), COST_REACTION, 1, false, 0, 0));
+    e = E(s, attacker);
+    if (e->turn.spare_reactions > 0)
+        e->turn.spare_reactions--;
+    else
+        TRY(pay_cost(s, e, COST_REACTION, 1, false, 0, 0));
     *made = true;
     return attack_resolve(s, a);
 }

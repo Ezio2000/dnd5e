@@ -14,7 +14,7 @@ FN(apply)
                           .by = u == nullptr ? f : nullptr, .by_zone = u == nullptr && f == nullptr ? z : nullptr,
                           .seconds = a[2], .until = a[3], .dc = (i32)a[4], .level = (i32)a[5],
                           .stacks = (i32)a[6], .vars = {a[7]}, .n_vars = a[7] != 0, .no_cast = a[8] != 0,
-                          .linked = a[9] != 0, .item = c->item};
+                          .linked = a[9] != 0, .parent = (eff_id)a[10], .item = c->item};
     eff_id id = 0;
     TRY(eff_apply(s, (ent_id)a[0], &k, &id));
     *ret = id;
@@ -228,6 +228,25 @@ FN(hide)
     const apply_args k = {.def = c->s->db->wk.hidden, .source = (ent_id)a[0], .dc = (i32)a[1], .no_cast = true};
     return eff_apply(c->s, (ent_id)a[0], &k, nullptr);
 }
+// "The target is immune to this creature's Stench for 24 hours."
+FN(immunize)
+{
+    const apply_args k = {.def = db_find(c->s->db, K_EFFECT, "seasoned"), .source = dealer_of(c),
+                          .seconds = a[2], .vars = {a[1]}, .n_vars = 1, .no_cast = true};
+    return eff_apply(c->s, (ent_id)a[0], &k, nullptr);
+}
+FN(immunized)
+{
+    const ent *e = who(c, a[0]);
+    const def_id def = db_find(c->s->db, K_EFFECT, "seasoned");
+    for (eff_id id = e != nullptr ? e->eff_first : 0; id != 0;) {
+        const effect *f = eff_get(&c->s->w, id);
+        if (f->def == def && f->vars[0] == a[1] && f->source == dealer_of(c))
+            *ret = true;
+        id = f->next;
+    }
+    return DND_OK;
+}
 FN(can_hide)
 {
     // Heavily Obscured or behind substantial cover, and out of every enemy's sight.
@@ -252,8 +271,10 @@ static const builtin TABLE[] = {
     // effects
     {"apply", 0,
      "t:ent, what:effect, dur:int=0, until:until=0, dc:int=0, level:int=0, stacks:int=0, var:var=0, "
-     "free:bool=0, linked:bool=0 -> eff",
-     apply, "Applies an effect. Within a spell it shares the spell's duration, DC and Concentration unless free."},
+     "free:bool=0, linked:bool=0, tied_to:eff=0 -> eff",
+     apply,
+     "Applies an effect. Within a spell it shares the spell's duration, DC and Concentration unless free. "
+     "It ends with the effect that applies it (linked) or with another one (tied_to)."},
     {"remove", 0, "t:ent, what:effect -> bool", remove, "Ends an effect or condition."},
     {"remove_tagged", 0, "t:ent, tag:str -> bool", remove_tagged, "Ends all effects with a tag (curse, poison...)."},
     {"end", 0, "", end, "Ends this effect or zone."},
@@ -277,6 +298,9 @@ static const builtin TABLE[] = {
     {"dispel", 0, "t:ent, level:int -> bool", dispel, "Dispel Magic on a creature."},
     {"dispel_at", 0, "p:point, level:int -> bool", dispel_at, "Dispel Magic on the spells that cover a point."},
     {"dispel_zone", 0, "z:zone", dispel_zone, "Ends the spell that made a zone."},
+    {"immunize", 0, "t:ent, key:str, dur:int=86400", immunize,
+     "The creature can't be affected by this ability of the actor for a while (24 hours)."},
+    {"immunized", 0, "t:ent, key:str -> bool", immunized, "It was made immune to that ability of the actor."},
     {"hide", 0, "t:ent, total:int", hide, "Hides with a Stealth total."},
     {"can_hide", 0, "t:ent -> bool", can_hide, "Circumstances allow hiding."},
 };

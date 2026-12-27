@@ -77,6 +77,7 @@ typedef struct turn_state {
     bool loaded_shot;     // a Loading weapon was fired with this action
     bool light_done, nick_done, cleave_done;
     u8 swaps;             // weapons drawn or stowed as part of attacks
+    u8 spare_reactions;   // extra Reactions that only allow Opportunity Attacks
     item_id light_weapon; // Light weapon used with the Attack action this turn
     i16 moved;            // feet of Speed used
     i16 extra_move;       // Dash and similar
@@ -129,7 +130,6 @@ typedef struct ent {
     u8 death_ok, death_fail;
     u8 monster_hd_used;
     u8 legendary_left;
-    u8 resist_left;   // Legendary Resistance uses
     i32 xp;
     i32 hp, temp_hp;
     i32 hp_base;      // maximum from hit dice, before Constitution and effects for characters
@@ -153,6 +153,7 @@ typedef struct ent {
     i8 pb_fixed, mod_fixed;
     i8 summon_level;
     ent_id mount, rider;
+    ent_id carrier;   // creature this one is attached to or inside of; it moves along
     // survival clock
     i64 stable_until;  // a Stable creature regains 1 Hit Point at this time
     u32 slot_turn;     // turn in which a spell slot was last expended to cast
@@ -330,7 +331,7 @@ typedef struct map_rec {
     u16 w, h;
     u8 light;        // ambient: 1 dark, 2 dim, 3 bright
     bool lair;
-    bool strong_wind, heavy_rain, underwater;
+    bool strong_wind, heavy_rain, underwater, sunlit;
     u8 used;
 } map_rec;
 

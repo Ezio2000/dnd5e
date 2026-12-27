@@ -17,12 +17,23 @@ bool zone_covers(session *s, const zone *z, ent *e)
     return area_has_entity(s, &a, e);
 }
 
-// --- barriers against magic ------------------------------------------------------------------------------------
+// --- barriers ----------------------------------------------------------------------------------------------------
+// The creature that has swallowed this one, 0 if it is out in the open.
+static ent_id inside_of(session *s, ent *e)
+{
+    return e != nullptr && e->carrier != 0 && has_flag(s, e, FL_INSIDE) ? e->carrier : 0;
+}
+
 bool shielded_from(session *s, ent_id source, bool magic, i32 spell_level, ent *t)
 {
     ent *src = E(s, source);
-    if (source != t->h.id && (has_flag(s, t, FL_SEALED) || (src != nullptr && has_flag(s, src, FL_SEALED))))
-        return true;
+    if (source != t->h.id) {
+        const ent_id around_t = inside_of(s, t), around_src = inside_of(s, src);
+        if (around_t != around_src && around_t != source && around_src != t->h.id)
+            return true;
+        if (has_flag(s, t, FL_SEALED) || (src != nullptr && has_flag(s, src, FL_SEALED)))
+            return true;
+    }
     if (magic && t->null_magic > 0)
         return true;
     if (spell_level < 0)

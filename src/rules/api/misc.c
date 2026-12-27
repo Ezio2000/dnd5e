@@ -70,6 +70,30 @@ FN(use_charges)
     *ret = true;
     return spend_charges(c->s, (item_id)a[0], (i32)a[1]);
 }
+// Acid and rust eat nonmagical gear: -1 at a time, until it falls apart.
+FN(corrode_armor)
+{
+    session *s = c->s;
+    const ent *e = who(c, a[0]);
+    item *i = e != nullptr ? item_get(&s->w, equipped(s, e, SLOT_ARMOR)) : nullptr;
+    if (i == nullptr || db_item(s->db, i->def)->rarity != RARITY_NONE || i->bonus > 0)
+        return DND_OK;
+    i->bonus--;
+    def_id base = 0;
+    note(s, (ent_id)a[0], "armor_corrodes", i->def, i->bonus);
+    mark_dirty(s, who(c, a[0]));
+    return weapon_of(s, i, &base)->ac + i->bonus <= 10 ? take_item(s, i->h.id, 1) : DND_OK;
+}
+FN(corrode_weapon)
+{
+    session *s = c->s;
+    item *i = item_get(&s->w, (item_id)a[0]);
+    if (i == nullptr || db_item(s->db, i->def)->rarity != RARITY_NONE || i->bonus > 0)
+        return DND_OK;
+    i->bonus--;
+    note(s, i->owner, "weapon_corrodes", i->def, i->bonus);
+    return i->bonus <= -5 ? take_item(s, i->h.id, 1) : DND_OK;
+}
 FN(retrieve) { return take_up_item(c->s, actor_of(c), (item_id)a[0]); }
 FN(set_weather)
 {
@@ -185,6 +209,8 @@ static const builtin TABLE[] = {
     {"break_curses", 0, "t:ent -> bool", break_curses, "Lets a creature part with cursed items."},
     {"gain_charges", 0, "i:item, n:int", gain_charges, "Restores charges."},
     {"use_charges", 0, "i:item, n:int=1 -> bool", use_charges, "Expends charges; false if too few."},
+    {"corrode_armor", 0, "t:ent", corrode_armor, "Worn nonmagical armor loses 1 AC; at AC 10 it is destroyed."},
+    {"corrode_weapon", 0, "i:item", corrode_weapon, "A nonmagical weapon takes -1 to attack rolls; at -5 it is destroyed."},
     {"retrieve", 0, "i:item", retrieve, "An item lying anywhere comes to the actor."},
     {"pay", 0, "t:ent, cp:int -> bool", pay, "Spends money; false if too poor."},
     // miscellaneous
