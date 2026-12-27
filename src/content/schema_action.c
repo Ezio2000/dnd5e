@@ -148,7 +148,10 @@ static u32 trigger_context(const action_def *a)
         EVENT_LIST(X)
 #undef X
     };
-    return a->trigger == 0 ? 0 : cx[(a->trigger - 1u) / EV_ROLES];
+    u32 shared = ~0u; // scripts may only touch what every trigger provides
+    for (u32 i = 0; i < a->triggers.n; i++)
+        shared &= cx[a->triggers.p[i].hook / EV_ROLES];
+    return a->triggers.n > 0 ? shared : 0;
 }
 
 static u32 use_context(const cc *c, const action_def *a)
@@ -288,16 +291,20 @@ bool action_prop(cc *c, sv key, void *data)
     } else if (sv_is(key, "dc")) {
         a->dc = cc_num(c, CX_USE | (cx & CX_EFF));
     } else if (sv_is(key, "trigger")) {
-        u32 tcx = 0;
-        a->trigger = (u8)(parse_event(c, &tcx) + 1);
-        if (cc_accept_id(c, "when"))
-            a->trigger_when = cc_expr_code(c, VT_BOOL, tcx | (cx & CX_EFF));
+        do {
+            u32 tcx = 0;
+            trigger_spec t = {.hook = (u8)parse_event(c, &tcx)};
+            if (cc_accept_id(c, "when"))
+                t.when = cc_expr_code(c, VT_BOOL, tcx | (cx & CX_EFF));
+            slice_push(c, &a->triggers, &t);
+        } while (cc_accept(c, '|'));
     } else if (sv_is(key, "requires")) {
         a->requires = cc_expr_code(c, VT_BOOL, cx & (CX_EFF | CX_ZONE));
         if (c->tok.kind == TK_STR)
             a->requires_text = cc_string(c);
     } else if (sv_is(key, "use")) {
         a->use = cc_block_code(c, cx);
+        a->flags |= c->calls & (AF_SAVES | AF_DAMAGES | AF_STRIKES);
     } else if (sv_is(key, "melee")) {
         parse_attack_line(c, a, ATKF_MELEE);
     } else if (sv_is(key, "ranged")) {

@@ -21,6 +21,7 @@ static bool may_pass(session *s, ent *e, ent *o)
 {
     return is_ally(s, e, o) || has_flag(s, o, FL_CANT_ACT) || size_of(s, o) == SZ_TINY ||
            iabs(size_of(s, o) - size_of(s, e)) >= 2 || has_flag(s, e, FL_INCORPOREAL) ||
+           (size_of(s, o) > size_of(s, e) && has_tagged_effect(s, e, "slips_past_larger")) ||
            has_flag(s, e, FL_SHARED_SPACE) || has_flag(s, o, FL_SHARED_SPACE);
 }
 
@@ -94,7 +95,8 @@ static step_info step_cost(session *s, ent *e, point from, point to, bool flying
     FOR_ROWS(&s->w, TB_EFFECT, effect, f)
         if (f->def == s->db->wk.grappled && f->source == e->h.id && f->owner != e->h.id) {
             ent *held = E(s, f->owner);
-            if (held != nullptr && size_of(s, held) != SZ_TINY && size_of(s, e) - size_of(s, held) < 2) {
+            if (held != nullptr && size_of(s, held) != SZ_TINY && size_of(s, e) - size_of(s, held) < 2 &&
+                !(size_of(s, held) <= size_of(s, e) && has_tagged_effect(s, e, "fast_wrestler"))) {
                 r.cost += STEP;
                 break;
             }
@@ -183,7 +185,8 @@ static status provoke(session *s, ent_id mover, point to)
         if (m == nullptr || m->dead || speed_of(s, m, MM_WALK) + speed_of(s, m, MM_FLY) == 0)
             return DND_OK;
         if (o->h.id == mover || o->dead || !o->in_combat || !is_enemy(s, o, m) || o->turn.reaction_used ||
-            has_flag(s, o, FL_CANT_ACT) || has_flag(s, o, FL_NO_REACTION) || !can_see(s, o, m))
+            has_flag(s, o, FL_CANT_ACT) || has_flag(s, o, FL_NO_REACTION) || has_flag(s, o, FL_CANT_OPPORTUNITY) ||
+            !can_see(s, o, m))
             continue;
         const i32 reach = reach_of(s, o);
         const point here = m->pos;

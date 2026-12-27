@@ -159,7 +159,7 @@ static status zone_command(session *s, const dnd_command *c)
     if (db_def(s->db, c->def)->kind != K_ZONE)
         return refuse(s, DND_E_ARG, "not_a_zone", c->def, 0, 0);
     use_ctx u = {.actor = c->actor, .action = 0, .act = nullptr, .dc = c->b, .slot = (u8)c->c, .seconds = 0,
-                 .ability = NO_INDEX, .swap_from = NO_INDEX};
+                 .ability = NO_INDEX};
     const zone_args a = {.def = c->def, .at = to_point(s, c->point, c->actor), .dir_x = c->dir_x,
                          .dir_y = c->dir_y, .use = &u, .seconds = c->a, .source = c->actor,
                          .host = c->target};
@@ -172,6 +172,8 @@ static status long_jump(session *s, ent *e, point dest)
 {
     const i32 feet = point_distance(e->pos, dest);
     i32 limit = ability_score(s, e, 0);
+    if (has_tagged_effect(s, e, "jumps_with_dexterity"))
+        limit = imax(limit, ability_score(s, e, 1));
     if (e->turn.straight < 10)
         limit /= 2; // standing jump
     limit = stat_value(s, e, ST_JUMP, 0, limit, nullptr, nullptr);
@@ -361,7 +363,7 @@ static status harm_command(session *s, const dnd_command *c)
     if (c->type == DND_CMD_HEAL) {
         i32 n = 0;
         TRY(roll_dice(s, c->actor, "healing", d, &n));
-        return heal(s, c->target, c->actor, n, 0, false, false, nullptr);
+        return heal(s, c->target, c->actor, n, 0, false, nullptr);
     }
     const u32 type = c->def != 0 && db_def(s->db, c->def)->kind == K_DAMAGE
                          ? db_index(s->db, c->def)
@@ -417,7 +419,7 @@ static status copy_spell(session *s, const dnd_command *c)
         const def_id cls = e->cls[i].cls; // 2 hours and 50 GP per spell level
         TRY(change_money(s, c->actor, -(i64)sp->level * 5'000));
         TRY(pass_time(s, (i64)sp->level * 7'200));
-        return learn_spell(s, c->actor, c->def, cls, KN_BOOK, k->ability);
+        return learn_spell(s, c->actor, c->def, cls, KN_BOOK, k->ability, PER_NONE);
     }
     return refuse(s, DND_E_REQUIREMENT, "has_no_spellbook", c->def, c->actor, 0);
 }

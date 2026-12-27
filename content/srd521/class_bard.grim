@@ -1,0 +1,112 @@
+// SRD 5.2.1 Bard and College of Lore.
+
+class bard "Bard" {
+  hit_die 8
+  primary cha
+  saves [dex cha]
+  choose skill 3
+  weapons [simple]
+  armor [light]
+  choose tool 3 group musical_instrument
+  standard_array 8 14 12 13 10 15
+  subclass_level 3
+  multiclass { choose skill 1; choose tool 1 group musical_instrument; armor [light] }
+  equipment a {
+    gp 19
+    items [leather_armor dagger*2 entertainers_pack]
+    choice [bagpipes drum dulcimer flute horn lute lyre pan_flute shawm viol]
+  }
+  equipment b { gp 90 }
+
+  caster full cha cantrips cantrips prepared prepared change level one focus instrument
+  column cantrips [2 2 2 3 3 3 3 3 3 4]
+  column prepared [4 5 6 7 9 10 11 12 14 15 16 16 17 17 18 18 19 20 21 22]
+  column bardic_die [6 6 6 6 8 8 8 8 8 10 10 10 10 10 12]
+
+  level 1 [bardic_inspiration spellcasting]
+  level 2 [expertise jack_of_all_trades]
+  level 4 [asi]
+  level 5 [font_of_inspiration]
+  level 7 [countercharm]
+  level 10 [magical_secrets]
+  level 18 [superior_inspiration]
+  level 19 [epic_boon]
+  level 20 [words_of_creation]
+
+  feature bardic_inspiration "Bardic Inspiration" {
+    resource dice "Bardic Inspiration" {
+      max max(mod(cha), 1)
+      short has(self, font_of_inspiration) ? 99 : 0
+      long all
+    }
+    bonus_action inspire_ally "Bardic Inspiration" {
+      spend bardic_inspiration.dice
+      target creature other where !has(it, inspired_die) && (can_see(it, self) || can_hear(it, self))
+      range 60
+      use { apply(target, inspired_die, dur: 1 hour, var: col("bardic_die")) }
+    }
+    effect inspired_die "Bardic Inspiration" (die) {
+      on d20_rolled ask "bardic_inspiration" when !success { bonus(roll(dice(1, die))); end }
+    }
+  }
+  feature expertise "Expertise" { choose expertise class_level >= 9 ? 4 : 2 }
+  feature jack_of_all_trades "Jack of All Trades" { half_prof skills }
+  feature asi "Ability Score Improvement" { choose feat standard_feats() category general }
+  feature font_of_inspiration "Font of Inspiration" {
+    free_action trade_slot "Font of Inspiration" {
+      requires left(bardic_inspiration.dice) < max(mod(cha), 1) "nothing_to_regain"
+      use { if lose_slot(pick_slot()) { regain(bardic_inspiration.dice) } }
+    }
+  }
+  feature countercharm "Countercharm" {
+    reaction counter "Countercharm" {
+      trigger save_rolled when !success && (against(charmed) || against(frightened))
+        | save_rolled as observer
+            when !success && (against(charmed) || against(frightened)) && distance(self, roller) <= 30
+      use { reroll(adv: true) }
+    }
+  }
+  feature magical_secrets "Magical Secrets" { spell_lists [cleric druid wizard] }
+  feature superior_inspiration "Superior Inspiration" {
+    on init_rolled when left(bardic_inspiration.dice) < 2 {
+      regain(bardic_inspiration.dice, 2 - left(bardic_inspiration.dice))
+    }
+  }
+  feature epic_boon "Epic Boon" { choose feat 1 category epic_boon }
+  feature words_of_creation "Words of Creation" {
+    always_prepared [power_word_heal power_word_kill]
+    on declare when cast_spell in [power_word_heal power_word_kill] { more_targets(1, within: 10) }
+  }
+}
+
+subclass college_of_lore "College of Lore" of bard {
+  level 3 [bonus_proficiencies cutting_words]
+  level 6 [magical_discoveries]
+  level 14 [peerless_skill]
+
+  feature bonus_proficiencies "Bonus Proficiencies" { choose skill 3 }
+  feature cutting_words "Cutting Words" {
+    reaction mock_test "Cutting Words" {
+      spend bard.bardic_inspiration.dice
+      trigger attack_rolled as observer when success && can_see(self, roller) && distance(self, roller) <= 60
+        | check_rolled as observer when success && can_see(self, roller) && distance(self, roller) <= 60
+      use { bonus(-roll(dice(1, col("bardic_die")))) }
+    }
+    reaction mock_damage "Cutting Words (Damage)" {
+      spend bard.bardic_inspiration.dice
+      trigger damage_rolled as observer
+        when dealer != 0 && dealer != self && can_see(self, dealer) && distance(self, dealer) <= 60
+      use { reduce(roll(dice(1, col("bardic_die")))) }
+    }
+  }
+  feature magical_discoveries "Magical Discoveries" {
+    choose spell 2 lists [cleric druid wizard] level 0..9 always renew level
+  }
+  feature peerless_skill "Peerless Skill" {
+    on check_rolled|attack_rolled ask "peerless_skill"
+      when !success && left(bard.bardic_inspiration.dice) > 0 {
+      bonus(roll(dice(1, col("bardic_die"))))
+      if success { spend(bard.bardic_inspiration.dice) }
+    }
+  }
+}

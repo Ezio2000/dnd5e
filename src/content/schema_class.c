@@ -42,6 +42,7 @@ static void parse_caster(cc *c, caster_spec *s)
     if (s->kind == CASTER_NONE)
         cc_error(c, "unknown caster kind '%v'", c->prev.text);
     s->ability = (u8)cc_enum(c, K_ABILITY);
+    s->cantrip_when = RENEW_LEVEL;
     s->list = db_def(c->db, c->scope)->kind == K_CLASS ? c->scope : 0;
     while (!cc_at_end(c)) {
         const sv w = cc_ident(c);
@@ -55,6 +56,9 @@ static void parse_caster(cc *c, caster_spec *s)
             s->prepare_when = cc_accept_id(c, "level") ? RENEW_LEVEL
                                                        : (cc_accept_id(c, "long_rest"), RENEW_LONG_REST);
             s->prepare_one = cc_accept_id(c, "one");
+        } else if (sv_is(w, "cantrip_change")) {
+            s->cantrip_when = cc_accept_id(c, "long_rest") ? RENEW_LONG_REST
+                                                           : (cc_accept_id(c, "level"), RENEW_LEVEL);
         } else if (sv_is(w, "spellbook"))
             s->spellbook = s->ritual_book = true;
         else if (sv_is(w, "focus")) {

@@ -46,6 +46,8 @@ enum opcode : u8 {
     OP_CALL,   // builtin: operand = id << 8 | argc
     OP_HOST,   // host function: operand = id << 8 | argc
     OP_FN,     // script function: operand = definition id
+    OP_LNEW,   // list -> empty list with the same capacity
+    OP_LADD,   // list, value -> list with the value appended in place
     OP_VS,     // the next save is about effects [operand >> 12, operand & 0xFFF) of the code's header
     OP_COUNT_
 };

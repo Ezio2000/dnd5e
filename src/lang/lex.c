@@ -178,6 +178,37 @@ static void lex_string(cc *c, token *t)
     c->pos++;
 }
 
+static bool word_at(const cc *c, u32 pos, const char *word)
+{
+    u32 n = 0;
+    for (; word[n] != '\0'; n++)
+        if (at(c, pos + n) != word[n])
+            return false;
+    return !is_ident(at(c, pos + n));
+}
+
+// A property ends with its line, unless the line obviously isn't finished: it ends with an operator,
+// or the next one starts with an operator, a string or a condition.
+static bool line_continues(const cc *c)
+{
+    static const char next[] = "&|?:+-*/=<>.,\"";
+    for (u32 i = 0; i + 1 < sizeof next; i++)
+        if (at(c, c->pos) == next[i])
+            return true;
+    if (word_at(c, c->pos, "when") || word_at(c, c->pos, "where"))
+        return true;
+    if (c->prev.kind != TK_OP)
+        return false;
+    switch (c->prev.op) {
+    case ')':
+    case ']':
+    case '{':
+    case '}':
+    case ';': return false;
+    default: return true;
+    }
+}
+
 void cc_next(cc *c)
 {
     if (c->err != DND_OK) {
@@ -196,7 +227,7 @@ void cc_next(cc *c)
     skip_space(c, &newline);
     token t = {.nl_before = newline, .glued = c->pos == before, .pos = c->pos, .line = c->line,
                .col = c->pos - c->line_start + 1};
-    if (newline && !c->in_code && c->nest == 0 && c->prev.kind != TK_NL) {
+    if (newline && !c->in_code && c->nest == 0 && c->prev.kind != TK_NL && !line_continues(c)) {
         t.kind = TK_NL;
         c->tok = t;
         return;

@@ -1,0 +1,31 @@
+// Features and helpers shared by several SRD 5.2.1 classes.
+
+feature spellcasting "Spellcasting" { tags [spellcasting] }
+
+feature extra_attack "Extra Attack" { set attacks 2 }
+
+feature evasion "Evasion" { active !has(self, incapacitated); flag evasion }
+
+// Number of Ability Score Improvement features of a class with the usual schedule.
+fn standard_feats() -> int =
+  (class_level >= 4) + (class_level >= 8) + (class_level >= 12) + (class_level >= 16)
+
+// Extra movement this turn, the first part of which provokes no Opportunity Attacks.
+fn free_stride(feet: int) {
+  add_movement(self, feet)
+  apply(self, unhindered_stride, until: this_turn(), var: feet)
+}
+effect unhindered_stride "Unhindered Stride" (feet) {
+  flag no_opportunity
+  on moved { feet -= 5; if feet <= 0 { end } }
+}
+
+// Regains expended spell slots of level 5 or lower worth up to `budget` levels.
+fn recover_slots(budget: int) {
+  while budget > 0 {
+    let lv = pick_slot(spent: true, lo: 1, hi: min(budget, 5))
+    if lv == 0 { break }
+    gain_slot(lv)
+    budget -= lv
+  }
+}

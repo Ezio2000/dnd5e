@@ -77,18 +77,51 @@ static void add_option(session *s, dnd_option *o, u32 *n, def_id def, i64 value)
         o[(*n)++] = (dnd_option){.label = db_id(s->db, def), .def = def, .value = value};
 }
 
+// `cls`: spells known through this class don't count as known. `from`: class whose features may open
+// more lists.
 static void spell_options(session *s, ent *e, const choice_def *ch, def_id list, i32 lo, i32 hi, def_id cls,
-                          dnd_option *o, u32 *n)
+                          def_id from, dnd_option *o, u32 *n)
 {
     const dnd_content *db = s->db;
     for (u32 i = 0; i < db->by_kind[K_SPELL].len; i++) {
         const def_id id = db->by_kind[K_SPELL].data[i];
         const spell_def *sp = db_spell(db, id);
-        if (sp->level < lo || sp->level > hi || !(ch->mask & bit64(sp->school)) ||
-            !on_class_list(s, id, list) || knows_spell(s, e, id, cls))
+        if (sp->level < lo || sp->level > hi || !(ch->mask & bit64(sp->school)) || (ch->ritual && !sp->ritual))
+            continue;
+        if (ch->from_book) { // Spell Mastery, Signature Spells
+            bool in_book = false;
+            for (u32 row = e->spell_first; row != 0;) {
+                const known_spell *k = row_at(&s->w, TB_KNOWN, row);
+                in_book |= k->spell == id && (k->flags & KN_BOOK) && !(k->flags & KN_ALWAYS);
+                row = k->next;
+            }
+            if (in_book && sp->act.cost == COST_ACTION)
+                add_option(s, o, n, id, id);
+            continue;
+        }
+        if (knows_spell(s, e, id, cls))
+            continue;
+        bool listed = from != 0 ? class_offers(s, e, id, list, from) : on_class_list(s, id, list);
+        for (u32 k = 0; k < ch->options.n; k++) { // `lists [..]` or `from [..]`
+            const def_id q = ch->options.p[k];
+            listed = k == 0 ? false : listed;
+            listed |= db_def(db, q)->kind == K_CLASS ? on_class_list(s, id, q) : q == id;
+        }
+        if (!listed)
             continue;
         add_option(s, o, n, id, id);
     }
+}
+
+static bool picked_before(session *s, const ent *e, def_id feature, u32 value)
+{
+    for (u32 row = e->choice_first; row != 0;) {
+        const choice_rec *k = row_at(&s->w, TB_CHOICE, row);
+        if (k->effect == feature && k->value == value)
+            return true;
+        row = k->next;
+    }
+    return false;
 }
 
 static void collect_options(session *s, ent *e, const choice_def *ch, def_id feature, def_id origin,
@@ -126,6 +159,11 @@ static void collect_options(session *s, ent *e, const choice_def *ch, def_id fea
             if (ch->mask & bit64(i))
                 add_option(s, o, n, db->enum_def[K_DAMAGE][i], i);
         break;
+    case CH_PROFICIENCY:
+        for (u32 i = 0; i < db->by_kind[K_SKILL].len; i++)
+            if (!(e->d.skill_prof & bit64(i)))
+                add_option(s, o, n, db->enum_def[K_SKILL][i], i);
+        [[fallthrough]];
     case CH_TOOL:
         for (u32 i = 0; i < ch->options.n; i++)
             if (!item_proficient(s, e, ch->options.p[i]))
@@ -141,9 +179,10 @@ static void collect_options(session *s, ent *e, const choice_def *ch, def_id fea
         for (u32 i = 0; i < db->by_kind[K_EFFECT].len; i++) {
             const def_id id = db->by_kind[K_EFFECT].data[i];
             const effect_def *d = db_effect(db, id);
-            if (d->cat != CAT_FEAT || (ch->feat_cat != 0xFF && d->feat_cat != ch->feat_cat &&
-                                       !(ch->feat_cat == 1 && d->feat_cat == 0) &&
-                                       !(ch->feat_cat == 3 && d->feat_cat < 3 && d->feat_cat != 2)))
+            // General and Epic Boon choices include every lower category the character qualifies for.
+            const bool wide = ch->feat_cat == 1 || ch->feat_cat == 3;
+            if (d->cat != CAT_FEAT || (wide ? d->feat_cat > imax(ch->feat_cat, 2)
+                                            : ch->feat_cat != 0xFF && d->feat_cat != ch->feat_cat))
                 continue;
             if ((!d->repeatable && eff_find(s, e, id, 0) != 0) || !meets(s, e, id))
                 continue;
@@ -158,14 +197,25 @@ static void collect_options(session *s, ent *e, const choice_def *ch, def_id fea
             add_option(s, o, n, id, id);
         }
         break;
-    case CH_CANTRIP: spell_options(s, e, ch, ch->list != 0 ? ch->list : cls, 0, 0, 0, o, n); break;
+    case CH_CANTRIP: spell_options(s, e, ch, ch->list != 0 ? ch->list : cls, 0, 0, 0, 0, o, n); break;
     case CH_SPELL:
     case CH_SPELLBOOK: {
         const i32 top = ch->spell_max < 9 ? ch->spell_max : imax(max_spell_level(s, e, cls), 1);
-        spell_options(s, e, ch, ch->list != 0 ? ch->list : cls, imax(ch->spell_min, 1), top,
-                      ch->kind == CH_SPELLBOOK ? cls : 0, o, n);
+        const i32 low = ch->options.n > 0 ? ch->spell_min : imax(ch->spell_min, 1);
+        spell_options(s, e, ch, ch->list != 0 ? ch->list : cls, low, top,
+                      ch->kind == CH_SPELLBOOK ? cls : 0, 0, o, n);
         break;
     }
+    case CH_KNOWN:
+        for (u32 row = e->spell_first; row != 0;) {
+            const known_spell *k = row_at(&s->w, TB_KNOWN, row);
+            row = k->next;
+            const spell_def *sp = db_spell(db, k->spell);
+            if ((k->flags & KN_CANTRIP) && k->cls == cls && (sp->act.flags & ch->need) == ch->need &&
+                !picked_before(s, e, feature, k->spell))
+                add_option(s, o, n, k->spell, k->spell);
+        }
+        break;
     case CH_MASTERY:
         for (u32 i = 0; i < db->by_kind[K_ITEM].len; i++) {
             const def_id id = db->by_kind[K_ITEM].data[i];
@@ -184,9 +234,19 @@ static void collect_options(session *s, ent *e, const choice_def *ch, def_id fea
                 add_option(s, o, n, id, id);
         }
         break;
+    case CH_FORM: {
+        const eff_id f = eff_find(s, e, feature, 0);
+        for (u32 i = 0; i < db->by_kind[K_MONSTER].len; i++) {
+            const def_id id = db->by_kind[K_MONSTER].data[i];
+            rctx c = ctx_for_effect(s, eff_get(&s->w, f));
+            c.form = id;
+            if (vm_test(&c, ch->where) && !has_choice(s, e->h.id, CH_FORM, id))
+                add_option(s, o, n, id, id);
+        }
+        break;
+    }
     default: break;
     }
-    (void)feature;
 }
 
 static status take_option(session *s, ent_id who, const choice_def *ch, def_id feature, def_id origin,
@@ -195,7 +255,10 @@ static status take_option(session *s, ent_id who, const choice_def *ch, def_id f
     ent *e = E(s, who);
     const dnd_content *db = s->db;
     const def_id cls = db_def(db, origin)->kind == K_SUBCLASS ? DB_GET(db, subclass, origin)->cls : origin;
-    TRY(record_choice(s, who, feature, ch->key, ch->kind, (u32)o->value));
+    const u8 kind = ch->kind != CH_PROFICIENCY                   ? ch->kind
+                    : db_def(db, o->def)->kind == K_SKILL ? CH_SKILL
+                                                          : CH_TOOL;
+    TRY(record_choice(s, who, feature, ch->key, kind, (u32)o->value));
     EMIT(s, CHOICE_MADE, choice_made, feature, .who = who, .prompt = db_str(db, ch->key), .chosen = o->def);
     switch (ch->kind) {
     case CH_ABILITY:
@@ -221,13 +284,12 @@ static status take_option(session *s, ent_id who, const choice_def *ch, def_id f
                 ability = (u8)q->value;
             row = q->next;
         }
-        const u8 flags = ch->kind == CH_CANTRIP     ? KN_CANTRIP
+        const u8 flags = db_spell(db, (def_id)o->value)->level == 0 ? KN_CANTRIP
                          : ch->kind == CH_SPELLBOOK ? KN_BOOK
+                         : ch->at_will              ? KN_ALWAYS | KN_AT_WILL
                          : ch->always               ? KN_ALWAYS
                                                     : KN_PREPARED;
-        TRY(learn_spell(s, who, (def_id)o->value, k != nullptr ? cls : feature, flags, ability));
-        if (ch->free_per != PER_NONE)
-            ((known_spell *)row_at(&s->w, TB_KNOWN, E(s, who)->spell_first))->free_per = ch->free_per;
+        TRY(learn_spell(s, who, (def_id)o->value, k != nullptr ? cls : feature, flags, ability, ch->free_per));
         break;
     }
     case CH_SUBCLASS: {
@@ -261,16 +323,19 @@ static status make_choice(session *s, ent_id who, const choice_def *ch, def_id f
         note(s, who, "no_options_left", feature, want);
         return DND_OK;
     }
-    const i32 k = imin(want, (i32)n);
+    // Raising the same ability twice is how +2 is chosen.
+    const bool repeat = ch->kind == CH_ABILITY && ch->amount > 0;
+    const i32 k = repeat ? want : imin(want, (i32)n);
     i64 picks[64] = {};
     u32 got = 0;
-    TRY(ask_options(s, who, db_str(s->db, ch->key), feature, o, n, k, k, picks, &got));
+    TRY(ask_options(s, who, db_str(s->db, ch->key), feature, o, n, k, k, repeat, picks, &got));
     for (u32 i = 0; i < got; i++)
         TRY(take_option(s, who, ch, feature, origin, &o[picks[i]]));
     return DND_OK;
 }
 
-static status rechoose(session *s, ent_id who, const choice_def *ch, def_id feature, def_id origin)
+static status rechoose(session *s, ent_id who, const choice_def *ch, def_id feature, def_id origin,
+                       bool *kept)
 {
     // Swap one earlier pick for another.
     ent *e = E(s, who);
@@ -288,6 +353,7 @@ static status rechoose(session *s, ent_id who, const choice_def *ch, def_id feat
         }
         row = k->next;
     }
+    *kept = true;
     if (n == 0)
         return DND_OK;
     o[n] = (dnd_option){.label = "keep"};
@@ -295,6 +361,7 @@ static status rechoose(session *s, ent_id who, const choice_def *ch, def_id feat
     TRY(ask_option(s, who, "replace_choice", feature, o, n + 1, &pick));
     if (pick == n)
         return DND_OK;
+    *kept = false;
     e = E(s, who);
     if (ch->kind == CH_OPTION || ch->kind == CH_FEAT) {
         const eff_id f = eff_find(s, e, (def_id)o[pick].value, 0);
@@ -303,8 +370,10 @@ static status rechoose(session *s, ent_id who, const choice_def *ch, def_id feat
     if (ch->kind == CH_CANTRIP || ch->kind == CH_SPELL)
         for (u32 row = e->spell_first; row != 0;) {
             known_spell *k = row_at(&s->w, TB_KNOWN, row);
-            if (k->spell == (def_id)o[pick].value)
-                k->flags = 0;
+            if (k->spell == (def_id)o[pick].value) {
+                k->flags &= KN_BOOK;
+                k->free_per = PER_NONE;
+            }
             row = k->next;
         }
     forget_choice(s, E(s, who), rows[pick]);
@@ -321,8 +390,12 @@ status run_choices(session *s, ent_id who, def_id feature, eff_id eff, bool rene
             return DND_OK;
         const def_id origin = f->origin;
         if (renewing) {
-            if (ch->renew == when)
-                TRY(rechoose(s, who, ch, feature, origin));
+            for (u32 k = 0; ch->renew == when && k < ch->swap; k++) {
+                bool kept = false;
+                TRY(rechoose(s, who, ch, feature, origin, &kept));
+                if (kept)
+                    break;
+            }
             continue;
         }
         i32 have = 0;
@@ -332,9 +405,14 @@ status run_choices(session *s, ent_id who, def_id feature, eff_id eff, bool rene
             have += k->effect == feature && k->key == ch->key;
             row = k->next;
         }
-        const i32 want = num_now(s, who, eff, ch->count) - have;
-        if (want > 0)
+        // Repeatable features offer their picks once per taking.
+        const i32 want = num_now(s, who, eff, ch->count) * (d->repeatable ? imax(f->stacks, 1) : 1) - have;
+        if (want > 0 && ch->first != 0 && have == 0) {
+            const dnd_option only = {.label = db_id(s->db, ch->first), .def = ch->first, .value = ch->first};
+            TRY(take_option(s, who, ch, feature, origin, &only));
+        } else if (want > 0) {
             TRY(make_choice(s, who, ch, feature, origin, want));
+        }
     }
     return DND_OK;
 }
@@ -348,7 +426,7 @@ status gain_feature(session *s, ent_id who, def_id feature, def_id origin)
     return run_choices(s, who, feature, id, false, RENEW_NEVER);
 }
 
-static status review_choices(session *s, ent_id who, bool renewing, enum choice_renew when)
+status review_choices(session *s, ent_id who, bool renewing, enum choice_renew when)
 {
     // Features whose number of picks grows with level ask for the difference.
     const ent *e = E(s, who);
@@ -395,16 +473,41 @@ static status pick_spells(session *s, ent_id who, def_id cls, const caster_spec 
         }
     } else {
         const choice_def any = {.mask = UINT64_MAX};
-        spell_options(s, e, &any, k->list, lo, hi, 0, o, &n);
+        spell_options(s, e, &any, k->list, lo, hi, 0, flag == KN_PREPARED ? cls : 0, o, &n);
     }
     if (n == 0)
         return DND_OK;
     const i32 count = imin(want, (i32)n);
     i64 picks[64] = {};
     u32 got = 0;
-    TRY(ask_options(s, who, prompt, cls, o, n, count, count, picks, &got));
+    TRY(ask_options(s, who, prompt, cls, o, n, count, count, false, picks, &got));
     for (u32 i = 0; i < got; i++)
-        TRY(learn_spell(s, who, (def_id)o[picks[i]].value, cls, flag, k->ability));
+        TRY(learn_spell(s, who, (def_id)o[picks[i]].value, cls, flag, k->ability, PER_NONE));
+    return DND_OK;
+}
+
+// Offers to forget one spell or cantrip of a class; the caller then fills the gap.
+static status give_up_spell(session *s, ent_id who, def_id cls, u8 flag, const char *prompt)
+{
+    dnd_option o[64];
+    u32 n = 0;
+    for (u32 row = E(s, who)->spell_first; row != 0 && n < countof(o) - 1;) {
+        const known_spell *q = row_at(&s->w, TB_KNOWN, row);
+        if (q->cls == cls && (q->flags & flag) && !(q->flags & KN_ALWAYS))
+            o[n++] = (dnd_option){.label = db_id(s->db, q->spell), .def = q->spell, .value = q->spell};
+        row = q->next;
+    }
+    if (n == 0)
+        return DND_OK;
+    o[n] = (dnd_option){.label = "keep"};
+    u32 pick = n;
+    TRY(ask_option(s, who, prompt, cls, o, n + 1, &pick));
+    for (u32 row = pick < n ? E(s, who)->spell_first : 0; row != 0;) {
+        known_spell *q = row_at(&s->w, TB_KNOWN, row);
+        if (q->spell == o[pick].def && q->cls == cls)
+            q->flags &= (u8)~flag;
+        row = q->next;
+    }
     return DND_OK;
 }
 
@@ -422,8 +525,10 @@ static status class_spells(session *s, ent_id who, def_id cls)
             src = e->cls[i].sub != 0 ? e->cls[i].sub : cls;
         }
     const i32 top = max_spell_level(s, e, cls);
-    const i32 cantrips = stat_value(s, e, ST_CANTRIPS, 0, db_column(s->db, src, k->cantrips, level), nullptr,
-                                    nullptr);
+    const i32 cantrips = db_column(s->db, src, k->cantrips, level) + class_bonus(s, e, ST_CANTRIPS, cls);
+    if (k->cantrip_when == RENEW_LEVEL && level > 1 && cantrips > 0)
+        TRY(give_up_spell(s, who, cls, KN_CANTRIP, "replace_cantrip"));
+    e = E(s, who);
     TRY(pick_spells(s, who, cls, k, KN_CANTRIP, 0, 0, cantrips - count_known(s, e, cls, KN_CANTRIP),
                     "class_cantrips"));
     if (k->spellbook && top > 0)
@@ -432,27 +537,8 @@ static status class_spells(session *s, ent_id who, def_id cls)
     if (top == 0)
         return DND_OK;
     // Known-style casters may trade one spell each level.
-    if (k->prepare_when == RENEW_LEVEL && level > 1) {
-        dnd_option o[64];
-        u32 n = 0;
-        for (u32 row = e->spell_first; row != 0 && n < 63;) {
-            const known_spell *q = row_at(&s->w, TB_KNOWN, row);
-            if (q->cls == cls && (q->flags & KN_PREPARED))
-                o[n++] = (dnd_option){.label = db_id(s->db, q->spell), .def = q->spell, .value = q->spell};
-            row = q->next;
-        }
-        o[n] = (dnd_option){.label = "keep"};
-        u32 pick = n;
-        if (n > 0)
-            TRY(ask_option(s, who, "replace_spell", cls, o, n + 1, &pick));
-        if (pick < n)
-            for (u32 row = e->spell_first; row != 0;) {
-                known_spell *q = row_at(&s->w, TB_KNOWN, row);
-                if (q->spell == o[pick].def && q->cls == cls)
-                    q->flags &= (u8)~KN_PREPARED;
-                row = q->next;
-            }
-    }
+    if (k->prepare_when == RENEW_LEVEL && level > 1)
+        TRY(give_up_spell(s, who, cls, KN_PREPARED, "replace_spell"));
     return pick_spells(s, who, cls, k, KN_PREPARED, 1, top,
                        prepared_limit(s, e, cls) - count_known(s, e, cls, KN_PREPARED), "class_spells");
 }
@@ -731,6 +817,11 @@ static status starting_equipment(session *s, ent_id who, const equip_option *opt
     for (u32 i = 0; i < q->items.n; i++)
         TRY(give_item(s, who, q->items.p[i].item, 0, q->items.p[i].qty, nullptr));
     if (q->choice.n > 0) {
+        for (u32 i = 0; i < q->choice.n; i++) // the kind already chosen as a proficiency
+            if (has_choice(s, who, CH_TOOL, q->choice.p[i])) {
+                TRY(give_item(s, who, q->choice.p[i], 0, 1, nullptr));
+                return change_money(s, who, q->cp);
+            }
         dnd_option c[32];
         const u32 k = umin(q->choice.n, countof(c));
         for (u32 i = 0; i < k; i++)

@@ -1,0 +1,306 @@
+// SRD 5.2.1 character origins: species and backgrounds.
+
+// --- dragonborn -----------------------------------------------------------------------------------
+species dragonborn "Dragonborn" {
+  size medium; speed 30; type humanoid
+  level 1 [draconic_ancestry breath_weapon darkvision_60]
+  level 5 [draconic_flight]
+}
+
+trait darkvision_60 "Darkvision" { sense darkvision 60 }
+trait darkvision_120 "Darkvision" { sense darkvision 120 }
+
+trait draconic_ancestry "Draconic Ancestry" {
+  choose option 1 from [black blue brass bronze copper gold green red silver white]
+  trait black "Black Dragon" { resist acid }
+  trait blue "Blue Dragon" { resist lightning }
+  trait brass "Brass Dragon" { resist fire }
+  trait bronze "Bronze Dragon" { resist lightning }
+  trait copper "Copper Dragon" { resist acid }
+  trait gold "Gold Dragon" { resist fire }
+  trait green "Green Dragon" { resist poison }
+  trait red "Red Dragon" { resist fire }
+  trait silver "Silver Dragon" { resist cold }
+  trait white "White Dragon" { resist cold }
+}
+
+fn ancestry_damage() -> damage =
+  has(self, draconic_ancestry.black) || has(self, draconic_ancestry.copper) ? acid
+  : has(self, draconic_ancestry.blue) || has(self, draconic_ancestry.bronze) ? lightning
+  : has(self, draconic_ancestry.silver) || has(self, draconic_ancestry.white) ? cold
+  : has(self, draconic_ancestry.green) ? poison : fire
+
+trait breath_weapon "Breath Weapon" {
+  action breath_cone "Breath Weapon (Cone)" {
+    cost attack
+    uses pb per long
+    area cone 15
+    dc 8 + mod(con) + pb
+    use { save_half(targets, dex, typed((tier)d10, ancestry_damage())) }
+  }
+  action breath_line "Breath Weapon (Line)" {
+    cost attack
+    shares breath_cone
+    area line 30 5
+    dc 8 + mod(con) + pb
+    use { save_half(targets, dex, typed((tier)d10, ancestry_damage())) }
+  }
+}
+
+trait draconic_flight "Draconic Flight" {
+  bonus_action spread_wings "Draconic Flight" {
+    uses 1 per long
+    use { apply(self, spectral_wings, dur: 10 minutes) }
+  }
+  effect spectral_wings "Spectral Wings" {
+    floor speed.fly self.speed
+    on gained when has(self, incapacitated) { end }
+    free_action retract "Retract the Wings" { use { remove(self, spectral_wings) } }
+  }
+}
+
+// --- dwarf ------------------------------------------------------------------------------------------
+species dwarf "Dwarf" {
+  size medium; speed 30; type humanoid
+  level 1 [darkvision_120 dwarven_resilience dwarven_toughness stonecunning]
+}
+trait dwarven_resilience "Dwarven Resilience" {
+  resist poison
+  advantage save when against(poisoned)
+}
+trait dwarven_toughness "Dwarven Toughness" { bonus max_hp level }
+trait stonecunning "Stonecunning" {
+  bonus_action sense_stone "Stonecunning" {
+    uses pb per long
+    use { apply(self, stone_sense, dur: 10 minutes) }
+  }
+  effect stone_sense "Stonecunning" {
+    text "Works while you are on, or touching, a stone surface."
+    sense tremorsense 60
+  }
+}
+
+// --- elf --------------------------------------------------------------------------------------------
+species elf "Elf" {
+  size medium; speed 30; type humanoid
+  level 1 [darkvision_60 elven_lineage fey_ancestry keen_senses trance]
+}
+trait elven_lineage "Elven Lineage" {
+  choose ability 1 from [int wis cha] amount 0
+  choose option 1 from [drow high_elf wood_elf]
+  trait drow "Drow" {
+    sense darkvision 120
+    grant_spell dancing_lights
+    grant_spell faerie_fire level 3 uses 1 per long
+    grant_spell darkness level 5 uses 1 per long
+  }
+  trait high_elf "High Elf" {
+    choose cantrip 1 list wizard first prestidigitation renew long_rest
+    grant_spell detect_magic level 3 uses 1 per long
+    grant_spell misty_step level 5 uses 1 per long
+  }
+  trait wood_elf "Wood Elf" {
+    bonus speed.walk 5
+    grant_spell druidcraft
+    grant_spell longstrider level 3 uses 1 per long
+    grant_spell pass_without_trace level 5 uses 1 per long
+  }
+}
+trait fey_ancestry "Fey Ancestry" { advantage save when against(charmed) }
+trait keen_senses "Keen Senses" { choose skill 1 from [insight perception survival] }
+trait trance "Trance" { flag no_sleep }
+
+// --- gnome -----------------------------------------------------------------------------------------
+species gnome "Gnome" {
+  size small; speed 30; type humanoid
+  level 1 [darkvision_60 gnomish_cunning gnomish_lineage]
+}
+trait gnomish_cunning "Gnomish Cunning" { advantage save[int wis cha] }
+trait gnomish_lineage "Gnomish Lineage" {
+  choose ability 1 from [int wis cha] amount 0
+  choose option 1 from [forest_gnome rock_gnome]
+  trait forest_gnome "Forest Gnome" {
+    grant_spell minor_illusion
+    grant_spell speak_with_animals uses pb per long
+  }
+  trait rock_gnome "Rock Gnome" {
+    grant_spell mending
+    grant_spell prestidigitation
+    action build_device "Build a Clockwork Device" {
+      time 10 minutes
+      uses 3 per long
+      narrative "A Tiny clockwork device (AC 5, 1 HP) produces one Prestidigitation effect as a Bonus Action by touch. It lasts 8 hours; at most three exist at a time."
+    }
+  }
+}
+
+// --- goliath ----------------------------------------------------------------------------------------
+species goliath "Goliath" {
+  size medium; speed 35; type humanoid
+  level 1 [giant_ancestry powerful_build]
+  level 5 [large_form]
+}
+trait giant_ancestry "Giant Ancestry" {
+  resource boon "Giant Ancestry" { max pb }
+  choose option 1 from [clouds_jaunt fires_burn frosts_chill hills_tumble stones_endurance storms_thunder]
+  trait clouds_jaunt "Cloud's Jaunt" {
+    bonus_action jaunt "Cloud's Jaunt" {
+      spend giant_ancestry.boon
+      target point seen; range 30
+      use { teleport(self, point) }
+    }
+  }
+  trait fires_burn "Fire's Burn" {
+    on attack_done ask "fires_burn" when hit && amount > 0 && left(giant_ancestry.boon) > 0 {
+      if spend(giant_ancestry.boon) { damage(target, 1d10 fire) }
+    }
+  }
+  trait frosts_chill "Frost's Chill" {
+    on attack_done ask "frosts_chill" when hit && amount > 0 && left(giant_ancestry.boon) > 0 {
+      if spend(giant_ancestry.boon) {
+        damage(target, 1d6 cold)
+        apply(target, chilled, until: start_of(self))
+      }
+    }
+    effect chilled "Frost's Chill" { bonus speed -10 }
+  }
+  trait hills_tumble "Hill's Tumble" {
+    on attack_done ask "hills_tumble"
+      when hit && amount > 0 && target.size <= large && !target.is_object && left(giant_ancestry.boon) > 0 {
+      if spend(giant_ancestry.boon) { apply(target, prone) }
+    }
+  }
+  trait stones_endurance "Stone's Endurance" {
+    reaction endure "Stone's Endurance" {
+      trigger take_damage
+      spend giant_ancestry.boon
+      use { reduce(max(roll(1d12) + mod(con), 0)) }
+    }
+  }
+  trait storms_thunder "Storm's Thunder" {
+    reaction thunder "Storm's Thunder" {
+      trigger damaged when dealer != 0 && dealer != self && distance(self, dealer) <= 60
+      spend giant_ancestry.boon
+      use { damage(dealer, 1d8 thunder) }
+    }
+  }
+}
+trait large_form "Large Form" {
+  bonus_action grow "Large Form" {
+    uses 1 per long
+    requires self.size < large "already_large"
+    use { apply(self, grown, dur: 10 minutes) }
+  }
+  effect grown "Large Form" {
+    set size large
+    advantage check.str
+    bonus speed 10
+    free_action shrink "End Large Form" { use { remove(self, grown) } }
+  }
+}
+trait powerful_build "Powerful Build" {
+  tags [escape_artist] // Advantage on checks to end the Grappled condition
+  mult carry 2
+}
+
+// --- halfling ---------------------------------------------------------------------------------------
+species halfling "Halfling" {
+  size small; speed 30; type humanoid
+  level 1 [brave halfling_nimbleness luck naturally_stealthy]
+}
+trait brave "Brave" { advantage save when against(frightened) }
+trait halfling_nimbleness "Halfling Nimbleness" { tags [slips_past_larger] }
+trait luck "Luck" { on d20_rolled when d20 == 1 { reroll() } }
+trait naturally_stealthy "Naturally Stealthy" { tags [hides_behind_creatures] }
+
+// --- human -------------------------------------------------------------------------------------------
+species human "Human" {
+  size [small medium]; speed 30; type humanoid
+  level 1 [resourceful skillful versatile]
+}
+trait resourceful "Resourceful" { on long_rest { inspire(self) } }
+trait skillful "Skillful" { choose skill 1 }
+trait versatile "Versatile" { choose feat 1 category origin }
+
+// --- orc ----------------------------------------------------------------------------------------------
+species orc "Orc" {
+  size medium; speed 30; type humanoid
+  level 1 [adrenaline_rush darkvision_120 relentless_endurance]
+}
+trait adrenaline_rush "Adrenaline Rush" {
+  bonus_action rush "Adrenaline Rush" {
+    uses pb per short
+    use { add_movement(self, travel_speed()); temp_hp(self, pb) }
+  }
+}
+trait relentless_endurance "Relentless Endurance" {
+  on zero_hp once long ask "relentless_endurance" { survive() }
+}
+
+// --- tiefling -----------------------------------------------------------------------------------------
+species tiefling "Tiefling" {
+  size [small medium]; speed 30; type humanoid
+  level 1 [darkvision_60 fiendish_legacy]
+}
+// Otherworldly Presence uses the ability chosen for the legacy, so both live in one trait.
+trait fiendish_legacy "Fiendish Legacy" {
+  choose ability 1 from [int wis cha] amount 0
+  choose option 1 from [abyssal chthonic infernal]
+  grant_spell thaumaturgy
+  trait abyssal "Abyssal Legacy" {
+    resist poison
+    grant_spell poison_spray
+    grant_spell ray_of_sickness level 3 uses 1 per long
+    grant_spell hold_person level 5 uses 1 per long
+  }
+  trait chthonic "Chthonic Legacy" {
+    resist necrotic
+    grant_spell chill_touch
+    grant_spell false_life level 3 uses 1 per long
+    grant_spell ray_of_enfeeblement level 5 uses 1 per long
+  }
+  trait infernal "Infernal Legacy" {
+    resist fire
+    grant_spell fire_bolt
+    grant_spell hellish_rebuke level 3 uses 1 per long
+    grant_spell darkness level 5 uses 1 per long
+  }
+}
+
+// --- backgrounds ----------------------------------------------------------------------------------------
+background acolyte "Acolyte" {
+  abilities [int wis cha]
+  feat magic_initiate_cleric
+  prof skill [insight religion]
+  tools calligraphers_supplies
+  equipment a { gp 8; items [calligraphers_supplies book holy_symbol_amulet parchment*10 robe] }
+  equipment b { gp 50 }
+}
+background criminal "Criminal" {
+  abilities [dex con int]
+  feat alert
+  prof skill [sleight_of_hand stealth]
+  tools thieves_tools
+  equipment a { gp 16; items [dagger*2 thieves_tools crowbar pouch*2 travelers_clothes] }
+  equipment b { gp 50 }
+}
+background sage "Sage" {
+  abilities [con int wis]
+  feat magic_initiate_wizard
+  prof skill [arcana history]
+  tools calligraphers_supplies
+  equipment a { gp 8; items [quarterstaff calligraphers_supplies book parchment*8 robe] }
+  equipment b { gp 50 }
+}
+background soldier "Soldier" {
+  abilities [str dex con]
+  feat savage_attacker
+  prof skill [athletics intimidation]
+  choose tool 1 group gaming_set
+  equipment a {
+    gp 14
+    items [spear shortbow arrow*20 healers_kit quiver travelers_clothes]
+    choice [dice_set dragonchess_set playing_cards three_dragon_ante]
+  }
+  equipment b { gp 50 }
+}

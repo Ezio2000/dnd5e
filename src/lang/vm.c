@@ -230,6 +230,11 @@ static status field_get(rctx *c, enum field_id f, i64 *out)
     case F_ACTION: v = c->use != nullptr ? c->use->action : 0; break;
     case F_CAST_BY:
     case F_CAST_SPELL:
+    case F_SLOT_EXPENDED: v = c->use != nullptr ? c->use->slot_spent : 0; break;
+    case F_WITH_ACTION: v = c->use != nullptr && c->use->cost == COST_ACTION; break;
+    case F_WITH_BONUS: v = c->use != nullptr && c->use->cost == COST_BONUS; break;
+    case F_USE_RANGE: v = c->use != nullptr ? c->use->range : 0; break;
+    case F_SPELL_SECONDS: v = c->use != nullptr ? c->use->seconds : 0; break;
     case F_CAST_SLOT: {
         // The spell somebody else is casting (Counterspell), or this one for ordinary listeners.
         const use_ctx *u = c->use != nullptr && c->use->trigger != nullptr && c->use->trigger->use != nullptr
@@ -249,8 +254,8 @@ static status field_get(rctx *c, enum field_id f, i64 *out)
     case F_TOTAL: v = t->total; break;
     case F_TARGET_NUMBER: v = t->dc; break;
     case F_SUCCESS: v = t->success; break;
-    case F_HAS_ADV: v = t->adv > 0 && t->dis == 0; break;
-    case F_HAS_DIS: v = t->dis > 0 && t->adv == 0; break;
+    case F_HAS_ADV: v = test_edge(t) > 0; break;
+    case F_HAS_DIS: v = test_edge(t) < 0; break;
     case F_VS_MAGIC: v = t->magic || t->spell; break;
     case F_VS_SPELL: v = t->spell; break;
     case F_VS_CONCENTRATION: v = t->concentration; break;
@@ -277,6 +282,7 @@ static status field_get(rctx *c, enum field_id f, i64 *out)
     case F_HIT: v = a->hit; break;
     case F_WEAPON_TYPE: v = a->dmg_type; break;
     case F_ATTACK_ABILITY: v = a->ability; break;
+    case F_ATTACK_DIE: v = c->atk != nullptr ? c->atk->test.d20 : 0; break;
     case F_ATTACK_NO: {
         const ent *who = E(s, a->attacker);
         v = who != nullptr ? who->turn.attacks_made : 0;
@@ -288,9 +294,18 @@ static status field_get(rctx *c, enum field_id f, i64 *out)
         break;
     case F_FROM_SPELL: v = c->dmg != nullptr && c->dmg->spell; break;
     case F_FROM_MAGIC: v = c->dmg != nullptr && (c->dmg->magic || c->dmg->spell); break;
+    case F_BY_SPELL: { // the spell behind this damage or attack
+        const def_id cause = c->dmg != nullptr ? c->dmg->cause : c->atk != nullptr ? c->atk->test.cause : 0;
+        v = db_def(s->db, cause)->kind == K_SPELL ? cause : 0;
+        break;
+    }
+    case F_FORCES_SAVE: v = c->use != nullptr && (c->use->act->flags & AF_SAVES) != 0; break;
+    case F_ADDS_TARGETS: v = c->use != nullptr && c->use->act->tgt.count.code.at != 0; break;
     case F_FALLING: v = c->dmg != nullptr && c->dmg->falling; break;
     case F_OVERKILL: v = c->dmg != nullptr ? c->dmg->overkill : 0; break;
     case F_HEALER: v = c->heal != nullptr ? c->heal->healer : 0; break;
+    case F_HEALING_SLOT: v = c->heal != nullptr ? c->heal->slot : 0; break;
+    case F_FORM: v = c->form; break;
     case F_WHO: v = c->who; break;
     case F_THAT: v = c->that; break;
     case F_MOVER: v = c->mover; break;
@@ -330,6 +345,10 @@ static i64 ent_prop(session *s, enum prop_id p, ent *e)
     case P_E_PC: return e->pc;
     case P_E_POINT: return point_pack(e->pos);
     case P_E_CONCENTRATING: return e->concentration != 0;
+    case P_E_CONCENTRATION: {
+        const cast_rec *k = cast_get(&s->w, e->concentration);
+        return k != nullptr ? k->spell : 0;
+    }
     case P_E_INSPIRED: return e->inspired;
     case P_E_MOVED: return e->turn.moved;
     case P_E_HIT_DICE: {
@@ -369,6 +388,7 @@ static i64 ent_prop(session *s, enum prop_id p, ent *e)
         const u32 a = spell_ability_of(s, e, 0);
         return a == NO_INDEX ? prof_bonus(s, e) : spell_attack_of(s, e, a);
     }
+    case P_E_IN_COMBAT: return e->in_combat;
     case P_E_WEIGHT: return carried_weight(s, e) / 100;
     default: (void)m; return 0;
     }
@@ -411,6 +431,7 @@ static i64 prop_get(session *s, enum prop_id p, i64 ref)
     case P_S_CONCENTRATION: return ref != 0 && db_spell(db, (def_id)ref)->dur.concentration;
     case P_S_RITUAL: return ref != 0 && db_spell(db, (def_id)ref)->ritual;
     case P_M_CR: return ref != 0 ? db_monster(db, (def_id)ref)->cr8 / 8 : 0;
+    case P_M_CR8: return ref != 0 ? db_monster(db, (def_id)ref)->cr8 : 0;
     case P_M_SIZE: return ref != 0 ? db_monster(db, (def_id)ref)->size : 0;
     case P_M_TYPE: return ref != 0 ? db_monster(db, (def_id)ref)->ctype : NO_INDEX;
     case P_M_HP: return ref != 0 ? db_monster(db, (def_id)ref)->hp_avg : 0;
@@ -586,6 +607,17 @@ static status run_code(rctx *c, code_ref code, const i64 *args, u32 n_args, i64 
             sp++;
             break;
         }
+        case OP_LNEW: { // room for every element, filled by OP_LADD
+            const i64 *items;
+            const u32 n = list_get(s, st[sp - 1], &items);
+            TRY(list_new(s, items, n, &st[sp - 1]));
+            s->scratch[st[sp - 1]] = 0;
+            break;
+        }
+        case OP_LADD:
+            sp--;
+            s->scratch[st[sp - 1] + ++s->scratch[st[sp - 1]]] = st[sp];
+            break;
         case OP_VS: {
             const u32 n = text[code.at - 1]; // header: effect ids, then their number
             c->against = 0;

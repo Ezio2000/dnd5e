@@ -481,7 +481,7 @@ static bool sees_cell(session *s, ent *a, point p, i32 distance)
     const u8 light = light_at(s, p);
     if (light >= 2)
         return true;
-    return light == 1 && distance <= sense_range(s, a, ST_DARKVISION);
+    return (light == 1 || has_flag(s, a, FL_DEVILS_SIGHT)) && distance <= sense_range(s, a, ST_DARKVISION);
 }
 
 bool can_see(session *s, ent *a, ent *b)

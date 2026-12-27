@@ -419,7 +419,7 @@ static status can_attune(session *s, ent *e, const item *i)
             return refuse(s, DND_E_ATTUNEMENT, "attuned_to_another_copy", i->def, e->h.id, 0);
     rctx c = ctx_for_entity(s, e->h.id);
     c.item = i->h.id;
-    if (!vm_test(&c, d->attune_req) && !has_tagged_effect(s, e, "use_magic_device"))
+    if (!vm_test(&c, d->attune_req))
         return refuse(s, DND_E_ATTUNEMENT, "attunement_prerequisite", i->def, e->h.id, 0);
     return DND_OK;
 }
@@ -464,6 +464,13 @@ status spend_charges(session *s, item_id id, i32 n)
     item *i = item_get(&s->w, id);
     if (i == nullptr || n <= 0)
         return DND_OK;
+    ent *user = E(s, i->owner);
+    if (user != nullptr && has_tagged_effect(s, user, "use_magic_device")) {
+        i32 r = 0;
+        TRY(roll_die(s, i->owner, "saves_charges", 6, &r));
+        if (r == 6)
+            return DND_OK;
+    }
     i->charges = (i16)imax(i->charges - n, 0);
     EMIT(s, ITEM_CHARGES, item_charges, i->def, .who = i->owner, .charged = id, .charges = i->charges);
     if (i->charges == 0 && db_item(s->db, i->def)->destroy_on_empty) {

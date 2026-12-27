@@ -1,0 +1,178 @@
+// SRD 5.2.1 Rogue and Thief.
+
+class rogue "Rogue" {
+  hit_die 8
+  primary dex
+  saves [dex int]
+  choose skill 4 from [acrobatics athletics deception insight intimidation investigation perception persuasion
+                       sleight_of_hand stealth]
+  weapons [simple]
+  weapons [martial] with [finesse]
+  weapons [martial] with [light]
+  tools thieves_tools
+  armor [light]
+  standard_array 12 15 13 14 10 8
+  subclass_level 3
+  multiclass {
+    choose skill 1 from [acrobatics athletics deception insight intimidation investigation perception persuasion
+                         sleight_of_hand stealth]
+    tools thieves_tools
+    armor [light]
+  }
+  equipment a {
+    gp 8
+    items [leather_armor dagger*2 shortsword shortbow arrow*20 quiver thieves_tools burglars_pack]
+  }
+  equipment b { gp 100 }
+
+  level 1 [expertise sneak_attack thieves_cant weapon_mastery]
+  level 2 [cunning_action]
+  level 3 [steady_aim]
+  level 4 [asi]
+  level 5 [cunning_strike uncanny_dodge]
+  level 7 [evasion reliable_talent]
+  level 11 [improved_cunning_strike]
+  level 14 [devious_strikes]
+  level 15 [slippery_mind]
+  level 18 [elusive]
+  level 19 [epic_boon]
+  level 20 [stroke_of_luck]
+
+  feature expertise "Expertise" { choose expertise class_level >= 6 ? 4 : 2 }
+
+  // Cunning Strike riders are chosen on the hit, paid for with dice, and take effect after the damage.
+  feature sneak_attack "Sneak Attack" {
+    vars poison = 0, trip = 0, withdraw = 0, devious = 0, conceal = 0, stealth = 0
+    on attack_declared { stealth = effect_on(self, hidden).dc }
+    on attack_hit once turn ask "sneak_attack"
+      when (finesse || weapon_is(weapon, "ranged")) && with_weapon
+           && (has_advantage || (!has_disadvantage && count(helpers(target)) > 0)) {
+      let left = (class_level + 1) / 2
+      let picks = has(self, improved_cunning_strike) ? 2 : has(self, cunning_strike) ? 1 : 0
+      while picks > 0 {
+        picks -= 1
+        choose "cunning_strike" {
+          "none" { picks = 0 }
+          "poison" when poison == 0 && left >= 1 && owns(self, poisoners_kit) != none { poison = 1; left -= 1 }
+          "trip" when trip == 0 && left >= 1 && target.size <= large { trip = 1; left -= 1 }
+          "withdraw" when withdraw == 0 && left >= 1 { withdraw = 1; left -= 1 }
+          "stealth_attack" when conceal == 0 && left >= 1 && stealth > 0 && has(self, thief.supreme_sneak) {
+            conceal = 1
+            left -= 1
+          }
+          "daze" when devious == 0 && left >= 2 && has(self, devious_strikes) { devious = 1; left -= 2 }
+          "knock_out" when devious == 0 && left >= 6 && has(self, devious_strikes) { devious = 2; left -= 6 }
+          "obscure" when devious == 0 && left >= 3 && has(self, devious_strikes) { devious = 3; left -= 3 }
+        }
+      }
+      if left > 0 { add_damage((left)d6) }
+    }
+    on attack_done when poison + trip + withdraw + devious + conceal > 0 {
+      let p = poison
+      let t = trip
+      let w = withdraw
+      let d = devious
+      let c = conceal
+      poison = 0
+      trip = 0
+      withdraw = 0
+      devious = 0
+      conceal = 0
+      let need = 8 + mod(dex) + pb
+      if !target.dead && !target.is_object {
+        if p > 0 && !save(target, con, need) { apply(target, toxin, dur: 1 minute, dc: need) }
+        if t > 0 && !save(target, dex, need) { apply(target, prone) }
+        if d == 1 && !save(target, con, need) { apply(target, dazed, until: end_of(target)) }
+        if d == 2 && !save(target, con, need) { apply(target, knocked_senseless, dur: 1 minute, dc: need) }
+        if d == 3 && !save(target, dex, need) { apply(target, blinded, until: end_of(target)) }
+      }
+      if w > 0 { free_stride(self.speed / 2) }
+      if c > 0 { hide(self, stealth); apply(self, slipping_back, until: this_turn()) }
+    }
+    effect toxin "Poisoned by Cunning Strike" { conditions [poisoned]; save_ends con }
+    effect dazed "Dazed" { flag move_or_act }
+    effect knocked_senseless "Knocked Senseless" {
+      conditions [unconscious]
+      save_ends con
+      on damaged { end }
+    }
+    effect slipping_back "Stealth Attack" {
+      secret
+      on turn_end when !can_hide(self) { remove(self, hidden) }
+    }
+  }
+  feature thieves_cant "Thieves' Cant" {
+    language thieves_cant
+    choose language 1
+  }
+  feature weapon_mastery "Weapon Mastery" { choose mastery 2 renew long_rest swap 2 }
+  feature cunning_action "Cunning Action" {
+    bonus_action cunning_dash "Cunning Action: Dash" { use { perform(dash) } }
+    bonus_action cunning_disengage "Cunning Action: Disengage" { use { perform(disengage) } }
+    bonus_action cunning_hide "Cunning Action: Hide" {
+      requires can_hide(self) "in_plain_sight"
+      use { perform(hide) }
+    }
+  }
+  feature steady_aim "Steady Aim" {
+    bonus_action aim "Steady Aim" {
+      requires self.moved_this_turn == 0 "already_moved"
+      use { apply(self, aiming, until: this_turn()) }
+    }
+    effect aiming "Steady Aim" {
+      vars spent = 0
+      flag speed_zero
+      on attack_roll when spent == 0 { spent = 1; advantage() }
+    }
+  }
+  feature asi "Ability Score Improvement" {
+    choose feat (class_level >= 4) + (class_level >= 8) + (class_level >= 10) + (class_level >= 12)
+                + (class_level >= 16) category general
+  }
+  feature cunning_strike "Cunning Strike" { }
+  feature uncanny_dodge "Uncanny Dodge" {
+    reaction dodge_blow "Uncanny Dodge" {
+      trigger take_damage when is_attack && hit && amount > 0 && can_see(self, attacker)
+      use { scale_damage(1, 2) }
+    }
+  }
+  feature reliable_talent "Reliable Talent" { set min_d20 10 when proficient }
+  feature improved_cunning_strike "Improved Cunning Strike" { }
+  feature devious_strikes "Devious Strikes" { }
+  feature slippery_mind "Slippery Mind" { prof save [wis cha] }
+  feature elusive "Elusive" {
+    on attack_roll as target when !has(self, incapacitated) { cancel_advantage() }
+  }
+  feature epic_boon "Epic Boon" { choose feat 1 category epic_boon }
+  feature stroke_of_luck "Stroke of Luck" {
+    on d20_rolled once short ask "stroke_of_luck" when !success { set_d20(20) }
+  }
+}
+
+// Allies whose presence next to the target makes a Sneak Attack possible.
+fn helpers(prey: ent) -> ents =
+  creatures_near(prey, 5) where it != self && is_ally(self, it) && !has(it, incapacitated)
+
+subclass thief "Thief" of rogue {
+  level 3 [fast_hands second_story_work]
+  level 9 [supreme_sneak]
+  level 13 [use_magic_device]
+  level 17 [thiefs_reflexes]
+
+  feature fast_hands "Fast Hands" {
+    tags [fast_hands] // Utilize, or Magic with an item, as a Bonus Action
+    bonus_action nimble_fingers "Fast Hands: Sleight of Hand" {
+      use { note("sleight_of_hand_total", check_total(self, sleight_of_hand)) }
+    }
+  }
+  feature second_story_work "Second-Story Work" {
+    tags [jumps_with_dexterity]
+    floor speed.climb self.speed
+  }
+  feature supreme_sneak "Supreme Sneak" { }
+  feature use_magic_device "Use Magic Device" {
+    tags [use_magic_device]
+    bonus attunement 1
+  }
+  feature thiefs_reflexes "Thief's Reflexes" { tags [acts_twice_in_first_round] }
+}

@@ -196,9 +196,12 @@ static status insert_combatant(session *s, ent_id who, i32 total, ent_id right_a
             at++;
         }
     }
-    for (u32 i = c->n; i > at; i--)
+    for (u32 i = c->n; i > at; i--) {
         c->order[i] = c->order[i - 1];
+        c->extra[i] = c->extra[i - 1];
+    }
     c->order[at] = who;
+    c->extra[at] = 0;
     c->n++;
     if (at <= c->current && c->n > 1 && c->round > 0)
         c->current++; // keep pointing at the same creature
@@ -341,6 +344,12 @@ static status next_turn(session *s)
     for (u32 tries = 0; tries <= 2 * c->n && c->active; tries++) {
         c->current++;
         if (c->current >= c->n) {
+            u32 n = 0; // second turns of the first round don't come again
+            for (u32 i = 0; i < c->n; i++)
+                if (!c->extra[i])
+                    c->order[n++] = c->order[i];
+            c->n = n;
+            memset(c->extra, 0, sizeof c->extra);
             c->current = 0;
             c->round++;
             s->w.hdr->time += 6;
@@ -383,6 +392,28 @@ status end_turn(session *s)
 }
 
 // --- starting and ending -----------------------------------------------------------------------------------------------------
+// Thief's Reflexes: another turn during the first round, at Initiative minus 10.
+static void second_turns(session *s)
+{
+    combat_state *c = &s->w.hdr->combat;
+    for (u32 i = 0; i < c->n && c->n < MAX_ORDER; i++) {
+        ent *e = E(s, c->order[i]);
+        if (c->extra[i] || e == nullptr || !has_tagged_effect(s, e, "acts_twice_in_first_round"))
+            continue;
+        const i32 init = e->init - 10;
+        u32 at = i + 1;
+        while (at < c->n && E(s, c->order[at]) != nullptr && E(s, c->order[at])->init >= init)
+            at++;
+        for (u32 k = c->n; k > at; k--) {
+            c->order[k] = c->order[k - 1];
+            c->extra[k] = c->extra[k - 1];
+        }
+        c->order[at] = e->h.id;
+        c->extra[at] = 1;
+        c->n++;
+    }
+}
+
 status start_combat(session *s, const dnd_command *cmd)
 {
     combat_state *c = &s->w.hdr->combat;
@@ -437,6 +468,7 @@ status start_combat(session *s, const dnd_command *cmd)
     EMIT(s, ROUND_STARTED, round_started, 0, .round = 1);
     for (u32 i = 0; i < c->n; i++)
         TRY(fire_simple(s, EV_COMBAT_START, c->order[i]));
+    second_turns(s);
     return begin_turn(s, c->order[0]);
 }
 

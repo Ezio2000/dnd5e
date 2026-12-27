@@ -48,6 +48,7 @@ enum : u32 {
     CX_EFF = 1u << 8,  // running on behalf of an effect instance: `effect`, `source`
     CX_ZONE = 1u << 9, // running on behalf of a zone
     CX_IT = 1u << 10,  // candidate filter: `it`
+    CX_FORM = 1u << 11, // choosing a stat block: `form`
 };
 
 // --- rule events ------------------------------------------------------------------------------
@@ -153,6 +154,11 @@ constexpr u32 HOOK_WORDS = (HOOK_COUNT + 63) / 64;
     X(CAST_BY, "cast_by", VT_ENT, CX_USE, 0)                                                       \
     X(CAST_SPELL, "cast_spell", VT_DEF + K_SPELL, CX_USE, 0)                                       \
     X(CAST_SLOT, "cast_slot", VT_INT, CX_USE, 0)                                                   \
+    X(SLOT_EXPENDED, "slot_expended", VT_INT, CX_USE, 0)                                           \
+    X(WITH_ACTION, "with_action", VT_BOOL, CX_USE, 0)                                              \
+    X(WITH_BONUS, "with_bonus_action", VT_BOOL, CX_USE, 0)                                         \
+    X(USE_RANGE, "use_range", VT_INT, CX_USE, 0)                                                   \
+    X(SPELL_SECONDS, "spell_seconds", VT_INT, CX_USE, 0)                                           \
     X(CHARGES_SPENT, "charges_spent", VT_INT, CX_USE, 0)                                           \
     X(IS_RITUAL, "is_ritual", VT_BOOL, CX_USE, 0)                                                  \
     X(ROLLER, "roller", VT_ENT, CX_TEST, 0)                                                        \
@@ -192,13 +198,19 @@ constexpr u32 HOOK_WORDS = (HOOK_COUNT + 63) / 64;
     X(WEAPON_TYPE, "weapon_type", VT_DEF + K_DAMAGE, CX_ATK, 0)                                    \
     X(ATTACK_ABILITY, "attack_ability", VT_DEF + K_ABILITY, CX_ATK, 0)                             \
     X(ATTACK_NO, "attack_number", VT_INT, CX_ATK, 0)                                               \
+    X(ATTACK_DIE, "attack_die", VT_INT, CX_ATK, 0)                                                 \
     X(DEALER, "dealer", VT_ENT, CX_DMG, 0)                                                         \
     X(AMOUNT, "amount", VT_INT, 0, 0)                                                              \
     X(FROM_SPELL, "from_spell", VT_BOOL, CX_DMG, 0)                                                \
     X(FROM_MAGIC, "from_magic", VT_BOOL, CX_DMG, 0)                                                \
+    X(BY_SPELL, "by_spell", VT_DEF + K_SPELL, 0, 0)                                                \
+    X(FORCES_SAVE, "forces_save", VT_BOOL, CX_USE, 0)                                              \
+    X(ADDS_TARGETS, "adds_targets", VT_BOOL, CX_USE, 0)                                            \
     X(FALLING, "falling", VT_BOOL, CX_DMG, 0)                                                      \
     X(OVERKILL, "overkill", VT_INT, CX_DMG, 0)                                                     \
     X(HEALER, "healer", VT_ENT, CX_HEAL, 0)                                                        \
+    X(HEALING_SLOT, "healing_slot", VT_INT, CX_HEAL, 0)                                            \
+    X(FORM, "form", VT_DEF + K_MONSTER, CX_FORM, 0)                                                \
     X(WHO, "who", VT_ENT, CX_WHO, 0)                                                               \
     X(THAT, "that", VT_EFF, CX_THAT, 0)                                                            \
     X(MOVER, "mover", VT_ENT, CX_MOVE, 0)                                                          \
@@ -237,6 +249,7 @@ enum field_id : u8 {
     X(E_PC, "is_pc", VT_ENT, VT_BOOL)                                                              \
     X(E_POINT, "point", VT_ENT, VT_POINT)                                                          \
     X(E_CONCENTRATING, "concentrating", VT_ENT, VT_BOOL)                                           \
+    X(E_CONCENTRATION, "concentration", VT_ENT, VT_DEF + K_SPELL)                                  \
     X(E_INSPIRED, "inspired", VT_ENT, VT_BOOL)                                                     \
     X(E_MOVED, "moved_this_turn", VT_ENT, VT_INT)                                                  \
     X(E_HIT_DICE, "hit_dice", VT_ENT, VT_INT)                                                      \
@@ -248,6 +261,7 @@ enum field_id : u8 {
     X(E_SPELL_MOD, "spell_mod", VT_ENT, VT_INT)                                                    \
     X(E_SPELL_DC, "spell_dc", VT_ENT, VT_INT)                                                      \
     X(E_SPELL_ATTACK, "spell_attack", VT_ENT, VT_INT)                                              \
+    X(E_IN_COMBAT, "in_combat", VT_ENT, VT_BOOL)                                                   \
     X(E_WEIGHT, "weight", VT_ENT, VT_INT)                                                          \
     X(I_BONUS, "bonus", VT_ITEM, VT_INT)                                                           \
     X(I_CHARGES, "charges", VT_ITEM, VT_INT)                                                       \
@@ -270,6 +284,7 @@ enum field_id : u8 {
     X(S_CONCENTRATION, "concentration", VT_DEF + K_SPELL, VT_BOOL)                                 \
     X(S_RITUAL, "ritual", VT_DEF + K_SPELL, VT_BOOL)                                               \
     X(M_CR, "cr", VT_DEF + K_MONSTER, VT_INT)                                                      \
+    X(M_CR8, "cr8", VT_DEF + K_MONSTER, VT_INT)                                                    \
     X(M_SIZE, "size", VT_DEF + K_MONSTER, VT_SIZE)                                                 \
     X(M_TYPE, "type", VT_DEF + K_MONSTER, VT_DEF + K_CTYPE)                                        \
     X(M_HP, "hp", VT_DEF + K_MONSTER, VT_INT)                                                      \

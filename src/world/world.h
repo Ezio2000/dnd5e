@@ -278,6 +278,7 @@ enum known_flag : u8 {
     KN_ALWAYS = 2,   // doesn't count against the prepared limit
     KN_BOOK = 4,     // in the spellbook
     KN_CANTRIP = 8,
+    KN_AT_WILL = 16, // castable at its lowest level without a slot
 };
 typedef struct known_spell {
     row_hdr h;
@@ -341,6 +342,7 @@ typedef struct combat_state {
     u32 n;
     u32 current;     // index into order
     ent_id order[MAX_ORDER];
+    u8 extra[MAX_ORDER]; // 1: a second turn that exists only in the first round
     bool acted_legendary;
 } combat_state;
 

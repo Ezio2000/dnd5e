@@ -59,8 +59,7 @@ status dmg_roll_all(session *s, dmg_ctx *d, use_ctx *use)
     TRY(fire(s, EV_DAMAGE_ROLL, &a));
     for (u32 i = 0; i < d->n; i++) {
         dmg_roll *t = &d->t[i];
-        if (use != nullptr && use->swap_from != NO_INDEX && use->swap_from == t->type &&
-            use->swap_from != use->swap_to)
+        if (use != nullptr && (use->swap_mask & bit64(t->type)))
             t->type = use->swap_to;
         dice_t dice = t->dice;
         if (d->crit && !(dice_flags(dice) & DF_NO_CRIT))
@@ -70,10 +69,12 @@ status dmg_roll_all(session *s, dmg_ctx *d, use_ctx *use)
         if (n > 0 && ((dice_flags(dice) & DF_MAX) || d->max_dice)) {
             sum += n * sides;
         } else if (n > 0) {
-            u8 r[200];
-            TRY(roll_many(s, d->dealer, "damage", n, sides, r));
+            t->faces = arena_array(&s->tmp, u8, (u32)n);
+            if (t->faces == nullptr)
+                return DND_E_NOMEM;
+            TRY(roll_many(s, d->dealer, "damage", n, sides, t->faces));
             for (i32 k = 0; k < n; k++)
-                sum += imax(r[k], t->min_die);
+                sum += imax(t->faces[k], t->min_die);
         }
         t->dice = dice;
         t->value = dice_flags(dice) & DF_HALF ? floor_div(sum, 2) : sum;
@@ -141,6 +142,7 @@ status dmg_apply(session *s, dmg_ctx *d, ent_id target, i32 num_, i32 den_, use_
     d->target = target;
     if (e == nullptr || e->dead)
         return DND_OK;
+    d->applying = true;
     // Step 1: the rolled amounts, halved for a successful save, plus every other adjustment.
     i32 rolled[64] = {};
     u64 types = 0;
@@ -168,7 +170,11 @@ status dmg_apply(session *s, dmg_ctx *d, ent_id target, i32 num_, i32 den_, use_
     if (e == nullptr || e->dead)
         return DND_OK;
     i32 reduce = d->reduction;
-    const u64 resist = damage_mask(s, e, ST_RESIST), weak = damage_mask(s, e, ST_VULNERABLE);
+    u64 resist = damage_mask(s, e, ST_RESIST);
+    const u64 weak = damage_mask(s, e, ST_VULNERABLE);
+    ent *dealer = E(s, d->dealer);
+    if (resist != 0 && dealer != nullptr)
+        resist &= ~damage_mask(s, dealer, ST_IGNORE_RESIST);
     i32 total = 0;
     FOR_BITS(t, types) {
         i32 v = d->negated ? 0 : d->by_type[t];
@@ -255,20 +261,25 @@ static status wake_up(session *s, ent_id who)
     return eff_remove_def(s, who, s->db->wk.knocked_out, nullptr);
 }
 
-status heal(session *s, ent_id target, ent_id healer, i32 amount, def_id cause, bool magic, bool spell,
-            i32 *healed)
+status heal(session *s, ent_id target, ent_id healer, i32 amount, def_id cause, bool magic, i32 *healed)
 {
+    return heal_with(s, (heal_ctx){.healer = healer, .target = target, .amount = amount, .magic = magic,
+                                   .cause = cause}, healed);
+}
+
+status heal_with(session *s, heal_ctx h, i32 *healed)
+{
+    const ent_id target = h.target, healer = h.healer;
+    const def_id cause = h.cause;
     if (healed != nullptr)
         *healed = 0;
     ent *e = E(s, target);
-    if (e == nullptr || e->dead || amount <= 0)
+    if (e == nullptr || e->dead || h.amount <= 0)
         return DND_OK;
     if (has_flag(s, e, FL_NO_HEAL)) {
         note(s, target, "cannot_regain_hit_points", cause, 0);
         return DND_OK;
     }
-    heal_ctx h = {.healer = healer, .target = target, .amount = amount, .magic = magic, .spell = spell,
-                  .cause = cause};
     fire_args a = {.role = {target}, .ctx = {.s = s, .heal = &h}, .observers = true};
     // Healing yourself makes you both healer and target.
     a.role[1] = healer;
@@ -404,7 +415,7 @@ status death_save(session *s, ent_id who)
     TRY(run_test(s, &t, nullptr, nullptr));
     e = E(s, who);
     if (t.d20 == 20)
-        return heal(s, who, who, 1, 0, false, false, nullptr);
+        return heal(s, who, who, 1, 0, false, nullptr);
     if (t.success)
         e->death_ok++;
     else

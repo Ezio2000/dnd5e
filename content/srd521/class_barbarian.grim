@@ -1,0 +1,201 @@
+// SRD 5.2.1 Barbarian and Path of the Berserker.
+
+class barbarian "Barbarian" {
+  hit_die 12
+  primary str
+  saves [str con]
+  choose skill 2 from [animal_handling athletics intimidation nature perception survival]
+  weapons [simple]
+  weapons [martial]
+  armor [light medium shield]
+  standard_array 15 13 14 10 12 8
+  subclass_level 3
+  multiclass { weapons [martial]; armor [shield] }
+  equipment a { gp 15; items [greataxe handaxe*4 explorers_pack] }
+  equipment b { gp 75 }
+
+  column rages [2 2 3 3 3 4 4 4 4 4 4 5 5 5 5 5 6 6 6 6]
+  column rage_damage [2 2 2 2 2 2 2 2 3 3 3 3 3 3 3 4 4 4 4 4]
+  column weapon_mastery [2 2 2 3 3 3 3 3 3 4 4 4 4 4 4 4 4 4 4 4]
+
+  level 1 [rage unarmored_defense weapon_mastery]
+  level 2 [danger_sense reckless_attack]
+  level 3 [primal_knowledge]
+  level 4 [asi]
+  level 5 [extra_attack fast_movement]
+  level 7 [feral_instinct instinctive_pounce]
+  level 9 [brutal_strike]
+  level 11 [relentless_rage]
+  level 15 [persistent_rage]
+  level 18 [indomitable_might]
+  level 19 [epic_boon]
+  level 20 [primal_champion]
+
+  feature rage "Rage" {
+    resource rages "Rage" { max col("rages"); short 1; long all }
+    bonus_action enter "Enter Rage" {
+      spend rage.rages
+      requires self.armor != 3 && !has(self, raging) "heavy_armor_or_already_raging"
+      use {
+        if has(self, persistent_rage) { apply(self, raging, dur: 10 minutes) }
+        else { apply(self, raging, until: end_of(self)) }
+        if has(self, berserker.mindless_rage) { remove(self, charmed); remove(self, frightened) }
+        if has(self, instinctive_pounce) { add_movement(self, self.speed / 2) }
+      }
+    }
+    effect raging "Raging" {
+      vars started = now
+      resist [bludgeoning piercing slashing]
+      bonus damage col("rage_damage") when is_attack && attack_ability == str
+      advantage check.str
+      advantage save.str
+      flags [no_concentration cant_cast]
+      on attack_rolled when my_turn && is_enemy(self, target) && now - started < 10 minutes {
+        until_end_of(effect, self)
+      }
+      on save_roll as source when my_turn && is_enemy(self, roller) && now - started < 10 minutes {
+        until_end_of(effect, self)
+      }
+      on gained when has(self, persistent_rage) ? has(self, unconscious) : has(self, incapacitated) { end }
+      on turn_start|turn_end when self.armor == 3 { end }
+      bonus_action keep_raging "Extend Rage" {
+        requires now - started < 10 minutes "rage_is_spent"
+        use { until_end_of(effect, self) }
+      }
+      free_action calm_down "End Rage" { use { remove(self, raging) } }
+    }
+  }
+  feature unarmored_defense "Unarmored Defense" { set ac 10 + mod(dex) + mod(con) when self.armor == 0 }
+  feature weapon_mastery "Weapon Mastery" {
+    choose mastery col("weapon_mastery") with [melee] renew long_rest
+  }
+  feature danger_sense "Danger Sense" { advantage save.dex when !has(self, incapacitated) }
+  feature reckless_attack "Reckless Attack" {
+    on attack_declared ask "reckless_attack"
+      when my_turn && attacks_made(self) == 0 && attack_ability == str && !has(self, reckless) {
+      apply(self, reckless, until: start_of(self))
+    }
+    effect reckless "Reckless" {
+      advantage attack when attack_ability == str
+      advantage attack as target
+    }
+  }
+  feature primal_knowledge "Primal Knowledge" {
+    choose skill 1 from [animal_handling athletics intimidation nature perception survival]
+    // These checks become Strength checks while raging, with everything that implies.
+    bonus check[acrobatics intimidation perception stealth survival] max(mod(str) - mod(ability), 0)
+      when has(self, rage.raging)
+    advantage check[acrobatics intimidation perception stealth survival] when has(self, rage.raging)
+  }
+  feature asi "Ability Score Improvement" { choose feat standard_feats() category general }
+  feature fast_movement "Fast Movement" { bonus speed 10 when self.armor != 3 }
+  feature feral_instinct "Feral Instinct" { advantage init }
+  feature instinctive_pounce "Instinctive Pounce" { }
+
+  feature brutal_strike "Brutal Strike" {
+    vars armed = 0
+    on attack_roll once turn ask "brutal_strike"
+      when my_turn && has(self, reckless_attack.reckless) && attack_ability == str && !has_disadvantage {
+      cancel_advantage()
+      armed = 1
+    }
+    on attack_miss { armed = 0 }
+    on damage_roll when armed == 1 && is_attack && hit { add_damage((class_level >= 17 ? 2 : 1)d10) }
+    on attack_done when armed == 1 && hit {
+      armed = 0
+      let left = class_level >= 17 ? 2 : 1
+      let used = 0
+      while left > 0 {
+        left -= 1
+        choose "brutal_strike_effect" {
+          "forceful_blow" when used != 1 {
+            used = 1
+            push(target, 15, self)
+            if confirm("follow_target", target) {
+              apply(self, sure_footed_charge, until: this_turn())
+              walk_to(self, target.point, self.speed / 2)
+              remove(self, sure_footed_charge)
+            }
+          }
+          "hamstring_blow" when used != 2 { used = 2; apply(target, hamstrung, until: start_of(self)) }
+          "staggering_blow" when used != 3 && class_level >= 13 {
+            used = 3
+            apply(target, staggered, until: start_of(self))
+          }
+          "sundering_blow" when used != 4 && class_level >= 13 {
+            used = 4
+            apply(target, sundered, until: start_of(self))
+          }
+        }
+      }
+    }
+    effect sure_footed_charge "Forceful Blow" { secret; flag no_opportunity }
+    effect hamstrung "Hamstrung" { bonus speed -15 }
+    effect staggered "Staggered" {
+      vars spent = 0
+      flag cant_opportunity
+      on save_roll when spent == 0 { spent = 1; disadvantage() }
+    }
+    effect sundered "Sundered" { on attack_roll as target when attacker != source { bonus(5); end } }
+  }
+
+  feature relentless_rage "Relentless Rage" {
+    vars need = 10
+    on zero_hp ask "relentless_rage" when has(self, rage.raging) {
+      let ok = save(self, con, need)
+      need += 5
+      if ok { survive(2 * class_level) }
+    }
+    on short_rest|long_rest { need = 10 }
+  }
+  feature persistent_rage "Persistent Rage" {
+    on init_rolled once long ask "persistent_rage" when left(rage.rages) < col("rages") {
+      regain(rage.rages, col("rages"))
+    }
+  }
+  feature indomitable_might "Indomitable Might" {
+    on save_rolled|check_rolled when ability == str && total < self.str { bonus(self.str - total) }
+  }
+  feature epic_boon "Epic Boon" { choose feat 1 category epic_boon }
+  feature primal_champion "Primal Champion" {
+    on begin { raise_ability(self, str, 4, 25); raise_ability(self, con, 4, 25) }
+  }
+}
+
+subclass berserker "Path of the Berserker" of barbarian {
+  level 3 [frenzy]
+  level 6 [mindless_rage]
+  level 10 [retaliation]
+  level 14 [intimidating_presence]
+
+  feature frenzy "Frenzy" {
+    on damage_roll once turn
+      when is_attack && hit && my_turn && attack_ability == str
+           && has(self, barbarian.reckless_attack.reckless) && has(self, barbarian.rage.raging) {
+      add_damage((col("rage_damage"))d6)
+    }
+  }
+  feature mindless_rage "Mindless Rage" {
+    immune_condition [charmed frightened] when has(self, barbarian.rage.raging)
+  }
+  feature retaliation "Retaliation" {
+    reaction strike_back "Retaliation" {
+      trigger damaged when dealer != 0 && dealer != self && distance(self, dealer) <= 5
+      use { strike(self, dealer) }
+    }
+  }
+  feature intimidating_presence "Intimidating Presence" {
+    bonus_action menace "Intimidating Presence" {
+      uses 1 per long
+      area emanation 30 chosen
+      dc 8 + mod(str) + pb
+      use { each t in targets { if !save(t, wis) { apply(t, terrified, dur: 1 minute) } } }
+    }
+    free_action renew "Restore Intimidating Presence" {
+      requires uses_left(menace) == 0 "still_available"
+      spend barbarian.rage.rages
+      use { regain_uses(menace) }
+    }
+    effect terrified "Terrified" { conditions [frightened]; save_ends wis }
+  }
+}

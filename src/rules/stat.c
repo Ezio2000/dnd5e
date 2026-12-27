@@ -21,6 +21,10 @@ const effect_def *eff_next(eff_iter *it, effect **f, def_id *def)
         it->next = e->next;
         if (e->state & (EFS_DORMANT | EFS_SUPPRESSED))
             continue;
+        const ent *owner = ent_get(&s->w, e->owner);
+        if (owner != nullptr && owner->form != 0 &&
+            ((e->state & EFS_ITEM) || ((e->state & EFS_PERMANENT) && !(owner->form_keep & FORM_KEEP_FEATURES))))
+            continue; // another shape: gear melds into it, features stay behind unless kept
         const effect_def *d = db_effect(s->db, e->def);
         if (d->active.at != 0) {
             // Evaluated on every visit; the marker keeps the condition from depending on itself.
@@ -33,7 +37,6 @@ const effect_def *eff_next(eff_iter *it, effect **f, def_id *def)
         }
         it->f = e;
         it->conds = d->conditions;
-        const ent *owner = ent_get(&s->w, e->owner);
         if (owner != nullptr)
             it->conds &= ~owner->d.cond_immune;
         if (d->cat == CAT_CONDITION)
@@ -254,8 +257,12 @@ u8 type_of(session *, ent *e) { return e->ctype; }
 i32 max_hp(session *s, ent *e)
 {
     i32 base = e->hp_base;
-    if (e->monster == 0 && e->kind == ENT_CREATURE) // Constitution counts for every level
+    if (e->monster == 0 && e->kind == ENT_CREATURE) { // Constitution counts for every level
+        const def_id form = e->form;
+        e->form = 0; // Hit Points stay the creature's own whatever its shape
         base += ability_mod(s, e, 2) * e->level;
+        e->form = form;
+    }
     const i32 v = stat_value(s, e, ST_MAX_HP, 0, base, nullptr, nullptr) - e->hp_reduced;
     return e->hp_reduced > 0 ? imax(v, 0) : imax(v, 1);
 }
@@ -591,7 +598,9 @@ u64 damage_mask(session *s, ent *e, stat_id which)
     const monster_def *m = stat_block(s, e);
     u64 mask = 0;
     if (m != nullptr)
-        mask = which == ST_RESIST ? m->resist : which == ST_IMMUNE ? m->immune : m->vulnerable;
+        mask = which == ST_RESIST ? m->resist : which == ST_IMMUNE ? m->immune
+               : which == ST_VULNERABLE                            ? m->vulnerable
+                                                                   : 0;
     if (e->kind == ENT_OBJECT && which == ST_IMMUNE)
         mask |= bit64(db_index(s->db, s->db->wk.poison)) | bit64(db_index(s->db, s->db->wk.psychic));
     effect *f;
@@ -599,8 +608,13 @@ u64 damage_mask(session *s, ent *e, stat_id which)
     const effect_def *d;
     for (eff_iter it = eff_begin(s, e); (d = eff_next(&it, &f, &def)) != nullptr;)
         for (u32 i = 0; i < d->mods.n; i++)
-            if (d->mods.p[i].stat == which && mod_applies(s, f, &d->mods.p[i], nullptr))
-                mask |= d->mods.p[i].sel;
+            if (d->mods.p[i].stat == which && mod_applies(s, f, &d->mods.p[i], nullptr)) {
+                const modifier *m2 = &d->mods.p[i];
+                if (m2->value.at != 0) // a type picked by the player or remembered by the effect
+                    mask |= bit64((u32)num_now(s, e->h.id, f->h.id, (num){.code = m2->value}) & 63);
+                else
+                    mask |= m2->sel;
+            }
     return mask;
 }
 

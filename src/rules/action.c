@@ -131,9 +131,14 @@ status monster_cast_cost(session *s, ent *e, def_id spellcasting)
     return stat_block_attack_cost(s, e, spellcasting, db_action(s->db, spellcasting), true);
 }
 
-static status action_cost(session *s, ent *e, def_id action, const action_def *a, bool take)
+static status action_cost(session *s, ent *e, def_id action, const action_def *a, item_id item_, bool take)
 {
     const bool magic = (a->flags & AF_MAGIC) != 0;
+    // Fast Hands: the Utilize action, or a magic item's Magic action, for a Bonus Action.
+    if (a->cost == COST_ACTION && ((a->flags & AF_UTILIZE) || (magic && item_ != 0)) && e->in_combat &&
+        !e->turn.bonus_used && has_tagged_effect(s, e, "fast_hands") &&
+        check_cost(s, e, COST_BONUS, 1, false, 0, action) == DND_OK)
+        return take ? pay_cost(s, e, COST_BONUS, 1, false, 0, action) : DND_OK;
     if (stat_block(s, e) != nullptr && (a->cost == COST_ATTACK || (a->cost == COST_ACTION && !(a->flags & AF_UNIVERSAL))))
         return stat_block_attack_cost(s, e, action, a, take);
     if (a->cost == COST_ATTACK) { // replaces one attack of the Attack action
@@ -184,7 +189,7 @@ status action_ready(session *s, ent *e, def_id action, eff_id via, item_id item_
     if (i != nullptr && (a->charges.k > 0 || a->charges.code.at != 0) &&
         i->charges < num_now(s, who, via, a->charges))
         return refuse(s, DND_E_NO_USES, "not_enough_charges", i->def, who, i->charges);
-    return action_cost(s, e, action, a, false);
+    return action_cost(s, e, action, a, item_, false);
 }
 
 bool action_available(session *s, ent *e, def_id action, eff_id via, item_id item_)
@@ -322,8 +327,12 @@ static status pick_entities(session *s, use_ctx *u, const dnd_command *cmd)
         const u32 n = cmd->target_count > 0 ? cmd->target_count : 1;
         if (n > (u32)count)
             return refuse(s, DND_E_TARGET, "too_many_targets", cause, u->actor, count);
+        const ent *first = E(s, cmd->target_count > 0 ? cmd->targets[0] : cmd->target);
+        const i32 spread = g->spread > 0 ? g->spread : u->spread;
         for (u32 i = 0; i < n; i++) {
             const ent_id id = cmd->target_count > 0 ? cmd->targets[i] : cmd->target;
+            if (spread > 0 && i > 0 && E(s, id) != nullptr && distance_ft(s, E(s, id), (ent *)first) > spread)
+                return refuse(s, DND_E_RANGE, "targets_too_far_apart", cause, id, spread);
             ent *t = E(s, id);
             const status why = t != nullptr ? judge_target(s, u, a, t) : DND_E_TARGET;
             if (why != DND_OK)
@@ -604,11 +613,19 @@ static status finish_item(session *s, use_ctx *u)
     return db_item(s->db, i->def)->consumable ? take_item(s, u->item, 1) : DND_OK;
 }
 
+status declare_use(session *s, use_ctx *u)
+{
+    if (u->declared)
+        return DND_OK;
+    u->declared = true;
+    TRY(compute_numbers(s, u));
+    return announce(s, u, EV_DECLARE, nullptr);
+}
+
 status perform(session *s, use_ctx *u, const dnd_command *cmd)
 {
     ent *e = E(s, u->actor);
-    TRY(compute_numbers(s, u));
-    TRY(announce(s, u, EV_DECLARE, nullptr));
+    TRY(declare_use(s, u));
     TRY(acquire_targets(s, u, cmd));
     e = E(s, u->actor);
     if (u->spell != 0) {
@@ -630,11 +647,11 @@ status perform(session *s, use_ctx *u, const dnd_command *cmd)
         if (!u->free)
             TRY(take_slot(s, u));
         // Speaking the words gives a hidden caster away.
-        if (u->sp->components & COMP_V && !u->no_components)
+        if (u->sp->components & COMP_V && !u->no_components && !u->subtle)
             TRY(eff_remove_def(s, u->actor, s->db->wk.hidden, nullptr));
     } else {
         if (!u->readied)
-            TRY(action_cost(s, e, u->action, u->act, true));
+            TRY(action_cost(s, e, u->action, u->act, u->item, true));
         TRY(pay_usage(s, u));
         TRY(emit_use(s, u));
         bool stopped = false;
@@ -674,11 +691,11 @@ status use_action(session *s, ent_id actor, def_id action, const dnd_command *cm
     const action_def *a = db_action(s->db, action);
     if (a->flags & AF_MULTI)
         return refuse(s, DND_E_ARG, "use_the_individual_attacks", action, actor, 0);
-    if (a->trigger != 0 && (cmd == nullptr || cmd->c == 0))
+    if (a->triggers.n > 0 && (cmd == nullptr || cmd->c == 0))
         return refuse(s, DND_E_REQUIREMENT, "needs_its_trigger", action, actor, 0);
     TRY(action_ready(s, e, action, src.via, src.item));
     use_ctx u = {.actor = actor, .action = action, .act = a, .via = src.via, .item = src.item,
-                 .via_zone = src.zone, .ability = a->cast_ability, .cost = a->cost, .swap_from = NO_INDEX,
+                 .via_zone = src.zone, .ability = a->cast_ability, .cost = a->cost,
                  .from_item = src.item != 0 && src.via == 0};
     const effect *f = eff_get(&s->w, src.via);
     u.slot = f != nullptr ? f->level : e->summon_level > 0 ? (u8)e->summon_level : 0;

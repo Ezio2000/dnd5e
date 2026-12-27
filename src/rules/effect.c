@@ -344,6 +344,13 @@ status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out)
 status grant_effect(session *s, ent_id who, def_id def, def_id origin, const i32 args[4], eff_id *out)
 {
     const effect_def *d = db_effect(s->db, def);
+    effect *have = eff_get(&s->w, eff_find(s, E(s, who), def, 0));
+    if (have != nullptr && (have->state & EFS_PERMANENT)) { // gained again: features don't stack, picks do
+        have->stacks += d->repeatable;
+        if (out != nullptr)
+            *out = have->h.id;
+        return DND_OK;
+    }
     apply_args a = {.def = def, .source = who, .origin = origin, .state = EFS_PERMANENT};
     for (u32 i = 0; i < d->n_params && i < 4 && args != nullptr; i++)
         a.vars[a.n_vars++] = args[i];

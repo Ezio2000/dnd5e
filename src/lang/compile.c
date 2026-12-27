@@ -14,7 +14,7 @@ static const struct {
     {"size", VT_SIZE}, {"mode", VT_MODE}, {"def", VT_ANYDEF}, {"var", VT_VAR},
     {"ability", VT_DEF + K_ABILITY}, {"skill", VT_DEF + K_SKILL}, {"damage", VT_DEF + K_DAMAGE},
     {"school", VT_DEF + K_SCHOOL}, {"ctype", VT_DEF + K_CTYPE}, {"language", VT_DEF + K_LANGUAGE},
-    {"terrain", VT_DEF + K_TERRAIN}, {"tag", VT_DEF + K_TAG}, {"resource", VT_DEF + K_RESOURCE},
+    {"terrain", VT_DEF + K_TERRAIN}, {"mastery", VT_DEF + K_MASTERY}, {"tag", VT_DEF + K_TAG}, {"resource", VT_DEF + K_RESOURCE},
     {"effect", VT_DEF + K_EFFECT}, {"action", VT_DEF + K_ACTION}, {"zonedef", VT_DEF + K_ZONE},
     {"spell", VT_DEF + K_SPELL}, {"itemdef", VT_DEF + K_ITEM}, {"monster", VT_DEF + K_MONSTER},
     {"class", VT_DEF + K_CLASS}, {"table", VT_DEF + K_TABLE}, {"option", VT_DEF + K_OPTION},
@@ -425,8 +425,14 @@ static bool parse_call(cc *c, sv name, u32 given, vtype receiver, vtype *ret)
         c->in_apply = sv_is(name, "apply");
         parse_args(c, &sig, given);
         c->in_apply = saved;
+        if (sv_is(name, "damage") || sv_is(name, "damage_all") || sv_is(name, "save_half") ||
+            sv_is(name, "save_negates"))
+            c->calls |= AF_DAMAGES;
+        if (sv_is(name, "spell_attack"))
+            c->calls |= AF_STRIKES;
         if (sv_is(name, "save") || sv_is(name, "save_margin") || sv_is(name, "save_half") ||
             sv_is(name, "save_negates")) {
+            c->calls |= AF_SAVES;
             const u32 at = emit(c, OP_VS, (i32)(c->applied.len << 12), 0);
             if (vec_push(&c->db->alloc, &c->saves, at) != DND_OK)
                 c->err = DND_E_NOMEM;
@@ -535,6 +541,17 @@ static vtype parse_symbol(cc *c, vtype want)
         emit(c, OP_LDV, slot, 1);
         return VT_VAR;
     }
+    if (peek_is(c, '@')) { // kind@name spells out the namespace
+        for (u32 k = 1; k < K_COUNT; k++) {
+            if (sv_is(word, kind_keyword((def_kind)k))) {
+                cc_next(c);
+                cc_next(c);
+                const def_id def = cc_ref(c, (def_kind)k);
+                emit_push(c, kind_is_enum((def_kind)k) ? db_index(c->db, def) : def);
+                return (vtype)(VT_DEF + k);
+            }
+        }
+    }
     // A definition name where the context expects one.
     if (vt_is_def(want)) {
         const u32 pos = c->pos, line = c->line;
@@ -598,24 +615,14 @@ static vtype parse_symbol(cc *c, vtype want)
         emit_push(c, dice_make(1, sides, 0));
         return VT_DICE;
     }
-    // kind@name spells out the namespace.
-    if (peek_is(c, '@')) {
-        for (u32 k = 1; k < K_COUNT; k++) {
-            if (sv_is(word, kind_keyword((def_kind)k))) {
-                cc_next(c);
-                cc_next(c);
-                const def_id def = cc_ref(c, (def_kind)k);
-                emit_push(c, kind_is_enum((def_kind)k) ? db_index(c->db, def) : def);
-                return (vtype)(VT_DEF + k);
-            }
-        }
-    }
     if (vt_is_def(want))
         cc_error(c, "unknown %s '%v'", kind_keyword(vt_kind(want)), word);
     else
         cc_error(c, "unknown name '%v'", word);
     return VT_VOID;
 }
+
+static bool is_dice(vtype t) { return t == VT_DICE || t == VT_DMG; }
 
 static vtype list_elem(vtype want)
 {
@@ -671,7 +678,8 @@ static vtype parse_primary(cc *c, vtype want)
         return parse_symbol(c, want);
     case TK_OP:
         if (cc_accept(c, '(')) {
-            const vtype r = parse_expr(c, want);
+            // (level >= 5 ? 2 : 1)d8: what looks like dice from outside may be a count inside.
+            const vtype r = parse_expr(c, is_dice(want) ? VT_VOID : want);
             cc_expect(c, ')');
             return r;
         }
@@ -682,6 +690,57 @@ static vtype parse_primary(cc *c, vtype want)
     }
     cc_error(c, "expected an expression but found '%v'", t.text);
     return VT_VOID;
+}
+
+static i32 add_local(cc *c, str_id name, vtype type)
+{
+    if (c->n_locals >= VM_LOCALS) {
+        cc_error(c, "too many local variables");
+        return 0;
+    }
+    c->locals[c->n_locals] = (local_var){name, type};
+    c->n_locals++;
+    c->max_locals = umax(c->max_locals, c->n_locals);
+    return (i32)c->n_locals - 1;
+}
+
+// LIST where CONDITION: keeps the elements for which the condition on `it` holds.
+static void parse_where(cc *c)
+{
+    const u32 saved = c->n_locals;
+    const i32 l = add_local(c, 0, VT_LIST), i = add_local(c, 0, VT_INT);
+    const i32 out = add_local(c, 0, VT_LIST);
+    const i32 it = add_local(c, cc_intern(c, SV("it")), VT_ENT);
+    emit(c, OP_DUP, 0, 1);
+    emit(c, OP_STL, l, -1);
+    emit(c, OP_LNEW, 0, 0);
+    emit(c, OP_STL, out, -1);
+    emit_push(c, 0);
+    emit(c, OP_STL, i, -1);
+    const u32 top = c->code.len;
+    emit(c, OP_LDL, i, 1);
+    emit(c, OP_LDL, l, 1);
+    emit(c, OP_LEN, 0, 0);
+    emit(c, OP_LT, 0, -1);
+    const u32 to_end = emit(c, OP_JZ, 0, -1);
+    emit(c, OP_LDL, l, 1);
+    emit(c, OP_LDL, i, 1);
+    emit(c, OP_AT, 0, -1);
+    emit(c, OP_STL, it, -1);
+    emit(c, OP_LDL, i, 1);
+    emit_push(c, 1);
+    emit(c, OP_ADD, 0, -1);
+    emit(c, OP_STL, i, -1);
+    coerce(c, parse_expr(c, VT_BOOL), VT_BOOL);
+    emit_jump_to(c, OP_JZ, top, -1);
+    emit(c, OP_LDL, out, 1);
+    emit(c, OP_LDL, it, 1);
+    emit(c, OP_LADD, 0, -1);
+    emit(c, OP_POP, 0, -1);
+    emit_jump_to(c, OP_JMP, top, 0);
+    patch_here(c, to_end);
+    emit(c, OP_LDL, out, 1);
+    c->n_locals = saved;
 }
 
 static vtype parse_postfix(cc *c, vtype want)
@@ -699,9 +758,13 @@ static vtype parse_postfix(cc *c, vtype want)
         if (cc_is(c, '.')) {
             cc_next(c);
             const sv name = cc_ident(c);
-            if (t == VT_VAR) // variables usually hold creatures
-                t = VT_ENT;
-            if (cc_is(c, '(') && !c->tok.nl_before) {
+            const bool call = cc_is(c, '(') && !c->tok.nl_before;
+            if (t == VT_VAR && !call) { // a variable is whatever has such a property, creatures first
+                for (u32 p = 0; p < P_COUNT && t == VT_VAR; p++)
+                    if (sv_is(name, props[p].name))
+                        t = props[p].recv;
+            }
+            if (call) {
                 vtype ret = VT_VOID;
                 if (!parse_call(c, name, 1, t, &ret))
                     cc_error(c, "unknown function '%v'", name);
@@ -723,6 +786,9 @@ static vtype parse_postfix(cc *c, vtype want)
             cc_expect(c, ']');
             emit(c, OP_AT, 0, -1);
             t = t == VT_LIST ? VT_ENT : VT_INT;
+        } else if (t == VT_LIST && cc_is_id(c, "where")) {
+            cc_next(c);
+            parse_where(c);
         } else if (c->tok.kind == TK_ID && !c->tok.nl_before && (t == VT_INT || t == VT_DICE)) {
             i32 sides;
             if (t == VT_INT && c->tok.glued && dice_word(c->tok.text, &sides)) {
@@ -807,8 +873,6 @@ static binop current_binop(const cc *c)
     default: return (binop){};
     }
 }
-
-static bool is_dice(vtype t) { return t == VT_DICE || t == VT_DMG; }
 
 static vtype parse_binary(cc *c, i32 min_prec, vtype want)
 {
@@ -901,18 +965,6 @@ static vtype parse_expr(cc *c, vtype want)
 // --- statements ------------------------------------------------------------------------------
 static void parse_block(cc *c);
 
-static i32 add_local(cc *c, str_id name, vtype type)
-{
-    if (c->n_locals >= VM_LOCALS) {
-        cc_error(c, "too many local variables");
-        return 0;
-    }
-    c->locals[c->n_locals] = (local_var){name, type};
-    c->n_locals++;
-    c->max_locals = umax(c->max_locals, c->n_locals);
-    return (i32)c->n_locals - 1;
-}
-
 constexpr u32 MAX_BREAKS = 16;
 typedef struct loop_save {
     u32 *breaks;
@@ -979,7 +1031,7 @@ static void parse_each(cc *c)
         cc_error(c, "'each' needs a list, not %s", vt_name(t));
     coerce(c, t, list);
     const i32 l = add_local(c, 0, list), i = add_local(c, 0, VT_INT);
-    const i32 x = add_local(c, name, list == VT_LIST ? VT_ENT : VT_INT);
+    const i32 x = add_local(c, name, list == VT_LIST ? VT_ENT : VT_VAR);
     emit(c, OP_STL, l, -1);
     emit_push(c, -1);
     emit(c, OP_STL, i, -1);
@@ -1129,11 +1181,18 @@ static void parse_statement(cc *c)
     if (c->tok.kind == TK_ID) {
         if (cc_accept_id(c, "let")) {
             const str_id name = cc_ident_id(c);
+            vtype want = VT_VOID;
+            if (cc_accept(c, ':')) { // let blade: item = ...
+                want = vt_parse(cc_ident(c));
+                if (want == VT_VOID)
+                    cc_error(c, "unknown type '%v'", c->prev.text);
+            }
             cc_expect(c, '=');
-            const vtype t = parse_expr(c, VT_VOID);
+            const vtype t = parse_expr(c, want);
+            coerce(c, t, want);
             if (t == VT_VOID)
                 cc_error(c, "this expression has no value");
-            emit(c, OP_STL, add_local(c, name, t), -1);
+            emit(c, OP_STL, add_local(c, name, want != VT_VOID ? want : t), -1);
             return;
         }
         if (cc_accept_id(c, "if")) {
@@ -1212,6 +1271,7 @@ static void begin_code(cc *c, u32 cx)
     c->depth = 0;
     c->ret = VT_VOID;
     c->in_loop = c->in_apply = false;
+    c->calls = 0;
     c->applied.len = c->saves.len = 0;
     truncate_code(c, 0);
 }

@@ -7,15 +7,17 @@ static bool class_has_ritual_book(session *s, def_id cls)
     return db_def(s->db, cls)->kind == K_CLASS && DB_GET(s->db, class, cls)->caster.ritual_book;
 }
 
+// Spellcasting ability picked for a feature, or for the feature it is an option of.
 static u8 chosen_ability(session *s, ent_id who, def_id effect_id)
 {
     const ent *e = E(s, who);
-    for (u32 row = e->choice_first; row != 0;) {
-        const choice_rec *k = row_at(&s->w, TB_CHOICE, row);
-        if (k->effect == effect_id && k->kind == CH_ABILITY)
-            return (u8)k->value;
-        row = k->next;
-    }
+    for (def_id d = effect_id; d != 0; d = db_def(s->db, d)->parent)
+        for (u32 row = e->choice_first; row != 0;) {
+            const choice_rec *k = row_at(&s->w, TB_CHOICE, row);
+            if (k->effect == d && k->kind == CH_ABILITY)
+                return (u8)k->value;
+            row = k->next;
+        }
     return NO_INDEX;
 }
 
@@ -23,7 +25,10 @@ static bool grant_active(session *s, ent *e, const effect *f, const spell_grant 
 {
     const defn *o = db_def(s->db, f->origin);
     const i32 level = o->kind == K_CLASS || o->kind == K_SUBCLASS ? class_level_of(s, e, f->origin) : e->level;
-    return level >= g->min_level || e->monster != 0;
+    if (level < g->min_level && e->monster == 0)
+        return false;
+    rctx c = ctx_for_effect(s, f);
+    return vm_test(&c, g->when);
 }
 
 spell_access find_spell(session *s, ent *e, def_id spell)
@@ -39,7 +44,7 @@ spell_access find_spell(session *s, ent *e, def_id spell)
             if (k->flags & (KN_PREPARED | KN_ALWAYS | KN_CANTRIP)) {
                 a.ok = true;
                 a.with_slots = sp->level > 0;
-                a.at_will |= sp->level == 0;
+                a.at_will |= sp->level == 0 || (k->flags & KN_AT_WILL);
                 a.ritual |= sp->ritual;
                 a.cls = k->cls;
                 a.ability = k->ability;
@@ -63,6 +68,7 @@ spell_access find_spell(session *s, ent *e, def_id spell)
                 const spell_grant *g = &d->spells.p[i];
                 if (g->spell != spell || !grant_active(s, e, f, g))
                     continue;
+                a.self_only = g->self_only && !a.ok; // prepared some other way it is unrestricted
                 a.ok = true;
                 a.with_slots |= g->slots && sp->level > 0;
                 a.at_will |= g->at_will || sp->level == 0;
@@ -73,7 +79,11 @@ spell_access find_spell(session *s, ent *e, def_id spell)
                     if (a.ability == NO_INDEX)
                         a.ability = (u8)spell_ability_of(s, e, f->origin);
                 }
-                if (g->per != PER_NONE) {
+                if (g->pool != 0 && resource_left(s, e, g->pool) > 0) {
+                    a.free_left = resource_left(s, e, g->pool);
+                    a.grant_key = g->pool;
+                    a.free_level = g->cast_level;
+                } else if (g->per != PER_NONE) {
                     a.free_left = num_now(s, e->h.id, f->h.id, g->uses) - uses_spent(s, e->h.id, 0, spell);
                     a.grant_key = spell;
                     a.free_level = g->cast_level;
@@ -136,12 +146,16 @@ u32 list_spells(session *s, ent *e, def_id *out, u32 cap)
 }
 
 // --- components and slots -------------------------------------------------------------------------------------
-static bool has_focus(session *s, const ent *e)
+static bool has_focus(session *s, const ent *e, def_id cls)
 {
+    const caster_spec *k = caster_spec_of(s, e, cls);
+    const u8 kinds = k != nullptr ? k->focus : 0xFF; // species and feats leave it open
+    const def_id instruments = db_find(s->db, K_ITEM, "musical_instrument");
     for (item_id id = e->item_first; id != 0;) {
         const item *i = item_get(&s->w, id);
         const item_def *d = db_item(s->db, i->def);
-        if (d->focus_arcane || d->focus_druid || d->focus_holy || d->component_pouch)
+        if (d->component_pouch || (d->focus_arcane && (kinds & 1)) || (d->focus_druid && (kinds & 2)) ||
+            (d->focus_holy && (kinds & 4)) || ((kinds & 8) && d->group != 0 && d->group == instruments))
             return true;
         id = i->next;
     }
@@ -164,17 +178,19 @@ static status check_components(session *s, ent *e, const use_ctx *u)
     }
     if (u->no_components)
         return DND_OK;
-    if ((sp->components & COMP_V) && (has_flag(s, e, FL_CANT_SPEAK) || has_flag(s, e, FL_SILENCED)))
+    if ((sp->components & COMP_V) && !u->subtle && (has_flag(s, e, FL_CANT_SPEAK) || has_flag(s, e, FL_SILENCED)))
         return refuse(s, DND_E_COMPONENT, "cannot_speak", u->spell, who, 0);
     if (e->monster != 0)
         return DND_OK; // stat blocks come with what they need
-    if ((sp->components & (COMP_S | COMP_M)) && option(s, "strict_hands") != 0 && free_hands(s, e) == 0 &&
-        !has_flag(s, e, FL_WAR_CASTER) && !((sp->components & COMP_M) && has_focus(s, e)))
+    if (e->form != 0 && (sp->components & COMP_M) && (sp->material_cp > 0 || sp->consumed))
+        return refuse(s, DND_E_COMPONENT, "not_in_this_form", u->spell, who, 0);
+    if (!u->subtle && (sp->components & (COMP_S | COMP_M)) && option(s, "strict_hands") != 0 && free_hands(s, e) == 0 &&
+        !has_flag(s, e, FL_WAR_CASTER) && !((sp->components & COMP_M) && has_focus(s, e, u->cls)))
         return refuse(s, DND_E_HANDS, "needs_free_hand", u->spell, who, 0);
-    if (!(sp->components & COMP_M))
+    if (!(sp->components & COMP_M) || u->no_material)
         return DND_OK;
     if (sp->material_cp == 0)
-        return has_focus(s, e) || option(s, "strict_materials") == 0
+        return u->subtle || has_focus(s, e, u->cls) || option(s, "strict_materials") == 0
                    ? DND_OK
                    : refuse(s, DND_E_COMPONENT, "needs_focus_or_pouch", u->spell, who, 0);
     // Costly components are bought from the caster's purse; durable ones only once.
@@ -188,7 +204,8 @@ static status check_components(session *s, ent *e, const use_ctx *u)
 static status consume_components(session *s, const use_ctx *u)
 {
     ent *e = E(s, u->actor);
-    if (u->no_components || e->monster != 0 || !(u->sp->components & COMP_M) || u->sp->material_cp == 0)
+    if (u->no_components || u->no_material || e->monster != 0 || !(u->sp->components & COMP_M) ||
+        u->sp->material_cp == 0)
         return DND_OK;
     if (!u->sp->consumed) {
         if (has_choice(s, u->actor, CH_COMPONENT, u->spell))
@@ -228,7 +245,7 @@ static u32 slot_choices(session *s, ent *e, const spell_def *sp, const spell_acc
     u32 n = 0;
     if (a->at_will || a->free_left > 0)
         out[n++] = (slot_choice){.level = (u8)imax(sp->level, a->free_level), .free = true};
-    if (!a->with_slots || a->at_will)
+    if (!a->with_slots)
         return n;
     for (u32 lv = sp->level; lv <= 9; lv++)
         if (slots_left(s, e, lv) > 0)
@@ -279,11 +296,33 @@ static status cast_from_item(session *s, use_ctx *u, const dnd_command *cmd)
     u->item = cmd->item;
     u->from_item = u->free = u->no_components = true;
     if (i->spell == u->spell && i->spell != 0) { // Spell Scroll
-        if (!on_spell_list(s, e, u->spell) && !has_tagged_effect(s, e, "use_magic_device"))
-            return refuse(s, DND_E_REQUIREMENT, "not_on_your_spell_list", u->spell, u->actor, 0);
-        u->slot = i->spell_level;
-        u->dc = i->spell_dc;
-        u->atk = i->spell_atk;
+        const u8 level = i->spell_level;
+        const i16 dc = i->spell_dc, atk = i->spell_atk;
+        if (!on_spell_list(s, e, u->spell)) {
+            if (!has_tagged_effect(s, e, "use_magic_device"))
+                return refuse(s, DND_E_REQUIREMENT, "not_on_your_spell_list", u->spell, u->actor, 0);
+            u->ability = 3; // a Thief relies on Intelligence
+        }
+        // A scroll beyond the reader's own magic may fail and is lost then.
+        i32 top = 0;
+        for (u32 k = 0; k < e->n_cls; k++)
+            top = imax(top, max_spell_level(s, e, e->cls[k].cls));
+        const bool hard = u->ability == 3 && !on_spell_list(s, e, u->spell) ? level > 1 : level > top;
+        if (hard && e->monster == 0) {
+            bool ok = false;
+            const u32 arcana = db_index(s->db, s->db->wk.arcana);
+            const u32 skill = u->ability == 3 ? arcana : NO_INDEX;
+            const u32 ability = u->ability == 3 ? 3 : spell_ability_of(s, e, 0);
+            TRY(ability_check(s, u->actor, ability, skill, 0, 10 + level, 0, i->def, 0, &ok, nullptr));
+            if (!ok) {
+                u->cancelled = true;
+                EMIT(s, SPELL_FAILED, spell_failed, i->def, .who = u->actor, .spell = u->spell, .reason = "scroll_failed");
+                return take_item(s, u->item, 1);
+            }
+        }
+        u->slot = level;
+        u->dc = dc;
+        u->atk = atk;
         return DND_OK;
     }
     if (!item_works(s, i))
@@ -326,13 +365,15 @@ status cast_spell(session *s, ent_id actor, def_id spell, const dnd_command *cmd
         return refuse(s, DND_E_INCAPACITATED, "incapacitated", spell, actor, 0);
     const spell_def *sp = db_spell(s->db, spell);
     use_ctx u = {.actor = actor, .spell = spell, .sp = sp, .act = &sp->act, .ability = NO_INDEX,
-                 .cost = sp->act.cost, .swap_from = NO_INDEX, .slot = sp->level};
-    if (sp->act.trigger != 0 && cmd->c == 0)
+                 .cost = sp->act.cost, .slot = sp->level};
+    if (sp->act.triggers.n > 0 && cmd->c == 0)
         return refuse(s, DND_E_REQUIREMENT, "needs_its_trigger", spell, actor, 0);
     const spell_access *a = nullptr;
     spell_access found;
     if (cmd->item != 0) {
         TRY(cast_from_item(s, &u, cmd));
+        if (u.cancelled)
+            return pay_cost(s, E(s, actor), u.cost, 1, u.cost == COST_ACTION, 0, 0);
     } else {
         found = find_spell(s, e, spell);
         a = &found;
@@ -353,6 +394,8 @@ status cast_spell(session *s, ent_id actor, def_id spell, const dnd_command *cmd
             u.free = true;
         }
     }
+    // Metamagic and the like may change cost, range or components before anything is checked.
+    TRY(declare_use(s, &u));
     e = E(s, actor);
     TRY(check_components(s, e, &u));
     if (!u.free)
@@ -386,7 +429,7 @@ status cast_free(session *s, use_ctx *parent, ent_id actor, def_id spell, i32 le
         return DND_OK;
     const spell_def *sp = db_spell(s->db, spell);
     use_ctx u = {.actor = actor, .spell = spell, .sp = sp, .act = &sp->act, .ability = NO_INDEX,
-                 .cost = COST_FREE, .swap_from = NO_INDEX, .slot = (u8)imax(level, sp->level), .free = true,
+                 .cost = COST_FREE, .slot = (u8)imax(level, sp->level), .free = true,
                  .no_components = true, .readied = true, .trigger = trigger};
     if (parent != nullptr) {
         u.ability = parent->ability;
@@ -412,7 +455,7 @@ bool spell_available(session *s, ent *e, def_id spell)
     const spell_def *sp = db_spell(s->db, spell);
     const spell_access a = find_spell(s, e, spell);
     slot_choice c[12];
-    use_ctx u = {.actor = e->h.id, .spell = spell, .sp = sp, .act = &sp->act};
+    use_ctx u = {.actor = e->h.id, .spell = spell, .sp = sp, .act = &sp->act, .cls = a.cls};
     if (!a.ok || has_flag(s, e, FL_CANT_ACT) || slot_choices(s, e, sp, &a, c) == 0 ||
         check_cost(s, e, sp->act.cost, 1, false, 0, 0) != DND_OK || check_components(s, e, &u) != DND_OK)
         return false;
@@ -435,7 +478,7 @@ static ent_id trigger_subject(ent_id who, const rctx *t)
 status trigger_use(session *s, ent_id who, action_src src, def_id spell, rctx *trigger)
 {
     ent *e = E(s, who);
-    use_ctx u = {.actor = who, .ability = NO_INDEX, .swap_from = NO_INDEX, .trigger = trigger};
+    use_ctx u = {.actor = who, .ability = NO_INDEX, .trigger = trigger};
     if (spell != 0) {
         const spell_access a = find_spell(s, e, spell);
         u.spell = spell;
@@ -484,7 +527,7 @@ status ready_command(session *s, const dnd_command *c)
     if (!s->w.hdr->combat.active)
         return refuse(s, DND_E_STATE, "not_in_combat", 0, c->actor, 0);
     const def_kind kind = db_def(s->db, c->def)->kind;
-    use_ctx u = {.actor = c->actor, .ability = NO_INDEX, .swap_from = NO_INDEX, .cost = COST_ACTION,
+    use_ctx u = {.actor = c->actor, .ability = NO_INDEX, .cost = COST_ACTION,
                  .act = db_action(s->db, s->db->wk.ready), .action = s->db->wk.ready};
     if (kind == K_SPELL) {
         // The spell is cast now and its energy held with Concentration.
@@ -562,7 +605,7 @@ status release_ready(session *s, ent_id who, const dnd_command *cmd, rctx *trigg
     if (src.action == 0)
         return DND_OK;
     use_ctx u = {.actor = who, .action = what, .act = db_action(s->db, what), .via = src.via,
-                 .item = src.item, .ability = NO_INDEX, .swap_from = NO_INDEX, .cost = COST_REACTION,
+                 .item = src.item, .ability = NO_INDEX, .cost = COST_REACTION,
                  .readied = true};
     if (trigger != nullptr && u.act->tgt.kind != TGT_SELF && u.act->tgt.kind != TGT_NONE) {
         u.targets[0] = trigger_subject(who, trigger);
@@ -581,6 +624,20 @@ bool on_class_list(session *s, def_id spell, def_id cls)
     return false;
 }
 
+bool class_offers(session *s, ent *e, def_id spell, def_id list, def_id cls)
+{
+    if (on_class_list(s, spell, list))
+        return true;
+    effect *f;
+    def_id def;
+    const effect_def *d;
+    for (eff_iter it = eff_begin(s, e); (d = eff_next(&it, &f, &def)) != nullptr;)
+        for (u32 i = 0; i < d->lists.n; i++)
+            if (f->origin == cls && on_class_list(s, spell, d->lists.p[i]))
+                return true;
+    return false;
+}
+
 bool on_spell_list(session *s, ent *e, def_id spell)
 {
     if (find_spell(s, e, spell).ok)
@@ -591,7 +648,7 @@ bool on_spell_list(session *s, ent *e, def_id spell)
     return e->monster != 0;
 }
 
-status learn_spell(session *s, ent_id who, def_id spell, def_id cls, u8 flags, u8 ability)
+status learn_spell(session *s, ent_id who, def_id spell, def_id cls, u8 flags, u8 ability, u8 free_per)
 {
     ent *e = E(s, who);
     if (e == nullptr)
@@ -600,6 +657,8 @@ status learn_spell(session *s, ent_id who, def_id spell, def_id cls, u8 flags, u
         known_spell *k = row_at(&s->w, TB_KNOWN, row);
         if (k->spell == spell && k->cls == cls) {
             k->flags |= flags;
+            if (free_per != PER_NONE)
+                k->free_per = free_per;
             mark_dirty(s, e);
             return DND_OK;
         }
@@ -611,6 +670,7 @@ status learn_spell(session *s, ent_id who, def_id spell, def_id cls, u8 flags, u
     k->cls = cls;
     k->flags = flags;
     k->ability = ability;
+    k->free_per = free_per;
     k->next = e->spell_first;
     e->spell_first = id_index(k->h.id);
     mark_dirty(s, e);
@@ -636,6 +696,22 @@ const caster_spec *caster_spec_of(session *s, const ent *e, def_id cls)
     return c->kind != CASTER_NONE ? c : nullptr;
 }
 
+i32 class_bonus(session *s, ent *e, stat_id st, def_id cls)
+{
+    i32 n = 0;
+    effect *f;
+    def_id def;
+    const effect_def *d;
+    for (eff_iter it = eff_begin(s, e); (d = eff_next(&it, &f, &def)) != nullptr;) {
+        const defn *o = db_def(s->db, f->origin);
+        const def_id from = o->kind == K_SUBCLASS ? ((const subclass_def *)o->data)->cls : f->origin;
+        for (u32 i = 0; i < d->mods.n; i++)
+            if (d->mods.p[i].stat == st && (from == cls || o->kind != K_CLASS))
+                n += num_now(s, e->h.id, f->h.id, (num){.k = d->mods.p[i].a, .code = d->mods.p[i].value});
+    }
+    return n;
+}
+
 i32 prepared_limit(session *s, ent *e, def_id cls)
 {
     const caster_spec *c = caster_spec_of(s, e, cls);
@@ -643,7 +719,7 @@ i32 prepared_limit(session *s, ent *e, def_id cls)
     if (c == nullptr)
         return 0;
     const i32 base = db_column(s->db, k->sub != 0 ? k->sub : cls, c->prepared, k->level);
-    return stat_value(s, e, ST_PREPARED, 0, base, nullptr, nullptr);
+    return base + class_bonus(s, e, ST_PREPARED, cls);
 }
 
 status prepare_spells(session *s, const dnd_command *c)
@@ -660,9 +736,12 @@ status prepare_spells(session *s, const dnd_command *c)
         (k->prepare_when != RENEW_LONG_REST || s->w.hdr->time - e->last_long_rest > 3'600))
         return refuse(s, DND_E_STATE, "only_after_a_long_rest", c->def, c->actor, 0);
     const i32 limit = prepared_limit(s, e, c->def), top = max_spell_level(s, e, c->def);
-    if (c->target_count > (u32)limit)
-        return refuse(s, DND_E_LIMIT, "too_many_spells", c->def, c->actor, limit);
-    i32 changed = 0;
+    i32 changed = 0, cantrips = 0, new_cantrips = 0, had = 0;
+    for (u32 row = e->spell_first; row != 0;) {
+        const known_spell *q = row_at(&s->w, TB_KNOWN, row);
+        had += q->cls == c->def && (q->flags & KN_CANTRIP);
+        row = q->next;
+    }
     for (u32 i = 0; i < c->target_count; i++) {
         const def_id sp = c->targets[i];
         if (db_def(s->db, sp)->kind != K_SPELL)
@@ -674,23 +753,36 @@ status prepare_spells(session *s, const dnd_command *c)
             row = q->next;
             if (q->spell == sp && q->cls == c->def) {
                 in_book |= (q->flags & KN_BOOK) != 0;
-                already |= (q->flags & KN_PREPARED) != 0;
+                already |= (q->flags & (KN_PREPARED | KN_CANTRIP)) != 0;
             }
         }
-        if (lv < 1 || lv > top || !on_class_list(s, sp, k->list) || (k->spellbook && !in_book))
+        if (lv == 0) { // some classes may exchange a cantrip at the same time
+            if (k->cantrip_when != RENEW_LONG_REST || !on_class_list(s, sp, k->list))
+                return refuse(s, DND_E_REQUIREMENT, "cannot_prepare_spell", sp, c->actor, lv);
+            cantrips++;
+            new_cantrips += !already;
+            continue;
+        }
+        if (lv > top || !class_offers(s, e, sp, k->list, c->def) || (k->spellbook && !in_book))
             return refuse(s, DND_E_REQUIREMENT, "cannot_prepare_spell", sp, c->actor, lv);
         changed += !already;
     }
-    if (k->prepare_one && changed > 1 && option(s, "strict_preparation") != 0)
+    if ((i32)c->target_count - cantrips > limit)
+        return refuse(s, DND_E_LIMIT, "too_many_spells", c->def, c->actor, limit);
+    if (cantrips > 0 && cantrips != had)
+        return refuse(s, DND_E_LIMIT, "wrong_number_of_cantrips", c->def, c->actor, had);
+    if (option(s, "strict_preparation") != 0 && ((k->prepare_one && changed > 1) || new_cantrips > 1))
         return refuse(s, DND_E_LIMIT, "only_one_spell_may_change", c->def, c->actor, changed);
     for (u32 row = e->spell_first; row != 0;) {
         known_spell *q = row_at(&s->w, TB_KNOWN, row);
         row = q->next;
         if (q->cls == c->def)
-            q->flags &= (u8)~KN_PREPARED;
+            q->flags &= (u8)~(KN_PREPARED | (cantrips > 0 ? KN_CANTRIP : 0));
     }
     for (u32 i = 0; i < c->target_count; i++)
-        TRY(learn_spell(s, c->actor, c->targets[i], c->def, KN_PREPARED, k->ability));
+        TRY(learn_spell(s, c->actor, c->targets[i], c->def,
+                        db_spell(s->db, c->targets[i])->level == 0 ? KN_CANTRIP : KN_PREPARED, k->ability,
+                        PER_NONE));
     mark_dirty(s, E(s, c->actor));
     note(s, c->actor, "spells_prepared", c->def, (i32)c->target_count);
     return DND_OK;

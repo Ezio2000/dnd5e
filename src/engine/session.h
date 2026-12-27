@@ -41,7 +41,9 @@ typedef struct use_ctx {
     bool pact;
     bool ritual;
     bool free;         // no slot
-    bool no_components;
+    bool no_components; // cast by an item or for free
+    bool subtle;        // only costly materials are needed
+    bool no_material;
     bool cancelled;
     bool concentration;
     bool readied;
@@ -60,8 +62,12 @@ typedef struct use_ctx {
     i32 dir_x, dir_y;
     u64 protected_mask; // targets (by position) shielded from the spell, e.g. Careful Spell
     ent_id heightened;  // target with Disadvantage on its save
-    u8 swap_from, swap_to; // damage type replacement, NO_INDEX = none
+    ent_id glancing;    // Potent Cantrip: avoided the spell, takes half damage and nothing else
+    u64 swap_mask;      // damage types replaced by `swap_to`
+    u8 swap_to;
+    bool declared;      // numbers are computed and `declare` listeners have had their say
     i32 extra_targets;
+    i32 spread;           // extra targets must be within this many feet of the first
     cast_id cast;      // created on demand for lasting consequences
     struct rctx *trigger; // event this action responds to
     struct atk_ctx *attack; // latest attack; its critical hit applies to the damage that follows
@@ -77,6 +83,7 @@ typedef struct test_ctx {
     def_id tool;
     i32 dc;
     i32 adv, dis;           // counts of sources
+    bool no_adv, no_dis;    // sources don't count
     bool auto_fail, auto_succeed;
     bool magic, spell, concentration, sight, hearing, social, proficient;
     bool quiet;             // no event
@@ -99,6 +106,7 @@ typedef struct dmg_roll {
     u8 type;
     def_id from;
     i32 value;      // rolled result
+    u8 *faces;      // individual dice, dice_n() of them; null if nothing was rolled
     i32 min_die;    // treat lower dice as this (Great Weapon Fighting)
 } dmg_roll;
 
@@ -124,6 +132,7 @@ typedef struct dmg_ctx {
     i32 overkill;
     bool knock_out;
     bool prevented; // zero_hp was averted
+    bool applying;  // rolled, now being dealt to `target`
 } dmg_ctx;
 
 struct atk_ctx {
@@ -155,6 +164,7 @@ typedef struct heal_ctx {
     ent_id healer, target;
     i32 amount;
     bool spell, magic;
+    u8 slot;      // level of the spell slot expended for it, 0 = none
     def_id cause;
 } heal_ctx;
 
@@ -171,6 +181,7 @@ typedef struct rctx {
     dmg_ctx *dmg;
     heal_ctx *heal;
     ent_id who, it, mover;
+    def_id form;  // stat block being considered
     eff_id that;
     i32 fallen;
     u64 against;  // conditions applied after the save about to be made (see OP_VS)
@@ -253,8 +264,8 @@ void note(session *s, ent_id who, const char *key, def_id rule, i32 value);
 [[nodiscard]] status ask_option(session *s, ent_id who, const char *prompt, def_id def,
                                 const dnd_option *opts, u32 n, u32 *pick);
 [[nodiscard]] status ask_options(session *s, ent_id who, const char *prompt, def_id def,
-                                 const dnd_option *opts, u32 n, i32 min, i32 max, i64 *picks,
-                                 u32 *n_picks);
+                                 const dnd_option *opts, u32 n, i32 min, i32 max, bool repeat,
+                                 i64 *picks, u32 *n_picks);
 [[nodiscard]] status ask_number(session *s, ent_id who, const char *prompt, def_id def, i32 lo,
                                 i32 hi, i32 *out);
 [[nodiscard]] status ask_entities(session *s, ent_id who, const char *prompt, def_id def,
@@ -298,6 +309,7 @@ typedef struct fire_args {
 [[nodiscard]] status run_zone_hooks(session *s, zone_id id, u32 hook, const rctx *ctx);
 [[nodiscard]] status run_def_hooks(session *s, def_id def, u32 hook, const rctx *ctx); // no instance
 void derive_triggers(session *s, ent *e);
+void renew_hooks(session *s, effect *f, enum usage_per rest); // `once short|long` hooks after a rest
 
 // --- statistics ----------------------------------------------------------------------------------
 void derive(session *s, ent *e);
@@ -384,6 +396,8 @@ typedef struct apply_args {
 
 // --- D20 tests -----------------------------------------------------------------------------------
 [[nodiscard]] status run_test(session *s, test_ctx *t, atk_ctx *atk, use_ctx *use);
+void settle_outcome(test_ctx *t, const atk_ctx *atk); // total and success from the die and bonuses
+[[nodiscard]] i32 test_edge(const test_ctx *t);       // 1 Advantage, -1 Disadvantage, 0 neither
 void test_term(test_ctx *t, def_id def, const char *label, i32 value, i32 dice, i32 sides);
 typedef struct save_req {
     ent_id who;
@@ -399,7 +413,7 @@ typedef struct save_req {
 [[nodiscard]] status ability_check(session *s, ent_id who, u32 ability, u32 skill, def_id tool,
                                    i32 dc, ent_id opponent, def_id cause, i32 adv, bool *ok,
                                    i32 *total);
-[[nodiscard]] status reroll_d20(session *s, test_ctx *t);
+[[nodiscard]] status reroll_d20(session *s, test_ctx *t, bool advantage);
 
 // --- damage and healing --------------------------------------------------------------------------
 void dmg_add(dmg_ctx *d, dice_t dice, u32 type, def_id from);
@@ -408,7 +422,8 @@ void dmg_add(dmg_ctx *d, dice_t dice, u32 type, def_id from);
 [[nodiscard]] status deal_simple(session *s, ent_id target, ent_id dealer, dice_t dice, u32 type,
                                  def_id cause, bool magic, i32 *dealt);
 [[nodiscard]] status heal(session *s, ent_id target, ent_id healer, i32 amount, def_id cause,
-                          bool magic, bool spell, i32 *healed);
+                          bool magic, i32 *healed);
+[[nodiscard]] status heal_with(session *s, heal_ctx h, i32 *healed);
 [[nodiscard]] status give_temp_hp(session *s, ent_id who, i32 amount, def_id cause);
 [[nodiscard]] status kill_entity(session *s, ent_id who, ent_id killer, def_id cause);
 [[nodiscard]] status revive_entity(session *s, ent_id who, i32 hp);
@@ -489,6 +504,7 @@ typedef struct zone_args {
 
 // --- actions and combat ----------------------------------------------------------------------------
 [[nodiscard]] status perform(session *s, use_ctx *u, const dnd_command *cmd); // target, pay, resolve
+[[nodiscard]] status declare_use(session *s, use_ctx *u); // numbers, then features that modify the use
 [[nodiscard]] i32 action_uses_max(session *s, ent *e, def_id action, eff_id via);
 [[nodiscard]] status use_action(session *s, ent_id actor, def_id action, const dnd_command *cmd);
 [[nodiscard]] status cast_spell(session *s, ent_id actor, def_id spell, const dnd_command *cmd);
@@ -556,7 +572,7 @@ void reset_turn(session *s, ent *e);
 void regain_slot(session *s, ent *e, u32 level, i32 n);
 [[nodiscard]] status prepare_spells(session *s, const dnd_command *c);
 [[nodiscard]] status learn_spell(session *s, ent_id who, def_id spell, def_id cls, u8 flags,
-                                 u8 ability);
+                                 u8 ability, u8 free_per);
 typedef struct spell_access {
     bool ok;
     def_id cls;
@@ -572,9 +588,12 @@ typedef struct spell_access {
 } spell_access;
 [[nodiscard]] spell_access find_spell(session *s, ent *e, def_id spell);
 [[nodiscard]] bool on_class_list(session *s, def_id spell, def_id cls); // cls 0 = any
+// The same for a creature whose features open further lists to one of its classes.
+[[nodiscard]] bool class_offers(session *s, ent *e, def_id spell, def_id list, def_id cls);
 [[nodiscard]] bool on_spell_list(session *s, ent *e, def_id spell);
 [[nodiscard]] const caster_spec *caster_spec_of(session *s, const ent *e, def_id cls);
 [[nodiscard]] i32 prepared_limit(session *s, ent *e, def_id cls);
+[[nodiscard]] i32 class_bonus(session *s, ent *e, stat_id st, def_id cls); // from the class's features
 [[nodiscard]] status ready_command(session *s, const dnd_command *c);
 [[nodiscard]] status release_ready(session *s, ent_id who, const dnd_command *cmd, rctx *trigger);
 [[nodiscard]] status monster_cast_cost(session *s, ent *e, def_id spellcasting);
@@ -631,6 +650,8 @@ typedef struct spawn_args {
 [[nodiscard]] status award_xp(session *s, const dnd_command *c);
 [[nodiscard]] status run_choices(session *s, ent_id who, def_id feature, eff_id eff, bool renewing,
                                  enum choice_renew when);
+// Makes outstanding picks, or offers to exchange earlier ones (renewing).
+[[nodiscard]] status review_choices(session *s, ent_id who, bool renewing, enum choice_renew when);
 [[nodiscard]] i32 choice_count(session *s, ent_id who, def_id effect, u8 kind);
 [[nodiscard]] status record_choice(session *s, ent_id who, def_id effect, str_id key, u8 kind, u32 value);
 [[nodiscard]] bool has_tagged_effect(session *s, ent *e, const char *tag);

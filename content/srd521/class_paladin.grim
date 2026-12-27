@@ -1,0 +1,194 @@
+// SRD 5.2.1 Paladin and Oath of Devotion.
+
+class paladin "Paladin" {
+  hit_die 10
+  primary both [str cha]
+  saves [wis cha]
+  choose skill 2 from [athletics insight intimidation medicine persuasion religion]
+  weapons [simple]
+  weapons [martial]
+  armor [light medium heavy shield]
+  standard_array 15 10 13 8 12 14
+  subclass_level 3
+  multiclass { weapons [martial]; armor [light medium shield] }
+  equipment a { gp 9; items [chain_mail shield longsword javelin*6 holy_symbol_amulet priests_pack] }
+  equipment b { gp 150 }
+
+  caster half cha prepared prepared change long_rest one focus holy
+  column prepared [2 3 4 5 6 6 7 7 9 9 10 10 11 11 12 12 14 14 15 15]
+  column channel_divinity [0 0 2 2 2 2 2 2 2 2 3]
+
+  level 1 [lay_on_hands spellcasting weapon_mastery]
+  level 2 [fighting_style paladins_smite]
+  level 3 [channel_divinity]
+  level 4 [asi]
+  level 5 [extra_attack faithful_steed]
+  level 6 [aura_of_protection]
+  level 9 [abjure_foes]
+  level 10 [aura_of_courage]
+  level 11 [radiant_strikes]
+  level 14 [restoring_touch]
+  level 18 [aura_expansion]
+  level 19 [epic_boon]
+
+  feature lay_on_hands "Lay On Hands" {
+    resource pool "Lay On Hands" { max 5 * class_level; long all }
+    bonus_action touch_of_healing "Lay On Hands" {
+      requires left(lay_on_hands.pool) > 0 "pool_is_empty"
+      target creature
+      range touch
+      use {
+        if has(target, poisoned) && left(lay_on_hands.pool) >= 5 && confirm("cure_poisoned", target) {
+          spend(lay_on_hands.pool, 5)
+          remove(target, poisoned)
+        }
+        if has(self, restoring_touch) {
+          each what in [effect@blinded, effect@charmed, effect@deafened, effect@frightened, effect@paralyzed,
+                        effect@stunned] {
+            restore(target, what)
+          }
+        }
+        let most = min(left(lay_on_hands.pool), target.max_hp - target.hp)
+        if most > 0 {
+          let n = pick_number(0, most, "lay_on_hands")
+          if n > 0 { spend(lay_on_hands.pool, n); heal(target, n) }
+        }
+      }
+    }
+  }
+  feature weapon_mastery "Weapon Mastery" { choose mastery 2 renew long_rest swap 2 }
+  feature fighting_style "Fighting Style" {
+    tags [fighting_style]
+    choose option 1 from [style_feat blessed_warrior]
+    feature style_feat "Fighting Style Feat" { choose feat 1 category fighting_style }
+    feature blessed_warrior "Blessed Warrior" { choose cantrip 2 list cleric renew level }
+  }
+  feature paladins_smite "Paladin's Smite" { grant_spell divine_smite uses 1 per long }
+  feature channel_divinity "Channel Divinity" {
+    resource uses "Channel Divinity" { max col("channel_divinity"); short 1; long all }
+    bonus_action divine_sense "Divine Sense" {
+      spend channel_divinity.uses
+      use { apply(self, sensing, dur: 10 minutes) }
+    }
+    effect sensing "Divine Sense" {
+      text "You also sense places and objects within 60 feet that are consecrated or desecrated."
+      on begin|turn_start {
+        each t in creatures_near(self, 60) where it.type in [celestial fiend undead] {
+          note("divine_sense", distance(self, t), t)
+        }
+      }
+      on gained when has(self, incapacitated) { end }
+    }
+  }
+  feature asi "Ability Score Improvement" { choose feat standard_feats() category general }
+  feature faithful_steed "Faithful Steed" { grant_spell find_steed uses 1 per long }
+
+  feature aura_of_protection "Aura of Protection" {
+    on begin { create_zone(aura, on: self) }
+    zone aura "Aura of Protection" {
+      area emanation 10
+      affects allies
+      inside {
+        // One effect for the whole aura: its other benefits depend on the paladin's features.
+        active !has(source, incapacitated)
+        bonus save max(mod(cha, source), 1)
+        immune_condition frightened when has(source, aura_of_courage)
+        immune_condition charmed when has(source, oath_of_devotion.aura_of_devotion)
+        bonus ac 2 when has(source, oath_of_devotion.smite_of_protection.guarded)
+        bonus save.dex 2 when has(source, oath_of_devotion.smite_of_protection.guarded)
+      }
+    }
+  }
+  feature abjure_foes "Abjure Foes" {
+    action abjure "Abjure Foes" {
+      magic
+      spend channel_divinity.uses
+      target creature count max(mod(cha), 1) seen other
+      range 60
+      use { each t in targets { if !save(t, wis) { apply(t, abjured, dur: 1 minute) } } }
+    }
+    effect abjured "Abjured" {
+      conditions [frightened]
+      flag move_or_act
+      on damaged { end }
+    }
+  }
+  feature aura_of_courage "Aura of Courage" { }
+  feature radiant_strikes "Radiant Strikes" {
+    bonus damage 1d8 radiant when is_attack && hit && (unarmed || weapon_is(weapon, "melee"))
+  }
+  feature restoring_touch "Restoring Touch" { }
+  feature aura_expansion "Aura Expansion" {
+    on begin { set_zone_size(my_zone(aura_of_protection.aura), 30) }
+  }
+  feature epic_boon "Epic Boon" { choose feat 1 category epic_boon }
+}
+
+subclass oath_of_devotion "Oath of Devotion" of paladin {
+  level 3 [oath_spells sacred_weapon]
+  level 7 [aura_of_devotion]
+  level 15 [smite_of_protection]
+  level 20 [holy_nimbus]
+
+  feature oath_spells "Oath of Devotion Spells" {
+    grant_spell protection_from_evil_and_good level 3
+    grant_spell shield_of_faith level 3
+    grant_spell aid level 5
+    grant_spell zone_of_truth level 5
+    grant_spell beacon_of_hope level 9
+    grant_spell dispel_magic level 9
+    grant_spell freedom_of_movement level 13
+    grant_spell guardian_of_faith level 13
+    grant_spell commune level 17
+    grant_spell flame_strike level 17
+  }
+  feature sacred_weapon "Sacred Weapon" {
+    free_action consecrate "Sacred Weapon" {
+      turn_only
+      spend paladin.channel_divinity.uses
+      requires weapon_is(held(self), "melee") "needs_melee_weapon"
+      use { apply(self, blessed_blade, dur: 10 minutes, var: held(self)) }
+    }
+    effect blessed_blade "Sacred Weapon" (blade) {
+      light 20 20
+      bonus attack max(mod(cha), 1) when weapon == blade
+      on damage_roll ask "sacred_weapon_radiant" when is_attack && hit && weapon == blade {
+        set_damage_type(radiant)
+      }
+      on turn_start|turn_end when blade.holder != self { end }
+      free_action let_go "End Sacred Weapon" { use { remove(self, blessed_blade) } }
+    }
+  }
+  feature aura_of_devotion "Aura of Devotion" { }
+  feature smite_of_protection "Smite of Protection" {
+    on after_cast when cast_spell == divine_smite { apply(self, guarded, until: start_of(self)) }
+    effect guarded "Smite of Protection" { }
+  }
+  feature holy_nimbus "Holy Nimbus" {
+    bonus_action radiate "Holy Nimbus" {
+      uses 1 per long
+      use { apply(self, nimbus, dur: 10 minutes) }
+    }
+    free_action rekindle "Restore Holy Nimbus" {
+      requires uses_left(radiate) == 0 && slots(5) > 0 "still_available"
+      use { if lose_slot(5) { regain_uses(radiate) } }
+    }
+    effect nimbus "Holy Nimbus" {
+      tags [sunlight]
+      light 30
+      advantage save when opponent != none && opponent.type in [fiend undead]
+      on turn_start as observer when is_enemy(self, who) && distance(self, who) <= 30 {
+        damage(who, typed(mod(cha) + pb, radiant))
+      }
+      free_action dim "End Holy Nimbus" { use { remove(self, nimbus) } }
+    }
+  }
+}
+
+// Restoring Touch: 5 Hit Points of the healing pool for each condition removed.
+fn restore(t: ent, what: effect) {
+  if has(t, what) && left(paladin.lay_on_hands.pool) >= 5 && confirm("restoring_touch", t) {
+    spend(paladin.lay_on_hands.pool, 5)
+    remove(t, what)
+  }
+}

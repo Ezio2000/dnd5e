@@ -1,0 +1,158 @@
+// SRD 5.2.1 feats.
+
+// --- origin feats ------------------------------------------------------------------------------------
+feat alert "Alert" {
+  category origin
+  bonus init pb
+  on combat_start ask "alert_swap" when !has(self, incapacitated) && count(swap_partners()) > 0 {
+    let friend = pick_one(swap_partners(), "swap_initiative")
+    swap_initiative(self, friend)
+  }
+}
+fn swap_partners() -> ents = allies_near(self, 100000) where it.in_combat && !has(it, incapacitated)
+
+feat magic_initiate_cleric "Magic Initiate (Cleric)" {
+  category origin
+  choose ability 1 from [int wis cha] amount 0
+  choose cantrip 2 list cleric renew level
+  choose spell 1 list cleric level 1..1 always free_per long renew level
+}
+feat magic_initiate_druid "Magic Initiate (Druid)" {
+  category origin
+  choose ability 1 from [int wis cha] amount 0
+  choose cantrip 2 list druid renew level
+  choose spell 1 list druid level 1..1 always free_per long renew level
+}
+feat magic_initiate_wizard "Magic Initiate (Wizard)" {
+  category origin
+  choose ability 1 from [int wis cha] amount 0
+  choose cantrip 2 list wizard renew level
+  choose spell 1 list wizard level 1..1 always free_per long renew level
+}
+
+feat savage_attacker "Savage Attacker" {
+  category origin
+  on damage_rolled once turn when hit && with_weapon { reroll_damage(weapon: true) }
+}
+
+feat skilled "Skilled" {
+  category origin
+  repeatable
+  choose proficiency 3
+}
+
+// --- general feats ------------------------------------------------------------------------------------
+feat ability_score_improvement "Ability Score Improvement" {
+  category general
+  level 4
+  repeatable
+  choose ability 2 // the same ability twice for +2
+}
+
+feat grappler "Grappler" {
+  category general
+  level 4
+  requires self.str >= 13 || self.dex >= 13 "Strength or Dexterity 13+"
+  tags [fast_wrestler]
+  choose ability 1 from [str dex]
+  on attack_done once turn ask "punch_and_grab"
+    when hit && unarmed && my_turn && !opportunity && target.size <= self.size + 1 && !target.is_object {
+    if !save(target, best_save(target, str, dex), unarmed_dc()) { grapple(target, unarmed_dc()) }
+  }
+  advantage attack when has(target, grappled, self)
+}
+
+// --- fighting style feats -------------------------------------------------------------------------------
+feat archery "Archery" {
+  category fighting_style
+  bonus attack 2 when weapon_is(weapon, "ranged")
+}
+feat defense "Defense" {
+  category fighting_style
+  bonus ac 1 when self.armor > 0
+}
+feat great_weapon_fighting "Great Weapon Fighting" {
+  category fighting_style
+  on damage_roll when is_attack && melee && two_hands &&
+                      (weapon_is(weapon, "two_handed") || weapon_is(weapon, "versatile")) { min_die(3) }
+}
+feat two_weapon_fighting "Two-Weapon Fighting" {
+  category fighting_style
+  flag two_weapon_fighting
+}
+
+// --- epic boons -------------------------------------------------------------------------------------------
+feat boon_of_combat_prowess "Boon of Combat Prowess" {
+  category epic_boon
+  level 19
+  choose ability 1 max 30
+  on attack_rolled ask "peerless_aim" when !success && !has(self, aim_spent) {
+    succeed()
+    apply(self, aim_spent, until: start_of(self))
+  }
+  effect aim_spent "Peerless Aim Spent" { secret }
+}
+feat boon_of_dimensional_travel "Boon of Dimensional Travel" {
+  category epic_boon
+  level 19
+  choose ability 1 max 30
+  vars ready = 0
+  on used when my_turn && with_action { ready = 1 }
+  on after_cast when my_turn && with_action { ready = 1 }
+  on attack_done when my_turn && !opportunity { ready = 1 }
+  on turn_end { ready = 0 }
+  free_action blink_steps "Blink Steps" {
+    requires ready == 1 "after_attack_or_magic_action"
+    target point seen; range 30
+    use { ready = 0; teleport(self, point) }
+  }
+}
+feat boon_of_fate "Boon of Fate" {
+  category epic_boon
+  level 19
+  choose ability 1 max 30
+  vars spent = 0
+  on d20_rolled|d20_rolled as observer ask "improve_fate" when spent == 0 && distance(self, roller) <= 60 {
+    spent = 1
+    let n = roll(2d4)
+    choose "improve_fate" {
+      "bonus" { bonus(n) }
+      "penalty" { bonus(-n) }
+    }
+  }
+  on init_roll|short_rest|long_rest { spent = 0 }
+}
+feat boon_of_irresistible_offense "Boon of Irresistible Offense" {
+  category epic_boon
+  level 19
+  choose ability 1 from [str dex] max 30
+  ignore_resist [bludgeoning piercing slashing]
+  on damage_roll when is_attack && hit && attack_die == 20 { add_damage(typed(score(chosen()), weapon_type)) }
+}
+feat boon_of_spell_recall "Boon of Spell Recall" {
+  category epic_boon
+  level 19
+  requires self.spell_mod != 0 || tagged(self, "spellcasting") "Spellcasting feature"
+  choose ability 1 from [int wis cha] max 30
+  on spend_slot when cast_slot <= 4 { if roll(1d4) == cast_slot { cancel() } }
+}
+feat boon_of_the_night_spirit "Boon of the Night Spirit" {
+  category epic_boon
+  level 19
+  choose ability 1 max 30
+  resist all except [psychic radiant] when light_level(self) <= 2
+  bonus_action merge_with_shadows "Merge with Shadows" {
+    requires light_level(self) <= 2 "too_bright"
+    use { apply(self, merged) }
+  }
+  effect merged "Merged with Shadows" {
+    conditions [invisible]
+    on used|after_cast|attack_done { end }
+  }
+}
+feat boon_of_truesight "Boon of Truesight" {
+  category epic_boon
+  level 19
+  choose ability 1 max 30
+  sense truesight 60
+}

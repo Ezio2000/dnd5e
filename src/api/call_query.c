@@ -403,12 +403,12 @@ static status query_actions(session *s, ent *e, jw *w)
         write_def(w, s, "action", src[i].action);
         JW_STR(w, "name", db_name(s->db, src[i].action));
         JW_STR(w, "cost", COSTS[a->cost]);
-        if (a->trigger != 0)
+        if (a->triggers.n > 0)
             JW_BOOL(w, "triggered", true);
         if (src[i].item != 0)
             JW_INT(w, "item", src[i].item);
         const status st = action_ready(s, e, src[i].action, src[i].via, src[i].item);
-        JW_BOOL(w, "available", st == DND_OK && a->trigger == 0);
+        JW_BOOL(w, "available", st == DND_OK && a->triggers.n == 0);
         if (st != DND_OK)
             JW_STR(w, "reason", s->err_key);
         if (a->per != PER_NONE && a->per != PER_TURN) {
@@ -434,13 +434,13 @@ static status query_actions(session *s, ent *e, jw *w)
         JW_STR(w, "name", db_name(s->db, spells[i]));
         JW_INT(w, "level", sp->level);
         JW_STR(w, "cost", COSTS[sp->act.cost]);
-        if (sp->act.trigger != 0)
+        if (sp->act.triggers.n > 0)
             JW_BOOL(w, "triggered", true);
         if (a.ritual)
             JW_BOOL(w, "ritual", true);
         if (sp->dur.concentration)
             JW_BOOL(w, "concentration", true);
-        JW_BOOL(w, "available", sp->act.trigger == 0 && spell_available(s, e, spells[i]));
+        JW_BOOL(w, "available", sp->act.triggers.n == 0 && spell_available(s, e, spells[i]));
         write_target_spec(w, &sp->act);
         jw_close(w, '}');
     }

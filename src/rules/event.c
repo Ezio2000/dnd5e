@@ -38,6 +38,14 @@ static void once_mark(session *s, effect *f, const hook *h, u32 index)
     }
 }
 
+void renew_hooks(session *s, effect *f, enum usage_per rest)
+{
+    const effect_def *d = db_effect(s->db, f->def);
+    for (u32 i = 0; i < d->hooks.n; i++)
+        if (d->hooks.p[i].once == PER_SHORT || (rest == PER_LONG && d->hooks.p[i].once != PER_EVER))
+            f->once_rest_mask &= ~(1u << (i & 31));
+}
+
 // --- hooks of one effect ----------------------------------------------------------------------------------
 static status run_hooks_of(session *s, eff_id id, def_id def, u32 hid, const rctx *tmpl)
 {
@@ -204,8 +212,8 @@ status fire_simple(session *s, event_id ev, ent_id self)
 // --- triggered actions -------------------------------------------------------------------------------------------------
 static void mark_trigger(ent *e, const action_def *a)
 {
-    if (a->trigger != 0)
-        e->d.trigger_mask[(a->trigger - 1u) / 64] |= bit64((a->trigger - 1u) % 64);
+    for (u32 i = 0; i < a->triggers.n; i++)
+        e->d.trigger_mask[a->triggers.p[i].hook / 64] |= bit64(a->triggers.p[i].hook % 64);
 }
 
 void derive_triggers(session *s, ent *e)
@@ -220,7 +228,7 @@ void derive_triggers(session *s, ent *e)
         mark_trigger(e, &db_spell(s->db, spells[i])->act);
 }
 
-static bool trigger_matches(session *s, ent_id who, const action_def *a, eff_id via, item_id item,
+static bool trigger_matches(session *s, ent_id who, const action_def *a, u32 hid, eff_id via, item_id item,
                             const rctx *trigger)
 {
     rctx c = *trigger;
@@ -229,7 +237,10 @@ static bool trigger_matches(session *s, ent_id who, const action_def *a, eff_id 
     c.source = f != nullptr && f->source != 0 ? f->source : who;
     c.eff = via;
     c.item = item;
-    return vm_test(&c, a->trigger_when);
+    for (u32 i = 0; i < a->triggers.n; i++)
+        if (a->triggers.p[i].hook == hid && vm_test(&c, a->triggers.p[i].when))
+            return true;
+    return false;
 }
 
 status offer_reactions(session *s, event_id ev, u32 role, ent_id who, rctx *trigger)
@@ -257,9 +268,8 @@ status offer_reactions(session *s, event_id ev, u32 role, ent_id who, rctx *trig
             bool again = false;
             for (u32 k = 0; k < n_used; k++)
                 again |= used[k] == all[i].action;
-            if (again || a->trigger != hid + 1 ||
-                !action_available(s, e, all[i].action, all[i].via, all[i].item) ||
-                !trigger_matches(s, who, a, all[i].via, all[i].item, trigger))
+            if (again || !trigger_matches(s, who, a, hid, all[i].via, all[i].item, trigger) ||
+                !action_available(s, e, all[i].action, all[i].via, all[i].item))
                 continue;
             opts[n] = (dnd_option){.label = db_id(s->db, all[i].action), .def = all[i].action};
             src[n++] = all[i];
@@ -271,8 +281,7 @@ status offer_reactions(session *s, event_id ev, u32 role, ent_id who, rctx *trig
             bool again = false;
             for (u32 k = 0; k < n_used; k++)
                 again |= used[k] == spells[i];
-            if (again || a->trigger != hid + 1 || !spell_available(s, e, spells[i]) ||
-                !trigger_matches(s, who, a, 0, 0, trigger))
+            if (again || !trigger_matches(s, who, a, hid, 0, 0, trigger) || !spell_available(s, e, spells[i]))
                 continue;
             opts[n] = (dnd_option){.label = db_id(s->db, spells[i]), .def = spells[i]};
             src[n] = (action_src){};

@@ -231,6 +231,58 @@ FN(pick_monster)
     *ret = o[pick].def;
     return DND_OK;
 }
+FN(pick_form)
+{
+    session *s = c->s;
+    const ent *e = who(c, c->self);
+    dnd_option o[32];
+    u32 n = 0, pick = 0;
+    for (u32 row = e != nullptr ? e->choice_first : 0; row != 0 && n < countof(o);) {
+        const choice_rec *k = row_at(&s->w, TB_CHOICE, row);
+        if (k->kind == CH_FORM)
+            o[n++] = (dnd_option){.label = db_id(s->db, k->value), .def = k->value, .value = k->value};
+        row = k->next;
+    }
+    if (n == 0)
+        return DND_OK;
+    TRY(ask_option(s, c->self, "form", cause_of(c), o, n, &pick));
+    *ret = o[pick].def;
+    return DND_OK;
+}
+FN(pick_spell)
+{
+    session *s = c->s;
+    const dnd_content *db = s->db;
+    const u32 total = db->by_kind[K_SPELL].len;
+    dnd_option *o = arena_array(&s->tmp, dnd_option, total + 1);
+    if (o == nullptr)
+        return DND_E_NOMEM;
+    u32 n = 0, pick = 0;
+    for (u32 i = 0; i < total; i++) {
+        const def_id id = db->by_kind[K_SPELL].data[i];
+        const spell_def *q = db_spell(db, id);
+        if (q->level > a[1] || q->level < a[2] || q->act.cost == COST_REACTION ||
+            !on_class_list(s, id, (def_id)a[0]))
+            continue;
+        o[n++] = (dnd_option){.label = db_id(db, id), .def = id, .value = id};
+    }
+    if (n == 0)
+        return DND_OK;
+    TRY(ask_option(s, actor_of(c), "spell", cause_of(c), o, n, &pick));
+    *ret = o[pick].def;
+    return DND_OK;
+}
+FN(on_list)
+{
+    const ent *e = who(c, c->self);
+    *ret = a[0] != 0 && on_class_list(c->s, (def_id)a[0], (def_id)a[1]);
+    for (u32 row = e != nullptr ? e->spell_first : 0; row != 0;) { // learned through the class counts too
+        const known_spell *k = row_at(&c->s->w, TB_KNOWN, row);
+        *ret |= k->spell == a[0] && k->cls == a[1];
+        row = k->next;
+    }
+    return DND_OK;
+}
 FN(pick_item)
 {
     // Items carried by the actor: 0 any, 1 weapons, 2 armor, 3 magic items, 4 nonmagical weapons.
@@ -408,6 +460,31 @@ static status around(rctx *c, i64 center, i64 feet, u32 kind, i64 *ret)
     return give_ids(c, ids, n, ret);
 }
 FN(creatures_near) { return around(c, a[0], a[1], 0, ret); }
+FN(both)
+{
+    const i64 *x, *y;
+    const u32 n = list_get(c->s, a[0], &x), m = list_get(c->s, a[1], &y);
+    i64 all[MAX_TARGETS * 2];
+    u32 k = 0;
+    for (u32 i = 0; i < n + m && k < countof(all); i++) {
+        const i64 v = i < n ? x[i] : y[i - n];
+        bool dup = false;
+        for (u32 j = 0; j < k; j++)
+            dup |= all[j] == v;
+        if (!dup)
+            all[k++] = v;
+    }
+    return list_new(c->s, all, k, ret);
+}
+FN(summons_of)
+{
+    i64 all[MAX_TARGETS];
+    u32 n = 0;
+    FOR_ROWS(&c->s->w, TB_ENT, ent, e)
+        if (e->summoner == (ent_id)a[0] && !e->dead && n < countof(all))
+            all[n++] = e->h.id;
+    return list_new(c->s, all, n, ret);
+}
 FN(allies_near) { return around(c, a[0], a[1], 1, ret); }
 FN(enemies_near) { return around(c, a[0], a[1], 2, ret); }
 FN(creatures_at)
@@ -486,8 +563,10 @@ FN(chosen) // did the creature pick this damage type / skill for the given featu
     *ret = NO_INDEX;
     for (u32 row = e != nullptr && f != nullptr ? e->choice_first : 0; row != 0;) {
         const choice_rec *k = row_at(&c->s->w, TB_CHOICE, row);
-        if (k->effect == f->def || (a[0] != 0 && k->effect == (def_id)a[0]))
-            *ret = k->value;
+        if (k->effect == (a[0] != 0 ? (def_id)a[0] : f->def)) {
+            *ret = k->value; // the newest pick comes first
+            break;
+        }
         row = k->next;
     }
     return DND_OK;
@@ -551,6 +630,19 @@ FN(light_level)
 FN(hour) { *ret = c->s->w.hdr->time / 3'600 % 24; return DND_OK; }
 
 // --- saving throws and checks -------------------------------------------------------------------------------------
+// Potent Cantrip: cantrips deal half damage, and nothing else, to creatures that avoid them.
+static bool potent_cantrip(rctx *c)
+{
+    use_ctx *u = own_use(c);
+    ent *e = u != nullptr ? E(c->s, u->actor) : nullptr;
+    return e != nullptr && u->sp != nullptr && u->sp->level == 0 && !c->hook &&
+           has_tagged_effect(c->s, e, "potent_cantrip");
+}
+static bool glances_off(rctx *c, i64 target)
+{
+    const use_ctx *u = own_use(c);
+    return u != nullptr && u->glancing != 0 && u->glancing == (ent_id)target;
+}
 static status save_one(rctx *c, i64 id, i64 ability, i64 dc, bool *ok, i32 *margin)
 {
     save_req r = {.who = (ent_id)id, .ability = (u32)ability, .dc = dc >= 0 ? (i32)dc : dc_in(c),
@@ -559,7 +651,12 @@ static status save_one(rctx *c, i64 id, i64 ability, i64 dc, bool *ok, i32 *marg
     const effect *f = eff_get(&c->s->w, c->eff);
     if (f != nullptr && c->hook && f->owner == r.who) // a save against the effect it already suffers from
         r.against |= conditions_of(c->s->db, f->def);
-    return saving_throw(c->s, &r, ok, margin);
+    TRY(saving_throw(c->s, &r, ok, margin));
+    if (*ok && potent_cantrip(c)) {
+        *ok = false; // the script goes on, but only half of the damage gets through
+        r.use->glancing = r.who;
+    }
+    return DND_OK;
 }
 FN(against)
 {
@@ -651,6 +748,10 @@ FN(spell_attack)
     u->attack = k;
     TRY(attack_roll(s, k));
     *ret = k->hit;
+    if (!k->hit && !k->cancelled && potent_cantrip(c)) {
+        u->glancing = k->target;
+        *ret = true;
+    }
     return DND_OK;
 }
 static def_id default_attack(session *s, ent *e, bool melee)
@@ -710,7 +811,7 @@ FN(perform_action)
     if (d->per == PER_RECHARGE && uses_spent(s, me, 0, (def_id)a[0]) > 0)
         return refuse(s, DND_E_NO_USES, "no_uses_left", (def_id)a[0], me, 0);
     use_ctx u = {.actor = me, .action = (def_id)a[0], .act = d, .ability = d->cast_ability, .cost = COST_FREE,
-                 .swap_from = NO_INDEX, .readied = true};
+                 .readied = true};
     if (a[1] != 0) {
         u.targets[0] = (ent_id)a[1];
         u.n = 1;
@@ -753,7 +854,7 @@ FN(damage)
         atk->dmg.rolled = true;
     }
     TRY(dmg_roll_all(c->s, &d, u));
-    TRY(dmg_apply(c->s, &d, (ent_id)a[0], 1, 1, u));
+    TRY(dmg_apply(c->s, &d, (ent_id)a[0], 1, glances_off(c, a[0]) ? 2 : 1, u));
     *ret = d.dealt;
     return DND_OK;
 }
@@ -807,6 +908,10 @@ static status save_damage(rctx *c, const i64 *a, bool half_on_success, i64 *ret)
         } else if (evades) {
             den = 2;
         }
+        if (!ok && glances_off(c, ids[i])) {
+            den *= 2;
+            k--; // avoided it after all
+        }
         TRY(dmg_apply(s, &d, ids[i], num, den, u));
     }
     return give_ids(c, failed, k, ret);
@@ -822,7 +927,10 @@ FN(heal_)
         d = dice_with_flags(d, DF_MAX);
     i32 n = 0, got = 0;
     TRY(roll_dice(s, dealer_of(c), "healing", d, &n));
-    TRY(heal(s, (ent_id)a[0], dealer_of(c), n, cause_of(c), magic_now(c), spell_now(c), &got));
+    const use_ctx *u = own_use(c);
+    TRY(heal_with(s, (heal_ctx){.target = (ent_id)a[0], .healer = dealer_of(c), .amount = n, .cause = cause_of(c),
+                                .magic = magic_now(c), .spell = spell_now(c),
+                                .slot = u != nullptr ? u->slot_spent : 0}, &got));
     *ret = got;
     return DND_OK;
 }
@@ -832,7 +940,7 @@ FN(set_hp)
     if (e == nullptr || e->dead)
         return DND_OK;
     if (a[1] > e->hp)
-        return heal(c->s, (ent_id)a[0], dealer_of(c), (i32)a[1] - e->hp, cause_of(c), magic_now(c), false, nullptr);
+        return heal(c->s, (ent_id)a[0], dealer_of(c), (i32)a[1] - e->hp, cause_of(c), magic_now(c), nullptr);
     e->hp = (i32)i64_max(a[1], 0);
     mark_dirty(c->s, e);
     return DND_OK;
@@ -868,19 +976,32 @@ FN(exhaust) { return add_exhaustion(c->s, (ent_id)a[0], (i32)a[1], cause_of(c));
 // --- changing the roll or damage in flight ------------------------------------------------------------------------------------
 FN(advantage) { c->test->adv++; return DND_OK; }
 FN(disadvantage) { c->test->dis++; return DND_OK; }
-FN(cancel_disadvantage) { c->test->dis = 0; return DND_OK; }
-FN(cancel_advantage) { c->test->adv = 0; return DND_OK; }
+FN(cancel_disadvantage) { c->test->no_dis = true; return DND_OK; }
+FN(cancel_advantage) { c->test->no_adv = true; return DND_OK; }
 FN(bonus)
 {
     i32 n = 0;
     TRY(roll_dice(c->s, c->self, "bonus", a[0], &n));
     test_term(c->test, cause_of(c), nullptr, n, dice_n(a[0]), dice_sides(a[0]));
-    c->test->total = c->test->d20 + c->test->bonus;
+    if (c->test->rolled)
+        settle_outcome(c->test, c->atk);
     *ret = n;
     return DND_OK;
 }
-FN(reroll) { return reroll_d20(c->s, c->test); }
-FN(set_d20) { c->test->d20 = (i32)a[0]; return DND_OK; }
+FN(reroll)
+{
+    TRY(reroll_d20(c->s, c->test, a[0] != 0));
+    if (c->test->rolled)
+        settle_outcome(c->test, c->atk);
+    return DND_OK;
+}
+FN(set_d20)
+{
+    c->test->d20 = (i32)a[0];
+    if (c->test->rolled)
+        settle_outcome(c->test, c->atk);
+    return DND_OK;
+}
 FN(succeed)
 {
     c->test->forced = c->test->success = true;
@@ -902,7 +1023,7 @@ FN(crit) { c->atk->crit = c->atk->hit = true; return DND_OK; }
 FN(cancel_crit) { c->atk->crit = false; return DND_OK; }
 FN(redo_attack) // rolls a missed attack again (Seeking Spell)
 {
-    TRY(reroll_d20(c->s, c->test));
+    TRY(reroll_d20(c->s, c->test, false));
     c->test->total = c->test->d20 + c->test->bonus;
     c->atk->hit = c->test->d20 == 20 || (c->test->d20 != 1 && c->test->total >= c->atk->ac);
     c->atk->crit = c->atk->hit && c->test->d20 >= c->atk->crit_min;
@@ -934,6 +1055,11 @@ FN(set_damage_type)
     c->atk->dmg_type = (u8)a[0];
     return DND_OK;
 }
+FN(use_mastery) // works with another mastery property for this attack
+{
+    c->atk->mastery = (u8)a[0];
+    return DND_OK;
+}
 FN(min_die)
 {
     for (u32 i = 0; i < c->dmg->n; i++)
@@ -954,7 +1080,21 @@ FN(reroll_damage) // rolls the weapon's damage dice again and keeps the better t
     }
     return DND_OK;
 }
-FN(reduce) { c->dmg->reduction += (i32)a[0]; return DND_OK; }
+FN(reduce)
+{
+    dmg_ctx *d = c->dmg;
+    if (d->applying) {
+        d->reduction += (i32)a[0];
+        return DND_OK;
+    }
+    i64 cut = a[0]; // straight off the roll, for every target
+    for (u32 i = 0; i < d->n && cut > 0; i++) {
+        const i64 part = i64_min(cut, imax(d->t[i].value, 0));
+        d->t[i].value -= (i32)part;
+        cut -= part;
+    }
+    return DND_OK;
+}
 FN(scale_damage)
 {
     c->dmg->num *= (i32)a[0];
@@ -999,6 +1139,8 @@ FN(set_healing) { c->heal->amount = (i32)a[0]; return DND_OK; }
 FN(apply)
 {
     session *s = c->s;
+    if (glances_off(c, a[0]))
+        return DND_OK;
     const effect *f = eff_get(&s->w, c->eff);
     const zone *z = zone_get(&s->w, c->zone);
     use_ctx *u = own_use(c);
@@ -1155,10 +1297,34 @@ FN(can_hide)
     if (e == nullptr)
         return DND_OK;
     *ret = true;
+    if (has_tagged_effect(c->s, e, "hides_behind_creatures"))
+        FOR_ROWS(&c->s->w, TB_ENT, ent, big)
+            if (big->kind == ENT_CREATURE && !big->dead && size_of(c->s, big) > size_of(c->s, e) &&
+                distance_ft(c->s, big, e) <= 5)
+                return DND_OK;
     FOR_ROWS(&c->s->w, TB_ENT, ent, o)
         if (!o->dead && is_enemy(c->s, o, e) && same_map(o, e) && can_see(c->s, o, e) &&
             cover_between(c->s, o->pos, o->h.id, e) < 2)
             *ret = false;
+    return DND_OK;
+}
+FN(swap_initiative)
+{
+    combat_state *k = &c->s->w.hdr->combat;
+    ent *x = who(c, a[0]), *y = who(c, a[1]);
+    if (x == nullptr || y == nullptr || !k->active)
+        return DND_OK;
+    const i16 init = x->init, tie = x->init_tie;
+    x->init = y->init;
+    x->init_tie = y->init_tie;
+    y->init = init;
+    y->init_tie = tie;
+    for (u32 i = 0; i < k->n; i++)
+        k->order[i] = k->order[i] == x->h.id   ? y->h.id
+                      : k->order[i] == y->h.id ? x->h.id
+                                               : k->order[i];
+    EMIT(c->s, INITIATIVE, initiative, cause_of(c), .who = x->h.id, .total = x->init);
+    EMIT(c->s, INITIATIVE, initiative, cause_of(c), .who = y->h.id, .total = y->init);
     return DND_OK;
 }
 
@@ -1177,6 +1343,13 @@ static point origin_of(rctx *c, i64 id)
 FN(push) { return push_entity(c->s, (ent_id)a[0], origin_of(c, a[2]), (i32)a[1], false); }
 FN(pull) { return push_entity(c->s, (ent_id)a[0], origin_of(c, a[2]), (i32)a[1], true); }
 FN(teleport_) { return teleport(c->s, (ent_id)a[0], point_unpack(a[1])); }
+FN(bring_along) // the creature moves with the actor without provoking
+{
+    ent *e = who(c, c->self), *t = who(c, a[0]);
+    if (e == nullptr || t == nullptr || e->pos.map == 0 || distance_ft(c->s, e, t) <= 5)
+        return DND_OK;
+    return relocate(c->s, t->h.id, nearest_free(c->s, t, e->pos), true);
+}
 FN(teleport_near)
 {
     ent *e = who(c, a[0]), *o = who(c, a[1]);
@@ -1230,18 +1403,20 @@ FN(walk_to) // moves with the creature's own legs, provoking as usual: Command, 
     u32 n = 0;
     i32 cost = 0;
     TRY(find_path(s, e, goal, 0, MM_WALK, -1, path, countof(path), &n, &cost));
-    const i16 before = e->turn.moved;
-    e->turn.moved = 0;
+    const i16 moved = e->turn.moved, extra = e->turn.extra_move;
+    const i32 speed = speed_of(s, e, MM_WALK), feet = a[2] > 0 ? imin((i32)a[2], speed) : speed;
+    e->turn.moved = (i16)(speed - feet);
     e->turn.extra_move = 0;
     if (n > 0) {
-        const status st = move_along(s, (ent_id)a[0], path, umin(n, (u32)(speed_of(s, e, MM_WALK) / 5)), MM_WALK,
-                                     false);
+        const status st = move_along(s, (ent_id)a[0], path, umin(n, (u32)(feet / 5)), MM_WALK, false);
         if (st == DND_PENDING || st == DND_E_CAPACITY || st == DND_E_NOMEM)
             return st;
     }
     e = who(c, a[0]);
-    if (e != nullptr)
-        e->turn.moved = before;
+    if (e != nullptr) {
+        e->turn.moved = moved;
+        e->turn.extra_move = extra;
+    }
     return DND_OK;
 }
 FN(flee) // runs as far from a creature as Speed allows
@@ -1422,14 +1597,18 @@ FN(slots_of)
     *ret = e != nullptr ? slots_left(c->s, e, (u32)a[0]) : 0;
     return DND_OK;
 }
+constexpr i64 PACT_SLOT = 16; // added to a slot level to mean a Pact Magic slot of that level
+
 FN(lose_slot)
 {
     ent *e = who(c, c->self);
-    if (e == nullptr || slots_left(c->s, e, (u32)a[0]) <= 0)
+    const bool pact = a[0] == 0 || a[0] > PACT_SLOT;
+    if (e == nullptr || a[0] < 0 || a[0] > PACT_SLOT + 9 ||
+        (pact ? pact_max(c->s, e) <= e->pact_used : slots_left(c->s, e, (u32)a[0]) <= 0))
         return DND_OK;
     *ret = true;
     const u32 turn = e->slot_turn;
-    TRY(spend_slot(c->s, e, (u32)a[0], false));
+    TRY(spend_slot(c->s, e, pact ? (u32)pact_level(c->s, e) : (u32)a[0], pact));
     e->slot_turn = turn; // not spent to cast a spell
     return DND_OK;
 }
@@ -1446,11 +1625,14 @@ FN(pick_slot) // chooses a slot level the actor has: spent = 1 lists expended sl
     ent *e = who(c, c->self);
     static const char *const labels[] = {"", "slot_1", "slot_2", "slot_3", "slot_4", "slot_5",
                                          "slot_6", "slot_7", "slot_8", "slot_9"};
-    dnd_option o[10];
+    dnd_option o[12];
     u32 n = 0;
     for (u32 lv = (u32)a[1]; e != nullptr && lv <= 9 && lv <= (u32)a[2]; lv++)
         if (a[0] != 0 ? e->slots_used[lv] > 0 : slots_left(s, e, lv) > 0)
             o[n++] = (dnd_option){.label = labels[lv], .value = lv};
+    if (e != nullptr && a[0] == 0 && pact_max(s, e) > e->pact_used && pact_level(s, e) >= a[1] &&
+        pact_level(s, e) <= a[2])
+        o[n++] = (dnd_option){.label = "pact_slot", .value = PACT_SLOT + pact_level(s, e)};
     if (n == 0)
         return DND_OK;
     o[n] = (dnd_option){.label = "none"};
@@ -1562,10 +1744,11 @@ FN(learn)
     if (f != nullptr)
         k = caster_spec_of(c->s, e, f->origin);
     return learn_spell(c->s, c->self, (def_id)a[0], k != nullptr ? f->origin : 0, KN_ALWAYS,
-                       k != nullptr ? k->ability : NO_INDEX);
+                       k != nullptr ? k->ability : NO_INDEX, PER_NONE);
 }
 // Metamagic and similar: change the spell being declared.
 FN(scale_range) { c->use->range = c->use->range == 5 ? (i32)a[1] : c->use->range * (i32)a[0]; return DND_OK; }
+FN(add_range) { c->use->range += (i32)a[0]; return DND_OK; }
 FN(scale_duration)
 {
     if (c->use->seconds > 0)
@@ -1573,15 +1756,124 @@ FN(scale_duration)
     return DND_OK;
 }
 FN(as_bonus_action) { c->use->cost = COST_BONUS; return DND_OK; }
-FN(without_components) { c->use->no_components = true; return DND_OK; }
+FN(as_action) { c->use->cost = COST_ACTION; return DND_OK; }
+FN(is_chosen)
+{
+    const ent *e = who(c, c->self);
+    const effect *f = eff_get(&c->s->w, c->eff);
+    for (u32 row = e != nullptr && f != nullptr ? e->choice_first : 0; row != 0;) {
+        const choice_rec *k = row_at(&c->s->w, TB_CHOICE, row);
+        *ret |= k->effect == f->def && a[0] != 0 && k->value == (u32)a[0];
+        row = k->next;
+    }
+    return DND_OK;
+}
+FN(pact_slots)
+{
+    ent *e = who(c, c->self);
+    *ret = e != nullptr ? pact_max(c->s, e) - e->pact_used : 0;
+    return DND_OK;
+}
+FN(pact_slots_max)
+{
+    ent *e = who(c, c->self);
+    *ret = e != nullptr ? pact_max(c->s, e) : 0;
+    return DND_OK;
+}
+FN(pact_slot_level)
+{
+    ent *e = who(c, c->self);
+    *ret = e != nullptr ? pact_level(c->s, e) : 0;
+    return DND_OK;
+}
+FN(pick_weapon_type) // a mundane weapon with these properties
+{
+    session *s = c->s;
+    dnd_option o[64];
+    u32 n = 0, pick = 0;
+    for (u32 i = 0; i < s->db->by_kind[K_ITEM].len && n < countof(o); i++) {
+        const def_id id = s->db->by_kind[K_ITEM].data[i];
+        const item_def *d = db_item(s->db, id);
+        if (d->cat == ITEM_WEAPON && d->rarity == RARITY_NONE && (d->wprops & (a[0] != 0 ? WP_MELEE : ~0u)))
+            o[n++] = (dnd_option){.label = db_id(s->db, id), .def = id, .value = id};
+    }
+    if (n == 0)
+        return DND_OK;
+    TRY(ask_option(s, actor_of(c), "weapon_type", cause_of(c), o, n, &pick));
+    *ret = o[pick].def;
+    return DND_OK;
+}
+FN(equip)
+{
+    return equip_item(c->s, (ent_id)a[0], (item_id)a[1], SLOT_NONE);
+}
+FN(without_components) // 0 all but costly materials, 1 only the material
+{
+    if (a[0] == 0)
+        c->use->subtle = true;
+    else
+        c->use->no_material = true;
+    return DND_OK;
+}
 FN(without_concentration) { c->use->concentration = false; return DND_OK; }
-FN(more_targets) { c->use->extra_targets += (i32)a[0]; return DND_OK; }
+FN(more_targets)
+{
+    c->use->extra_targets += (i32)a[0];
+    c->use->spread = (i32)a[1];
+    return DND_OK;
+}
 FN(raise_slot) { c->use->slot = (u8)(c->use->slot + a[0]); return DND_OK; }
 FN(swap_damage)
 {
-    c->use->swap_from = (u8)a[0];
+    const i64 *types;
+    const u32 n = list_get(c->s, a[0], &types);
+    for (u32 i = 0; i < n; i++)
+        c->use->swap_mask |= bit64((u32)types[i] & 63);
     c->use->swap_to = (u8)a[1];
     return DND_OK;
+}
+FN(raise_dc) { c->use->dc += (i32)a[0]; return DND_OK; }
+FN(set_duration) { c->use->seconds = a[0]; return DND_OK; }
+FN(reroll_dice) // rolls the worst damage dice again; the new results stand
+{
+    dmg_ctx *d = c->dmg;
+    u64 done[MAX_DMG] = {}; // dice already rerolled, the first 64 of every term
+    for (i64 left = a[0]; left > 0; left--) {
+        i32 best = 0, term = -1, die = -1;
+        for (u32 i = 0; i < d->n; i++) {
+            const i32 n = imin(dice_n(d->t[i].dice), 64), sides = dice_sides(d->t[i].dice);
+            for (i32 k = 0; d->t[i].faces != nullptr && k < n; k++) {
+                const i32 gain = sides + 1 - 2 * d->t[i].faces[k]; // twice the expected improvement
+                if (!(done[i] & bit64((u32)k)) && gain > best) {
+                    best = gain;
+                    term = (i32)i;
+                    die = k;
+                }
+            }
+        }
+        if (term < 0)
+            return DND_OK;
+        dmg_roll *t = &d->t[term];
+        i32 r = 0;
+        TRY(roll_die(c->s, d->dealer, "damage", dice_sides(t->dice), &r));
+        t->value += imax(r, t->min_die) - imax(t->faces[die], t->min_die);
+        t->faces[die] = (u8)r;
+        done[term] |= bit64((u32)die);
+    }
+    return DND_OK;
+}
+FN(damage_types)
+{
+    i64 types[MAX_DMG];
+    u32 n = 0;
+    for (u32 i = 0; i < c->dmg->n; i++) {
+        bool dup = c->dmg->t[i].value <= 0;
+        for (u32 k = 0; k < n; k++)
+            dup |= types[k] == c->dmg->t[i].type;
+        if (!dup)
+            types[n++] = c->dmg->t[i].type;
+    }
+    return list_new(c->s, types, n, ret);
 }
 FN(protect)
 {
@@ -1598,12 +1890,6 @@ FN(keep_slot)
 {
     if (c->cancel != nullptr)
         *c->cancel = true;
-    return DND_OK;
-}
-FN(use_slot_kind) // facts about the spell being cast: 0 casting cost, 1 has a save, 2 deals damage
-{
-    const use_ctx *u = c->use;
-    *ret = a[0] == 0 ? u->cost : a[0] == 1 ? u->slot_spent != 0 : u->n;
     return DND_OK;
 }
 FN(release_readied) { return release_ready(c->s, c->self, nullptr, c); }
@@ -1748,6 +2034,9 @@ const builtin BUILTINS[] = {
     {"pick_point", 0, "range:int, seen:bool=1 -> point", pick_point, "Chooses a point within range."},
     {"pick_monster", 0, "type:ctype, max_cr8:int, max_size:size=5, fly:bool=1 -> monster", pick_monster,
      "Chooses a stat block by creature type and Challenge Rating (in eighths)."},
+    {"pick_form", 0, "-> monster", pick_form, "Chooses one of the forms learned with `choose form`."},
+    {"pick_spell", 0, "list:class, max:int, min:int=0 -> spell", pick_spell,
+     "Chooses a spell of a class list by level; spells cast as Reactions are left out."},
     {"pick_item", 0, "filter:int=0, of:ent=0 -> item", pick_item,
      "Chooses a carried item: 0 any, 1 weapon, 2 armor, 3 magic item, 4 nonmagical weapon."},
     // arithmetic
@@ -1777,6 +2066,8 @@ const builtin BUILTINS[] = {
     {"is_ally", 0, "a:ent, b:ent -> bool", ally, "Same side (a creature is its own ally)."},
     {"is_enemy", 0, "a:ent, b:ent -> bool", enemy, "Opposing sides."},
     {"creatures_near", 0, "t:ent, feet:int -> ents", creatures_near, "Other creatures within a distance."},
+    {"both", 0, "a:ents, b:ents -> ents", both, "Two lists joined, without duplicates."},
+    {"summons_of", 0, "t:ent -> ents", summons_of, "Creatures it has summoned."},
     {"allies_near", 0, "t:ent, feet:int -> ents", allies_near, "Allies within a distance, not the creature itself."},
     {"enemies_near", 0, "t:ent, feet:int -> ents", enemies_near, "Enemies within a distance."},
     {"creatures_at", 0, "p:point, radius:int -> ents", creatures_at, "Creatures in a sphere."},
@@ -1785,9 +2076,11 @@ const builtin BUILTINS[] = {
     {"col", CX_EFF, "name:str -> int", col, "Class table column at the current class level."},
     {"is_proficient", 0, "t:ent, s:skill -> bool", proficient_in, "Proficient in a skill."},
     {"speaks", 0, "t:ent, l:language -> bool", speaks, "Knows a language."},
+    {"on_list", 0, "s:spell, k:class -> bool", on_list, "The spell is on the class list or was learned through the class."},
     {"speed_by", 0, "m:mode, of:ent=0 -> int", speed_by, "Speed for a movement mode."},
     {"base_speed", 0, "-> int", base_speed, "Own walking Speed before bonuses."},
     {"chosen", CX_EFF, "of:effect=0 -> var", chosen, "Value picked for this feature's latest choice."},
+    {"is_chosen", CX_EFF, "x:var -> bool", is_chosen, "Whether this was picked for the feature, at any time."},
     {"knows_mastery", 0, "w:item -> bool", knows_mastery, "May use the weapon's mastery property."},
     {"weapon_is", 0, "w:item, prop:str -> bool", weapon_is, "Weapon property test."},
     {"item_is", 0, "i:item, d:itemdef -> bool", item_is, "Item is of this type."},
@@ -1832,7 +2125,7 @@ const builtin BUILTINS[] = {
     {"cancel_disadvantage", CX_TEST, "", cancel_disadvantage, "Removes all Disadvantage."},
     {"cancel_advantage", CX_TEST, "", cancel_advantage, "Removes all Advantage."},
     {"bonus", CX_TEST, "d:dice -> int", bonus, "Adds a number or dice to this roll."},
-    {"reroll", CX_TEST, "", reroll, "Rolls the d20 again and uses the new roll."},
+    {"reroll", CX_TEST, "adv:bool=0", reroll, "Rolls the d20 again (with Advantage) and uses the new roll."},
     {"set_d20", CX_TEST, "n:int", set_d20, "Replaces the number on the d20."},
     {"succeed", CX_TEST, "", succeed, "The test succeeds."},
     {"fail", CX_TEST, "", fail, "The test fails."},
@@ -1841,6 +2134,7 @@ const builtin BUILTINS[] = {
     {"redo_attack", CX_ATK | CX_TEST, "-> bool", redo_attack, "Rerolls a missed attack; true if it now hits."},
     {"add_damage", CX_ATK, "d:dmg", add_damage, "Extra damage of this attack; untyped = the weapon's type."},
     {"set_damage_type", CX_ATK, "t:damage", set_damage_type, "Changes the weapon's damage type."},
+    {"use_mastery", CX_ATK, "m:mastery", use_mastery, "Replaces the weapon's mastery property for this attack."},
     {"min_die", CX_DMG, "n:int, weapon:bool=1", min_die, "Treats lower damage dice as this number."},
     {"maximize", CX_DMG, "", maximize, "All damage dice show their maximum."},
     {"reroll_damage", CX_DMG, "weapon:bool=0, must_use:bool=0", reroll_damage, "Rolls damage again, keeping the better roll."},
@@ -1882,12 +2176,13 @@ const builtin BUILTINS[] = {
     {"push", 0, "t:ent, feet:int, from:ent=0", push, "Pushes straight away."},
     {"pull", 0, "t:ent, feet:int, from:ent=0", pull, "Pulls straight closer."},
     {"teleport", 0, "t:ent, p:point", teleport_, "Teleports to a point."},
+    {"bring_along", 0, "t:ent", bring_along, "Pulls a companion along to the actor's side without provoking."},
     {"teleport_near", 0, "t:ent, o:ent", teleport_near, "Teleports next to a creature."},
     {"swap_places", 0, "a:ent, b:ent", swap_places, "Two creatures trade places."},
     {"vanish", CX_EFF, "t:ent", vanish, "Removes a creature to another plane for this effect's duration."},
     {"come_back", CX_EFF, "t:ent", come_back, "Returns a creature removed by vanish()."},
     {"add_movement", 0, "t:ent, feet:int", add_movement, "Extra movement this turn."},
-    {"walk_to", 0, "t:ent, p:point", walk_to, "Moves on its own feet toward a point, up to its Speed."},
+    {"walk_to", 0, "t:ent, p:point, feet:int=0", walk_to, "Moves on its own feet toward a point, up to its Speed or `feet`."},
     {"flee", 0, "t:ent, from:ent", flee, "Runs away, up to its Speed."},
     {"fall", 0, "t:ent, feet:int", fall_, "Falls."},
     {"charged", 0, "t:ent -> int", charged, "Feet moved in a straight line just now."},
@@ -1915,7 +2210,11 @@ const builtin BUILTINS[] = {
     {"slots", 0, "level:int -> int", slots_of, "Spell slots of a level remaining."},
     {"lose_slot", 0, "level:int -> bool", lose_slot, "Expends a slot without casting."},
     {"gain_slot", 0, "level:int, n:int=1", gain_slot, "Restores or creates a slot; level 0 = Pact Magic."},
-    {"pick_slot", 0, "spent:bool=0, lo:int=1, hi:int=9 -> int", pick_slot, "Chooses an available (or expended) slot level."},
+    {"pact_slots", 0, "-> int", pact_slots, "Unspent Pact Magic slots; lose_slot(0) spends one."},
+    {"pact_slots_max", 0, "-> int", pact_slots_max, "Number of Pact Magic slots."},
+    {"pact_slot_level", 0, "-> int", pact_slot_level, "Level of the Pact Magic slots."},
+    {"pick_slot", 0, "spent:bool=0, lo:int=1, hi:int=9 -> int", pick_slot,
+     "Chooses an available (or expended) slot; the level is the result modulo 16, 0 = none."},
     {"extra_action", 0, "t:ent, kind:int=0", action_surge, "Additional action: 0 any, 1 not Magic, 2 limited (Haste)."},
     {"lose_reaction", 0, "t:ent", lose_reaction, "The creature can't take Reactions until its next turn."},
     {"refresh_reaction", 0, "t:ent", refresh_reaction, "The creature regains its Reaction."},
@@ -1930,21 +2229,29 @@ const builtin BUILTINS[] = {
     {"cast", 0, "s:spell, level:int=0, t:ent=0, at:point=0", cast, "Casts a spell without slot or components."},
     {"learn", 0, "s:spell", learn, "Adds an always-prepared spell."},
     {"scale_range", CX_USE, "times:int, touch:int=30", scale_range, "Multiplies the spell's range."},
+    {"add_range", CX_USE, "feet:int", add_range, "Extends the spell's range."},
     {"scale_duration", CX_USE, "times:int, most:int", scale_duration, "Multiplies the spell's duration up to a limit."},
     {"as_bonus_action", CX_USE, "", as_bonus_action, "The spell is cast with a Bonus Action."},
-    {"without_components", CX_USE, "", without_components, "The spell needs no components."},
+    {"as_action", CX_USE, "", as_action, "The spell is cast with a Magic action."},
+    {"without_components", CX_USE, "only_material:bool=0", without_components,
+     "The spell needs no components other than costly ones, or just no material."},
     {"without_concentration", CX_USE, "", without_concentration, "The spell needs no Concentration."},
-    {"more_targets", CX_USE, "n:int", more_targets, "The spell may target more creatures."},
+    {"more_targets", CX_USE, "n:int, within:int=0", more_targets, "The spell may target more creatures, all within some feet of the first."},
     {"raise_slot", CX_USE, "n:int", raise_slot, "The spell counts as a higher level."},
-    {"swap_damage", CX_USE, "from:damage, to:damage", swap_damage, "Changes a damage type of the spell."},
+    {"swap_damage", CX_USE, "from:ints, to:damage", swap_damage, "Turns the listed damage types of the spell into another."},
+    {"raise_dc", CX_USE, "n:int", raise_dc, "Raises the save DC of this spell or action."},
+    {"set_duration", CX_USE, "seconds:int", set_duration, "Changes the spell's duration."},
+    {"reroll_dice", CX_DMG, "n:int", reroll_dice, "Rerolls up to this many of the lowest damage dice."},
+    {"damage_types", CX_DMG, "-> ints", damage_types, "The types in the damage at hand."},
     {"protect", CX_USE, "t:ents", protect, "These targets succeed on their saves against the spell."},
     {"heighten", CX_USE, "t:ent", heighten, "This target has Disadvantage on its saves against the spell."},
     {"keep_slot", CX_USE, "", keep_slot, "The slot isn't expended."},
-    {"cast_info", CX_USE, "what:int -> int", use_slot_kind, "0 cost kind, 1 uses a slot, 2 number of targets."},
     {"release_readied", 0, "", release_readied, "Carries out the readied action."},
     // items
     {"give", 0, "t:ent, d:itemdef, n:int=1 -> item", give, "Puts items into a creature's possession."},
     {"consume", 0, "i:item, n:int=1", consume_item, "Uses up an item."},
+    {"equip", 0, "t:ent, i:item", equip, "Takes an item in hand or puts it on."},
+    {"pick_weapon_type", 0, "melee:bool=1 -> itemdef", pick_weapon_type, "Chooses a nonmagical kind of weapon."},
     {"enchant", 0, "i:item, n:int", enchant, "Sets a temporary magic bonus."},
     {"identify", 0, "i:item", identify_, "Reveals an item's properties."},
     {"break_curses", 0, "t:ent -> bool", break_curses, "Lets a creature part with cursed items."},
@@ -1960,5 +2267,6 @@ const builtin BUILTINS[] = {
     {"raise_ability", 0, "t:ent, a:ability, n:int, cap:int=20", raise_ability, "Permanently changes an ability score."},
     {"pass_time", 0, "seconds:int", pass_time_, "Advances the clock outside combat."},
     {"join_combat", 0, "t:ent", join_fight, "Rolls Initiative for a newcomer."},
+    {"swap_initiative", 0, "a:ent, b:ent", swap_initiative, "Two creatures trade places in the turn order."},
 };
 const u32 BUILTIN_COUNT = countof(BUILTINS);

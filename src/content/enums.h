@@ -120,6 +120,7 @@ enum sel_kind : u8 { SEL_NONE, SEL_ABILITY, SEL_CHECK, SEL_DAMAGE, SEL_CONDITION
     X(RESIST, "resist", SEL_DAMAGE)                                                                \
     X(VULNERABLE, "vulnerable", SEL_DAMAGE)                                                        \
     X(IMMUNE, "immune", SEL_DAMAGE)                                                                \
+    X(IGNORE_RESIST, "ignore_resist", SEL_DAMAGE)                                                  \
     X(REDUCE, "reduce", SEL_DAMAGE)                                                                \
     X(COND_IMMUNE, "immune_condition", SEL_CONDITION)                                              \
     X(PROF_SKILL, "prof_skill", SEL_CHECK)                                                         \
@@ -175,6 +176,7 @@ typedef enum mod_op mod_op;
     X(CANT_SPEAK, "cant_speak")                                                                    \
     X(CANT_SEE, "cant_see")                                                                        \
     X(CANT_HEAR, "cant_hear")                                                                      \
+    X(DEVILS_SIGHT, "devils_sight")       /* Darkvision works in magical Darkness */               \
     X(CANT_CAST, "cant_cast")                                                                      \
     X(CRAWL, "crawl_only")                /* Prone: movement is crawling */                        \
     X(UNAWARE, "unaware")                                                                          \
@@ -182,6 +184,7 @@ typedef enum mod_op mod_op;
     X(CANT_APPROACH, "cant_approach_source")                                                       \
     X(CANT_HARM, "cant_harm_source")                                                               \
     X(NO_OPPORTUNITY, "no_opportunity")   /* movement provokes no Opportunity Attacks */           \
+    X(CANT_OPPORTUNITY, "cant_opportunity") /* can't make Opportunity Attacks */                   \
     X(IGNORE_DIFFICULT, "ignore_difficult")                                                        \
     X(HOVER, "hover")                                                                              \
     X(BREATHE_WATER, "breathe_water")                                                              \
@@ -200,7 +203,6 @@ typedef enum mod_op mod_op;
     X(DEATH_WARD, "death_ward")                                                                    \
     X(STABLE, "stable_at_zero")                                                                    \
     X(NO_SLEEP, "no_sleep")               /* doesn't need sleep; Long Rest in 4 hours */           \
-    X(SAVAGE, "roll_twice_damage")                                                                 \
     X(MAX_HEAL, "maximize_healing")                                                                \
     X(IGNORE_LOADING, "ignore_loading")                                                            \
     X(CLOSE_RANGED, "no_close_range_penalty")                                                      \
@@ -221,8 +223,6 @@ typedef enum mod_op mod_op;
     X(LIMITED_ACTION, "one_action_or_bonus") /* Slow: action or Bonus Action, not both */          \
     X(ONE_ATTACK, "one_attack")           /* Slow: a single attack per turn */                     \
     X(MOVE_OR_ACT, "move_or_act")         /* may only move, act or take a Bonus Action */          \
-    X(NO_MELEE_PROVOKE, "no_retaliation")                                                          \
-    X(UNDETECTED_MAGIC, "hidden_magic")                                                            \
     X(BURNING, "burning")                                                                          \
     X(OBJECT_RESIST, "siege")             /* double damage to objects and structures */            \
     X(TUNNELER, "tunneler")                                                                        \

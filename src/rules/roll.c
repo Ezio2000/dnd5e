@@ -195,7 +195,12 @@ static void armor_penalties(session *s, test_ctx *t)
         t->dis++;
 }
 
-static void settle_outcome(test_ctx *t, const atk_ctx *atk)
+i32 test_edge(const test_ctx *t)
+{
+    return (t->adv > 0 && !t->no_adv) - (t->dis > 0 && !t->no_dis);
+}
+
+void settle_outcome(test_ctx *t, const atk_ctx *atk)
 {
     t->total = t->d20 + t->bonus;
     if (t->forced)
@@ -216,7 +221,7 @@ static void report(session *s, const test_ctx *t, bool revised)
     static const char *const names[] = {"attack", "save", "check", "initiative", "death_save"};
     if (t->quiet)
         return;
-    const i32 adv = (t->adv > 0) - (t->dis > 0);
+    const i32 adv = test_edge(t);
     emit_event(s, &(dnd_event){
                       .type = DND_EV_D20_TEST,
                       .cause = t->cause,
@@ -239,18 +244,23 @@ static void report(session *s, const test_ctx *t, bool revised)
                                      .revised = revised}});
 }
 
-status reroll_d20(session *s, test_ctx *t)
+status reroll_d20(session *s, test_ctx *t, bool advantage)
 {
     if (!t->rolled)
         return DND_OK;
     i32 r = 0;
     TRY(roll_die(s, t->roller, "reroll", 20, &r));
     // Only one die may be rerolled; the lower one is always the right choice.
-    if (t->adv > 0 && t->dis == 0) {
+    if (advantage) { // a completely new roll
+        i32 q = 0;
+        TRY(roll_die(s, t->roller, "reroll", 20, &q));
+        t->d20 = imax(r, q);
+        t->other = imin(r, q);
+    } else if (test_edge(t) > 0) {
         const i32 high = imax(t->d20, t->other);
         t->other = imin(high, r);
         t->d20 = imax(high, r);
-    } else if (t->dis > 0 && t->adv == 0) {
+    } else if (test_edge(t) < 0) {
         const i32 high = imax(t->d20, t->other);
         t->other = imax(high, r);
         t->d20 = imin(high, r);
@@ -309,9 +319,9 @@ status run_test(session *s, test_ctx *t, atk_ctx *atk, use_ctx *use)
         return DND_OK;
     }
     TRY(roll_die(s, t->roller, "d20", 20, &t->d20));
-    if ((t->adv > 0) != (t->dis > 0)) {
+    if (test_edge(t) != 0) {
         TRY(roll_die(s, t->roller, "d20", 20, &t->other));
-        if ((t->adv > 0) == (t->other > t->d20)) {
+        if ((test_edge(t) > 0) == (t->other > t->d20)) {
             const i32 swap = t->d20;
             t->d20 = t->other;
             t->other = swap;
@@ -330,7 +340,7 @@ status run_test(session *s, test_ctx *t, atk_ctx *atk, use_ctx *use)
         TRY(ask_confirm(s, t->roller, "heroic_inspiration", 0, t->opponent, &yes));
         if (yes) {
             e->inspired = false;
-            TRY(reroll_d20(s, t));
+            TRY(reroll_d20(s, t, false));
             settle_outcome(t, atk);
         }
     }

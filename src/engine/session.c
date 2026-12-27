@@ -408,22 +408,22 @@ status ask_option(session *s, ent_id who, const char *prompt, def_id def, const 
         *pick = 0;
         return n == 1 ? DND_OK : refuse(s, DND_E_REQUIREMENT, "no_options", def, who, 0);
     }
-    TRY(ask_options(s, who, prompt, def, opts, n, 1, 1, &v, &got));
+    TRY(ask_options(s, who, prompt, def, opts, n, 1, 1, false, &v, &got));
     *pick = (u32)v;
     return DND_OK;
 }
 
 status ask_options(session *s, ent_id who, const char *prompt, def_id def, const dnd_option *opts, u32 n,
-                   i32 min, i32 max, i64 *picks, u32 *n_picks)
+                   i32 min, i32 max, bool repeat, i64 *picks, u32 *n_picks)
 {
-    if (min >= (i32)n && max >= (i32)n) { // everything is taken
+    if (min >= (i32)n && max >= (i32)n && !repeat) { // everything is taken
         for (u32 i = 0; i < n; i++)
             picks[i] = i;
         *n_picks = n;
         return DND_OK;
     }
     const dnd_decision d = {.kind = DND_DECIDE_OPTION, .entity = who, .prompt = prompt, .def = def,
-                            .min = min, .max = max, .options = opts, .option_count = n};
+                            .min = min, .max = max, .repeat = repeat, .options = opts, .option_count = n};
     return ask(s, &d, picks, (u32)max, n_picks);
 }
 

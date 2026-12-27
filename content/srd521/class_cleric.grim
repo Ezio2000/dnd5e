@@ -1,0 +1,163 @@
+// SRD 5.2.1 Cleric and Life Domain.
+
+class cleric "Cleric" {
+  hit_die 8
+  primary wis
+  saves [wis cha]
+  choose skill 2 from [history insight medicine persuasion religion]
+  weapons [simple]
+  armor [light medium shield]
+  standard_array 14 8 13 10 15 12
+  subclass_level 3
+  multiclass { armor [light medium shield] }
+  equipment a { gp 7; items [chain_shirt shield mace holy_symbol_amulet priests_pack] }
+  equipment b { gp 110 }
+
+  caster full wis cantrips cantrips prepared prepared change long_rest focus holy
+  column cantrips [3 3 3 4 4 4 4 4 4 5]
+  column prepared [4 5 6 7 9 10 11 12 14 15 16 16 17 17 18 18 19 20 21 22]
+  column channel_divinity [0 2 2 2 2 3 3 3 3 3 3 3 3 3 3 3 3 4]
+
+  level 1 [spellcasting divine_order]
+  level 2 [channel_divinity]
+  level 4 [asi]
+  level 5 [sear_undead]
+  level 7 [blessed_strikes]
+  level 10 [divine_intervention]
+  level 19 [epic_boon]
+
+  feature divine_order "Divine Order" {
+    choose option 1 from [protector thaumaturge]
+    feature protector "Protector" { prof weapon martial; prof armor heavy }
+    feature thaumaturge "Thaumaturge" {
+      bonus cantrips 1
+      bonus check[arcana religion] max(mod(wis), 1)
+    }
+  }
+  feature channel_divinity "Channel Divinity" {
+    resource uses "Channel Divinity" { max col("channel_divinity"); short 1; long all }
+    action divine_spark "Divine Spark" {
+      magic
+      spend channel_divinity.uses
+      target creature other seen
+      range 30
+      use {
+        let dice_count = 1 + (class_level >= 7) + (class_level >= 13) + (class_level >= 18)
+        choose "divine_spark" {
+          "heal" { heal(target, (dice_count)d8 + mod(wis)) }
+          "harm" { save_half(target, con, typed((dice_count)d8 + mod(wis), pick_damage([necrotic radiant]))) }
+        }
+      }
+    }
+    action turn_undead "Turn Undead" {
+      magic
+      spend channel_divinity.uses
+      area emanation 30 chosen where it.type == undead
+      use {
+        let sear = has(self, sear_undead) ? roll((max(mod(wis), 1))d8) : 0
+        each t in targets {
+          if !save(t, wis) {
+            if sear > 0 { damage(t, sear radiant) }
+            apply(t, turned, dur: 1 minute)
+          }
+        }
+      }
+    }
+    effect turned "Turned" {
+      conditions [frightened incapacitated]
+      on turn_start { flee(self, source) }
+      on damaged { end }
+      on gained as observer when that.target == source && has(source, incapacitated) { end }
+      on death as observer when target == source { end }
+    }
+  }
+  feature asi "Ability Score Improvement" { choose feat standard_feats() category general }
+  feature sear_undead "Sear Undead" { }
+  feature blessed_strikes "Blessed Strikes" {
+    choose option 1 from [divine_strike potent_spellcasting]
+    feature divine_strike "Divine Strike" {
+      on damage_roll once turn ask "divine_strike" when hit && with_weapon && my_turn {
+        add_damage(typed((class_level >= 14 ? 2 : 1)d8, pick_damage([necrotic radiant])))
+      }
+    }
+    feature potent_spellcasting "Potent Spellcasting" {
+      on damage_roll when by_spell != none && by_spell.level == 0 && on_list(by_spell, cleric) {
+        add_damage(mod(wis))
+      }
+      on damaged as dealer once turn ask "potent_spellcasting"
+        when class_level >= 14 && by_spell != none && by_spell.level == 0 && on_list(by_spell, cleric) {
+        temp_hp(pick_one(both(self, creatures_near(self, 60)), "who_gains_vitality"), 2 * mod(wis))
+      }
+    }
+  }
+  feature divine_intervention "Divine Intervention" {
+    // Level 20: choosing Wish takes the feature away for 2d4 Long Rests.
+    vars rests = 0
+    action intervene "Divine Intervention" {
+      magic
+      uses 1 per long
+      requires rests == 0 "resting_after_wish"
+      use {
+        if class_level >= 20 && confirm("cast_wish") {
+          rests = roll(2d4)
+          cast(wish)
+        } else {
+          cast(pick_spell(cleric, 5))
+        }
+      }
+    }
+    on long_rest when rests > 0 { rests -= 1 }
+  }
+  feature epic_boon "Epic Boon" { choose feat 1 category epic_boon }
+}
+
+subclass life_domain "Life Domain" of cleric {
+  level 3 [disciple_of_life life_domain_spells preserve_life]
+  level 6 [blessed_healer]
+  level 17 [supreme_healing]
+
+  feature disciple_of_life "Disciple of Life" {
+    on heal as healer when healing_slot > 0 { set_healing(amount + 2 + healing_slot) }
+  }
+  feature life_domain_spells "Life Domain Spells" {
+    grant_spell aid level 3
+    grant_spell bless level 3
+    grant_spell cure_wounds level 3
+    grant_spell lesser_restoration level 3
+    grant_spell mass_healing_word level 5
+    grant_spell revivify level 5
+    grant_spell aura_of_life level 7
+    grant_spell death_ward level 7
+    grant_spell greater_restoration level 9
+    grant_spell mass_cure_wounds level 9
+  }
+  feature preserve_life "Preserve Life" {
+    action preserve "Preserve Life" {
+      magic
+      spend cleric.channel_divinity.uses
+      target creature any_number with_self where it.bloodied && it.hp < it.max_hp / 2
+      range 30
+      use {
+        let pool = 5 * class_level
+        each t in targets {
+          let most = min(pool, t.max_hp / 2 - t.hp)
+          if most > 0 {
+            let share = pick_number(0, most, "preserve_life")
+            pool -= share
+            heal(t, share)
+          }
+        }
+      }
+    }
+  }
+  feature blessed_healer "Blessed Healer" {
+    vars slot_used = 0
+    on healed as healer when healing_slot > 0 && target != self { slot_used = healing_slot }
+    on after_cast when slot_used > 0 {
+      let n = 2 + slot_used
+      slot_used = 0
+      heal(self, n)
+    }
+  }
+  feature supreme_healing "Supreme Healing" { flag maximize_healing }
+}

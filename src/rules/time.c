@@ -11,7 +11,7 @@ static status end_of_day(session *s, ent_id who)
     static const i16 need_lb10[] = {3, 10, 10, 40, 160, 640};   // food, tenths of a pound
     static const i16 need_gal10[] = {3, 10, 10, 40, 160, 640};  // water, tenths of a gallon
     ent *e = E(s, who);
-    if (option(s, "survival") != 0 && e->pc && !e->dead) {
+    if (option(s, "survival") != 0 && e->pc && !e->dead && !has_tagged_effect(s, e, "fasts_safely")) {
         const i32 z = size_of(s, e);
         if (e->water_today * 2 < need_gal10[z])
             TRY(add_exhaustion(s, who, 1, db_find(s->db, K_EFFECT, "dehydration")));
@@ -56,7 +56,7 @@ static status dying_and_stable(session *s, bool *urgent)
             TRY(death_save(s, e->h.id));
             *urgent |= !e->dead && !e->stable && e->hp <= 0;
         } else if (e->stable_until <= s->w.hdr->time) {
-            TRY(heal(s, e->h.id, e->h.id, 1, 0, false, false, nullptr));
+            TRY(heal(s, e->h.id, e->h.id, 1, 0, false, nullptr));
         }
     }
     return DND_OK;
@@ -169,7 +169,7 @@ static status spend_hit_dice(session *s, ent_id who)
         else
             e->cls[from].hd_used++;
         const i32 n = stat_value(s, e, ST_HIT_DIE, 0, imax(r + ability_mod(s, e, 2), 1), nullptr, nullptr);
-        TRY(heal(s, who, who, n, 0, false, false, nullptr));
+        TRY(heal(s, who, who, n, 0, false, nullptr));
     }
 }
 
@@ -201,10 +201,12 @@ status short_rest(session *s, const dnd_command *c)
         TRY(recharge_uses(s, e, PER_SHORT));
         FOR_ROWS(&s->w, TB_EFFECT, effect, f)
             if (f->owner == list[i])
-                f->once_rest_mask = 0;
+                renew_hooks(s, f, PER_SHORT);
         TRY(eff_expire_until(s, list[i], UNTIL_SHORT_REST));
         TRY(eff_remove_def(s, list[i], s->db->wk.knocked_out, nullptr));
         TRY(fire_simple(s, EV_SHORT_REST, list[i]));
+        if (c->b != 0) // review picks that may change now
+            TRY(review_choices(s, list[i], true, RENEW_REST));
         TRY(finish_study(s, list[i]));
         EMIT(s, REST, rest, 0, .who = list[i], .kind = "short", .finished = true);
     }
@@ -247,9 +249,9 @@ status long_rest(session *s, const dnd_command *c)
         TRY(eff_expire_until(s, who, UNTIL_LONG_REST));
         FOR_ROWS(&s->w, TB_EFFECT, effect, f)
             if (f->owner == who)
-                f->once_rest_mask = 0;
+                renew_hooks(s, f, PER_LONG);
         if (!restless) {
-            TRY(heal(s, who, who, lost, 0, false, false, nullptr));
+            TRY(heal(s, who, who, lost, 0, false, nullptr));
             TRY(add_exhaustion(s, who, -1, 0));
         }
         TRY(recharge_uses(s, E(s, who), PER_SHORT));
@@ -260,14 +262,10 @@ status long_rest(session *s, const dnd_command *c)
         if (e == nullptr)
             continue;
         TRY(finish_study(s, who));
-        if (c->b != 0) // review picks that may change after a Long Rest (Weapon Mastery, ...)
-            for (eff_id id = E(s, who)->eff_first; id != 0;) {
-                const effect *f = eff_get(&s->w, id);
-                const eff_id next = f->next;
-                if (f->state & EFS_PERMANENT)
-                    TRY(run_choices(s, who, f->def, id, true, RENEW_LONG_REST));
-                id = next;
-            }
+        if (c->b != 0) { // review picks that may change after a Long Rest (Weapon Mastery, ...)
+            TRY(review_choices(s, who, true, RENEW_LONG_REST));
+            TRY(review_choices(s, who, true, RENEW_REST));
+        }
         EMIT(s, REST, rest, 0, .who = who, .kind = "long", .finished = true);
     }
     return DND_OK;
@@ -500,7 +498,7 @@ status roll_table(session *s, ent_id who, def_id table, rctx *ctx, i32 *result, 
         TRY(give_item(s, who, hit->ref, 0, n, nullptr));
     }
     if (hit->code.at != 0) {
-        use_ctx u = {.actor = who, .ability = NO_INDEX, .n = 1, .targets = {who}, .swap_from = NO_INDEX};
+        use_ctx u = {.actor = who, .ability = NO_INDEX, .n = 1, .targets = {who}};
         rctx c = ctx != nullptr ? *ctx : ctx_for_entity(s, who);
         if (c.use == nullptr)
             c.use = &u;

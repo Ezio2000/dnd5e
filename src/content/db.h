@@ -80,14 +80,20 @@ typedef struct spell_grant {
     bool slots;    // may also be cast with spell slots
     bool at_will;
     num uses;      // number of free castings
+    def_id pool;   // ... or the resource they are taken from
+    bool self_only;
+    code_ref when; // the grant works only while this holds
 } spell_grant;
 
 enum choice_kind : u8 {
     CH_SKILL, CH_EXPERTISE, CH_TOOL, CH_LANGUAGE, CH_FEAT, CH_OPTION, CH_CANTRIP, CH_SPELL,
-    CH_ABILITY, CH_MASTERY, CH_DAMAGE, CH_SAVE, CH_SUBCLASS, CH_SPELLBOOK, CH_SIZE,
+    CH_ABILITY, CH_MASTERY, CH_DAMAGE, CH_SAVE, CH_SUBCLASS, CH_SPELLBOOK,
+    CH_PROFICIENCY, // skills and tools in any combination; recorded as CH_SKILL or CH_TOOL
+    CH_FORM,        // stat blocks to change into
+    CH_KNOWN,       // one of the cantrips already known through the class
     CH_COMPONENT = 32, // not a choice: a durable costly spell component the caster has bought
 };
-enum choice_renew : u8 { RENEW_NEVER, RENEW_LEVEL, RENEW_LONG_REST };
+enum choice_renew : u8 { RENEW_NEVER, RENEW_LEVEL, RENEW_LONG_REST, RENEW_REST };
 
 typedef struct choice_def {
     enum choice_kind kind;
@@ -95,15 +101,22 @@ typedef struct choice_def {
     u8 feat_cat;            // CH_FEAT: feat category, 0xFF = any
     u8 spell_min, spell_max; // CH_SPELL: level range
     bool always;            // chosen spells are always prepared
+    bool at_will;           // ... and need no slot at their lowest level
+    bool from_book;         // only spells in the class's spellbook
+    bool ritual;            // only rituals
+    u32 need;               // CH_KNOWN: action_flag bits the cantrip must have
     u8 free_per;            // ... and can be cast once without a slot per this period
     u8 amount;              // CH_ABILITY: increase per pick
     u8 cap;                 // CH_ABILITY: maximum score, default 20
+    u8 swap;                // picks that may be exchanged at each renewal
     u32 wprops;             // CH_MASTERY: required weapon properties
     str_id key;             // stable identifier, also the decision prompt
     num count;              // how many picks the character should have at the current level
     u64 mask;               // enum kinds: allowed indices
     SLICE(def_id) options;  // definition kinds: allowed entries
     def_id list;            // CH_SPELL / CH_CANTRIP: class spell list, 0 = any
+    def_id first;           // taken without asking; only later replacements are a choice
+    code_ref where;         // CH_FORM: which stat blocks qualify, tested on `form`
 } choice_def;
 
 typedef struct effect_def {
@@ -137,6 +150,7 @@ typedef struct effect_def {
     SLICE(def_id) grants; // further effects that come with this one
     SLICE(spell_grant) spells;
     SLICE(choice_def) choices;
+    SLICE(def_id) lists; // class lists that also count as the list of the class granting this
     i16 light_bright, light_dim; // radius in feet
     str_id requires_text;
 } effect_def;
@@ -195,7 +209,15 @@ enum action_flag : u32 {
     AF_TURN_ONLY = 1u << 10,
     AF_EXCLUSIVE = 1u << 11, // legendary: can't repeat until the next turn
     AF_NO_COVER = 1u << 12,
+    AF_SAVES = 1u << 13,     // its script calls for saving throws
+    AF_DAMAGES = 1u << 14,   // ... deals damage
+    AF_STRIKES = 1u << 15,   // ... makes attack rolls
 };
+
+typedef struct trigger_spec { // event a Reaction answers
+    u8 hook;       // hook_id(event, role)
+    code_ref when;
+} trigger_spec;
 
 enum attack_form : u8 { ATKF_NONE = 0, ATKF_MELEE = 1, ATKF_RANGED = 2, ATKF_BOTH = 3 };
 
@@ -220,8 +242,7 @@ typedef struct action_def {
     i32 range_long;
     target_spec tgt;
     num dc;
-    u8 trigger;      // hook id + 1, 0 = none
-    code_ref trigger_when;
+    SLICE(trigger_spec) triggers;
     code_ref requires;
     str_id requires_text;
     code_ref use;
@@ -436,6 +457,7 @@ typedef struct caster_spec {
     bool prepare_one;  // only one spell may be exchanged
     bool spellbook;
     bool ritual_book;  // may cast rituals from the book without preparing
+    u8 cantrip_when;   // choice_renew: when one cantrip may be exchanged, by default with each level
     u8 focus;          // bit 0 arcane, 1 druidic, 2 holy, 3 instrument
     def_id list;       // class whose spell list is used
     str_id cantrips, prepared; // column names

@@ -386,7 +386,8 @@ action escape_grapple "Escape a Grapple" {
   requires has(self, grappled) "not_grappled"
   use {
     let held = effect_on(self, grappled)
-    if check(self, best_skill(self, athletics, acrobatics), held.dc) { end_effect(held) }
+    let edge = tagged(self, "escape_artist") ? 1 : 0
+    if check(self, best_skill(self, athletics, acrobatics), held.dc, edge) { end_effect(held) }
   }
 }
 

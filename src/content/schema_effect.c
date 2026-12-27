@@ -52,6 +52,8 @@ static u64 selector_word(cc *c, enum sel_kind kind)
     case SEL_CHECK: {
         if (cc_accept_id(c, "tools"))
             return bit64(CHECK_TOOL_BIT);
+        if (cc_accept_id(c, "skills"))
+            return bit64(CHECK_ABILITY_SHIFT) - 1;
         const def_id ability = cc_resolve(c, K_ABILITY, c->tok.text);
         if (ability != 0) {
             cc_next(c);
@@ -252,6 +254,7 @@ static bool modifier_prop(cc *c, sv key, effect_def *e)
         {"resist", ST_RESIST, SEL_DAMAGE, MOP_GRANT},
         {"vulnerable", ST_VULNERABLE, SEL_DAMAGE, MOP_GRANT},
         {"immune", ST_IMMUNE, SEL_DAMAGE, MOP_GRANT},
+        {"ignore_resist", ST_IGNORE_RESIST, SEL_DAMAGE, MOP_GRANT},
         {"immune_condition", ST_COND_IMMUNE, SEL_CONDITION, MOP_GRANT},
         {"reduce", ST_REDUCE, SEL_DAMAGE, MOP_ADD},
         {"attack_ability", ST_ATTACK_ABILITY, SEL_ABILITY, MOP_GRANT},
@@ -265,7 +268,10 @@ static bool modifier_prop(cc *c, sv key, effect_def *e)
             continue;
         m.stat = sets[i].stat;
         m.op = sets[i].op;
-        m.sel = selector(c, sets[i].sel);
+        if (sets[i].sel == SEL_DAMAGE && cc_accept_id(c, "by")) // resist by chosen()
+            m.value = cc_expr_code(c, VT_DEF + K_DAMAGE, CX_EFF);
+        else
+            m.sel = selector(c, sets[i].sel);
         if (m.op == MOP_ADD)
             parse_mod_value(c, &m);
         parse_when(c, &m);
@@ -414,9 +420,10 @@ static void parse_choice(cc *c, effect_def *e)
 {
     static const char *const kinds[] = {
         "skill", "expertise", "tool", "language", "feat", "option", "cantrip", "spell",
-        "ability", "mastery", "damage", "save", "subclass", "spellbook", "size",
+        "ability", "mastery", "damage", "save", "subclass", "spellbook", "proficiency", "form",
+        "known_cantrip",
     };
-    choice_def ch = {.feat_cat = 0xFF, .mask = UINT64_MAX, .spell_max = 9, .amount = 1, .cap = 20};
+    choice_def ch = {.feat_cat = 0xFF, .mask = UINT64_MAX, .spell_max = 9, .amount = 1, .cap = 20, .swap = 1};
     const i32 k = word_index(cc_ident(c), kinds, countof(kinds));
     if (k < 0) {
         cc_error(c, "unknown choice kind '%v'", c->prev.text);
@@ -466,6 +473,16 @@ static void parse_choice(cc *c, effect_def *e)
             ch.feat_cat = (u8)imax(feat_category(c), 0);
         } else if (sv_is(w, "list")) {
             ch.list = cc_ref(c, K_CLASS);
+        } else if (sv_is(w, "lists")) { // several class lists: kept in `options`
+            cc_expect(c, '[');
+            while (!cc_is(c, ']') && c->tok.kind != TK_EOF) {
+                const def_id id = cc_ref(c, K_CLASS);
+                slice_push(c, &ch.options, &id);
+                (void)cc_accept(c, ',');
+            }
+            cc_expect(c, ']');
+        } else if (sv_is(w, "where")) {
+            ch.where = cc_expr_code(c, VT_BOOL, CX_EFF | CX_FORM);
         } else if (sv_is(w, "school")) {
             ch.mask = cc_enum_mask(c, K_SCHOOL);
         } else if (sv_is(w, "level")) {
@@ -476,15 +493,30 @@ static void parse_choice(cc *c, effect_def *e)
             ch.amount = (u8)cc_int(c);
         } else if (sv_is(w, "max")) {
             ch.cap = (u8)cc_int(c);
+        } else if (sv_is(w, "swap")) {
+            ch.swap = (u8)cc_int(c);
+        } else if (sv_is(w, "first")) {
+            ch.first = cc_ref(c, ch.kind == CH_SPELL || ch.kind == CH_CANTRIP ? K_SPELL : K_EFFECT);
         } else if (sv_is(w, "always")) {
             ch.always = true;
+        } else if (sv_is(w, "at_will")) {
+            ch.at_will = ch.always = true;
+        } else if (sv_is(w, "from_book")) {
+            ch.from_book = true;
+        } else if (sv_is(w, "ritual")) {
+            ch.ritual = true;
+        } else if (sv_is(w, "that_damages")) {
+            ch.need |= AF_DAMAGES;
+        } else if (sv_is(w, "that_strikes")) {
+            ch.need |= AF_STRIKES;
         } else if (sv_is(w, "free_per")) {
             ch.free_per = parse_per(c);
         } else if (sv_is(w, "with")) {
             ch.wprops = parse_wprops(c);
         } else if (sv_is(w, "renew")) {
-            ch.renew = cc_accept_id(c, "level") ? RENEW_LEVEL
-                                                : (cc_accept_id(c, "long_rest"), RENEW_LONG_REST);
+            ch.renew = cc_accept_id(c, "level")  ? RENEW_LEVEL
+                       : cc_accept_id(c, "rest") ? RENEW_REST
+                                                 : (cc_accept_id(c, "long_rest"), RENEW_LONG_REST);
         } else if (sv_is(w, "key")) {
             ch.key = cc_string(c);
         } else {
@@ -511,6 +543,12 @@ static void parse_spell_grant(cc *c, effect_def *e)
             g.slots = false;
         else if (sv_is(w, "cast_level"))
             g.cast_level = (u8)cc_int(c);
+        else if (sv_is(w, "pool"))
+            g.pool = cc_ref(c, K_RESOURCE);
+        else if (sv_is(w, "self"))
+            g.self_only = true;
+        else if (sv_is(w, "when"))
+            g.when = cc_expr_code(c, VT_BOOL, CX_EFF);
         else if (sv_is(w, "uses")) {
             g.uses = cc_num(c, CX_EFF);
             if (!cc_accept_id(c, "per"))
@@ -621,6 +659,14 @@ bool effect_prop(cc *c, sv key, void *data)
     } else if (sv_is(key, "resource")) {
         const def_id id = parse_def_or_ref(c, K_RESOURCE, nullptr);
         slice_push(c, &e->resources, &id);
+    } else if (sv_is(key, "spell_lists")) {
+        cc_expect(c, '[');
+        while (!cc_is(c, ']') && c->tok.kind != TK_EOF) {
+            const def_id id = cc_ref(c, K_CLASS);
+            slice_push(c, &e->lists, &id);
+            (void)cc_accept(c, ',');
+        }
+        cc_expect(c, ']');
     } else if (sv_is(key, "always_prepared")) {
         cc_expect(c, '[');
         while (!cc_is(c, ']') && c->tok.kind != TK_EOF) {
@@ -633,7 +679,7 @@ bool effect_prop(cc *c, sv key, void *data)
         parse_spell_grant(c, e);
     } else if (sv_is(key, "choose")) {
         parse_choice(c, e);
-    } else if (sv_is(key, "effect") || sv_is(key, "zone") || sv_is(key, "feature") ||
+    } else if (sv_is(key, "effect") || sv_is(key, "zone") || sv_is(key, "feature") || sv_is(key, "trait") ||
                sv_is(key, "table")) {
         // Nested helper definitions, referred to by scripts.
         const def_kind kind = sv_is(key, "zone") ? K_ZONE : sv_is(key, "table") ? K_TABLE : K_EFFECT;
