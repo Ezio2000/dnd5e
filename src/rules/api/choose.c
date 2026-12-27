@@ -140,16 +140,12 @@ FN(pick_point)
         return DND_OK;
     }
     const dnd_decision q = {.kind = DND_DECIDE_POINT, .entity = e->h.id, .prompt = "point", .def = cause_of(c),
-                            .origin = {e->pos.x, e->pos.y, e->pos.z, e->pos.map, 0}, .range = (i32)a[0]};
+                            .origin = {e->pos.x, e->pos.y, e->pos.z, e->pos.map, 0}, .range = (i32)a[0],
+                            .in_sight = a[1] != 0};
     i64 v[4] = {};
     u32 n = 0;
     TRY(ask(c->s, &q, v, 4, &n));
-    const point p = {.x = (i16)v[0], .y = (i16)v[1], .z = (i16)(n > 2 ? v[2] : e->pos.z), .map = e->pos.map};
-    if (distance_point(c->s, e, p) > a[0])
-        return refuse(c->s, DND_E_RANGE, "out_of_range", cause_of(c), e->h.id, (i32)a[0]);
-    if (a[1] != 0 && !can_see_point(c->s, e, p))
-        return refuse(c->s, DND_E_NO_SIGHT, "cannot_see_point", cause_of(c), e->h.id, 0);
-    *ret = point_pack(p);
+    *ret = point_pack(answer_point(c->s, &q, v, n));
     return DND_OK;
 }
 // Stat blocks of some creature types up to a Challenge Rating (in eighths): Wild Shape, Polymorph...

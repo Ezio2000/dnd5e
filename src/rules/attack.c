@@ -334,9 +334,12 @@ status attack_prepare(session *s, const attack_req *r, atk_ctx *a)
         return refuse(s, DND_E_REQUIREMENT, "cannot_attack", 0, r->attacker, 0);
     if (shielded_from(s, r->attacker, r->use != nullptr && r->use->spell != 0, -1, t))
         return refuse(s, DND_E_BLOCKED, "sealed_off", 0, r->target, 0);
-    // A familiar that delivers the spell is where it comes from.
+    // A familiar that delivers the spell is where it comes from. What strikes in melee far from the
+    // caster is a conjured blade or hand next to the target, which the spell's own range has allowed.
+    const bool conjured = r->use != nullptr && r->spell_melee &&
+                          (r->use->range > 5 || r->use->range == RANGE_UNLIMITED);
     ent *from = r->use != nullptr && r->use->courier != 0 ? E(s, r->use->courier) : e;
-    a->distance = distance_ft(s, from != nullptr ? from : e, t);
+    a->distance = conjured ? 5 : distance_ft(s, from != nullptr ? from : e, t);
     if (r->use != nullptr && r->item == 0 && r->action == 0)
         TRY(setup_spell(s, r, e, a));
     else if (r->action != 0)
@@ -350,10 +353,10 @@ status attack_prepare(session *s, const attack_req *r, atk_ctx *a)
     const i32 limit = a->melee ? a->reach : a->range_long;
     if (a->distance > limit)
         return refuse(s, DND_E_RANGE, "out_of_range", a->test.cause, r->target, a->distance);
-    const u8 cover = from != nullptr ? cover_between(s, from->pos, from->h.id, t) : 0;
+    const u8 cover = from != nullptr && !conjured ? cover_between(s, from->pos, from->h.id, t) : 0;
     a->cover = has_flag(s, e, FL_IGNORE_COVER) ? 0 : cover;
     if (cover == 3)
-        return refuse(s, DND_E_NO_SIGHT, "total_cover", a->test.cause, r->target, 0);
+        return refuse(s, DND_E_BLOCKED, "total_cover", a->test.cause, r->target, 0);
     circumstances(s, r, e, t, a);
     // A mastery property only works for those who have trained with the weapon.
     if (a->mastery != NO_INDEX && !has_choice(s, r->attacker, CH_MASTERY, a->item_def))
@@ -676,7 +679,7 @@ status opportunity_attack(session *s, ent_id attacker, ent_id target, bool *made
     if (a == nullptr)
         return DND_E_NOMEM;
     const status st = attack_prepare(s, &reqs[pick], a);
-    if (st == DND_PENDING || st == DND_E_NOMEM || st == DND_E_CAPACITY)
+    if (st != DND_OK && !is_refusal(st))
         return st;
     if (st != DND_OK)
         return DND_OK;

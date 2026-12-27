@@ -246,8 +246,9 @@ typedef struct dnd_decision {
     bool repeat;          // the same option may be picked more than once
     const dnd_option *options;
     uint32_t option_count;
-    dnd_point origin;     // points and directions: measured from here
+    dnd_point origin;     // points and directions: measured from here; always an acceptable point
     int32_t range;        // feet
+    bool in_sight;        // points: the creature has to see the place
     uint32_t area_shape;  // preview of the area of effect, dnd_area_shape
     int32_t area_size, area_width;
 } dnd_decision;

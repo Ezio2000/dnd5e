@@ -197,13 +197,37 @@ const dnd_decision *dnd_pending(const dnd_session *s)
     return s != nullptr && s->has_pending ? &s->pending : nullptr;
 }
 
-static bool answer_ok(const session *s, const i64 *v, u32 n)
+// Without a height, a point lies on the ground.
+point answer_point(session *s, const dnd_decision *d, const i64 *v, u32 n)
 {
-    const dnd_decision *d = &s->pending;
+    point p = {.x = (i16)v[0], .y = (i16)v[1], .map = d->origin.map, .corner = (u8)(n > 3 ? v[3] & 1 : 0)};
+    p.z = (i16)(n > 2 ? v[2] : height_at(s, p));
+    return p;
+}
+
+static bool point_fits(session *s, const dnd_decision *d, const i64 *v, u32 n)
+{
+    for (u32 i = 0; i < n; i++)
+        if (v[i] < INT16_MIN || v[i] > INT16_MAX)
+            return false;
+    const point p = answer_point(s, d, v, n);
+    if (p.x == d->origin.x && p.y == d->origin.y && p.z == d->origin.z)
+        return true; // staying put is always possible
+    if (p.map != 0 && p.map != MAP_ELSEWHERE && map_cell(&s->w, p.map, p.x, p.y) == nullptr)
+        return false;
+    ent *e = E(s, d->entity);
+    if (e == nullptr)
+        return true;
+    return (d->range == RANGE_UNLIMITED || distance_point(s, e, p) <= d->range) &&
+           (!d->in_sight || can_see_point(s, e, p));
+}
+
+bool answer_fits(session *s, const dnd_decision *d, const i64 *v, u32 n)
+{
     switch (d->kind) {
     case DND_DECIDE_CONFIRM: return n == 1 && (v[0] == 0 || v[0] == 1);
     case DND_DECIDE_NUMBER: return n == 1 && v[0] >= d->min && v[0] <= d->max;
-    case DND_DECIDE_POINT: return n >= 2 && n <= 4;
+    case DND_DECIDE_POINT: return n >= 2 && n <= 4 && point_fits(s, d, v, n);
     case DND_DECIDE_DIRECTION: return n == 2 && (v[0] != 0 || v[1] != 0);
     case DND_DECIDE_DICE:
         for (u32 i = 0; i < n; i++)
@@ -239,7 +263,7 @@ dnd_status dnd_answer(dnd_session *s, const int64_t *values, uint32_t count)
 {
     if (s == nullptr || !s->has_pending)
         return DND_E_STATE;
-    if (!answer_ok(s, values, count))
+    if (!answer_fits(s, &s->pending, values, count))
         return refuse(s, DND_E_ARG, "invalid_answer", s->pending.def, s->pending.entity, (i32)count);
     TRY(record_answer(s, values, count));
     world_copy(&s->w, &s->base);
@@ -343,8 +367,7 @@ static bool from_preset(session *s, const dnd_decision *d, i64 *out, u32 cap, u3
     for (u32 i = 0; i < c->preset_count; i++) {
         if (!sv_is(sv_from(c->presets[i].prompt), d->prompt))
             continue;
-        s->pending = *d;
-        if (parse_answer(s, d, c->presets[i].value, out, cap, n) && answer_ok(s, out, *n))
+        if (parse_answer(s, d, c->presets[i].value, out, cap, n) && answer_fits(s, d, out, *n))
             return true;
     }
     return false;
@@ -369,8 +392,7 @@ status ask(session *s, const dnd_decision *q, i64 *answers, u32 cap, u32 *n)
         u32 got = 0;
         const status st = s->decide(s->decide_user, &d, answers, cap, &got);
         if (st == DND_OK) {
-            s->pending = d;
-            if (!answer_ok(s, answers, got))
+            if (!answer_fits(s, &d, answers, got))
                 return refuse(s, DND_E_ARG, "invalid_answer", d.def, d.entity, (i32)got);
             *n = got;
             return record_answer(s, answers, got);

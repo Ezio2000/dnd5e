@@ -476,6 +476,8 @@ static void write_decision(jw *w, const session *s)
         write_point(w, "origin", d->origin);
         if (d->range != RANGE_UNLIMITED)
             JW_INT(w, "range", d->range);
+        if (d->in_sight)
+            JW_BOOL(w, "in_sight", true);
         if (d->area_shape != DND_AREA_NONE) {
             JW_STR(w, "area", shapes[d->area_shape]);
             JW_INT(w, "size", d->area_size);

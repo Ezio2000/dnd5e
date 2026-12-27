@@ -892,7 +892,7 @@ spell true_seeing "True Seeing" {
 spell true_strike "True Strike" {
   school divination; classes [bard sorcerer warlock wizard]
   components S // plus the weapon itself
-  target any
+  target any other where can_strike(self, it, held(self))
   range unlimited
   requires held(self) != none "needs_weapon"
   use {

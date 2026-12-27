@@ -46,6 +46,17 @@ void renew_hooks(session *s, effect *f, enum usage_per rest)
             f->once_rest_mask &= ~(1u << (i & 31));
 }
 
+// What a hook can't do doesn't happen; the event it reacts to goes on.
+static status run_body(session *s, rctx *c, code_ref body, def_id def)
+{
+    const ent_id who = c->self;
+    const status st = vm_run(c, body, nullptr);
+    if (!is_refusal(st))
+        return st;
+    note(s, who, "effect_comes_to_nothing", def, st);
+    return DND_OK;
+}
+
 // --- hooks of one effect ----------------------------------------------------------------------------------
 static status run_hooks_of(session *s, eff_id id, def_id def, u32 hid, const rctx *tmpl)
 {
@@ -58,6 +69,9 @@ static status run_hooks_of(session *s, eff_id id, def_id def, u32 hid, const rct
             continue;
         effect *f = eff_get(&s->w, id);
         if (f == nullptr || once_spent(s, f, h, i))
+            continue;
+        // "Ends when the target casts a spell" doesn't mean the spell that made it so.
+        if (tmpl != nullptr && tmpl->use != nullptr && tmpl->use->finished && f->born > tmpl->use->mark)
             continue;
         rctx c = tmpl != nullptr ? *tmpl : (rctx){.s = s};
         c.s = s;
@@ -79,7 +93,7 @@ static status run_hooks_of(session *s, eff_id id, def_id def, u32 hid, const rct
         }
         if (f != nullptr)
             once_mark(s, f, h, i);
-        TRY(vm_run(&c, h->body, nullptr));
+        TRY(run_body(s, &c, h->body, def));
     }
     return DND_OK;
 }
@@ -149,7 +163,7 @@ status run_zone_hooks(session *s, zone_id id, u32 hid, const rctx *tmpl)
         c.zone = id;
         c.hook = true;
         if (vm_test(&c, h->when))
-            TRY(vm_run(&c, h->body, nullptr));
+            TRY(run_body(s, &c, h->body, z->def));
     }
     return DND_OK;
 }
@@ -169,7 +183,7 @@ status run_def_hooks(session *s, def_id def, u32 hid, const rctx *ctx)
             if (!yes)
                 continue;
         }
-        TRY(vm_run(&c, h->body, nullptr));
+        TRY(run_body(s, &c, h->body, def));
     }
     return DND_OK;
 }
@@ -307,7 +321,11 @@ status offer_reactions(session *s, event_id ev, u32 role, ent_id who, rctx *trig
         if (pick < 0 || pick >= n)
             return DND_OK;
         used[n_used++] = opts[pick].def;
-        TRY(trigger_use(s, who, spell_of[pick] != 0 ? (action_src){} : src[pick], spell_of[pick],
-                        trigger));
+        const status st = trigger_use(s, who, spell_of[pick] != 0 ? (action_src){} : src[pick], spell_of[pick],
+                                      trigger);
+        if (is_refusal(st))
+            note(s, who, "action_came_to_nothing", opts[pick].def, st);
+        else
+            TRY(st);
     }
 }

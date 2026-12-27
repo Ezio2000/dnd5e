@@ -129,14 +129,60 @@ static bool crosses_cell(i32 x0, i32 y0, i32 x1, i32 y1, i32 cx, i32 cy)
     return pos && neg;
 }
 
-// Walks the cells between two half-cell points; false when an obstacle interrupts the line.
-// Cells containing the end points are ignored when `skip_ends`.
+typedef struct ray {
+    i32 x0, y0, z0, dx, dy, dz;
+    u8 map;
+    bool sight, zones;
+} ray;
+
+static bool blocks_ray(session *s, const ray *r, i32 cx, i32 cy)
+{
+    // Height of the line above this cell, interpolated along the longer axis.
+    const i32 len = imax(iabs(r->dx), iabs(r->dy));
+    const i32 at = iabs(r->dx) >= iabs(r->dy) ? iabs(2 * cx + 1 - r->x0) : iabs(2 * cy + 1 - r->y0);
+    const i32 z = len == 0 ? r->z0 : r->z0 + floor_div(r->dz * imin(at, len), len);
+    return cell_blocks(s, r->map, cx, cy, z, r->sight) ||
+           (r->zones && zone_blocks_cell(s, (point){.x = (i16)cx, .y = (i16)cy, .z = (i16)z, .map = r->map},
+                                         r->sight));
+}
+
+// A line along the seam of two blocked cells, or through the corner where two of them meet, doesn't
+// slip through.
+static bool blocked_at_seam(session *s, const ray *r)
+{
+    const i32 x1 = r->x0 + r->dx, y1 = r->y0 + r->dy;
+    if (r->dy == 0 && (r->y0 & 1) == 0) {
+        for (i32 cx = (imin(r->x0, x1) + 1) >> 1; 2 * cx + 2 <= imax(r->x0, x1); cx++)
+            if (blocks_ray(s, r, cx, r->y0 / 2 - 1) && blocks_ray(s, r, cx, r->y0 / 2))
+                return true;
+    } else if (r->dx == 0 && (r->x0 & 1) == 0) {
+        for (i32 cy = (imin(r->y0, y1) + 1) >> 1; 2 * cy + 2 <= imax(r->y0, y1); cy++)
+            if (blocks_ray(s, r, r->x0 / 2 - 1, cy) && blocks_ray(s, r, r->x0 / 2, cy))
+                return true;
+    } else if (r->dx != 0 && r->dy != 0) {
+        const bool rising = (r->dx > 0) == (r->dy > 0);
+        for (i32 x = (imin(r->x0, x1) + 2) & ~1; x < imax(r->x0, x1); x += 2) {
+            const i32 num = r->dy * (x - r->x0);
+            if (num % r->dx != 0 || ((r->y0 + num / r->dx) & 1) != 0)
+                continue;
+            const i32 cx = x / 2, cy = (r->y0 + num / r->dx) / 2;
+            if (rising ? blocks_ray(s, r, cx - 1, cy) && blocks_ray(s, r, cx, cy - 1)
+                       : blocks_ray(s, r, cx - 1, cy - 1) && blocks_ray(s, r, cx, cy))
+                return true;
+        }
+    }
+    return false;
+}
+
+// Walks the cells between two half-cell points; false when an obstacle interrupts the line. The
+// cells of the two ends don't count.
 static bool trace(session *s, u8 map, i32 x0, i32 y0, i32 z0, i32 x1, i32 y1, i32 z1, bool sight,
                   point end_a, point end_b, bool zones)
 {
     const i32 lo_x = imin(x0, x1) >> 1, hi_x = imax(x0, x1) >> 1;
     const i32 lo_y = imin(y0, y1) >> 1, hi_y = imax(y0, y1) >> 1;
     const i32 dx = x1 - x0, dy = y1 - y0;
+    const ray r = {x0, y0, z0, dx, dy, z1 - z0, map, sight, zones};
     for (i32 cy = lo_y; cy <= hi_y; cy++) {
         // Only the span of cells this row of the segment can touch.
         i32 from = lo_x, to = hi_x;
@@ -150,20 +196,11 @@ static bool trace(session *s, u8 map, i32 x0, i32 y0, i32 z0, i32 x1, i32 y1, i3
         for (i32 cx = from; cx <= to; cx++) {
             if ((cx == end_a.x && cy == end_a.y) || (cx == end_b.x && cy == end_b.y))
                 continue;
-            if (!crosses_cell(x0, y0, x1, y1, cx, cy))
-                continue;
-            // Height of the line above this cell, interpolated along the longer axis.
-            const i32 len = imax(iabs(dx), iabs(dy));
-            const i32 at = iabs(dx) >= iabs(dy) ? iabs(2 * cx + 1 - x0) : iabs(2 * cy + 1 - y0);
-            const i32 z = len == 0 ? z0 : z0 + floor_div((z1 - z0) * imin(at, len), len);
-            if (cell_blocks(s, map, cx, cy, z, sight))
-                return false;
-            if (zones && zone_blocks_cell(s, (point){.x = (i16)cx, .y = (i16)cy, .z = (i16)z, .map = map},
-                                          sight))
+            if (crosses_cell(x0, y0, x1, y1, cx, cy) && blocks_ray(s, &r, cx, cy))
                 return false;
         }
     }
-    return true;
+    return !blocked_at_seam(s, &r);
 }
 
 bool line_clear(session *s, point a, point b, bool sight)
@@ -647,5 +684,13 @@ point nearest_free(session *s, ent *e, point p)
                 if (can_stand(s, e, q, false))
                     return q;
             }
+    // No room anywhere near: stay put, or at least on the map.
+    if (e->pos.map == p.map && map_cell(&s->w, p.map, e->pos.x, e->pos.y) != nullptr)
+        return e->pos;
+    const map_rec *m = map_info(&s->w, p.map);
+    if (m->w > 0) {
+        p.x = (i16)iclamp(p.x, 0, m->w - 1);
+        p.y = (i16)iclamp(p.y, 0, m->h - 1);
+    }
     return p;
 }

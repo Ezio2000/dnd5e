@@ -78,16 +78,24 @@ static u32 answer(player *p, const dnd_decision *d, i64 *v, u32 cap)
         break;
     case DND_DECIDE_POINT: {
         const i32 r = imin(d->range, 60) / 5;
-        // Aim at somebody most of the time.
-        const ent *near = nullptr;
-        FOR_ROWS(&p->s->w, TB_ENT, ent, e)
-            if (e->pos.map == d->origin.map && (near == nullptr || chance(p, 40)))
-                near = e;
-        const bool aim = near != nullptr && chance(p, 60);
-        v[n++] = aim ? near->pos.x + (i64)rnd(p, 3) - 1 : d->origin.x + (i64)rnd(p, (u32)(2 * r + 1)) - r;
-        v[n++] = aim ? near->pos.y + (i64)rnd(p, 3) - 1 : d->origin.y + (i64)rnd(p, (u32)(2 * r + 1)) - r;
-        v[n++] = aim ? near->pos.z : d->origin.z + (chance(p, 10) ? (i64)rnd(p, 4) : 0);
-        break;
+        for (u32 tries = 0; tries < 24; tries++) {
+            // Aim at somebody most of the time.
+            const ent *near = nullptr;
+            FOR_ROWS(&p->s->w, TB_ENT, ent, e)
+                if (e->pos.map == d->origin.map && (near == nullptr || chance(p, 40)))
+                    near = e;
+            const bool aim = near != nullptr && chance(p, 60);
+            v[0] = aim ? near->pos.x + (i64)rnd(p, 3) - 1 : d->origin.x + (i64)rnd(p, (u32)(2 * r + 1)) - r;
+            v[1] = aim ? near->pos.y + (i64)rnd(p, 3) - 1 : d->origin.y + (i64)rnd(p, (u32)(2 * r + 1)) - r;
+            v[2] = aim ? near->pos.z : d->origin.z + (chance(p, 10) ? (i64)rnd(p, 4) : 0);
+            n = chance(p, 20) ? 2 : 3;
+            if (answer_fits(p->s, d, v, n))
+                return n;
+        }
+        v[0] = d->origin.x;
+        v[1] = d->origin.y;
+        v[2] = d->origin.z;
+        return 3;
     }
     case DND_DECIDE_OPTION:
     case DND_DECIDE_ENTITIES: {

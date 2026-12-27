@@ -21,7 +21,10 @@ FN(bring_along) // the creature moves with the actor without provoking
     ent *e = who(c, c->self), *t = who(c, a[0]);
     if (e == nullptr || t == nullptr || e->pos.map == 0 || distance_ft(c->s, e, t) <= 5)
         return DND_OK;
-    return relocate(c->s, t->h.id, nearest_free(c->s, t, e->pos), true);
+    const point from = t->pos, to = nearest_free(c->s, t, e->pos);
+    EMIT(c->s, MOVED, moved, cause_of(c), .who = t->h.id, .from = {from.x, from.y, from.z, from.map, 0},
+         .to = {to.x, to.y, to.z, to.map, 0}, .mode = "along");
+    return relocate(c->s, t->h.id, to, true);
 }
 FN(teleport_near)
 {
@@ -34,11 +37,15 @@ FN(swap_places)
     if (x == nullptr || y == nullptr)
         return DND_OK;
     const point p = x->pos, q = y->pos;
-    TRY(relocate(c->s, (ent_id)a[0], (point){.map = MAP_ELSEWHERE}, true));
-    TRY(teleport(c->s, (ent_id)a[1], p));
+    y->pos.map = MAP_ELSEWHERE; // makes room without anybody noticing
+    TRY(teleport(c->s, (ent_id)a[0], q));
     x = who(c, a[0]);
-    x->pos = p;
-    return teleport(c->s, (ent_id)a[0], q);
+    y = who(c, a[1]);
+    if (y == nullptr)
+        return DND_OK;
+    y->pos = q;
+    const bool moved = x == nullptr || x->pos.x != p.x || x->pos.y != p.y || x->pos.map != p.map;
+    return moved ? teleport(c->s, (ent_id)a[1], p) : DND_OK;
 }
 FN(vanish) // off to another plane; come_back() returns the creature
 {
@@ -95,7 +102,7 @@ static void end_stride(session *s, const stride *k)
     }
 }
 
-static bool fatal(status st) { return st == DND_PENDING || st == DND_E_CAPACITY || st == DND_E_NOMEM; }
+static bool fatal(status st) { return st != DND_OK && !is_refusal(st); }
 
 static bool on_grid(const ent *e) { return e != nullptr && e->pos.map != 0 && e->pos.map != MAP_ELSEWHERE; }
 
@@ -217,6 +224,8 @@ FN(hurl_to) // carried to a point by force, even into the air
     to.z = (i16)imax(to.z, height_at(s, to));
     if (!can_stand(s, e, to, false))
         to = nearest_free(s, e, to);
+    if (to.x == e->pos.x && to.y == e->pos.y && to.z == e->pos.z)
+        return DND_OK;
     EMIT(s, PUSHED, pushed, cause_of(c), .who = e->h.id, .from = {e->pos.x, e->pos.y, e->pos.z, e->pos.map, 0},
          .to = {to.x, to.y, to.z, to.map, 0});
     e->flying = to.z > height_at(s, to);
@@ -254,8 +263,8 @@ FN(reposition) // moves the actor to a point of its choice within some feet, out
     u32 n = 0, steps = 0;
     TRY(ask(s, &q, v, 4, &n));
     const enum move_mode mode = e->flying || a[2] == MM_FLY ? MM_FLY : (enum move_mode)a[2];
-    point to = {.x = (i16)v[0], .y = (i16)v[1], .map = e->pos.map};
-    to.z = (i16)(mode == MM_FLY && n > 2 ? imax((i32)v[2], height_at(s, to)) : height_at(s, to));
+    point to = answer_point(s, &q, v, n);
+    to.z = (i16)(mode == MM_FLY ? imax(to.z, height_at(s, to)) : height_at(s, to));
     point path[128];
     i32 cost = 0;
     TRY(find_path(s, e, to, 0, mode, feet, path, countof(path), &steps, &cost));

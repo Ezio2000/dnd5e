@@ -202,7 +202,7 @@ status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out)
     const effect_def *d = db_effect(s->db, a->def);
     const bool on_corpse = a->use != nullptr && a->use->act != nullptr && a->use->act->tgt.kind == TGT_CORPSE;
     if (e == nullptr || a->def == 0 ||
-        (e->dead && !(a->state & EFS_PERMANENT) && d->cat != CAT_CONDITION && !on_corpse))
+        (e->dead && !(a->state & EFS_PERMANENT) && !on_corpse))
         return DND_OK;
     derive(s, e);
     if (d->cat == CAT_CONDITION && (e->d.cond_immune & bit64(d->cond_index))) {
@@ -240,7 +240,9 @@ status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out)
             return DND_OK;
         }
         const i32 level = a->level > 0 ? a->level : a->use != nullptr ? a->use->slot : 0;
-        if (d->keep || (f->state & EFS_PERMANENT) || (f->level > level && a->use != nullptr)) {
+        const bool lasting = d->cat == CAT_CONDITION && f->until == UNTIL_NONE && f->expires == NEVER &&
+                             f->cast == 0 && f->parent == 0; // knocked prone while lying on the ground
+        if (d->keep || lasting || (f->state & EFS_PERMANENT) || (f->level > level && a->use != nullptr)) {
             *out = old; // the more potent (or permanent) instance keeps applying
             return DND_OK;
         }
@@ -260,6 +262,7 @@ status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out)
         cast = bz->cast;
     }
     NEW_ROW(s, TB_EFFECT, effect, f);
+    f->born = ++s->w.hdr->births;
     f->def = a->def;
     f->owner = target;
     f->source = source;

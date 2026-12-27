@@ -307,6 +307,8 @@ static status judge_target(session *s, use_ctx *u, ent *a, ent *t)
     const target_spec *g = &u->act->tgt;
     if (g->kind == TGT_CORPSE ? !t->dead : t->dead)
         return DND_E_TARGET;
+    if (u->act->form != ATKF_NONE && t->h.id == a->h.id)
+        return DND_E_TARGET; // nobody attacks itself
     if ((g->kind == TGT_CREATURE && t->kind != ENT_CREATURE) || (g->kind == TGT_OBJECT && t->kind != ENT_OBJECT))
         return DND_E_TARGET;
     if (!relation_ok(s, u, a, t, g->rel) || !passes_filter(s, u, t))
@@ -431,17 +433,18 @@ static status pick_place(session *s, use_ctx *u, const dnd_command *cmd, bool di
     if (!u->has_point && a->pos.map != 0) {
         const dnd_decision q = {.kind = DND_DECIDE_POINT, .entity = u->actor, .prompt = "point",
                                 .def = cause, .origin = {a->pos.x, a->pos.y, a->pos.z, a->pos.map, 0},
-                                .range = u->range, .area_shape = (u32)g->area.shape,
+                                .range = u->range, .in_sight = g->must_see, .area_shape = (u32)g->area.shape,
                                 .area_size = u->area_size, .area_width = u->area_width};
         i64 v[4] = {};
         u32 n = 0;
         TRY(ask(s, &q, v, 4, &n));
-        u->point = (point){.x = (i16)v[0], .y = (i16)v[1], .z = (i16)(n > 2 ? v[2] : 0), .map = a->pos.map,
-                           .corner = (u8)(n > 3 ? v[3] & 1 : 0)};
+        u->point = answer_point(s, &q, v, n);
         u->has_point = true;
     }
     if (a->pos.map == 0)
         u->point = (point){};
+    else if (map_cell(&s->w, u->point.map, u->point.x, u->point.y) == nullptr)
+        return refuse(s, DND_E_ARG, "not_on_the_map", cause, u->actor, 0);
     if (u->range != RANGE_UNLIMITED && distance_point(s, a, u->point) > u->range)
         return refuse(s, DND_E_RANGE, "out_of_range", cause, u->actor, u->range);
     if (g->must_see && !can_see_point(s, a, u->point))
@@ -709,6 +712,7 @@ status perform(session *s, use_ctx *u, const dnd_command *cmd)
     }
     if (E(s, u->actor) == nullptr || E(s, u->actor)->dead)
         return DND_OK;
+    u->mark = s->w.hdr->births;
     TRY(resolve(s, u));
     if ((db_def(s->db, u->spell != 0 ? u->spell : u->action)->flags & DEFF_NARRATIVE) != 0) {
         const def_id what = u->spell != 0 ? u->spell : u->action;
@@ -716,6 +720,7 @@ status perform(session *s, use_ctx *u, const dnd_command *cmd)
              .text = db_str(s->db, db_def(s->db, what)->text));
     }
     TRY(finish_item(s, u));
+    u->finished = true;
     return announce(s, u, u->spell != 0 ? EV_CASTED : EV_USED, nullptr);
 }
 

@@ -362,7 +362,7 @@ static status legendary_actions(session *s, ent_id after)
         if (pick == n)
             continue;
         const status st = use_action(s, who, opts[pick].def, nullptr);
-        if (st == DND_PENDING || st == DND_E_CAPACITY || st == DND_E_NOMEM)
+        if (st != DND_OK && !is_refusal(st))
             return st;
         if (st != DND_OK) // nobody in reach after all: the moment passes
             note(s, who, "action_came_to_nothing", opts[pick].def, 0);
@@ -463,7 +463,7 @@ status start_combat(session *s, const dnd_command *cmd)
             list[n++] = cmd->targets[i];
     } else {
         FOR_ROWS(&s->w, TB_ENT, ent, e)
-            if (!e->dead && e->kind == ENT_CREATURE && e->pos.map != 0 && n < MAX_ORDER)
+            if (!e->dead && e->kind == ENT_CREATURE && e->pos.map != MAP_ELSEWHERE && n < MAX_ORDER)
                 list[n++] = e->h.id;
     }
     if (n < 1)

@@ -130,21 +130,39 @@ static def_id default_attack(session *s, ent *e, bool melee)
     return 0;
 }
 // One weapon attack outside the Attack action: strike(attacker, target).
+static attack_req strike_with(session *s, ent *e, i64 target, i64 with)
+{
+    attack_req r = {.attacker = e->h.id, .target = (ent_id)target, .as_reaction = true};
+    if (stat_block(s, e) != nullptr) {
+        r.action = default_attack(s, e, false);
+    } else {
+        r.item = with != 0 ? (item_id)with : equipped(s, e, SLOT_MAIN);
+        if (r.item == 0)
+            r.item = equipped(s, e, SLOT_BOTH);
+    }
+    return r;
+}
+FN(can_strike)
+{
+    ent *e = who(c, a[0]);
+    if (e == nullptr || who(c, a[1]) == nullptr)
+        return DND_OK;
+    const attack_req r = strike_with(c->s, e, a[1], a[2]);
+    atk_ctx *k = arena_new(&c->s->tmp, atk_ctx);
+    if (k == nullptr)
+        return DND_E_NOMEM;
+    *ret = attack_prepare(c->s, &r, k) == DND_OK;
+    return DND_OK;
+}
 FN(strike)
 {
     session *s = c->s;
     ent *e = who(c, a[0]);
     if (e == nullptr || who(c, a[1]) == nullptr)
         return DND_OK;
-    attack_req r = {.attacker = (ent_id)a[0], .target = (ent_id)a[1], .adv = (i32)a[3],
-                    .no_ability_mod = a[4] != 0, .as_reaction = true};
-    if (stat_block(s, e) != nullptr) {
-        r.action = default_attack(s, e, false);
-    } else {
-        r.item = a[2] != 0 ? (item_id)a[2] : equipped(s, e, SLOT_MAIN);
-        if (r.item == 0)
-            r.item = equipped(s, e, SLOT_BOTH);
-    }
+    attack_req r = strike_with(s, e, a[1], a[2]);
+    r.adv = (i32)a[3];
+    r.no_ability_mod = a[4] != 0;
     atk_ctx *k = arena_new(&s->tmp, atk_ctx);
     if (k == nullptr)
         return DND_E_NOMEM;
@@ -186,7 +204,7 @@ FN(perform_action)
     const status st = perform(s, &u, nullptr);
     *ret = st == DND_OK;
     // Nobody in reach is no reason to undo the rest of the action.
-    return st == DND_E_TARGET || st == DND_E_RANGE || st == DND_E_NO_SIGHT || st == DND_E_BLOCKED ? DND_OK : st;
+    return is_refusal(st) ? DND_OK : st;
 }
 
 // --- damage and healing -------------------------------------------------------------------------------------------------
@@ -622,6 +640,7 @@ static const builtin TABLE[] = {
     {"was_crit", CX_USE, "-> bool", was_crit, "The latest spell attack was a Critical Hit."},
     {"rolled_doubles", CX_USE, "-> bool", rolled_doubles, "The latest damage roll showed a number more than once."},
     {"strike", 0, "who:ent, t:ent, with:item=0, adv:int=0, no_mod:bool=0 -> bool", strike, "A full weapon attack outside the Attack action."},
+    {"can_strike", 0, "who:ent, t:ent, with:item=0 -> bool", can_strike, "Whether strike() could be made: in range, not behind Total Cover..."},
     {"unarmed_strike", 0, "who:ent, t:ent -> bool", unarmed_strike, "A full Unarmed Strike."},
     {"perform", 0, "a:action, t:ent=0 -> bool", perform_action,
      "Uses another action of the actor at no cost; false if it wasn't possible."},

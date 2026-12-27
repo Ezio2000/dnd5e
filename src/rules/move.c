@@ -222,6 +222,9 @@ status relocate(session *s, ent_id who, point to, bool forced)
     const point from = e->pos;
     e->pos = to;
     e->pos.corner = 0;
+    if ((from.map == MAP_ELSEWHERE) != (to.map == MAP_ELSEWHERE)) // leaves the scene or comes back
+        EMIT(s, TELEPORTED, teleported, 0, .who = who, .from = {from.x, from.y, from.z, from.map, 0},
+             .to = {to.x, to.y, to.z, to.map, 0});
     if (e->rider != 0) {
         ent *r = E(s, e->rider);
         if (r != nullptr)
@@ -585,6 +588,9 @@ static heap_node heap_pop(heap_node *h, u32 *n)
     return top;
 }
 
+// Costs are kept in fractions of a foot so that of two equally long ways the straighter one wins.
+constexpr i32 PATH_SCALE = 1'024;
+
 static i32 gap_cells(i32 a, i32 n, i32 b) { return a + n <= b ? b - (a + n) + 1 : b < a ? a - b : 0; }
 
 status find_path(session *s, ent *e, point dest, i32 stop_within, enum move_mode mode, i32 budget,
@@ -646,9 +652,9 @@ status find_path(session *s, ent *e, point dest, i32 stop_within, enum move_mode
             const step_info st = step_cost(s, &w, base, q, fly);
             if (!st.ok)
                 continue;
-            const i32 cost = cur.cost + st.cost;
+            const i32 cost = cur.cost + st.cost * PATH_SCALE + (k >= 4); // straight when it's no longer
             const u32 id = (u32)q.y * m->w + (u32)q.x;
-            if ((budget >= 0 && cost > budget) || cost >= best[id] || n >= cells * 8 - 1)
+            if ((budget >= 0 && cost / PATH_SCALE > budget) || cost >= best[id] || n >= cells * 8 - 1)
                 continue;
             best[id] = cost;
             from[id] = (u8)k;
@@ -679,13 +685,15 @@ status find_path(session *s, ent *e, point dest, i32 stop_within, enum move_mode
                 c = (u32)((i32)c - d[1] * (i32)m->w - d[0]);
             }
             u32 total = rise + len;
-            if (fly && dest.z < level)
-                for (i32 z = level - 1; z >= dest.z && total < cap; z--) {
-                    out[total] = out[total - 1];
+            if (fly) {
+                const point over = total > 0 ? out[total - 1] : e->pos;
+                for (i32 z = level - 1; z >= imax(dest.z, height_at(s, over)) && total < cap; z--) {
+                    out[total] = over;
                     out[total++].z = (i16)z;
                 }
+            }
             *n_out = total;
-            *cost_out = best[goal] + (i32)rise * STEP;
+            *cost_out = best[goal] / PATH_SCALE + (i32)(total - len) * STEP;
         }
     }
     walker_close(s, &w);

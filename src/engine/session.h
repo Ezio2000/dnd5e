@@ -68,6 +68,8 @@ typedef struct use_ctx {
     bool doubles;       // the damage dice just rolled show some number twice (Chromatic Orb)
     u64 swap_mask;      // damage types replaced by `swap_to`
     u8 swap_to;
+    u32 mark;           // effects born later were brought about by this very use
+    bool finished;      // everything is resolved, listeners to its completion are being told
     bool declared;      // numbers are computed and `declare` listeners have had their say
     i32 extra_targets;
     i32 spread;           // extra targets must be within this many feet of the first
@@ -247,6 +249,13 @@ struct dnd_session {
 
 static inline ent *E(session *s, ent_id id) { return ent_get(&s->w, id); }
 
+// The rules say no, as opposed to a pending question, a full table or a broken script. Where nobody
+// asked for something in so many words, a refusal only means that it doesn't happen.
+[[nodiscard]] static inline bool is_refusal(status st)
+{
+    return st <= DND_E_NOT_TURN || st == DND_E_ARG || st == DND_E_STATE || st == DND_E_NOT_FOUND;
+}
+
 // Refuses the command with a reason a frontend can show.
 [[nodiscard]] status refuse(session *s, status code, const char *key, def_id def, ent_id who,
                             i32 value);
@@ -275,6 +284,8 @@ void note(session *s, ent_id who, const char *key, def_id rule, i32 value);
 [[nodiscard]] status ask_entities(session *s, ent_id who, const char *prompt, def_id def,
                                   const ent_id *list, u32 n, i32 min, i32 max, bool repeat,
                                   ent_id *out, u32 *n_out);
+[[nodiscard]] bool answer_fits(session *s, const dnd_decision *d, const i64 *v, u32 n);
+[[nodiscard]] point answer_point(session *s, const dnd_decision *d, const i64 *v, u32 n);
 [[nodiscard]] const char *session_text(session *s, sv text); // copy that lives as long as the events
 [[nodiscard]] bool parse_answer(session *s, const dnd_decision *d, const char *text, i64 *out, u32 cap,
                                 u32 *n);

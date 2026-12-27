@@ -210,6 +210,7 @@ typedef struct effect {
     u8 until;
     u8 until_skip;
     ent_id until_ent;
+    u32 born;        // world_hdr.births when it was applied
     ent_id anchor;   // durations in combat elapse on this creature's turn
     i64 expires;
     u32 once_turn, once_turn_mask, once_round, once_round_mask, once_rest_mask;
@@ -361,6 +362,7 @@ typedef struct world_hdr {
     u64 content;     // fingerprint of the content database
     i64 time;        // seconds since the campaign began
     u32 turn_no;     // counts every turn taken; stamps once-per-turn abilities
+    u32 births;      // counts every effect applied
     rng dice;
     u32 forced_n;    // queued results that replace the next dice (physical dice, tests)
     u8 forced[MAX_FORCED];

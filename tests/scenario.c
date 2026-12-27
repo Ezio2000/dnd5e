@@ -1,0 +1,377 @@
+// Runs scenario files: games written down as JSON requests with expectations in between.
+//
+//   scenario [--transcript OUT] [-v] FILE...
+//
+// Each file starts from a fresh session. Lines are
+//   # comment
+//   seed N                        start over with other dice
+//   {"op":...}                    a request; it must succeed unless an expectation follows
+//   @name {"op":"spawn",...}      the same, and $name stands for the creature or item it added
+//   auto {"op":...}               open questions get the first possible answer ("no" to yes/no)
+//   dice 15 4 3                   results of the next dice
+//   = {...}                       the last response contains this (objects may have more members)
+//   + type {...}                  the last response has an event of this type with these members
+//   - type {...}                  ... has no such event
+// $last is the id of the latest effect or zone. Numbers in expectations may be "3..8" or "!0".
+#include "base/json.h"
+#include "engine/session.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct variable {
+    char name[32];
+    i64 value;
+} variable;
+
+typedef struct runner {
+    const dnd_content *db;
+    dnd_session *s;
+    const char *file;
+    int line, checks, failures;
+    bool verbose;
+    FILE *transcript;
+    variable vars[128];
+    u32 n_vars;
+    char *response; // copy of the last one
+    bool unchecked; // it failed and nobody has said that this was expected
+    arena mem;
+    const json *last;
+} runner;
+
+static void failed(runner *r, const char *what, const char *detail)
+{
+    r->failures++;
+    fprintf(stderr, "%s:%d: %s: %s\n", r->file, r->line, what, detail);
+    if (r->response != nullptr)
+        fprintf(stderr, "    last response: %.900s\n", r->response);
+}
+
+static void bind(runner *r, const char *name, i64 value)
+{
+    for (u32 i = 0; i < r->n_vars; i++)
+        if (strcmp(r->vars[i].name, name) == 0) {
+            r->vars[i].value = value;
+            return;
+        }
+    if (r->n_vars < countof(r->vars)) {
+        snprintf(r->vars[r->n_vars].name, sizeof r->vars[0].name, "%s", name);
+        r->vars[r->n_vars++].value = value;
+    }
+}
+
+// Replaces $name, also within quotes: "$ogre" becomes 3.
+static bool expand(runner *r, const char *in, char *out, usize cap)
+{
+    usize n = 0;
+    while (*in != '\0' && n + 24 < cap) {
+        const bool quoted = in[0] == '"' && in[1] == '$';
+        if (*in != '$' && !quoted) {
+            out[n++] = *in++;
+            continue;
+        }
+        const char *p = in + 1 + quoted;
+        char name[32] = {};
+        for (u32 i = 0; (*p == '_' || (*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9')) && i < 31; i++)
+            name[i] = *p++;
+        bool found = false;
+        for (u32 i = 0; i < r->n_vars; i++)
+            if (strcmp(r->vars[i].name, name) == 0) {
+                n += (usize)snprintf(out + n, cap - n, "%lld", (long long)r->vars[i].value);
+                found = true;
+            }
+        if (!found) {
+            failed(r, "unknown name", name);
+            return false;
+        }
+        in = p + (quoted && *p == '"');
+    }
+    out[n] = '\0';
+    return true;
+}
+
+// --- matching --------------------------------------------------------------------------------------------
+static bool number_fits(const char *want, u32 n, i64 v)
+{
+    char buf[64];
+    snprintf(buf, sizeof buf, "%.*s", (int)n, want);
+    const char *dots = strstr(buf, "..");
+    if (buf[0] == '!')
+        return v != strtoll(buf + 1, nullptr, 10);
+    if (dots == nullptr)
+        return false;
+    return v >= strtoll(buf, nullptr, 10) && v <= strtoll(dots + 2, nullptr, 10);
+}
+
+static bool contains(const json *have, const json *want)
+{
+    if (have == nullptr)
+        return want->type == J_NULL; // null: the member is absent
+    if (want->type == J_STR && have->type == J_NUM)
+        return number_fits(want->str.p, want->str.n, have->num);
+    if (have->type != want->type)
+        return false;
+    switch (want->type) {
+    case J_NUM:
+    case J_BOOL: return have->num == want->num;
+    case J_STR: return have->str.n == want->str.n && memcmp(have->str.p, want->str.p, want->str.n) == 0;
+    case J_OBJ:
+        for (const json *m = want->child; m != nullptr; m = m->next) {
+            char key[64];
+            snprintf(key, sizeof key, "%.*s", (int)m->key.n, m->key.p);
+            if (!contains(json_get(have, key), m))
+                return false;
+        }
+        return true;
+    case J_ARR: // every element wanted is somewhere in the array
+        for (const json *m = want->child; m != nullptr; m = m->next) {
+            bool found = false;
+            for (const json *h = have->child; h != nullptr && !found; h = h->next)
+                found = contains(h, m);
+            if (!found)
+                return false;
+        }
+        return want->child != nullptr || have->child == nullptr; // []: nothing at all
+    default: return true;
+    }
+}
+
+static const json *find_event(const runner *r, const char *type, const json *want)
+{
+    const json *events = r->last != nullptr ? json_get(r->last, "events") : nullptr;
+    for (const json *e = events != nullptr ? events->child : nullptr; e != nullptr; e = e->next)
+        if (sv_is(json_str(e, "type"), type) && (want == nullptr || contains(e, want)))
+            return e;
+    return nullptr;
+}
+
+// --- requests ----------------------------------------------------------------------------------------------
+static void settle_last(runner *r)
+{
+    if (r->unchecked)
+        failed(r, "request failed", "");
+    r->unchecked = false;
+}
+
+static bool pending(const runner *r)
+{
+    return r->last != nullptr && sv_is(json_str(r->last, "status"), "pending");
+}
+
+static void request(runner *r, const char *text)
+{
+    settle_last(r);
+    if (pending(r) && strstr(text, "\"answer\"") == nullptr && strstr(text, "\"cancel\"") == nullptr &&
+        strstr(text, "_game\"") == nullptr)
+        failed(r, "nobody answered the question before", text);
+    const char *answer = dnd_call(r->s, text, strlen(text));
+    if (r->verbose)
+        printf("%s:%d> %s\n%s\n", r->file, r->line, text, answer);
+    if (r->transcript != nullptr)
+        fprintf(r->transcript, "%s\n%s\n", text, answer);
+    free(r->response);
+    r->response = malloc(strlen(answer) + 1);
+    if (r->response == nullptr)
+        exit(2);
+    strcpy(r->response, answer);
+    arena_free(&r->mem);
+    arena_init(&r->mem, &r->s->alloc);
+    r->last = json_parse(&r->mem, r->response, strlen(r->response));
+    if (r->last == nullptr) {
+        failed(r, "not JSON", "");
+        return;
+    }
+    const sv status = json_str(r->last, "status");
+    r->unchecked = !sv_is(status, "ok") && !sv_is(status, "pending");
+    const json *events = json_get(r->last, "events");
+    for (const json *e = events != nullptr ? events->child : nullptr; e != nullptr; e = e->next) {
+        const sv type = json_str(e, "type");
+        if (sv_is(type, "effect_gained"))
+            bind(r, "last", json_int(e, "effect_id", 0));
+        else if (sv_is(type, "zone_added"))
+            bind(r, "last", json_int(e, "zone", 0));
+    }
+}
+
+static void name_added(runner *r, const char *name)
+{
+    const json *creature = find_event(r, "entity_added", nullptr), *item = find_event(r, "item_gained", nullptr);
+    if (creature != nullptr)
+        bind(r, name, json_int(creature, "who", 0));
+    else if (item != nullptr)
+        bind(r, name, json_int(item, "gained", 0));
+    else
+        failed(r, "nothing was added for", name);
+}
+
+static void default_answer(runner *r)
+{
+    const json *d = json_get(r->last, "decision");
+    const sv kind = json_str(d, "kind");
+    char text[2'048];
+    usize n = (usize)snprintf(text, sizeof text, "{\"op\":\"answer\",\"value\":[");
+    const i64 min = json_int(d, "min", 0);
+    if (sv_is(kind, "confirm")) {
+        n += (usize)snprintf(text + n, sizeof text - n, "0");
+    } else if (sv_is(kind, "number")) {
+        n += (usize)snprintf(text + n, sizeof text - n, "%lld", (long long)min);
+    } else if (sv_is(kind, "direction")) {
+        n += (usize)snprintf(text + n, sizeof text - n, "1,0");
+    } else if (sv_is(kind, "point")) {
+        const json *p = json_get(d, "origin")->child;
+        n += (usize)snprintf(text + n, sizeof text - n, "%lld,%lld,%lld", (long long)p->num,
+                             (long long)p->next->num, (long long)p->next->next->num);
+    } else {
+        const json *o = json_get(d, "options") != nullptr ? json_get(d, "options")->child : nullptr;
+        for (i64 i = 0; i < min && n + 32 < sizeof text; i++, o = o != nullptr ? o->next : nullptr) {
+            const i64 v = sv_is(kind, "entities") && o != nullptr ? json_int(o, "entity", 0)
+                          : sv_is(kind, "dice")                   ? 1
+                                                                  : i;
+            n += (usize)snprintf(text + n, sizeof text - n, i > 0 ? ",%lld" : "%lld", (long long)v);
+        }
+    }
+    snprintf(text + n, sizeof text - n, "]}");
+    request(r, text);
+}
+
+static void restart(runner *r, u64 seed)
+{
+    settle_last(r);
+    arena_free(&r->mem);
+    dnd_session_destroy(r->s);
+    r->last = nullptr;
+    r->n_vars = 0;
+    const dnd_config cfg = {.seed = seed};
+    if (dnd_session_create(r->db, &cfg, &r->s) != DND_OK)
+        exit(2);
+    arena_init(&r->mem, &r->s->alloc);
+    if (r->transcript != nullptr)
+        fprintf(r->transcript, "seed %llu\n", (unsigned long long)seed);
+}
+
+static void expect(runner *r, const char *text)
+{
+    const char sign = text[0];
+    text++;
+    while (*text == ' ')
+        text++;
+    char type[48] = {};
+    if (sign != '=')
+        for (u32 i = 0; *text != '\0' && *text != ' ' && i < 47; i++)
+            type[i] = *text++;
+    arena mem;
+    arena_init(&mem, &r->s->alloc);
+    const json *want = nullptr;
+    while (*text == ' ')
+        text++;
+    if (*text != '\0' && (want = json_parse(&mem, text, strlen(text))) == nullptr)
+        failed(r, "malformed expectation", text);
+    r->checks++;
+    if (sign == '=') {
+        if (want != nullptr && !contains(r->last, want))
+            failed(r, "expected", text);
+        r->unchecked = false;
+    } else {
+        settle_last(r);
+        const bool found = find_event(r, type, want) != nullptr;
+        if (found != (sign == '+'))
+            failed(r, sign == '+' ? "expected event" : "unexpected event", type);
+    }
+    arena_free(&mem);
+}
+
+static void run_file(runner *r, const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (f == nullptr) {
+        fprintf(stderr, "%s: cannot open\n", path);
+        exit(2);
+    }
+    r->file = path;
+    r->line = 0;
+    restart(r, 1);
+    static char raw[16'384], line[32'768];
+    const int before = r->failures;
+    while (r->failures == before && fgets(raw, sizeof raw, f) != nullptr) { // the first failure is the telling one
+        r->line++;
+        raw[strcspn(raw, "\r\n")] = '\0';
+        const char *p = raw;
+        while (*p == ' ' || *p == '\t')
+            p++;
+        if (*p == '\0' || *p == '#')
+            continue;
+        if (strncmp(p, "seed ", 5) == 0) {
+            restart(r, strtoull(p + 5, nullptr, 10));
+            continue;
+        }
+        if (!expand(r, p, line, sizeof line))
+            continue;
+        p = line;
+        if (strncmp(p, "dice ", 5) == 0) {
+            static char cmd[4'096];
+            int n = snprintf(cmd, sizeof cmd, "{\"op\":\"force_dice\",\"dice_results\":[");
+            char *end = line + 5;
+            for (bool first = true; *end != '\0'; first = false) {
+                const long v = strtol(end, &end, 10);
+                n += snprintf(cmd + n, sizeof cmd - (usize)n, first ? "%ld" : ",%ld", v);
+                while (*end == ' ')
+                    end++;
+            }
+            snprintf(cmd + n, sizeof cmd - (usize)n, "]}");
+            request(r, cmd);
+        } else if (*p == '=' || *p == '+' || *p == '-') {
+            expect(r, p);
+        } else {
+            char name[32] = {};
+            if (*p == '@') {
+                p++;
+                for (u32 i = 0; *p != '\0' && *p != ' ' && i < 31; i++)
+                    name[i] = *p++;
+                while (*p == ' ')
+                    p++;
+            }
+            const bool automatic = strncmp(p, "auto ", 5) == 0;
+            request(r, automatic ? p + 5 : p);
+            for (u32 i = 0; automatic && pending(r) && i < 500; i++)
+                default_answer(r);
+            if (name[0] != '\0')
+                name_added(r, name);
+        }
+    }
+    settle_last(r);
+    fclose(f);
+}
+
+int main(int argc, char **argv)
+{
+    dnd_content *db = nullptr;
+    if (dnd_content_create(nullptr, &db) != DND_OK || dnd_content_add_srd(db) != DND_OK || dnd_content_link(db) != DND_OK) {
+        fprintf(stderr, "the content doesn't link\n");
+        return 2;
+    }
+    runner r = {.db = db};
+    const dnd_config cfg = {.seed = 1};
+    if (dnd_session_create(db, &cfg, &r.s) != DND_OK)
+        return 2;
+    arena_init(&r.mem, &r.s->alloc);
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "-v") == 0) {
+            r.verbose = true;
+        } else if (strcmp(argv[i], "--transcript") == 0 && i + 1 < argc) {
+            r.transcript = fopen(argv[++i], "wb");
+        } else {
+            const int before = r.failures;
+            run_file(&r, argv[i]);
+            printf("%s %s\n", r.failures == before ? "ok  " : "FAIL", argv[i]);
+        }
+    }
+    if (r.transcript != nullptr)
+        fclose(r.transcript);
+    arena_free(&r.mem);
+    dnd_session_destroy(r.s);
+    dnd_content_destroy(db);
+    free(r.response);
+    printf("%d checks, %d failures\n", r.checks, r.failures);
+    return r.failures == 0 ? 0 : 1;
+}
