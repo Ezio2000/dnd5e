@@ -1,0 +1,551 @@
+// Effect instances: applying, stacking, expiring and ending; concentration and spell instances.
+#include "engine/session.h"
+
+// --- expiry -----------------------------------------------------------------------------------------
+i64 until_pack(enum until_kind k, ent_id who) { return (i64)((u64)k << 56 | who); }
+
+static void set_expiry(session *s, i64 until, i64 seconds, ent_id source, u8 *kind, u8 *skip,
+                       ent_id *of, ent_id *anchor, i64 *expires)
+{
+    *kind = (u8)((u64)until >> 56);
+    *of = (ent_id)(u64)until;
+    // "Until the end of your next turn", said during your own turn, means the turn after this one.
+    *skip = *kind == UNTIL_TURN_END && is_turn_of(s, *of);
+    *expires = seconds > 0 ? s->w.hdr->time + seconds : NEVER;
+    const ent_id turn = current_turn(s);
+    *anchor = turn != 0 ? turn : source;
+}
+
+// --- spell instances -------------------------------------------------------------------------------------
+status cast_open(session *s, use_ctx *u, cast_id *out)
+{
+    if (u->cast != 0 && cast_get(&s->w, u->cast) != nullptr) {
+        *out = u->cast;
+        return DND_OK;
+    }
+    NEW_ROW(s, TB_CAST, cast_rec, k);
+    k->spell = u->spell;
+    k->action = u->action;
+    k->caster = u->actor;
+    k->item = u->item;
+    k->level = u->slot;
+    k->ability = u->ability;
+    k->dc = (i16)u->dc;
+    k->atk = (i16)u->atk;
+    k->mod = (i8)u->mod;
+    k->concentration = u->concentration;
+    k->ritual = u->ritual;
+    k->started = s->w.hdr->time;
+    k->pos = u->point;
+    u->cast = *out = k->h.id;
+    if (u->concentration)
+        TRY(start_concentration(s, u->actor, *out));
+    return DND_OK;
+}
+
+status start_concentration(session *s, ent_id who, cast_id id)
+{
+    ent *e = E(s, who);
+    if (e == nullptr || e->concentration == id)
+        return DND_OK;
+    TRY(end_concentration(s, who));
+    e->concentration = id;
+    const cast_rec *k = cast_get(&s->w, id);
+    EMIT(s, CONCENTRATION, concentration, k->spell != 0 ? k->spell : k->action, .who = who,
+         .spell = k->spell, .active = true);
+    return DND_OK;
+}
+
+status end_concentration(session *s, ent_id who)
+{
+    ent *e = E(s, who);
+    if (e == nullptr || e->concentration == 0)
+        return DND_OK;
+    const cast_id id = e->concentration;
+    e->concentration = 0;
+    const cast_rec *k = cast_get(&s->w, id);
+    if (k == nullptr)
+        return DND_OK;
+    EMIT(s, CONCENTRATION, concentration, k->spell != 0 ? k->spell : k->action, .who = who,
+         .spell = k->spell, .active = false);
+    return cast_end(s, id);
+}
+
+status cast_end(session *s, cast_id id)
+{
+    cast_rec *k = cast_get(&s->w, id);
+    if (k == nullptr)
+        return DND_OK;
+    k->refs++; // keep the record alive while its consequences unwind
+    FOR_ROWS(&s->w, TB_EFFECT, effect, f)
+        if (f->cast == id)
+            TRY(eff_remove(s, f->h.id));
+    FOR_ROWS(&s->w, TB_ZONE, zone, z)
+        if (z->cast == id)
+            TRY(zone_remove(s, z->h.id));
+    FOR_ROWS(&s->w, TB_ENT, ent, e)
+        if (e->summon_cast == id)
+            TRY(remove_entity(s, e->h.id));
+    return cast_release(s, id);
+}
+
+status cast_release(session *s, cast_id id)
+{
+    cast_rec *k = cast_get(&s->w, id);
+    if (k == nullptr)
+        return DND_OK;
+    if (k->refs > 0)
+        k->refs--;
+    if (k->refs > 0)
+        return DND_OK;
+    ent *caster = E(s, k->caster);
+    if (caster != nullptr && caster->concentration == id) {
+        // Nothing is left to sustain.
+        caster->concentration = 0;
+        EMIT(s, CONCENTRATION, concentration, k->spell, .who = k->caster, .spell = k->spell,
+             .active = false);
+    }
+    row_free(&s->w, TB_CAST, id);
+    return DND_OK;
+}
+
+// --- lookup ------------------------------------------------------------------------------------------------
+eff_id eff_find(session *s, const ent *e, def_id def, ent_id source)
+{
+    for (eff_id id = e->eff_first; id != 0;) {
+        const effect *f = eff_get(&s->w, id);
+        if (f->def == def && (source == 0 || f->source == source) && !(f->state & EFS_ENDING))
+            return id;
+        id = f->next;
+    }
+    return 0;
+}
+
+// --- consequences of changing conditions -----------------------------------------------------------------------
+static void report_conditions(session *s, ent *e, u64 before)
+{
+    derive(s, e);
+    FOR_BITS(k, before ^ e->d.conditions)
+        EMIT(s, CONDITION, condition, 0, .who = e->h.id, .condition = s->db->conditions[k],
+             .active = (e->d.conditions & bit64((u32)k)) != 0);
+}
+
+static status enforce_conditions(session *s, ent_id who, u64 before)
+{
+    ent *e = E(s, who);
+    if (e == nullptr || e->dead)
+        return DND_OK;
+    derive(s, e);
+    const u64 gained = e->d.conditions & ~before;
+    if (has_flag(s, e, FL_CANT_ACT) || has_flag(s, e, FL_NO_CONCENTRATION))
+        TRY(end_concentration(s, who));
+    if (gained & bit64(db_index(s->db, s->db->wk.unconscious)))
+        TRY(drop_held(s, who));
+    if (gained != 0) {
+        e = E(s, who);
+        if (e->flying)
+            TRY(settle(s, who));
+        // A grappler that can't act lets go.
+        if (has_flag(s, e, FL_CANT_ACT))
+            FOR_ROWS(&s->w, TB_EFFECT, effect, f)
+                if (f->source == who && f->owner != who && f->def == s->db->wk.grappled)
+                    TRY(eff_remove(s, f->h.id));
+        if (e->mount != 0 && (gained & bit64(db_index(s->db, s->db->wk.prone))))
+            TRY(leave_mount(s, who, true));
+    }
+    return DND_OK;
+}
+
+// --- applying ------------------------------------------------------------------------------------------------------
+static void link_effect(session *s, ent *e, effect *f)
+{
+    f->prev = e->eff_last;
+    if (e->eff_last != 0)
+        eff_get(&s->w, e->eff_last)->next = f->h.id;
+    else
+        e->eff_first = f->h.id;
+    e->eff_last = f->h.id;
+}
+
+static void unlink_effect(session *s, ent *e, effect *f)
+{
+    if (f->prev != 0)
+        eff_get(&s->w, f->prev)->next = f->next;
+    else
+        e->eff_first = f->next;
+    if (f->next != 0)
+        eff_get(&s->w, f->next)->prev = f->prev;
+    else
+        e->eff_last = f->prev;
+}
+
+static i64 default_seconds(const effect_def *d, const apply_args *a)
+{
+    if (a->seconds > 0)
+        return a->seconds;
+    if (d->dur.kind == DUR_TIME)
+        return d->dur.seconds;
+    if (a->until != 0 || (a->state & EFS_PERMANENT) || d->dur.kind == DUR_DISPELLED)
+        return 0;
+    return a->use != nullptr ? a->use->seconds : 0;
+}
+
+status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out)
+{
+    eff_id ignored;
+    if (out == nullptr)
+        out = &ignored;
+    *out = 0;
+    ent *e = E(s, target);
+    const effect_def *d = db_effect(s->db, a->def);
+    if (e == nullptr || a->def == 0 || (e->dead && !(a->state & EFS_PERMANENT) && d->cat != CAT_CONDITION))
+        return DND_OK;
+    derive(s, e);
+    if (d->cat == CAT_CONDITION && (e->d.cond_immune & bit64(d->cond_index))) {
+        note(s, target, "immune_to_condition", a->def, 0);
+        return DND_OK;
+    }
+    const effect *by = a->by;
+    const zone *bz = a->by_zone;
+    const ent_id source = a->source != 0                    ? a->source
+                          : a->use != nullptr               ? a->use->actor
+                          : by != nullptr && by->source != 0 ? by->source
+                          : bz != nullptr                   ? bz->source
+                                                            : target;
+    // Stacking.
+    const bool per_source = d->cat == CAT_CONDITION || d->multi;
+    const eff_id old = d->multi && (a->state & (EFS_PERMANENT | EFS_ITEM))
+                           ? 0
+                           : eff_find(s, e, a->def, per_source ? source : 0);
+    if (old != 0) {
+        effect *f = eff_get(&s->w, old);
+        if (d->max_stacks > 0) {
+            f->stacks = (u8)imin(f->stacks + imax(a->stacks, 1), d->max_stacks);
+            mark_dirty(s, e);
+            EMIT(s, EFFECT_GAINED, effect_gained, 0, .who = target, .source = source,
+                 .effect = a->def, .effect_id = (i32)old, .stacks = f->stacks);
+            *out = old;
+            return DND_OK;
+        }
+        const i32 level = a->level > 0 ? a->level : a->use != nullptr ? a->use->slot : 0;
+        if (d->keep || (f->state & EFS_PERMANENT) || (f->level > level && a->use != nullptr)) {
+            *out = old; // the more potent (or permanent) instance keeps applying
+            return DND_OK;
+        }
+        TRY(eff_remove(s, old));
+        e = E(s, target);
+    }
+    const u64 before = (derive(s, e), e->d.conditions);
+
+    cast_id cast = 0;
+    if (a->use != nullptr && !a->no_cast && !(a->state & EFS_PERMANENT) &&
+        (a->use->seconds != 0 || a->use->concentration)) {
+        TRY(cast_open(s, a->use, &cast));
+        e = E(s, target);
+    } else if (by != nullptr && !a->no_cast) {
+        cast = by->cast;
+    } else if (bz != nullptr && !a->no_cast) {
+        cast = bz->cast;
+    }
+    NEW_ROW(s, TB_EFFECT, effect, f);
+    f->def = a->def;
+    f->owner = target;
+    f->source = source;
+    f->item = a->item != 0 ? a->item : a->use != nullptr ? a->use->item : by != nullptr ? by->item : 0;
+    f->zone = bz != nullptr ? bz->h.id : 0;
+    f->parent = a->parent != 0 ? a->parent : a->linked && by != nullptr ? by->h.id : 0;
+    f->origin = a->origin != 0 ? a->origin : by != nullptr ? by->origin : 0;
+    f->state = a->state;
+    f->stacks = (u8)imax(a->stacks, 1);
+    f->level = (u8)(a->level > 0            ? a->level
+                    : a->use != nullptr     ? a->use->slot
+                    : by != nullptr         ? by->level
+                    : bz != nullptr         ? bz->level
+                                            : 0);
+    f->dc = (i16)(a->dc > 0             ? a->dc
+                  : a->use != nullptr   ? a->use->dc
+                  : by != nullptr       ? by->dc
+                  : bz != nullptr       ? bz->dc
+                                        : 0);
+    f->atk = (i16)(a->use != nullptr ? a->use->atk : by != nullptr ? by->atk : 0);
+    if (d->magical || (a->use != nullptr && (a->use->spell != 0 || (a->use->act != nullptr &&
+                                                                    (a->use->act->flags & AF_MAGIC)))) ||
+        (by != nullptr && (by->state & EFS_MAGICAL)) || (bz != nullptr && bz->cast != 0))
+        f->state |= EFS_MAGICAL;
+    if (cast != 0) {
+        cast_rec *k = cast_get(&s->w, cast);
+        if (k != nullptr) {
+            f->cast = cast;
+            k->refs++;
+        }
+    }
+    set_expiry(s, a->until, default_seconds(d, a), source, &f->until, &f->until_skip, &f->until_ent,
+               &f->anchor, &f->expires);
+    link_effect(s, e, f);
+    const eff_id id = f->h.id;
+
+    // Variables: explicit arguments first, then initializers.
+    rctx c = ctx_for_effect(s, f);
+    c.use = a->use;
+    for (u32 i = 0; i < d->n_vars; i++) {
+        if (i < a->n_vars)
+            f->vars[i] = a->vars[i];
+        else
+            TRY(vm_run(&c, d->var_init[i], &f->vars[i]));
+    }
+    // Somebody may veto the effect before it takes hold.
+    if (!(a->state & EFS_PERMANENT)) {
+        bool cancel = false;
+        fire_args fa = {.role = {target, source}, .ctx = {.s = s, .that = id, .cancel = &cancel,
+                                                          .use = a->use}};
+        TRY(fire(s, EV_APPLY, &fa));
+        if (cancel) {
+            f = eff_get(&s->w, id);
+            e = E(s, target);
+            if (f != nullptr) {
+                unlink_effect(s, e, f);
+                const cast_id kc = f->cast;
+                row_free(&s->w, TB_EFFECT, id);
+                TRY(cast_release(s, kc));
+            }
+            note(s, target, "effect_prevented", a->def, 0);
+            return DND_OK;
+        }
+    }
+    e = E(s, target);
+    mark_dirty(s, e);
+    f = eff_get(&s->w, id);
+    if (!(a->state & (EFS_PERMANENT | EFS_ITEM | EFS_ZONE)))
+        EMIT(s, EFFECT_GAINED, effect_gained, a->use != nullptr ? a->use->spell : 0, .who = target,
+             .source = source, .effect = a->def, .effect_id = (i32)id,
+             .seconds = f->expires == NEVER ? 0 : sat_i32(f->expires - s->w.hdr->time),
+             .stacks = f->stacks);
+    report_conditions(s, e, before);
+    for (u32 i = 0; i < d->grants.n; i++) {
+        apply_args g = {.def = d->grants.p[i], .source = source, .parent = id, .origin = f->origin,
+                        .state = a->state, .item = f->item, .no_cast = true};
+        TRY(eff_apply(s, target, &g, nullptr));
+        f = eff_get(&s->w, id);
+        if (f == nullptr)
+            return DND_OK;
+    }
+    TRY(run_effect_hooks(s, id, hook_id(EV_BEGIN, 0), &c));
+    TRY(enforce_conditions(s, target, before));
+    if (eff_get(&s->w, id) != nullptr && !(a->state & EFS_PERMANENT)) {
+        fire_args fa = {.role = {target, source}, .ctx = {.s = s, .that = id}, .observers = true,
+                        .reactions = true};
+        TRY(fire(s, EV_GAINED, &fa));
+    }
+    *out = eff_get(&s->w, id) != nullptr ? id : 0;
+    e = E(s, target);
+    return e != nullptr ? clamp_hp(s, e) : DND_OK;
+}
+
+status grant_effect(session *s, ent_id who, def_id def, def_id origin, const i32 args[4], eff_id *out)
+{
+    const effect_def *d = db_effect(s->db, def);
+    apply_args a = {.def = def, .source = who, .origin = origin, .state = EFS_PERMANENT};
+    for (u32 i = 0; i < d->n_params && i < 4 && args != nullptr; i++)
+        a.vars[a.n_vars++] = args[i];
+    return eff_apply(s, who, &a, out);
+}
+
+// --- ending --------------------------------------------------------------------------------------------------------------
+status eff_remove(session *s, eff_id id)
+{
+    effect *f = eff_get(&s->w, id);
+    if (f == nullptr || (f->state & EFS_ENDING))
+        return DND_OK;
+    f->state |= EFS_ENDING;
+    const ent_id owner = f->owner, source = f->source;
+    const def_id def = f->def;
+    const bool quiet = (f->state & (EFS_PERMANENT | EFS_ITEM | EFS_ZONE)) != 0;
+    ent *e = E(s, owner);
+    if (e != nullptr) {
+        derive(s, e);
+        const u64 before = e->d.conditions;
+        rctx c = ctx_for_effect(s, f);
+        TRY(run_effect_hooks(s, id, hook_id(EV_END, 0), &c));
+        f = eff_get(&s->w, id);
+        e = E(s, owner);
+        if (f == nullptr || e == nullptr)
+            return DND_OK;
+        if (e->form_eff == id)
+            TRY(assume_form(s, owner, 0, 0));
+        e = E(s, owner);
+        unlink_effect(s, e, f);
+        mark_dirty(s, e);
+        if (!quiet)
+            EMIT(s, EFFECT_LOST, effect_lost, 0, .who = owner, .effect = def, .effect_id = (i32)id);
+        // The row stays readable for `lost` listeners until the end of this function.
+        report_conditions(s, e, before);
+        if (!quiet) {
+            fire_args fa = {.role = {owner, source}, .ctx = {.s = s, .that = id}};
+            TRY(fire(s, EV_LOST, &fa));
+        }
+        e = E(s, owner);
+        if (e != nullptr) {
+            TRY(clamp_hp(s, e));
+            if (e->flying)
+                TRY(settle(s, owner));
+        }
+    }
+    f = eff_get(&s->w, id);
+    if (f == nullptr)
+        return DND_OK;
+    const cast_id cast = f->cast;
+    row_free(&s->w, TB_EFFECT, id);
+    FOR_ROWS(&s->w, TB_EFFECT, effect, child)
+        if (child->parent == id)
+            TRY(eff_remove(s, child->h.id));
+    FOR_ROWS(&s->w, TB_ZONE, zone, z)
+        if (z->parent == id)
+            TRY(zone_remove(s, z->h.id));
+    return cast_release(s, cast);
+}
+
+status eff_remove_def(session *s, ent_id who, def_id def, bool *removed)
+{
+    if (removed != nullptr)
+        *removed = false;
+    const ent *e = E(s, who);
+    if (e == nullptr)
+        return DND_OK;
+    // Restart after each removal: ending one effect may end others.
+    for (;;) {
+        e = E(s, who);
+        eff_id found = 0;
+        for (eff_id id = e != nullptr ? e->eff_first : 0; id != 0 && found == 0;) {
+            const effect *f = eff_get(&s->w, id);
+            const effect_def *d = db_effect(s->db, f->def);
+            const effect_def *w = db_effect(s->db, def);
+            const bool same = f->def == def ||
+                              (w->cat == CAT_CONDITION && !(f->state & EFS_PERMANENT) &&
+                               (d->conditions & bit64(w->cond_index)) && d->cat != CAT_CONDITION);
+            if (same && !(f->state & EFS_ENDING))
+                found = id;
+            id = f->next;
+        }
+        if (found == 0)
+            return DND_OK;
+        if (removed != nullptr)
+            *removed = true;
+        TRY(eff_remove(s, found));
+    }
+}
+
+status add_exhaustion(session *s, ent_id who, i32 levels, def_id cause)
+{
+    ent *e = E(s, who);
+    const def_id def = s->db->wk.exhaustion;
+    if (e == nullptr || levels == 0 || e->dead)
+        return DND_OK;
+    const eff_id id = eff_find(s, e, def, 0);
+    if (levels < 0) {
+        if (id == 0)
+            return DND_OK;
+        effect *f = eff_get(&s->w, id);
+        if (f->stacks + levels <= 0)
+            return eff_remove(s, id);
+        f->stacks = (u8)(f->stacks + levels);
+        mark_dirty(s, e);
+        EMIT(s, EFFECT_GAINED, effect_gained, cause, .who = who, .effect = def,
+             .effect_id = (i32)id, .stacks = f->stacks);
+        return DND_OK;
+    }
+    const apply_args a = {.def = def, .source = who, .stacks = levels, .no_cast = true};
+    TRY(eff_apply(s, who, &a, nullptr));
+    e = E(s, who);
+    derive(s, e);
+    return e->d.exhaustion >= db_effect(s->db, def)->max_stacks ? kill_entity(s, who, 0, def) : DND_OK;
+}
+
+// --- the passage of turns and time -------------------------------------------------------------------------------------------
+static bool turn_expired(session *s, u8 until, u8 *skip, ent_id until_ent, ent_id anchor, i64 expires,
+                         ent_id who, bool start)
+{
+    if (until == UNTIL_THIS_TURN && !start)
+        return true;
+    if (until == UNTIL_TURN_START && start && until_ent == who)
+        return true;
+    if (until == UNTIL_TURN_END && !start && until_ent == who) {
+        if (*skip == 0)
+            return true;
+        (*skip)--;
+        return false;
+    }
+    return start && anchor == who && expires <= s->w.hdr->time;
+}
+
+status eff_expire_turn(session *s, ent_id who, bool start)
+{
+    FOR_ROWS(&s->w, TB_EFFECT, effect, f)
+        if (turn_expired(s, f->until, &f->until_skip, f->until_ent, f->anchor, f->expires, who, start))
+            TRY(eff_remove(s, f->h.id));
+    FOR_ROWS(&s->w, TB_ZONE, zone, z)
+        if (turn_expired(s, z->until, &z->until_skip, z->until_ent, z->anchor, z->expires, who, start))
+            TRY(zone_remove(s, z->h.id));
+    return DND_OK;
+}
+
+static bool waits_for_turn(session *s, ent_id anchor)
+{
+    const ent *a = E(s, anchor);
+    return s->w.hdr->combat.active && a != nullptr && a->in_combat && !a->dead;
+}
+
+status eff_expire_time(session *s)
+{
+    const i64 now = s->w.hdr->time;
+    FOR_ROWS(&s->w, TB_EFFECT, effect, f)
+        if (f->expires <= now && !waits_for_turn(s, f->anchor))
+            TRY(eff_remove(s, f->h.id));
+    FOR_ROWS(&s->w, TB_ZONE, zone, z)
+        if (z->expires <= now && !waits_for_turn(s, z->anchor))
+            TRY(zone_remove(s, z->h.id));
+    if (!s->w.hdr->combat.active) // turn-bound leftovers of a finished fight
+        FOR_ROWS(&s->w, TB_EFFECT, effect, g)
+            if (g->until >= UNTIL_TURN_START && g->until <= UNTIL_THIS_TURN)
+                TRY(eff_remove(s, g->h.id));
+    return DND_OK;
+}
+
+status eff_expire_until(session *s, ent_id who, enum until_kind k)
+{
+    FOR_ROWS(&s->w, TB_EFFECT, effect, f)
+        if (f->until == k && (f->until_ent == who || (f->until_ent == 0 && f->owner == who)))
+            TRY(eff_remove(s, f->h.id));
+    return DND_OK;
+}
+
+status eff_saves(session *s, ent_id who, enum save_timing when)
+{
+    FOR_ROWS(&s->w, TB_EFFECT, effect, f) {
+        const effect_def *d = db_effect(s->db, f->def);
+        if (f->owner != who || !(d->save_when & when) || (f->state & EFS_ENDING))
+            continue;
+        const eff_id id = f->h.id;
+        rctx c = ctx_for_effect(s, f);
+        i32 dc = f->dc;
+        if (d->save_dc.at != 0) {
+            i64 v = 0;
+            TRY(vm_run(&c, d->save_dc, &v));
+            dc = sat_i32(v);
+        }
+        // The creature picks its best option when several abilities qualify.
+        ent *e = E(s, who);
+        u32 best = NO_INDEX;
+        FOR_BITS(a, d->save_abilities)
+            if (best == NO_INDEX || save_bonus(s, e, (u32)a, nullptr) > save_bonus(s, e, best, nullptr))
+                best = (u32)a;
+        bool ok = false;
+        const save_req r = {.who = who, .ability = best, .dc = dc, .source = f->source, .cause = f->def,
+                            .magic = (f->state & EFS_MAGICAL) != 0, .spell = f->cast != 0,
+                            .against = conditions_of(s->db, f->def)};
+        TRY(saving_throw(s, &r, &ok, nullptr));
+        f = eff_get(&s->w, id);
+        if (ok && f != nullptr && ++f->saves_ok >= d->save_needed)
+            TRY(eff_remove(s, id));
+    }
+    return DND_OK;
+}

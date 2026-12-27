@@ -1,0 +1,510 @@
+// The world between fights: time, rests, travel, survival, crafting, random tables.
+#include "engine/session.h"
+
+constexpr i64 HOUR = 3'600;
+constexpr i64 DAY = 86'400;
+constexpr i64 DAWN = 6 * HOUR;
+
+// --- daily needs ---------------------------------------------------------------------------------------------
+static status end_of_day(session *s, ent_id who)
+{
+    static const i16 need_lb10[] = {3, 10, 10, 40, 160, 640};   // food, tenths of a pound
+    static const i16 need_gal10[] = {3, 10, 10, 40, 160, 640};  // water, tenths of a gallon
+    ent *e = E(s, who);
+    if (option(s, "survival") != 0 && e->pc && !e->dead) {
+        const i32 z = size_of(s, e);
+        if (e->water_today * 2 < need_gal10[z])
+            TRY(add_exhaustion(s, who, 1, db_find(s->db, K_EFFECT, "dehydration")));
+        e = E(s, who);
+        if (e == nullptr || e->dead)
+            return DND_OK;
+        const def_id hunger = db_find(s->db, K_EFFECT, "malnutrition");
+        if (e->food_today == 0) {
+            if (++e->hungry_days >= 5)
+                TRY(add_exhaustion(s, who, 1, hunger));
+        } else if (e->food_today * 2 < need_lb10[z]) {
+            bool ok = false;
+            TRY(saving_throw(s, &(save_req){.who = who, .ability = 2, .dc = 10, .cause = hunger}, &ok, nullptr));
+            if (!ok)
+                TRY(add_exhaustion(s, who, 1, hunger));
+        } else {
+            e->hungry_days = 0;
+        }
+        e = E(s, who);
+        if (e != nullptr)
+            e->food_today = e->water_today = 0;
+    }
+    return eff_saves(s, who, SAVE_DAY);
+}
+
+// --- the clock --------------------------------------------------------------------------------------------------
+static status each_creature(session *s, event_id ev)
+{
+    FOR_ROWS(&s->w, TB_ENT, ent, e)
+        if (!e->dead && e->kind == ENT_CREATURE)
+            TRY(fire_simple(s, ev, e->h.id));
+    return DND_OK;
+}
+
+static status dying_and_stable(session *s, bool *urgent)
+{
+    *urgent = false;
+    FOR_ROWS(&s->w, TB_ENT, ent, e) {
+        if (e->dead || e->hp > 0 || !e->pc)
+            continue;
+        if (!e->stable) {
+            TRY(death_save(s, e->h.id));
+            *urgent |= !e->dead && !e->stable && e->hp <= 0;
+        } else if (e->stable_until <= s->w.hdr->time) {
+            TRY(heal(s, e->h.id, e->h.id, 1, 0, false, false, nullptr));
+        }
+    }
+    return DND_OK;
+}
+
+status pass_time(session *s, i64 seconds)
+{
+    world_hdr *h = s->w.hdr;
+    if (seconds <= 0)
+        return DND_OK;
+    if (h->combat.active)
+        return refuse(s, DND_E_STATE, "not_during_combat", 0, 0, 0);
+    for (i64 left = seconds; left > 0;) {
+        bool dying = false;
+        FOR_ROWS(&s->w, TB_ENT, ent, e)
+            dying |= e->pc && !e->dead && e->hp <= 0 && !e->stable;
+        // Advance to the next moment at which something can happen.
+        i64 step = i64_min(left, HOUR - h->time % HOUR);
+        FOR_ROWS(&s->w, TB_EFFECT, effect, f)
+            if (f->expires > h->time)
+                step = i64_min(step, f->expires - h->time);
+        if (dying)
+            step = i64_min(step, 6);
+        h->time += step;
+        h->turn_no++;
+        left -= step;
+        TRY(burn_items(s, step));
+        TRY(eff_expire_time(s));
+        TRY(dying_and_stable(s, &dying));
+        if (h->time % HOUR != 0)
+            continue;
+        TRY(each_creature(s, EV_HOUR));
+        if (h->time % DAY == DAWN) {
+            TRY(each_creature(s, EV_DAWN));
+            FOR_ROWS(&s->w, TB_ENT, ent, e) {
+                TRY(recharge_uses(s, e, PER_DAWN));
+                TRY(eff_expire_until(s, e->h.id, UNTIL_DAWN));
+            }
+            TRY(recharge_items(s, PER_DAWN));
+        }
+        if (h->time % DAY == 0) {
+            TRY(each_creature(s, EV_DAY));
+            FOR_ROWS(&s->w, TB_ENT, ent, e)
+                if (!e->dead && e->kind == ENT_CREATURE)
+                    TRY(end_of_day(s, e->h.id));
+        }
+    }
+    EMIT(s, TIME_PASSED, time_passed, 0, .seconds = sat_i32(seconds), .day = (i32)(h->time / DAY),
+         .second_of_day = (i32)(h->time % DAY));
+    return DND_OK;
+}
+
+// --- rests ----------------------------------------------------------------------------------------------------------
+static status rest_party(session *s, const dnd_command *c, ent_id *list, u32 *n)
+{
+    *n = 0;
+    if (s->w.hdr->combat.active)
+        return refuse(s, DND_E_STATE, "not_during_combat", 0, 0, 0);
+    if (c->target_count == 0 && c->actor != 0)
+        list[(*n)++] = c->actor;
+    for (u32 i = 0; i < c->target_count && *n < 64; i++)
+        list[(*n)++] = c->targets[i];
+    if (c->target_count == 0 && c->actor == 0)
+        FOR_ROWS(&s->w, TB_ENT, ent, e)
+            if (e->pc && !e->dead && *n < 64)
+                list[(*n)++] = e->h.id;
+    for (u32 i = 0; i < *n; i++) {
+        const ent *e = E(s, list[i]);
+        if (e == nullptr || e->dead)
+            return refuse(s, DND_E_TARGET, "cannot_rest", 0, list[i], 0);
+        if (e->hp < 1)
+            return refuse(s, DND_E_REQUIREMENT, "needs_at_least_one_hit_point", 0, list[i], 0);
+    }
+    return *n > 0 ? DND_OK : refuse(s, DND_E_ARG, "nobody_rests", 0, 0, 0);
+}
+
+static status spend_hit_dice(session *s, ent_id who)
+{
+    for (;;) {
+        ent *e = E(s, who);
+        if (e == nullptr || e->hp >= max_hp(s, e))
+            return DND_OK;
+        // Largest dice first.
+        i32 die = 0;
+        u32 from = 0;
+        if (e->monster != 0) {
+            const monster_def *m = db_monster(s->db, e->monster);
+            if (e->monster_hd_used < dice_n(m->hp))
+                die = dice_sides(m->hp);
+        } else {
+            for (u32 i = 0; i < e->n_cls; i++) {
+                const i32 d = DB_GET(s->db, class, e->cls[i].cls)->hit_die;
+                if (e->cls[i].hd_used < e->cls[i].level && d > die) {
+                    die = d;
+                    from = i;
+                }
+            }
+        }
+        if (die == 0)
+            return DND_OK;
+        bool yes = false;
+        TRY(ask_confirm(s, who, "spend_hit_die", 0, 0, &yes));
+        if (!yes)
+            return DND_OK;
+        i32 r = 0;
+        TRY(roll_die(s, who, "hit_die", die, &r));
+        e = E(s, who);
+        if (e->monster != 0)
+            e->monster_hd_used++;
+        else
+            e->cls[from].hd_used++;
+        const i32 n = stat_value(s, e, ST_HIT_DIE, 0, imax(r + ability_mod(s, e, 2), 1), nullptr, nullptr);
+        TRY(heal(s, who, who, n, 0, false, false, nullptr));
+    }
+}
+
+static status finish_study(session *s, ent_id who)
+{
+    ent *e = E(s, who);
+    const item_id bond = e->attuning, study = e->studying;
+    e->attuning = e->studying = 0;
+    if (study != 0) // the same Short Rest can't serve both purposes
+        return identify_now(s, who, study);
+    return bond != 0 && item_get(&s->w, bond) != nullptr ? attune_now(s, who, bond) : DND_OK;
+}
+
+status short_rest(session *s, const dnd_command *c)
+{
+    ent_id list[64];
+    u32 n = 0;
+    TRY(rest_party(s, c, list, &n));
+    for (u32 i = 0; i < n; i++)
+        EMIT(s, REST, rest, 0, .who = list[i], .kind = "short");
+    TRY(pass_time(s, HOUR));
+    for (u32 i = 0; i < n; i++) {
+        ent *e = E(s, list[i]);
+        if (e == nullptr || e->dead)
+            continue;
+        TRY(spend_hit_dice(s, list[i]));
+        e = E(s, list[i]);
+        e->pact_used = 0;
+        TRY(recharge_uses(s, e, PER_SHORT));
+        FOR_ROWS(&s->w, TB_EFFECT, effect, f)
+            if (f->owner == list[i])
+                f->once_rest_mask = 0;
+        TRY(eff_expire_until(s, list[i], UNTIL_SHORT_REST));
+        TRY(eff_remove_def(s, list[i], s->db->wk.knocked_out, nullptr));
+        TRY(fire_simple(s, EV_SHORT_REST, list[i]));
+        TRY(finish_study(s, list[i]));
+        EMIT(s, REST, rest, 0, .who = list[i], .kind = "short", .finished = true);
+    }
+    return DND_OK;
+}
+
+status long_rest(session *s, const dnd_command *c)
+{
+    ent_id list[64];
+    u32 n = 0;
+    TRY(rest_party(s, c, list, &n));
+    const i64 now = s->w.hdr->time;
+    for (u32 i = 0; i < n; i++) {
+        const ent *e = E(s, list[i]);
+        if (e->last_long_rest > e->created && now - e->last_long_rest < 16 * HOUR)
+            return refuse(s, DND_E_STATE, "rested_too_recently", 0, list[i],
+                          (i32)((16 * HOUR - (now - e->last_long_rest)) / 60));
+        EMIT(s, REST, rest, 0, .who = list[i], .kind = "long");
+    }
+    TRY(pass_time(s, option(s, "long_rest_hours") * HOUR));
+    for (u32 i = 0; i < n; i++) {
+        const ent_id who = list[i];
+        ent *e = E(s, who);
+        if (e == nullptr || e->dead)
+            continue;
+        const bool restless = has_tagged_effect(s, e, "restless");
+        const i32 lost = max_hp(s, e) + e->hp_reduced - e->hp;
+        e->hp_reduced = 0;
+        mark_dirty(s, e);
+        e->temp_hp = 0;
+        for (u32 k = 0; k < e->n_cls; k++)
+            e->cls[k].hd_used = 0;
+        e->monster_hd_used = 0;
+        memset(e->slots_used, 0, sizeof e->slots_used);
+        memset(e->slots_extra, 0, sizeof e->slots_extra);
+        e->pact_used = 0;
+        e->last_long_rest = s->w.hdr->time;
+        e->travel_hours = 0;
+        TRY(eff_expire_until(s, who, UNTIL_SHORT_REST));
+        TRY(eff_expire_until(s, who, UNTIL_LONG_REST));
+        FOR_ROWS(&s->w, TB_EFFECT, effect, f)
+            if (f->owner == who)
+                f->once_rest_mask = 0;
+        if (!restless) {
+            TRY(heal(s, who, who, lost, 0, false, false, nullptr));
+            TRY(add_exhaustion(s, who, -1, 0));
+        }
+        TRY(recharge_uses(s, E(s, who), PER_SHORT));
+        TRY(recharge_uses(s, E(s, who), PER_LONG));
+        TRY(eff_saves(s, who, SAVE_LONG_REST));
+        TRY(fire_simple(s, EV_LONG_REST, who));
+        e = E(s, who);
+        if (e == nullptr)
+            continue;
+        TRY(finish_study(s, who));
+        if (c->b != 0) // review picks that may change after a Long Rest (Weapon Mastery, ...)
+            for (eff_id id = E(s, who)->eff_first; id != 0;) {
+                const effect *f = eff_get(&s->w, id);
+                const eff_id next = f->next;
+                if (f->state & EFS_PERMANENT)
+                    TRY(run_choices(s, who, f->def, id, true, RENEW_LONG_REST));
+                id = next;
+            }
+        EMIT(s, REST, rest, 0, .who = who, .kind = "long", .finished = true);
+    }
+    return DND_OK;
+}
+
+// --- travel -----------------------------------------------------------------------------------------------------------
+status travel(session *s, const dnd_command *c)
+{
+    static const char *const names[] = {"slow", "normal", "fast"};
+    static const i32 mph10[] = {20, 30, 40};
+    if (db_def(s->db, c->def)->kind != K_BIOME || c->target_count == 0)
+        return refuse(s, DND_E_ARG, "needs_terrain_and_travelers", c->def, 0, 0);
+    if (s->w.hdr->combat.active)
+        return refuse(s, DND_E_STATE, "not_during_combat", 0, 0, 0);
+    const biome_def *b = DB_GET(s->db, biome, c->def);
+    i32 limit = imin(b->pace + (c->c != 0 ? 1 : 0), 2); // a good road quickens the pace
+    for (u32 i = 0; i < c->target_count; i++) {
+        ent *e = E(s, c->targets[i]);
+        if (e == nullptr || e->dead)
+            return refuse(s, DND_E_TARGET, "cannot_travel", 0, c->targets[i], 0);
+        const i32 base = e->species != 0 ? DB_GET(s->db, species, e->species)->speed : speed_of(s, e, MM_WALK);
+        if (speed_of(s, e, MM_WALK) * 2 <= base)
+            limit = 0; // the slowest traveler sets the pace
+    }
+    const i32 pace = iclamp(c->a, 0, limit), hours = iclamp(c->b, 1, 24);
+    bool lost = false;
+    if (c->actor != 0 && b->navigate_dc > 0) {
+        bool ok = false;
+        TRY(ability_check(s, c->actor, 4, db_index(s->db, s->db->wk.survival), 0, b->navigate_dc, 0, c->def,
+                          pace == 2 ? -1 : pace == 0 ? 1 : 0, &ok, nullptr));
+        lost = !ok;
+    }
+    for (i32 h = 1; h <= hours; h++) {
+        TRY(pass_time(s, HOUR));
+        for (u32 i = 0; i < c->target_count; i++) {
+            ent *e = E(s, c->targets[i]);
+            if (e == nullptr || e->dead)
+                continue;
+            e->travel_hours++;
+            if (e->travel_hours <= 8)
+                continue;
+            bool ok = false; // a forced march
+            const save_req r = {.who = c->targets[i], .ability = 2, .dc = 10 + e->travel_hours - 8, .cause = c->def};
+            TRY(saving_throw(s, &r, &ok, nullptr));
+            if (!ok)
+                TRY(add_exhaustion(s, c->targets[i], 1, c->def));
+        }
+    }
+    if (c->d != 0 && c->actor != 0) { // foraging along the way
+        bool ok = false;
+        TRY(ability_check(s, c->actor, 4, db_index(s->db, s->db->wk.survival), 0, b->forage_dc, 0, c->def,
+                          pace == 2 ? -1 : pace == 0 ? 1 : 0, &ok, nullptr));
+        EMIT(s, CHECK_RESULT, check_result, c->def, .who = c->actor, .purpose = "forage", .success = ok);
+    }
+    i32 feet = 0;
+    TRY(roll_dice(s, 0, "encounter_distance", b->distance, &feet));
+    note(s, c->actor, "encounter_distance", c->def, feet * 10);
+    EMIT(s, TRAVELED, traveled, c->def, .miles_tenths = mph10[pace] * hours, .hours = hours,
+         .pace = names[pace], .lost = lost);
+    return DND_OK;
+}
+
+status consume(session *s, const dnd_command *c)
+{
+    ent *e = E(s, c->actor);
+    if (e == nullptr)
+        return refuse(s, DND_E_NOT_FOUND, "no_such_creature", 0, c->actor, 0);
+    e->food_today = (i16)iclamp(e->food_today + c->a, 0, 30'000);
+    e->water_today = (i16)iclamp(e->water_today + c->b, 0, 30'000);
+    if (c->a > 0) { // a day of Rations covers a Medium creature
+        const item_id food = find_item(s, e, s->db->wk.rations);
+        if (food != 0)
+            return take_item(s, food, imax(ceil_div(c->a, 10), 1));
+    }
+    return DND_OK;
+}
+
+// --- crafting ------------------------------------------------------------------------------------------------------------
+static bool tool_makes(session *s, def_id tool, def_id product)
+{
+    const item_def *t = db_item(s->db, tool);
+    for (u32 i = 0; i < t->crafts.n; i++)
+        if (t->crafts.p[i] == product)
+            return true;
+    return false;
+}
+
+static def_id tool_for(session *s, const item_def *d, def_id def, def_id base)
+{
+    const dnd_content *db = s->db;
+    static const struct {
+        enum item_cat cat;
+        const char *tool;
+    } magic[] = {{ITEM_POTION, "herbalism_kit"}, {ITEM_RING, "jewelers_tools"}, {ITEM_ROD, "woodcarvers_tools"},
+                 {ITEM_SCROLL, "calligraphers_supplies"}, {ITEM_STAFF, "woodcarvers_tools"},
+                 {ITEM_WAND, "woodcarvers_tools"}, {ITEM_WONDROUS, "tinkers_tools"}};
+    if (d->rarity != RARITY_NONE && base == 0)
+        for (u32 i = 0; i < countof(magic); i++)
+            if (magic[i].cat == d->cat)
+                return db_find(db, K_ITEM, magic[i].tool);
+    const def_id product = base != 0 ? base : def;
+    for (u32 i = 0; i < db->by_kind[K_ITEM].len; i++) {
+        const def_id t = db->by_kind[K_ITEM].data[i];
+        if (db_item(db, t)->cat == ITEM_TOOL && tool_makes(s, t, product))
+            return t;
+    }
+    return 0;
+}
+
+static status craft_requirements(session *s, ent_id who, def_id tool, bool magic, const item_def *d)
+{
+    ent *e = E(s, who);
+    if (e == nullptr)
+        return refuse(s, DND_E_NOT_FOUND, "no_such_creature", 0, who, 0);
+    if (tool != 0 && !item_proficient(s, e, tool))
+        return refuse(s, DND_E_REQUIREMENT, "needs_tool_proficiency", tool, who, 0);
+    derive(s, e);
+    if (magic && !(e->d.skill_prof & bit64(db_index(s->db, s->db->wk.arcana))))
+        return refuse(s, DND_E_REQUIREMENT, "needs_arcana", 0, who, 0);
+    for (u32 i = 0; magic && i < d->casts.n; i++)
+        if (!find_spell(s, e, d->casts.p[i].spell).ok)
+            return refuse(s, DND_E_NOT_PREPARED, "needs_spell_prepared", d->casts.p[i].spell, who, 0);
+    return DND_OK;
+}
+
+static status make_item(session *s, const dnd_command *c, i64 cost, i32 days, item_id *made)
+{
+    const i32 workers = 1 + imin((i32)c->target_count, 1);
+    days = ceil_div(days, workers);
+    TRY(change_money(s, c->actor, -cost));
+    if (c->c == 0) // c=1: the host tracks the working days itself
+        TRY(pass_time(s, (i64)days * DAY));
+    TRY(give_item(s, c->actor, c->def, c->def2, imax(db_item(s->db, c->def)->bundle, 1), made));
+    EMIT(s, CRAFTED, crafted, 0, .who = c->actor, .item_type = c->def, .days = days, .cost_cp = sat_i32(cost));
+    return DND_OK;
+}
+
+static status scribe(session *s, const dnd_command *c)
+{
+    static const struct {
+        i32 days, gp;
+    } table[] = {{1, 15}, {1, 25}, {3, 100}, {5, 150}, {10, 1'000}, {25, 1'500}, {40, 10'000},
+                 {50, 12'500}, {60, 15'000}, {120, 50'000}};
+    ent *e = E(s, c->actor);
+    if (e == nullptr || db_def(s->db, c->def)->kind != K_SPELL)
+        return refuse(s, DND_E_ARG, "not_a_spell", c->def, c->actor, 0);
+    derive(s, e);
+    if (!(e->d.skill_prof & bit64(db_index(s->db, s->db->wk.arcana))) &&
+        !item_proficient(s, e, s->db->wk.calligraphers_supplies))
+        return refuse(s, DND_E_REQUIREMENT, "needs_arcana_or_calligraphy", 0, c->actor, 0);
+    const spell_access a = find_spell(s, e, c->def);
+    if (!a.ok)
+        return refuse(s, DND_E_NOT_PREPARED, "spell_not_prepared", c->def, c->actor, 0);
+    const spell_def *sp = db_spell(s->db, c->def);
+    dnd_command k = *c;
+    k.def = s->db->wk.spell_scroll;
+    k.def2 = 0;
+    const i64 cost = (i64)table[sp->level].gp * 100 + (sp->consumed ? sp->material_cp : 0);
+    item_id id = 0;
+    TRY(make_item(s, &k, cost, table[sp->level].days, &id));
+    item *i = item_get(&s->w, id);
+    if (i != nullptr) {
+        e = E(s, c->actor);
+        i->spell = c->def;
+        i->spell_level = sp->level;
+        i->spell_dc = (i16)(a.ability != NO_INDEX ? spell_dc_of(s, e, a.ability) : 13);
+        i->spell_atk = (i16)(a.ability != NO_INDEX ? spell_attack_of(s, e, a.ability) : 5);
+    }
+    return DND_OK;
+}
+
+status craft(session *s, const dnd_command *c)
+{
+    static const struct {
+        i32 days, gp;
+    } magic[] = {{0, 0}, {5, 50}, {10, 200}, {50, 2'000}, {125, 20'000}, {250, 100'000}, {0, 0}};
+    if (s->w.hdr->combat.active)
+        return refuse(s, DND_E_STATE, "not_during_combat", 0, 0, 0);
+    if (c->type == DND_CMD_SCRIBE)
+        return scribe(s, c);
+    if (db_def(s->db, c->def)->kind != K_ITEM)
+        return refuse(s, DND_E_ARG, "not_an_item", c->def, c->actor, 0);
+    const item_def *d = db_item(s->db, c->def);
+    const def_id tool = tool_for(s, d, c->def, c->def2);
+    if (tool == 0)
+        return refuse(s, DND_E_REQUIREMENT, "cannot_be_crafted", c->def, c->actor, 0);
+    if (c->def == s->db->wk.healing_potion) { // brewed in a day by any herbalist
+        TRY(craft_requirements(s, c->actor, s->db->wk.herbalism_kit, false, d));
+        return make_item(s, c, 2'500, 1, nullptr);
+    }
+    const bool is_magic = d->rarity != RARITY_NONE;
+    TRY(craft_requirements(s, c->actor, tool, is_magic, d));
+    for (u32 i = 0; i < c->target_count; i++)
+        TRY(craft_requirements(s, c->targets[i], tool, is_magic, d));
+    if (is_magic) {
+        const i32 share = d->consumable && d->cat != ITEM_SCROLL ? 2 : 1;
+        if (magic[d->rarity].days == 0)
+            return refuse(s, DND_E_REQUIREMENT, "cannot_be_crafted", c->def, c->actor, 0);
+        const i64 base = c->def2 != 0 ? imax(db_item(s->db, c->def2)->cost_cp, 0) : 0;
+        return make_item(s, c, (i64)magic[d->rarity].gp * 100 / share + base,
+                         ceil_div(magic[d->rarity].days, share), nullptr);
+    }
+    if (d->cost_cp < 0)
+        return refuse(s, DND_E_REQUIREMENT, "cannot_be_crafted", c->def, c->actor, 0);
+    return make_item(s, c, d->cost_cp / 2, imax(ceil_div(d->cost_cp, 1'000), 1), nullptr);
+}
+
+// --- tables ------------------------------------------------------------------------------------------------------------------
+status roll_table(session *s, ent_id who, def_id table, rctx *ctx, i32 *result, const table_row **row)
+{
+    const table_def *t = DB_GET(s->db, table, table);
+    i32 r = 0;
+    TRY(roll_dice(s, who, "table", t->dice, &r));
+    const table_row *hit = nullptr;
+    for (u32 i = 0; i < t->rows.n; i++)
+        if (r >= t->rows.p[i].lo && r <= t->rows.p[i].hi)
+            hit = &t->rows.p[i];
+    if (result != nullptr)
+        *result = r;
+    if (row != nullptr)
+        *row = hit;
+    EMIT(s, TABLE_ROLLED, table_rolled, 0, .who = who, .table = table, .result = r,
+         .text = hit != nullptr ? db_str(s->db, hit->text) : "");
+    if (hit == nullptr)
+        return DND_OK;
+    if (hit->ref != 0 && db_def(s->db, hit->ref)->kind == K_ITEM) {
+        i32 n = 1;
+        if (hit->qty != 0)
+            TRY(roll_dice(s, who, "quantity", hit->qty, &n));
+        TRY(give_item(s, who, hit->ref, 0, n, nullptr));
+    }
+    if (hit->code.at != 0) {
+        use_ctx u = {.actor = who, .ability = NO_INDEX, .n = 1, .targets = {who}, .swap_from = NO_INDEX};
+        rctx c = ctx != nullptr ? *ctx : ctx_for_entity(s, who);
+        if (c.use == nullptr)
+            c.use = &u;
+        TRY(vm_run(&c, hit->code, nullptr));
+    }
+    return DND_OK;
+}

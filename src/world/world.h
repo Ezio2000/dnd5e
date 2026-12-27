@@ -1,0 +1,408 @@
+// World state: everything a running game remembers.
+//
+// The state is a set of plain-data tables in one allocation. Rows refer to each other by id, never
+// by pointer, and contain only fixed-width integers, so a snapshot is a memcpy and the binary image
+// is identical on every little-endian target, native or WebAssembly.
+#pragma once
+
+#include "base/rng.h"
+#include "content/db.h"
+
+// Handles: generation in the high bits, row index in the low 20. Zero is "nothing".
+typedef u32 ent_id;
+typedef u32 item_id;
+typedef u32 eff_id;
+typedef u32 zone_id;
+typedef u32 cast_id;
+
+constexpr u32 ID_INDEX_BITS = 20;
+constexpr u32 ID_INDEX_MASK = (1u << ID_INDEX_BITS) - 1;
+[[nodiscard]] static inline u32 id_index(u32 id) PURE_FN { return id & ID_INDEX_MASK; }
+
+typedef struct row_hdr {
+    u32 id;   // 0 while the row is free
+    u32 link; // free list
+    u32 gen;
+} row_hdr;
+
+typedef struct point {
+    i16 x, y, z; // cells; z counts 5-foot levels above the map's zero plane
+    u8 map;      // 0 = no grid ("theater of the mind"): everyone there is near everyone else
+    u8 corner;   // areas: the point is the cell's low corner instead of its center
+} point;
+
+constexpr u8 MAP_ELSEWHERE = 0xFF; // banished, on another plane, inside a swallower...
+
+constexpr u32 MAX_CLASSES = 6;
+constexpr u32 NAME_LEN = 48;
+constexpr u32 MAX_ORDER = 128;
+constexpr u32 MAX_MAPS = 16;
+constexpr u32 MAX_OPTIONS = 48;
+constexpr u32 MAX_FORCED = 64;
+constexpr u32 SPELL_LEVELS = 10;
+constexpr i64 NEVER = INT64_MAX;
+
+typedef struct class_level {
+    def_id cls, sub;
+    u8 level;
+    u8 hd_used;
+} class_level;
+
+// Facts recomputed from a creature's effects whenever these change.
+typedef struct derived {
+    u64 conditions;
+    u64 flags;
+    u64 cond_immune;
+    u64 hook_mask[HOOK_WORDS];
+    u64 trigger_mask[HOOK_WORDS];             // events that let the creature react
+    u64 skill_prof, skill_expert, skill_half; // SEL_CHECK bits
+    u64 languages;
+    u8 save_prof;
+    u8 armor_prof; // bits by armor_cat
+    u8 exhaustion;
+    bool valid;
+} derived;
+
+typedef struct turn_state {
+    bool action_used, bonus_used, reaction_used, object_used;
+    bool attack_open;     // the Attack action is under way
+    u8 attacks_left;      // further attacks of the current Attack action
+    u8 attacks_made;      // attack rolls made this turn
+    u8 extra_any;         // additional actions without restrictions
+    u8 extra_surge;       // ... that can't be the Magic action
+    bool extra_haste;     // ... limited to one attack, Dash, Disengage, Hide or Utilize
+    bool haste_attack;    // the open Attack action is the limited one
+    bool loaded_shot;     // a Loading weapon was fired with this action
+    bool light_done, nick_done, cleave_done;
+    u8 swaps;             // weapons drawn or stowed as part of attacks
+    item_id light_weapon; // Light weapon used with the Attack action this turn
+    i16 moved;            // feet of Speed used
+    i16 extra_move;       // Dash and similar
+    i16 straight;         // feet moved in a straight line since the last turn in direction
+    i8 dir_x, dir_y;
+    def_id multi;         // open Multiattack
+    u8 multi_left[6];
+    u8 magic_actions;
+} turn_state;
+
+enum ent_kind : u8 { ENT_CREATURE, ENT_OBJECT };
+
+enum : u8 {
+    FORM_KEEP_MIND = 1,     // Intelligence, Wisdom and Charisma
+    FORM_KEEP_SKILLS = 2,   // proficiencies, using the better bonus
+    FORM_KEEP_FEATURES = 4, // class features and traits stay active
+    FORM_KEEP_SPEECH = 8,
+    FORM_CAN_CAST = 16,
+};
+
+typedef struct ent {
+    row_hdr h;
+    char name[NAME_LEN];
+    enum ent_kind kind;
+    bool pc;
+    bool dead;
+    bool stable;
+    bool inspired;    // Heroic Inspiration
+    bool in_combat;
+    bool surprised;
+    bool flying;
+    u16 controller;   // who answers this creature's decisions; 0 = game master
+    u16 team;
+    def_id monster;   // stat block; 0 for characters
+    def_id form;      // stat block currently assumed (shape-shifting)
+    eff_id form_eff;
+    u8 form_keep;     // FORM_KEEP_* bits
+    def_id species, background;
+    u8 ability[MAX_ABILITIES]; // scores before temporary modifiers
+    class_level cls[MAX_CLASSES];
+    u8 n_cls;
+    u8 level;
+    u8 size;
+    u8 ctype;
+    u8 alignment;     // 0 unaligned, 1..9 LG NG CG LN N CN LE NE CE
+    u8 death_ok, death_fail;
+    u8 monster_hd_used;
+    u8 legendary_left;
+    u8 resist_left;   // Legendary Resistance uses
+    i32 xp;
+    i32 hp, temp_hp;
+    i32 hp_base;      // maximum from hit dice, before Constitution and effects for characters
+    i32 hp_reduced;   // current reduction of the maximum
+    i64 money;        // copper pieces
+    // place
+    point pos;
+    // turn order
+    i16 init, init_tie;
+    turn_state turn;
+    // magic
+    u8 slots_used[SPELL_LEVELS];
+    u8 slots_extra[SPELL_LEVELS]; // temporarily created slots
+    u8 pact_used;
+    cast_id concentration;
+    // allegiance created by effects
+    ent_id summoner;
+    cast_id summon_cast;
+    i16 ac_fixed;     // scaled stat blocks: computed at creation, 0 = from the stat block
+    i16 dc_fixed, atk_fixed;
+    i8 pb_fixed;
+    i8 summon_level;
+    ent_id mount, rider;
+    // survival clock
+    i64 stable_until;  // a Stable creature regains 1 Hit Point at this time
+    u32 slot_turn;     // turn in which a spell slot was last expended to cast
+    i64 last_long_rest;
+    i64 created;
+    item_id attuning, studying; // completed at the end of the next Short Rest
+    i16 food_today, water_today; // tenths of a pound / of a gallon
+    u8 hungry_days, thirsty_days;
+    u8 travel_hours;
+    i32 breath;       // seconds of air left, -1 = not holding breath
+    // intrusive lists
+    eff_id eff_first, eff_last;
+    item_id item_first;
+    u32 spell_first, use_first, choice_first; // row indices of the per-owner lists
+    derived d;
+} ent;
+
+enum until_kind : u8 {
+    UNTIL_NONE,
+    UNTIL_TURN_START, // start of `until_ent`'s next turn
+    UNTIL_TURN_END,   // end of `until_ent`'s next turn (or current, see until_skip)
+    UNTIL_THIS_TURN,
+    UNTIL_SHORT_REST,
+    UNTIL_LONG_REST,
+    UNTIL_DAWN,
+};
+
+enum effect_state : u8 {
+    EFS_PERMANENT = 1,  // class features, traits, feats
+    EFS_DORMANT = 2,    // `active` condition currently false, or suppressed
+    EFS_ITEM = 4,       // from an equipped item
+    EFS_ZONE = 8,       // from standing in a zone
+    EFS_SUPPRESSED = 16, // antimagic
+    EFS_MAGICAL = 32,
+    EFS_ENDING = 64,
+};
+
+typedef struct effect {
+    row_hdr h;
+    def_id def;
+    ent_id owner, source;
+    cast_id cast;
+    item_id item;
+    zone_id zone;
+    eff_id parent;   // ends together with this effect
+    def_id origin;   // class, species, feat or background that granted it
+    u8 state;        // effect_state bits
+    u8 stacks;
+    u8 level;        // spell level it was created at
+    u8 saves_ok;
+    i16 dc, atk;
+    u8 until;
+    u8 until_skip;
+    ent_id until_ent;
+    ent_id anchor;   // durations in combat elapse on this creature's turn
+    i64 expires;
+    u32 once_turn, once_turn_mask, once_round, once_round_mask, once_rest_mask;
+    i64 vars[EFFECT_VARS];
+    eff_id next, prev;
+} effect;
+
+typedef struct item {
+    row_hdr h;
+    def_id def;      // magic item or mundane item
+    def_id base;     // mundane base of a generic magic item (Flame Tongue *longsword*)
+    ent_id owner;
+    item_id container;
+    item_id next;    // owner's list
+    i32 qty;
+    u8 slot;         // item_slot while equipped
+    bool attuned, identified, lit, curse_broken;
+    i16 charges;
+    i8 bonus;        // extra enhancement from spells such as Magic Weapon
+    def_id spell;    // Spell Scroll
+    u8 spell_level;
+    i16 spell_dc, spell_atk;
+    i32 burn_left;   // seconds
+    point pos;       // lying on the ground when owner == 0
+    ent_id thrower;  // for returning / recovering ammunition
+} item;
+
+typedef struct cast_rec {
+    row_hdr h;
+    def_id spell;    // 0 for non-spell actions
+    def_id action;
+    ent_id caster;
+    item_id item;
+    u8 level;
+    u8 ability;
+    bool concentration;
+    bool ritual;
+    i16 dc, atk;
+    i8 mod;
+    u32 refs;        // effects, zones and summons still attached
+    i64 started;
+    point pos;
+} cast_rec;
+
+constexpr u32 ZONE_HITS = 24;
+
+typedef struct zone {
+    row_hdr h;
+    def_id def;
+    cast_id cast;
+    ent_id source;
+    ent_id host;     // creature or object it moves with
+    eff_id parent;
+    point pos;
+    i16 dir_x, dir_y;
+    enum area_shape shape;
+    i16 size, width, thick; // feet
+    u8 level;
+    i16 dc, atk;
+    i32 hp;
+    u8 until, until_skip;
+    ent_id until_ent;
+    ent_id anchor;
+    i64 expires;
+    i64 vars[EFFECT_VARS];
+    u32 hit_turn;    // turn in which `hit` was collected
+    u8 n_hit;
+    ent_id hit[ZONE_HITS];
+    u32 exempt_n;
+    ent_id exempt[8]; // creatures the creator chose to exclude
+} zone;
+
+enum known_flag : u8 {
+    KN_PREPARED = 1,
+    KN_ALWAYS = 2,   // doesn't count against the prepared limit
+    KN_BOOK = 4,     // in the spellbook
+    KN_CANTRIP = 8,
+};
+typedef struct known_spell {
+    row_hdr h;
+    ent_id owner;
+    u32 next;
+    def_id spell;
+    def_id cls;      // class or feature it was learned through: determines the ability
+    u8 flags;
+    u8 ability;
+    u8 free_per;     // castable once without a slot per this period
+} known_spell;
+
+typedef struct use_count {
+    row_hdr h;
+    ent_id owner;    // creature, or
+    item_id item;    // item with its own usage limits
+    u32 next;
+    def_id key;      // action, resource or spell
+    i16 used;
+} use_count;
+
+typedef struct choice_rec {
+    row_hdr h;
+    ent_id owner;
+    u32 next;
+    def_id effect;   // the feature that offered the choice
+    str_id key;
+    u8 kind;         // choice_kind
+    u32 value;       // definition id or registry index
+} choice_rec;
+
+typedef struct cell {
+    u8 terrain;      // registry index
+    i8 height;       // ground elevation in 5-foot levels
+    u8 light;        // 0 inherit, 1 dark, 2 dim, 3 bright
+    u8 flags;
+} cell;
+
+typedef struct map_rec {
+    u32 first;       // offset into the cell table
+    u16 w, h;
+    u8 light;        // ambient: 1 dark, 2 dim, 3 bright
+    bool lair;
+    bool strong_wind, heavy_rain, underwater;
+    u8 used;
+} map_rec;
+
+enum table_id : u8 {
+    TB_ENT, TB_ITEM, TB_EFFECT, TB_ZONE, TB_CAST, TB_KNOWN, TB_USE, TB_CHOICE, TB_CELL, TB_COUNT
+};
+
+typedef struct table_state {
+    u32 cap, len;    // len: rows ever used; row 0 is reserved
+    u32 free_head;
+    u32 live;
+} table_state;
+
+typedef struct combat_state {
+    bool active;
+    u32 round;
+    u32 n;
+    u32 current;     // index into order
+    ent_id order[MAX_ORDER];
+    bool acted_legendary;
+} combat_state;
+
+typedef struct world_hdr {
+    u32 magic, version;
+    u64 content;     // fingerprint of the content database
+    i64 time;        // seconds since the campaign began
+    u32 turn_no;     // counts every turn taken; stamps once-per-turn abilities
+    rng dice;
+    u32 forced_n;    // queued results that replace the next dice (physical dice, tests)
+    u8 forced[MAX_FORCED];
+    i32 options[MAX_OPTIONS];
+    map_rec maps[MAX_MAPS];
+    combat_state combat;
+    u32 cells_version;
+    table_state t[TB_COUNT];
+} world_hdr;
+
+typedef struct world {
+    world_hdr *hdr;
+    u8 *block;       // start of the allocation (== hdr)
+    usize size;
+    u8 *rows[TB_COUNT];
+} world;
+
+// --- table access ------------------------------------------------------------------------------
+[[nodiscard]] status world_create(world *w, const dnd_allocator *a, const u32 caps[TB_COUNT]);
+void world_free(world *w, const dnd_allocator *a);
+// Copies the used part of `src` over `dst`; both must have the same capacities.
+void world_copy(world *dst, const world *src);
+[[nodiscard]] status world_grow(world *w, const dnd_allocator *a, enum table_id t);
+
+[[nodiscard]] void *row_new(world *w, enum table_id t); // nullptr when the table is full
+void row_free(world *w, enum table_id t, u32 id);
+[[nodiscard]] void *row_get(const world *w, enum table_id t, u32 id); // nullptr if stale
+[[nodiscard]] void *row_at(const world *w, enum table_id t, u32 index);
+[[nodiscard]] usize row_size(enum table_id t);
+
+[[nodiscard]] static inline ent *ent_get(const world *w, ent_id id) { return row_get(w, TB_ENT, id); }
+[[nodiscard]] static inline item *item_get(const world *w, item_id id)
+{
+    return row_get(w, TB_ITEM, id);
+}
+[[nodiscard]] static inline effect *eff_get(const world *w, eff_id id)
+{
+    return row_get(w, TB_EFFECT, id);
+}
+[[nodiscard]] static inline zone *zone_get(const world *w, zone_id id)
+{
+    return row_get(w, TB_ZONE, id);
+}
+[[nodiscard]] static inline cast_rec *cast_get(const world *w, cast_id id)
+{
+    return row_get(w, TB_CAST, id);
+}
+
+// Visits every live row of a table: FOR_ROWS(w, TB_ENT, ent, e) { ... }
+#define FOR_ROWS(w, table, T, var)                                                                 \
+    for (u32 i_##var = 1; i_##var < (w)->hdr->t[table].len; i_##var++)                             \
+        for (T *var = row_at((w), (table), i_##var); var != nullptr && var->h.id != 0;             \
+             var = nullptr)
+
+// --- maps ----------------------------------------------------------------------------------------
+[[nodiscard]] status map_create(world *w, u8 map, u16 width, u16 height, u8 terrain, u8 light);
+[[nodiscard]] cell *map_cell(const world *w, u8 map, i32 x, i32 y); // nullptr outside

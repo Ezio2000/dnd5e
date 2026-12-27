@@ -1,0 +1,654 @@
+// The running game: command execution with replay, contexts of rules in flight, and the internal
+// interface between rule modules.
+//
+// Execution model. A command runs as ordinary nested C calls. When a player has to choose, the
+// innermost rule returns DND_PENDING, every caller propagates it (TRY), and the session keeps the
+// half-finished state visible. The answer restores the snapshot taken before the command, records
+// the choice, and runs the command again; the dice are part of the snapshot, so everything up to
+// that point repeats exactly and the choice is found already made. Rule code can therefore be
+// written in direct style, yet the game can stop, be saved or be rolled back at any decision.
+#pragma once
+
+#include "world/world.h"
+
+typedef struct dnd_session session;
+
+constexpr u32 SCRATCH_SIZE = 8192;
+constexpr u32 MAX_TARGETS = 64;
+constexpr u32 MAX_TERMS = 24;
+constexpr u32 MAX_DMG = 16;
+constexpr u32 MAX_DEPTH = 40;
+constexpr u32 COMMAND_FUEL = 4'000'000;
+constexpr u8 NO_INDEX = 0xFF;
+
+// --- contexts -----------------------------------------------------------------------------------
+
+struct rctx;
+
+// An action or spell being performed.
+typedef struct use_ctx {
+    ent_id actor;
+    def_id action;
+    const action_def *act;
+    def_id spell;
+    const spell_def *sp;
+    item_id item;
+    eff_id via;        // effect that grants the action
+    zone_id via_zone;
+    def_id cls;        // class (or feature) through which the spell is cast
+    u8 slot;           // level the spell is cast at
+    u8 slot_spent;     // slot level expended, 0 = none
+    bool pact;
+    bool ritual;
+    bool free;         // no slot
+    bool no_components;
+    bool cancelled;
+    bool concentration;
+    bool readied;
+    bool from_item;
+    enum cost_kind cost;
+    u8 ability;        // ability used for DC, attack and modifier
+    i32 dc, atk, mod;
+    i32 range;         // feet
+    i32 area_size, area_width;
+    i64 seconds;       // duration
+    i32 charges;
+    ent_id targets[MAX_TARGETS];
+    u32 n;
+    bool has_point, has_dir;
+    point point;
+    i32 dir_x, dir_y;
+    u64 protected_mask; // targets (by position) shielded from the spell, e.g. Careful Spell
+    ent_id heightened;  // target with Disadvantage on its save
+    u8 swap_from, swap_to; // damage type replacement, NO_INDEX = none
+    i32 extra_targets;
+    cast_id cast;      // created on demand for lasting consequences
+    struct rctx *trigger; // event this action responds to
+    struct atk_ctx *attack; // latest attack; its critical hit applies to the damage that follows
+} use_ctx;
+
+enum test_kind : u8 { TEST_ATTACK, TEST_SAVE, TEST_CHECK, TEST_INIT, TEST_DEATH };
+
+// A D20 Test in flight.
+typedef struct test_ctx {
+    enum test_kind kind;
+    ent_id roller, opponent;
+    u8 ability, skill;      // registry indices or NO_INDEX
+    def_id tool;
+    i32 dc;
+    i32 adv, dis;           // counts of sources
+    bool auto_fail, auto_succeed;
+    bool magic, spell, concentration, sight, hearing, social, proficient;
+    bool quiet;             // no event
+    def_id cause;
+    u64 against;            // conditions this save avoids or ends
+    i32 bonus;              // running total of modifiers
+    i32 min_d20;
+    i32 d20, other;         // kept and discarded die
+    bool rolled;
+    i32 total;
+    bool success;
+    bool forced;            // outcome fixed after the roll (Legendary Resistance)
+    dnd_term terms[MAX_TERMS];
+    u32 n_terms;
+    u32 rerolls;
+} test_ctx;
+
+typedef struct dmg_roll {
+    dice_t dice;
+    u8 type;
+    def_id from;
+    i32 value;      // rolled result
+    i32 min_die;    // treat lower dice as this (Great Weapon Fighting)
+} dmg_roll;
+
+typedef struct atk_ctx atk_ctx;
+
+// Damage being rolled or applied. Rolled once, applied to each target separately.
+typedef struct dmg_ctx {
+    ent_id dealer, target;
+    def_id cause;
+    dmg_roll t[MAX_DMG];
+    u32 n;
+    bool rolled;
+    bool crit, magic, spell, falling;
+    bool max_dice;
+    atk_ctx *atk;
+    // per target
+    i32 amount;     // sum after adjustments; hooks may change it
+    i32 by_type[64];
+    bool negated;
+    i32 reduction;
+    i32 num, den;   // multiplier requested by hooks
+    i32 dealt;      // hit points actually lost (including temporary ones)
+    i32 overkill;
+    bool knock_out;
+    bool prevented; // zero_hp was averted
+} dmg_ctx;
+
+struct atk_ctx {
+    ent_id attacker, target;
+    test_ctx test;
+    bool melee;
+    bool weapon, spell, unarmed, extra_light, opportunity, thrown, two_hands;
+    item_id item;
+    def_id item_def;    // weapon definition (mundane base), 0 for others
+    def_id action;      // stat block attack
+    u32 wprops;
+    u8 ability;
+    i32 ability_mod;
+    i32 reach, range, range_long;
+    i32 distance;       // feet
+    i32 ac;
+    u8 cover;
+    i32 crit_min;
+    bool hit, crit;
+    bool cancelled;
+    ent_id redirected;
+    u8 mastery;         // registry index or NO_INDEX
+    u8 dmg_type;
+    dmg_ctx dmg;
+    use_ctx *use;
+};
+
+typedef struct heal_ctx {
+    ent_id healer, target;
+    i32 amount;
+    bool spell, magic;
+    def_id cause;
+} heal_ctx;
+
+// Everything a script can see. Built by value for each hook invocation.
+typedef struct rctx {
+    session *s;
+    ent_id self, source;
+    eff_id eff;
+    zone_id zone;
+    item_id item;
+    use_ctx *use;
+    test_ctx *test;
+    atk_ctx *atk;
+    dmg_ctx *dmg;
+    heal_ctx *heal;
+    ent_id who, it, mover;
+    eff_id that;
+    i32 fallen;
+    u64 against;  // conditions applied after the save about to be made (see OP_VS)
+    bool *cancel; // set by cancel()
+    bool hook;    // an effect or zone reacting to an event: `use` belongs to somebody else
+} rctx;
+
+// --- session ------------------------------------------------------------------------------------
+typedef struct cmd_store { // deep copy of the running command
+    dnd_command c;
+    u8 *blob;
+    usize cap;
+} cmd_store;
+
+typedef struct event_slot {
+    dnd_event ev;
+    u32 term_at, roll_at;
+} event_slot;
+
+struct dnd_session {
+    dnd_allocator alloc;
+    const dnd_content *db;
+    world w;     // live state
+    world base;  // state before the running command
+    // command and replay
+    cmd_store cmd;
+    bool running, has_pending;
+    vec(i64) answers;       // all recorded answers, flattened
+    vec(u32) answer_end;    // answers of decision i end here
+    u32 decision_no;        // decisions met during this run
+    dnd_decision pending;
+    vec(dnd_option) options;
+    dnd_decide_fn decide;
+    void *decide_user;
+    // output
+    vec(event_slot) events;
+    vec(dnd_term) terms;
+    vec(u8) rolls;
+    u32 delivered;          // handed to the host already (across replays)
+    // scratch
+    i64 scratch[SCRATCH_SIZE];
+    u32 scratch_top;
+    i64 choice_key;         // `choose` statement being assembled
+    u32 choice_n, choice_base;
+    u32 fuel, depth;
+    enum table_id full_table;
+    bool oom;               // an output buffer could not grow
+    // last refusal
+    status error;
+    const char *err_key;
+    def_id err_def;
+    ent_id err_ent;
+    i32 err_value;
+    u32 err_line;
+    u32 err_file;
+    vec(char) json;         // output buffer of dnd_call()
+    arena tmp;              // released when the next command starts
+};
+
+static inline ent *E(session *s, ent_id id) { return ent_get(&s->w, id); }
+
+// Refuses the command with a reason a frontend can show.
+[[nodiscard]] status refuse(session *s, status code, const char *key, def_id def, ent_id who,
+                            i32 value);
+[[nodiscard]] void *new_row(session *s, enum table_id t); // nullptr -> return DND_E_CAPACITY
+#define NEW_ROW(s, table, T, var)                                                                  \
+    T *var = new_row((s), (table));                                                                \
+    if (var == nullptr)                                                                            \
+    return DND_E_CAPACITY
+
+void emit_event(session *s, const dnd_event *ev);
+#define EMIT(s, upper, lower, cause_, ...)                                                         \
+    emit_event((s), &(dnd_event){.type = DND_EV_##upper, .cause = (cause_), .u.lower = {__VA_ARGS__}})
+void note(session *s, ent_id who, const char *key, def_id rule, i32 value);
+
+// --- decisions ----------------------------------------------------------------------------------
+[[nodiscard]] status ask(session *s, const dnd_decision *d, i64 *answers, u32 cap, u32 *n);
+[[nodiscard]] status ask_confirm(session *s, ent_id who, const char *prompt, def_id def,
+                                 ent_id subject, bool *yes);
+[[nodiscard]] status ask_option(session *s, ent_id who, const char *prompt, def_id def,
+                                const dnd_option *opts, u32 n, u32 *pick);
+[[nodiscard]] status ask_options(session *s, ent_id who, const char *prompt, def_id def,
+                                 const dnd_option *opts, u32 n, i32 min, i32 max, i64 *picks,
+                                 u32 *n_picks);
+[[nodiscard]] status ask_number(session *s, ent_id who, const char *prompt, def_id def, i32 lo,
+                                i32 hi, i32 *out);
+[[nodiscard]] status ask_entities(session *s, ent_id who, const char *prompt, def_id def,
+                                  const ent_id *list, u32 n, i32 min, i32 max, bool repeat,
+                                  ent_id *out, u32 *n_out);
+[[nodiscard]] const char *session_text(session *s, sv text); // copy that lives as long as the events
+[[nodiscard]] bool parse_answer(session *s, const dnd_decision *d, const char *text, i64 *out, u32 cap,
+                                u32 *n);
+
+// --- dice -----------------------------------------------------------------------------------------
+[[nodiscard]] status roll_die(session *s, ent_id who, const char *purpose, i32 sides, i32 *out);
+[[nodiscard]] status roll_dice(session *s, ent_id who, const char *purpose, dice_t d, i32 *total);
+[[nodiscard]] status roll_many(session *s, ent_id who, const char *purpose, i32 n, i32 sides,
+                               u8 *out);
+
+// --- scripts --------------------------------------------------------------------------------------
+[[nodiscard]] status vm_run(rctx *c, code_ref code, i64 *result);
+[[nodiscard]] status num_eval(rctx *c, num n, i32 *out);
+[[nodiscard]] i32 num_now(session *s, ent_id self, eff_id eff, num n); // for queries: never asks
+[[nodiscard]] bool vm_test(rctx *c, code_ref code); // absent = true; errors = false
+[[nodiscard]] status list_new(session *s, const i64 *items, u32 n, i64 *handle);
+[[nodiscard]] u32 list_get(const session *s, i64 handle, const i64 **items);
+[[nodiscard]] i32 dc_in(rctx *c); // save DC of the spell, action, effect or zone at work
+[[nodiscard]] i64 point_pack(point p);
+[[nodiscard]] point point_unpack(i64 v);
+[[nodiscard]] rctx ctx_for_effect(session *s, const effect *f);
+[[nodiscard]] rctx ctx_for_entity(session *s, ent_id self);
+
+// --- events and hooks ----------------------------------------------------------------------------
+typedef struct fire_args {
+    ent_id role[2];  // creatures in role 0 and 1
+    rctx ctx;        // template: contexts filled in, self/eff set per hook
+    ent_id skip;     // creature that is not an observer (role 0 by default)
+    bool observers;  // also notify every other creature on the map
+    bool reactions;  // offer triggered actions
+} fire_args;
+[[nodiscard]] status fire(session *s, event_id ev, fire_args *a);
+[[nodiscard]] status fire_simple(session *s, event_id ev, ent_id self);
+// Runs the hooks of one effect or zone only (lifecycle events).
+[[nodiscard]] status run_effect_hooks(session *s, eff_id id, u32 hook, const rctx *ctx);
+[[nodiscard]] status run_zone_hooks(session *s, zone_id id, u32 hook, const rctx *ctx);
+[[nodiscard]] status run_def_hooks(session *s, def_id def, u32 hook, const rctx *ctx); // no instance
+void derive_triggers(session *s, ent *e);
+
+// --- statistics ----------------------------------------------------------------------------------
+void derive(session *s, ent *e);
+void mark_dirty(session *s, ent *e);
+[[nodiscard]] bool has_flag(session *s, ent *e, enum flag_id f);
+[[nodiscard]] bool has_cond(session *s, ent *e, def_id condition);
+[[nodiscard]] i32 stat_value(session *s, ent *e, stat_id st, u32 sel_bit, i32 base,
+                             dnd_term *terms, u32 *n_terms);
+[[nodiscard]] i32 ability_score(session *s, ent *e, u32 ability);
+[[nodiscard]] i32 ability_mod(session *s, ent *e, u32 ability);
+[[nodiscard]] i32 prof_bonus(session *s, ent *e);
+[[nodiscard]] i32 armor_class(session *s, ent *e, dnd_term *terms, u32 *n_terms);
+[[nodiscard]] i32 max_hp(session *s, ent *e);
+[[nodiscard]] i32 speed_of(session *s, ent *e, enum move_mode m);
+[[nodiscard]] i32 sense_range(session *s, ent *e, stat_id sense);
+[[nodiscard]] i32 size_of(session *s, ent *e);
+[[nodiscard]] u8 type_of(session *s, ent *e);
+[[nodiscard]] i32 class_level_of(session *s, ent *e, def_id cls);
+[[nodiscard]] i32 save_bonus(session *s, ent *e, u32 ability, test_ctx *t);
+[[nodiscard]] i32 check_bonus(session *s, ent *e, u32 ability, u32 skill, def_id tool, test_ctx *t);
+[[nodiscard]] i32 passive_score(session *s, ent *e, u32 skill);
+[[nodiscard]] u64 damage_mask(session *s, ent *e, stat_id which);
+[[nodiscard]] i32 spell_dc_of(session *s, ent *e, u32 ability);
+[[nodiscard]] i32 spell_attack_of(session *s, ent *e, u32 ability);
+[[nodiscard]] u32 spell_ability_of(session *s, ent *e, def_id cls);
+[[nodiscard]] const monster_def *stat_block(session *s, ent *e); // form or own, may be null
+[[nodiscard]] i32 carry_capacity(session *s, ent *e); // pounds
+[[nodiscard]] i32 carried_weight(session *s, ent *e); // hundredths of a pound
+[[nodiscard]] bool weapon_proficient(session *s, ent *e, def_id weapon, u32 wprops);
+[[nodiscard]] bool item_proficient(session *s, ent *e, def_id item);
+[[nodiscard]] bool mod_applies(session *s, const effect *f, const modifier *m, rctx *c);
+[[nodiscard]] i32 xp_for_level(i32 level);
+
+// Visits the effects of a creature that are currently in force, conditions included.
+typedef struct eff_iter {
+    session *s;
+    eff_id next;
+    effect *f;
+    u64 conds;
+} eff_iter;
+[[nodiscard]] eff_iter eff_begin(session *s, const ent *e);
+[[nodiscard]] const effect_def *eff_next(eff_iter *it, effect **f, def_id *def);
+
+// --- effects -------------------------------------------------------------------------------------
+typedef struct apply_args {
+    def_id def;
+    ent_id source;
+    use_ctx *use;     // links the effect to the spell being cast
+    const effect *by; // ... or to the effect whose script applies it
+    const zone *by_zone;
+    item_id item;
+    def_id origin;
+    i64 seconds;      // -1 = from the definition or the spell
+    i64 until;        // packed expiry, 0 = none
+    i32 dc;           // 0 = inherited
+    i32 level;        // 0 = inherited
+    i32 stacks;
+    i64 vars[EFFECT_VARS];
+    u32 n_vars;
+    u8 state;
+    bool linked;      // ends when `by` ends
+    eff_id parent;
+    bool no_cast;     // independent of concentration
+} apply_args;
+[[nodiscard]] status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out);
+[[nodiscard]] status eff_remove(session *s, eff_id id);
+[[nodiscard]] status eff_remove_def(session *s, ent_id who, def_id def, bool *removed);
+[[nodiscard]] eff_id eff_find(session *s, const ent *e, def_id def, ent_id source); // source 0 = any
+[[nodiscard]] status eff_expire_turn(session *s, ent_id who, bool start); // turn-bound expiry
+[[nodiscard]] status eff_expire_time(session *s);                         // absolute time
+[[nodiscard]] status eff_expire_until(session *s, ent_id who, enum until_kind k);
+[[nodiscard]] status eff_saves(session *s, ent_id who, enum save_timing when); // `save_ends`
+[[nodiscard]] i64 until_pack(enum until_kind k, ent_id who);
+[[nodiscard]] status grant_effect(session *s, ent_id who, def_id def, def_id origin,
+                                  const i32 args[4], eff_id *out);
+[[nodiscard]] status add_exhaustion(session *s, ent_id who, i32 levels, def_id cause);
+
+// Spell instances, concentration
+[[nodiscard]] status cast_open(session *s, use_ctx *u, cast_id *out);
+[[nodiscard]] status cast_release(session *s, cast_id id); // drops one reference
+[[nodiscard]] status cast_end(session *s, cast_id id);     // ends everything it sustains
+[[nodiscard]] status end_concentration(session *s, ent_id who);
+[[nodiscard]] status start_concentration(session *s, ent_id who, cast_id id);
+
+// --- D20 tests -----------------------------------------------------------------------------------
+[[nodiscard]] status run_test(session *s, test_ctx *t, atk_ctx *atk, use_ctx *use);
+void test_term(test_ctx *t, def_id def, const char *label, i32 value, i32 dice, i32 sides);
+typedef struct save_req {
+    ent_id who;
+    u32 ability;
+    i32 dc;
+    ent_id source;     // creature that forces the save, 0 = none
+    def_id cause;
+    bool magic, spell;
+    use_ctx *use;      // action or spell at work, if any
+    u64 against;       // conditions at stake
+} save_req;
+[[nodiscard]] status saving_throw(session *s, const save_req *r, bool *ok, i32 *margin);
+[[nodiscard]] status ability_check(session *s, ent_id who, u32 ability, u32 skill, def_id tool,
+                                   i32 dc, ent_id opponent, def_id cause, i32 adv, bool *ok,
+                                   i32 *total);
+[[nodiscard]] status reroll_d20(session *s, test_ctx *t);
+
+// --- damage and healing --------------------------------------------------------------------------
+void dmg_add(dmg_ctx *d, dice_t dice, u32 type, def_id from);
+[[nodiscard]] status dmg_roll_all(session *s, dmg_ctx *d, use_ctx *use);
+[[nodiscard]] status dmg_apply(session *s, dmg_ctx *d, ent_id target, i32 num, i32 den, use_ctx *use);
+[[nodiscard]] status deal_simple(session *s, ent_id target, ent_id dealer, dice_t dice, u32 type,
+                                 def_id cause, bool magic, i32 *dealt);
+[[nodiscard]] status heal(session *s, ent_id target, ent_id healer, i32 amount, def_id cause,
+                          bool magic, bool spell, i32 *healed);
+[[nodiscard]] status give_temp_hp(session *s, ent_id who, i32 amount, def_id cause);
+[[nodiscard]] status kill_entity(session *s, ent_id who, ent_id killer, def_id cause);
+[[nodiscard]] status revive_entity(session *s, ent_id who, i32 hp);
+[[nodiscard]] status stabilize(session *s, ent_id who);
+[[nodiscard]] status death_save(session *s, ent_id who);
+[[nodiscard]] status lower_max_hp(session *s, ent_id who, i32 amount);
+[[nodiscard]] status clamp_hp(session *s, ent *e);
+
+// --- space ---------------------------------------------------------------------------------------
+[[nodiscard]] bool same_map(const ent *a, const ent *b);
+[[nodiscard]] i32 distance_ft(session *s, ent *a, ent *b);      // INT32_MAX on different maps
+[[nodiscard]] i32 distance_point(session *s, ent *a, point p);
+[[nodiscard]] i32 point_distance(point a, point b);
+[[nodiscard]] bool is_ally(session *s, const ent *a, const ent *b);
+[[nodiscard]] bool is_enemy(session *s, const ent *a, const ent *b);
+[[nodiscard]] bool line_clear(session *s, point a, point b, bool sight);
+[[nodiscard]] u8 cover_between(session *s, point from, ent_id from_ent, ent *target); // 0..3
+[[nodiscard]] bool can_see(session *s, ent *a, ent *b);
+[[nodiscard]] bool can_see_point(session *s, ent *a, point p);
+[[nodiscard]] bool can_hear(session *s, ent *a, ent *b);
+[[nodiscard]] bool in_sight_line(session *s, ent *a, ent *b); // geometry only
+[[nodiscard]] u8 light_at(session *s, point p);     // 1 dark, 2 dim, 3 bright; 0 magical darkness
+[[nodiscard]] u8 obscurement_at(session *s, point p); // 0 none, 1 light, 2 heavy (without light)
+[[nodiscard]] i32 height_at(session *s, point p);
+[[nodiscard]] const terrain_def *terrain_at(session *s, point p);
+[[nodiscard]] bool can_stand(session *s, ent *e, point p, bool ignore_creatures);
+[[nodiscard]] point nearest_free(session *s, ent *e, point p);
+[[nodiscard]] ent_id entity_at(session *s, point p, ent_id except);
+[[nodiscard]] i32 space_of(session *s, ent *e); // cells per side
+
+typedef struct area_shape_inst {
+    enum area_shape shape;
+    point origin;
+    i32 dir_x, dir_y;
+    i32 size, width, thick; // feet
+    ent_id host;
+} area_inst;
+[[nodiscard]] bool area_has_cell(session *s, const area_inst *a, point p);
+[[nodiscard]] bool area_has_entity(session *s, const area_inst *a, ent *e);
+[[nodiscard]] u32 area_entities(session *s, const area_inst *a, ent_id *out, u32 cap);
+
+// --- movement ------------------------------------------------------------------------------------
+[[nodiscard]] status move_along(session *s, ent_id who, const point *path, u32 n,
+                                enum move_mode mode, bool jump);
+[[nodiscard]] status move_to(session *s, ent_id who, point dest, enum move_mode mode);
+[[nodiscard]] status relocate(session *s, ent_id who, point to, bool forced); // no path, updates zones
+[[nodiscard]] status teleport(session *s, ent_id who, point to);
+[[nodiscard]] status push_entity(session *s, ent_id who, point from, i32 feet, bool toward);
+[[nodiscard]] status fall(session *s, ent_id who, i32 feet);
+[[nodiscard]] status settle(session *s, ent_id who); // falls if nothing supports the creature
+[[nodiscard]] i32 movement_left(session *s, ent *e, enum move_mode m);
+[[nodiscard]] status find_path(session *s, ent *e, point dest, i32 stop_within, enum move_mode mode,
+                               i32 budget, point *out, u32 cap, u32 *n, i32 *cost);
+[[nodiscard]] status leave_mount(session *s, ent_id rider, bool prone);
+
+// --- zones ---------------------------------------------------------------------------------------
+typedef struct zone_args {
+    def_id def;
+    point at;
+    i32 dir_x, dir_y;
+    ent_id host;
+    use_ctx *use;
+    const effect *by;
+    i64 seconds;
+    i64 until;
+    i32 size;     // 0 = from the definition
+    ent_id source;
+} zone_args;
+[[nodiscard]] status zone_create(session *s, const zone_args *a, zone_id *out);
+[[nodiscard]] status zone_remove(session *s, zone_id id);
+[[nodiscard]] status zone_move(session *s, zone_id id, point to);
+[[nodiscard]] status zones_after_move(session *s, ent_id who, point from);
+[[nodiscard]] status zones_turn(session *s, ent_id who, bool start);
+[[nodiscard]] bool zone_covers(session *s, const zone *z, ent *e);
+[[nodiscard]] area_inst zone_area(session *s, const zone *z);
+[[nodiscard]] bool zone_affects(session *s, zone *z, ent *e);
+[[nodiscard]] rctx ctx_for_zone(session *s, const zone *z);
+
+// --- actions and combat ----------------------------------------------------------------------------
+[[nodiscard]] status perform(session *s, use_ctx *u, const dnd_command *cmd); // target, pay, resolve
+[[nodiscard]] i32 action_uses_max(session *s, ent *e, def_id action, eff_id via);
+[[nodiscard]] status use_action(session *s, ent_id actor, def_id action, const dnd_command *cmd);
+[[nodiscard]] status cast_spell(session *s, ent_id actor, def_id spell, const dnd_command *cmd);
+[[nodiscard]] status cast_free(session *s, use_ctx *parent, ent_id actor, def_id spell, i32 level,
+                               const ent_id *targets, u32 n, point at, bool has_point, rctx *trigger);
+[[nodiscard]] status action_ready(session *s, ent *e, def_id action, eff_id via, item_id item);
+[[nodiscard]] bool action_available(session *s, ent *e, def_id action, eff_id via, item_id item);
+[[nodiscard]] status offer_reactions(session *s, event_id ev, u32 role, ent_id who, rctx *trigger);
+typedef struct action_src {
+    def_id action;
+    eff_id via;
+    item_id item;
+    zone_id zone;
+} action_src;
+[[nodiscard]] u32 list_actions(session *s, ent *e, action_src *out, u32 cap);
+[[nodiscard]] action_src find_action(session *s, ent *e, def_id action);
+[[nodiscard]] u32 list_spells(session *s, ent *e, def_id *out, u32 cap); // castable right now or later
+[[nodiscard]] bool spell_available(session *s, ent *e, def_id spell);
+// Performs an action or spell in response to an event; `trigger` gives it access to the event.
+[[nodiscard]] status trigger_use(session *s, ent_id who, action_src src, def_id spell, rctx *trigger);
+
+typedef struct attack_req {
+    ent_id attacker, target;
+    item_id item;       // weapon; 0 = unarmed strike or `action`
+    def_id action;      // stat block attack
+    bool opportunity, thrown, two_hands, extra_light, as_reaction;
+    bool no_ability_mod;
+    u32 mastery_off;
+    use_ctx *use;       // spell attacks
+    bool spell_melee;
+    rctx *trigger;
+    i32 adv;
+} attack_req;
+[[nodiscard]] status attack_prepare(session *s, const attack_req *r, atk_ctx *a);
+[[nodiscard]] status attack_roll(session *s, atk_ctx *a); // to hit only
+[[nodiscard]] status attack_resolve(session *s, atk_ctx *a); // roll, damage, consequences
+[[nodiscard]] status attack_finish(session *s, atk_ctx *a);  // attack_done listeners
+[[nodiscard]] status attack_command(session *s, const dnd_command *c);
+[[nodiscard]] status spend_attack(session *s, ent *e); // one attack of the Attack action
+[[nodiscard]] status opportunity_attack(session *s, ent_id attacker, ent_id target, bool *made);
+[[nodiscard]] i32 attacks_per_action(session *s, ent *e);
+[[nodiscard]] i32 reach_of(session *s, ent *e); // longest melee reach for opportunity attacks
+
+[[nodiscard]] status start_combat(session *s, const dnd_command *c);
+[[nodiscard]] status end_combat(session *s);
+[[nodiscard]] status join_combat(session *s, ent_id who);
+[[nodiscard]] status leave_combat(session *s, ent_id who);
+[[nodiscard]] status end_turn(session *s);
+[[nodiscard]] bool is_turn_of(const session *s, ent_id who);
+[[nodiscard]] ent_id current_turn(const session *s);
+void reset_turn(session *s, ent *e);
+[[nodiscard]] status pay_cost(session *s, ent *e, enum cost_kind k, i32 n, bool magic, u32 flags,
+                              def_id action);
+[[nodiscard]] status check_cost(session *s, ent *e, enum cost_kind k, i32 n, bool magic, u32 flags,
+                                def_id action);
+
+// --- spellcasting ----------------------------------------------------------------------------------
+[[nodiscard]] i32 slots_max(session *s, ent *e, u32 level);
+[[nodiscard]] i32 slots_left(session *s, ent *e, u32 level);
+[[nodiscard]] i32 pact_level(session *s, ent *e);
+[[nodiscard]] i32 pact_max(session *s, ent *e);
+[[nodiscard]] status spend_slot(session *s, ent *e, u32 level, bool pact);
+[[nodiscard]] status check_slot(session *s, ent *e, const use_ctx *u);
+[[nodiscard]] status take_slot(session *s, use_ctx *u);
+void regain_slot(session *s, ent *e, u32 level, i32 n);
+[[nodiscard]] status prepare_spells(session *s, const dnd_command *c);
+[[nodiscard]] status learn_spell(session *s, ent_id who, def_id spell, def_id cls, u8 flags,
+                                 u8 ability);
+typedef struct spell_access {
+    bool ok;
+    def_id cls;
+    u8 ability;
+    bool with_slots, at_will, ritual;
+    i32 free_left;      // free castings remaining
+    def_id grant_key;   // usage counter of the free castings
+    u8 free_level;
+    i32 dc, atk;        // fixed by stat blocks, 0 = computed
+    bool self_only;
+    const monster_spell *ms;
+    def_id ms_action;
+} spell_access;
+[[nodiscard]] spell_access find_spell(session *s, ent *e, def_id spell);
+[[nodiscard]] bool on_class_list(session *s, def_id spell, def_id cls); // cls 0 = any
+[[nodiscard]] bool on_spell_list(session *s, ent *e, def_id spell);
+[[nodiscard]] const caster_spec *caster_spec_of(session *s, const ent *e, def_id cls);
+[[nodiscard]] i32 prepared_limit(session *s, ent *e, def_id cls);
+[[nodiscard]] status ready_command(session *s, const dnd_command *c);
+[[nodiscard]] status release_ready(session *s, ent_id who, const dnd_command *cmd, rctx *trigger);
+[[nodiscard]] status monster_cast_cost(session *s, ent *e, def_id spellcasting);
+[[nodiscard]] i32 max_spell_level(session *s, ent *e, def_id cls);
+
+// --- resources ---------------------------------------------------------------------------------------
+[[nodiscard]] i32 uses_spent(session *s, ent_id owner, item_id item, def_id key);
+[[nodiscard]] status uses_add(session *s, ent_id owner, item_id item, def_id key, i32 delta);
+[[nodiscard]] i32 resource_max(session *s, ent *e, def_id res);
+[[nodiscard]] i32 resource_left(session *s, ent *e, def_id res);
+[[nodiscard]] status resource_change(session *s, ent *e, def_id res, i32 delta);
+[[nodiscard]] status recharge_uses(session *s, ent *e, enum usage_per per);
+
+// --- items ---------------------------------------------------------------------------------------------
+[[nodiscard]] status give_item(session *s, ent_id who, def_id def, def_id base, i32 qty, item_id *out);
+[[nodiscard]] status take_item(session *s, item_id id, i32 qty); // consumes or destroys
+[[nodiscard]] status spend_charges(session *s, item_id id, i32 n);
+[[nodiscard]] status equip_item(session *s, ent_id who, item_id id, enum item_slot slot);
+[[nodiscard]] status unequip_item(session *s, ent_id who, item_id id);
+[[nodiscard]] status item_command(session *s, const dnd_command *c);
+[[nodiscard]] item_id equipped(session *s, const ent *e, enum item_slot slot);
+[[nodiscard]] item_id find_item(session *s, const ent *e, def_id def);
+[[nodiscard]] const item_def *weapon_of(session *s, const item *i, def_id *def); // mundane base
+[[nodiscard]] bool item_works(session *s, const item *i); // equipped and attuned as needed
+[[nodiscard]] i32 item_bonus(session *s, const item *i);
+[[nodiscard]] i32 free_hands(session *s, ent *e);
+[[nodiscard]] status change_money(session *s, ent_id who, i64 cp);
+[[nodiscard]] i32 item_value(session *s, def_id def, def_id base); // copper pieces, -1 = not for sale
+[[nodiscard]] status drop_held(session *s, ent_id who);
+[[nodiscard]] status drop_item(session *s, item_id id, point at, i32 qty);
+[[nodiscard]] status burn_items(session *s, i64 seconds);
+[[nodiscard]] status recharge_items(session *s, enum usage_per when);
+[[nodiscard]] status attune_now(session *s, ent_id who, item_id id);
+[[nodiscard]] status identify_now(session *s, ent_id who, item_id id);
+
+// --- creatures -------------------------------------------------------------------------------------------
+typedef struct spawn_args {
+    def_id monster;
+    sv name;
+    point at;
+    u16 team, controller;
+    use_ctx *use;     // summoned by a spell
+    ent_id summoner;
+    const effect *by;
+    i32 level;
+    bool average_hp;
+} spawn_args;
+[[nodiscard]] status spawn(session *s, const spawn_args *a, ent_id *out);
+[[nodiscard]] status remove_entity(session *s, ent_id who);
+[[nodiscard]] status assume_form(session *s, ent_id who, def_id monster, eff_id eff);
+[[nodiscard]] status create_character(session *s, const dnd_command *c);
+[[nodiscard]] status level_up(session *s, ent_id who, def_id cls, bool ignore_xp);
+[[nodiscard]] status gain_feature(session *s, ent_id who, def_id feature, def_id origin);
+[[nodiscard]] status award_xp(session *s, const dnd_command *c);
+[[nodiscard]] status run_choices(session *s, ent_id who, def_id feature, eff_id eff, bool renewing,
+                                 enum choice_renew when);
+[[nodiscard]] i32 choice_count(session *s, ent_id who, def_id effect, u8 kind);
+[[nodiscard]] status record_choice(session *s, ent_id who, def_id effect, str_id key, u8 kind, u32 value);
+[[nodiscard]] bool has_tagged_effect(session *s, ent *e, const char *tag);
+[[nodiscard]] bool has_choice(session *s, ent_id who, u8 kind, u32 value);
+
+// --- time, rest, exploration ---------------------------------------------------------------------------
+[[nodiscard]] status pass_time(session *s, i64 seconds);
+[[nodiscard]] status short_rest(session *s, const dnd_command *c);
+[[nodiscard]] status long_rest(session *s, const dnd_command *c);
+[[nodiscard]] status travel(session *s, const dnd_command *c);
+[[nodiscard]] status consume(session *s, const dnd_command *c);
+[[nodiscard]] status craft(session *s, const dnd_command *c);
+[[nodiscard]] status roll_table(session *s, ent_id who, def_id table, rctx *ctx, i32 *result,
+                                const table_row **row);
+[[nodiscard]] i32 option(session *s, const char *id);
+
+[[nodiscard]] status execute(session *s, const dnd_command *c); // command dispatcher
+// Continues a command from a saved game: DND_OK once it waits for the same decision again.
+[[nodiscard]] status resume_command(session *s, const dnd_command *c, const i64 *answers, u32 n_answers,
+                                    const u32 *ends, u32 n_ends);
+[[nodiscard]] bool parse_dice(const char *text, dice_t *out); // "2d6+3"

@@ -1,0 +1,580 @@
+// SRD 5.2.1 equipment: weapons, armor, tools, adventuring gear, vehicles, services.
+
+treasure gold_piece "Gold Piece" { cost 1 gp; weight 1/50; stackable }
+
+// --- ammunition -----------------------------------------------------------------------------------
+ammunition arrow "Arrow" { cost 1 gp; weight 1/20; bundle 20 }
+ammunition bolt "Bolt" { cost 1 gp; weight 3/40; bundle 20 }
+ammunition firearm_bullet "Firearm Bullet" { cost 3 gp; weight 1/5; bundle 10 }
+ammunition sling_bullet "Sling Bullet" { cost 4 cp; weight 3/40; bundle 20 }
+ammunition needle "Needle" { cost 1 gp; weight 1/50; bundle 50 }
+
+// --- simple melee weapons -------------------------------------------------------------------------
+weapon club "Club" { simple melee; damage 1d4 bludgeoning; props light; mastery slow; weight 2; cost 1 sp }
+weapon dagger "Dagger" { simple melee; damage 1d4 piercing; props [finesse light]; thrown 20 60; mastery nick; weight 1; cost 2 gp }
+weapon greatclub "Greatclub" { simple melee; damage 1d8 bludgeoning; props two_handed; mastery push; weight 10; cost 2 sp }
+weapon handaxe "Handaxe" { simple melee; damage 1d6 slashing; props light; thrown 20 60; mastery vex; weight 2; cost 5 gp }
+weapon javelin "Javelin" { simple melee; damage 1d6 piercing; thrown 30 120; mastery slow; weight 2; cost 5 sp }
+weapon light_hammer "Light Hammer" { simple melee; damage 1d4 bludgeoning; props light; thrown 20 60; mastery nick; weight 2; cost 2 gp }
+weapon mace "Mace" { simple melee; damage 1d6 bludgeoning; mastery sap; weight 4; cost 5 gp }
+weapon quarterstaff "Quarterstaff" { simple melee; damage 1d6 bludgeoning; versatile 1d8; mastery topple; weight 4; cost 2 sp }
+weapon sickle "Sickle" { simple melee; damage 1d4 slashing; props light; mastery nick; weight 2; cost 1 gp }
+weapon spear "Spear" { simple melee; damage 1d6 piercing; thrown 20 60; versatile 1d8; mastery sap; weight 3; cost 1 gp }
+
+// --- simple ranged weapons ------------------------------------------------------------------------
+weapon dart "Dart" { simple ranged; damage 1d4 piercing; props finesse; thrown 20 60; mastery vex; weight 1/4; cost 5 cp; stackable }
+weapon light_crossbow "Light Crossbow" { simple ranged; damage 1d8 piercing; fires bolt 80 320; props [loading two_handed]; mastery slow; weight 5; cost 25 gp }
+weapon shortbow "Shortbow" { simple ranged; damage 1d6 piercing; fires arrow 80 320; props two_handed; mastery vex; weight 2; cost 25 gp }
+weapon sling "Sling" { simple ranged; damage 1d4 bludgeoning; fires sling_bullet 30 120; mastery slow; weight 0; cost 1 sp }
+
+// --- martial melee weapons ------------------------------------------------------------------------
+weapon battleaxe "Battleaxe" { martial melee; damage 1d8 slashing; versatile 1d10; mastery topple; weight 4; cost 10 gp }
+weapon flail "Flail" { martial melee; damage 1d8 bludgeoning; mastery sap; weight 2; cost 10 gp }
+weapon glaive "Glaive" { martial melee; damage 1d10 slashing; props [heavy reach two_handed]; mastery graze; weight 6; cost 20 gp }
+weapon greataxe "Greataxe" { martial melee; damage 1d12 slashing; props [heavy two_handed]; mastery cleave; weight 7; cost 30 gp }
+weapon greatsword "Greatsword" { martial melee; damage 2d6 slashing; props [heavy two_handed]; mastery graze; weight 6; cost 50 gp }
+weapon halberd "Halberd" { martial melee; damage 1d10 slashing; props [heavy reach two_handed]; mastery cleave; weight 6; cost 20 gp }
+weapon lance "Lance" { martial melee; damage 1d10 piercing; props [heavy reach two_handed_unless_mounted]; mastery topple; weight 6; cost 10 gp }
+weapon longsword "Longsword" { martial melee; damage 1d8 slashing; versatile 1d10; mastery sap; weight 3; cost 15 gp }
+weapon maul "Maul" { martial melee; damage 2d6 bludgeoning; props [heavy two_handed]; mastery topple; weight 10; cost 10 gp }
+weapon morningstar "Morningstar" { martial melee; damage 1d8 piercing; mastery sap; weight 4; cost 15 gp }
+weapon pike "Pike" { martial melee; damage 1d10 piercing; props [heavy reach two_handed]; mastery push; weight 18; cost 5 gp }
+weapon rapier "Rapier" { martial melee; damage 1d8 piercing; props finesse; mastery vex; weight 2; cost 25 gp }
+weapon scimitar "Scimitar" { martial melee; damage 1d6 slashing; props [finesse light]; mastery nick; weight 3; cost 25 gp }
+weapon shortsword "Shortsword" { martial melee; damage 1d6 piercing; props [finesse light]; mastery vex; weight 2; cost 10 gp }
+weapon trident "Trident" { martial melee; damage 1d8 piercing; thrown 20 60; versatile 1d10; mastery topple; weight 4; cost 5 gp }
+weapon warhammer "Warhammer" { martial melee; damage 1d8 bludgeoning; versatile 1d10; mastery push; weight 5; cost 15 gp }
+weapon war_pick "War Pick" { martial melee; damage 1d8 piercing; versatile 1d10; mastery sap; weight 2; cost 5 gp }
+weapon whip "Whip" { martial melee; damage 1d4 slashing; props [finesse reach]; mastery slow; weight 3; cost 2 gp }
+
+// --- martial ranged weapons -----------------------------------------------------------------------
+weapon blowgun "Blowgun" { martial ranged; damage 1 piercing; fires needle 25 100; props loading; mastery vex; weight 1; cost 10 gp }
+weapon hand_crossbow "Hand Crossbow" { martial ranged; damage 1d6 piercing; fires bolt 30 120; props [light loading]; mastery vex; weight 3; cost 75 gp }
+weapon heavy_crossbow "Heavy Crossbow" { martial ranged; damage 1d10 piercing; fires bolt 100 400; props [heavy loading two_handed]; mastery push; weight 18; cost 50 gp }
+weapon longbow "Longbow" { martial ranged; damage 1d8 piercing; fires arrow 150 600; props [heavy two_handed]; mastery slow; weight 2; cost 50 gp }
+weapon musket "Musket" { martial ranged; damage 1d12 piercing; fires firearm_bullet 40 120; props [loading two_handed firearm]; mastery slow; weight 10; cost 500 gp }
+weapon pistol "Pistol" { martial ranged; damage 1d10 piercing; fires firearm_bullet 30 90; props [loading firearm]; mastery vex; weight 3; cost 250 gp }
+
+// --- armor ----------------------------------------------------------------------------------------
+armor padded_armor "Padded Armor" { light_armor 11 stealth_disadvantage; weight 8; cost 5 gp }
+armor leather_armor "Leather Armor" { light_armor 11; weight 10; cost 10 gp }
+armor studded_leather_armor "Studded Leather Armor" { light_armor 12; weight 13; cost 45 gp }
+armor hide_armor "Hide Armor" { medium_armor 12; weight 12; cost 10 gp }
+armor chain_shirt "Chain Shirt" { medium_armor 13; weight 20; cost 50 gp }
+armor scale_mail "Scale Mail" { medium_armor 14 stealth_disadvantage; weight 45; cost 50 gp }
+armor breastplate "Breastplate" { medium_armor 14; weight 20; cost 400 gp }
+armor half_plate_armor "Half Plate Armor" { medium_armor 15 stealth_disadvantage; weight 40; cost 750 gp }
+armor ring_mail "Ring Mail" { heavy_armor 14 stealth_disadvantage; weight 40; cost 30 gp }
+armor chain_mail "Chain Mail" { heavy_armor 16 str 13 stealth_disadvantage; weight 55; cost 75 gp }
+armor splint_armor "Splint Armor" { heavy_armor 17 str 15 stealth_disadvantage; weight 60; cost 200 gp }
+armor plate_armor "Plate Armor" { heavy_armor 18 str 15 stealth_disadvantage; weight 65; cost 1500 gp }
+shield shield "Shield" { shield_ac 2; weight 6; cost 10 gp }
+
+// --- artisan's tools --------------------------------------------------------------------------------
+tool artisans_tools "Artisan's Tools" { ability int }    // proficiency group
+tool gaming_set "Gaming Set" { ability wis }             // proficiency group
+tool musical_instrument "Musical Instrument" { ability cha } // proficiency group
+
+tool alchemists_supplies "Alchemist's Supplies" {
+  group artisans_tools; ability int; cost 50 gp; weight 8
+  utilize "identify_substance" 15; utilize "start_fire" 15
+  crafts [acid_vial alchemists_fire component_pouch oil paper perfume]
+}
+tool brewers_supplies "Brewer's Supplies" {
+  group artisans_tools; ability int; cost 20 gp; weight 9
+  utilize "detect_poisoned_drink" 15; utilize "identify_alcohol" 10
+  crafts [antitoxin]
+}
+tool calligraphers_supplies "Calligrapher's Supplies" {
+  group artisans_tools; ability dex; cost 10 gp; weight 5
+  utilize "forgery_resistant_text" 15
+  crafts [ink spell_scroll]
+}
+tool carpenters_tools "Carpenter's Tools" {
+  group artisans_tools; ability str; cost 8 gp; weight 6
+  utilize "seal_or_pry_open" 20
+  crafts [club greatclub quarterstaff barrel chest ladder pole portable_ram torch]
+}
+tool cartographers_tools "Cartographer's Tools" {
+  group artisans_tools; ability wis; cost 15 gp; weight 6
+  utilize "draft_map" 15
+  crafts [map]
+}
+tool cobblers_tools "Cobbler's Tools" {
+  group artisans_tools; ability dex; cost 5 gp; weight 5
+  utilize "modify_footwear" 10
+  crafts [climbers_kit]
+  action modify_footwear "Modify Footwear" {
+    utilize; target creature ally; range touch
+    use { if tool_check(self, cobblers_tools, 10) { apply(target, sure_footed) } }
+  }
+}
+effect sure_footed "Sure-Footed" { on check_roll when skill == acrobatics { advantage(); end } }
+tool cooks_utensils "Cook's Utensils" {
+  group artisans_tools; ability wis; cost 1 gp; weight 8
+  utilize "improve_flavor" 10; utilize "detect_spoiled_food" 15
+  crafts [rations]
+}
+tool glassblowers_tools "Glassblower's Tools" {
+  group artisans_tools; ability int; cost 30 gp; weight 5
+  utilize "discern_glass_contents" 15
+  crafts [glass_bottle magnifying_glass spyglass vial]
+}
+tool jewelers_tools "Jeweler's Tools" {
+  group artisans_tools; ability int; cost 25 gp; weight 2
+  utilize "appraise_gem" 15
+  crafts [arcane_focus_crystal arcane_focus_orb holy_symbol_amulet holy_symbol_reliquary]
+}
+tool leatherworkers_tools "Leatherworker's Tools" {
+  group artisans_tools; ability dex; cost 5 gp; weight 5
+  utilize "add_design" 10
+  crafts [sling whip hide_armor leather_armor studded_leather_armor backpack bolt_case map_case parchment pouch quiver waterskin]
+}
+tool masons_tools "Mason's Tools" {
+  group artisans_tools; ability str; cost 10 gp; weight 8
+  utilize "chisel_symbol" 10
+  crafts [block_and_tackle]
+}
+tool painters_supplies "Painter's Supplies" {
+  group artisans_tools; ability wis; cost 10 gp; weight 5
+  utilize "paint_image" 10
+  crafts [druidic_focus_mistletoe holy_symbol_emblem]
+}
+tool potters_tools "Potter's Tools" {
+  group artisans_tools; ability int; cost 10 gp; weight 3
+  utilize "discern_ceramic_contents" 15
+  crafts [jug lamp]
+}
+tool smiths_tools "Smith's Tools" {
+  group artisans_tools; ability str; cost 20 gp; weight 8
+  utilize "pry_open" 20
+  crafts [dagger handaxe javelin light_hammer mace sickle spear battleaxe flail glaive greataxe greatsword
+          halberd lance longsword maul morningstar pike rapier scimitar shortsword trident warhammer war_pick
+          chain_shirt scale_mail breastplate half_plate_armor ring_mail chain_mail splint_armor plate_armor
+          ball_bearings bucket caltrops chain crowbar firearm_bullet grappling_hook iron_pot iron_spikes sling_bullet]
+}
+tool tinkers_tools "Tinker's Tools" {
+  group artisans_tools; ability dex; cost 50 gp; weight 10
+  utilize "assemble_tiny_item" 20
+  crafts [musket pistol bell bullseye_lantern flask hooded_lantern hunting_trap lock manacles mirror shovel signal_whistle tinderbox]
+}
+tool weavers_tools "Weaver's Tools" {
+  group artisans_tools; ability dex; cost 1 gp; weight 5
+  utilize "mend_clothing" 10; utilize "sew_design" 10
+  crafts [padded_armor basket bedroll blanket fine_clothes net robe rope sack string tent travelers_clothes]
+}
+tool woodcarvers_tools "Woodcarver's Tools" {
+  group artisans_tools; ability dex; cost 1 gp; weight 5
+  utilize "carve_pattern" 10
+  crafts [club greatclub quarterstaff dart light_crossbow shortbow blowgun hand_crossbow heavy_crossbow longbow
+          arcane_focus_rod arcane_focus_staff arcane_focus_wand arrow bolt druidic_focus_staff druidic_focus_wand ink_pen needle]
+}
+
+// --- other tools ------------------------------------------------------------------------------------
+tool disguise_kit "Disguise Kit" { ability cha; cost 25 gp; weight 3; utilize "apply_makeup" 10; crafts [costume] }
+tool forgery_kit "Forgery Kit" { ability dex; cost 15 gp; weight 5; utilize "mimic_handwriting" 15; utilize "duplicate_seal" 20 }
+tool herbalism_kit "Herbalism Kit" { ability int; cost 5 gp; weight 3; utilize "identify_plant" 10; crafts [antitoxin candle healers_kit healing_potion] }
+tool navigators_tools "Navigator's Tools" { ability wis; cost 25 gp; weight 2; utilize "plot_course" 10; utilize "find_position" 15 }
+tool poisoners_kit "Poisoner's Kit" { ability int; cost 50 gp; weight 2; utilize "detect_poisoned_object" 10; crafts [basic_poison] }
+tool thieves_tools "Thieves' Tools" { ability dex; cost 25 gp; weight 1; utilize "pick_lock" 15; utilize "disarm_trap" 15 }
+
+tool dice_set "Dice" { group gaming_set; ability wis; cost 1 sp; weight 0; utilize "discern_cheating" 10; utilize "win_game" 20 }
+tool dragonchess_set "Dragonchess" { group gaming_set; ability wis; cost 1 gp; weight 0; utilize "discern_cheating" 10; utilize "win_game" 20 }
+tool playing_cards "Playing Cards" { group gaming_set; ability wis; cost 5 sp; weight 0; utilize "discern_cheating" 10; utilize "win_game" 20 }
+tool three_dragon_ante "Three-Dragon Ante" { group gaming_set; ability wis; cost 1 gp; weight 0; utilize "discern_cheating" 10; utilize "win_game" 20 }
+
+tool bagpipes "Bagpipes" { group musical_instrument; ability cha; cost 30 gp; weight 6; utilize "play_tune" 10; utilize "improvise_song" 15 }
+tool drum "Drum" { group musical_instrument; ability cha; cost 6 gp; weight 3; utilize "play_tune" 10; utilize "improvise_song" 15 }
+tool dulcimer "Dulcimer" { group musical_instrument; ability cha; cost 25 gp; weight 10; utilize "play_tune" 10; utilize "improvise_song" 15 }
+tool flute "Flute" { group musical_instrument; ability cha; cost 2 gp; weight 1; utilize "play_tune" 10; utilize "improvise_song" 15 }
+tool horn "Horn" { group musical_instrument; ability cha; cost 3 gp; weight 2; utilize "play_tune" 10; utilize "improvise_song" 15 }
+tool lute "Lute" { group musical_instrument; ability cha; cost 35 gp; weight 2; utilize "play_tune" 10; utilize "improvise_song" 15 }
+tool lyre "Lyre" { group musical_instrument; ability cha; cost 30 gp; weight 2; utilize "play_tune" 10; utilize "improvise_song" 15 }
+tool pan_flute "Pan Flute" { group musical_instrument; ability cha; cost 12 gp; weight 2; utilize "play_tune" 10; utilize "improvise_song" 15 }
+tool shawm "Shawm" { group musical_instrument; ability cha; cost 2 gp; weight 1; utilize "play_tune" 10; utilize "improvise_song" 15 }
+tool viol "Viol" { group musical_instrument; ability cha; cost 30 gp; weight 1; utilize "play_tune" 10; utilize "improvise_song" 15 }
+
+// --- adventuring gear: thrown vials and the like -----------------------------------------------------
+fn thrown_dc() -> int = 8 + mod(dex) + pb
+
+item acid_vial "Acid" {
+  cost 25 gp; weight 1; consumable
+  action throw "Throw Acid" {
+    cost attack; target any seen; range 20; dc thrown_dc()
+    use { save_negates(target, dex, 2d6 acid) }
+  }
+}
+item alchemists_fire "Alchemist's Fire" {
+  cost 50 gp; weight 1; consumable
+  action throw "Throw Alchemist's Fire" {
+    cost attack; target any seen; range 20; dc thrown_dc()
+    use { each t in save_negates(target, dex, 1d4 fire) { apply(t, burning) } }
+  }
+}
+item holy_water "Holy Water" {
+  cost 25 gp; weight 1; consumable
+  action throw "Throw Holy Water" {
+    cost attack; target creature seen; range 20; dc thrown_dc()
+    use { if target.type in [fiend undead] { save_negates(target, dex, 2d8 radiant) } }
+  }
+}
+item net "Net" {
+  cost 1 gp; weight 3; consumable
+  action throw "Throw Net" {
+    cost attack; target creature seen; range 15; dc thrown_dc()
+    use { if target.size <= large && !save(target, dex) { apply(target, netted, dc: 10) } }
+  }
+}
+effect netted "Caught in a Net" {
+  tags [escapable]
+  conditions [restrained]
+  action escape "Tear Free of the Net" {
+    use { if check(self, athletics, effect.dc) { remove(self, netted) } }
+  }
+}
+item oil "Oil" {
+  cost 1 sp; weight 1; consumable
+  action throw "Douse a Creature with Oil" {
+    cost attack; target any; range 20; dc thrown_dc()
+    use { if !save(target, dex) { apply(target, oiled, dur: 1 minute) } }
+  }
+  action pour "Pour Oil on the Ground" {
+    utilize; target point; range 5
+    use { create_zone(oil_slick, dur: 1 hour) }
+  }
+}
+effect oiled "Covered in Oil" {
+  on damaged when has_type(fire) { damage(self, 5 fire); end }
+}
+zone oil_slick "Oil Slick" { area cube 5 }
+zone burning_oil "Burning Oil" {
+  area cube 5
+  once_per_turn
+  on enter|end_inside { damage(who, 5 fire) }
+}
+item basic_poison "Basic Poison" {
+  cost 100 gp; weight 0; consumable
+  bonus_action coat "Coat a Weapon with Poison" {
+    use { apply(self, poison_coating, dur: 1 minute, var: pick_item(1)) }
+  }
+}
+effect poison_coating "Poisoned Weapon" (blade) {
+  on damage_roll when weapon == blade && (has_type(piercing) || has_type(slashing)) {
+    add_damage(1d4 poison); end
+  }
+}
+item torch "Torch" {
+  cost 1 cp; weight 1; bundle 1; light 20 20; burns 1 hour; slot off_hand
+  simple melee; damage 1 fire
+}
+item candle "Candle" { cost 1 cp; weight 0; stackable; light 5 5; burns 1 hour }
+item lamp "Lamp" { cost 5 sp; weight 1; light 15 30; burns 6 hours }
+item hooded_lantern "Hooded Lantern" { cost 5 gp; weight 2; light 30 30; burns 6 hours }
+item bullseye_lantern "Bullseye Lantern" {
+  cost 10 gp; weight 2; light 5 5; burns 6 hours
+  free_action aim "Aim the Lantern" {
+    area cone 60
+    use { create_zone(lantern_beam, until: start_of(self)); create_zone(lantern_glow, until: start_of(self)) }
+  }
+}
+zone lantern_beam "Lantern Beam" { area cone 60; lit bright }
+zone lantern_glow "Lantern Glow" { area cone 120; lit dim }
+
+item healing_potion "Potion of Healing" {
+  rarity common; cost 50 gp; weight 1/2; consumable
+  bonus_action drink "Drink or Administer" {
+    target creature; range touch
+    use { heal(target, 2d4 + 2) }
+  }
+}
+item antitoxin "Antitoxin" {
+  cost 50 gp; weight 0; consumable
+  bonus_action drink "Drink Antitoxin" { use { apply(self, antitoxin_ward, dur: 1 hour) } }
+}
+effect antitoxin_ward "Antitoxin" { advantage save when against(poisoned) }
+item healers_kit "Healer's Kit" {
+  cost 5 gp; weight 3; charges 10
+  action treat "Stabilize a Creature" {
+    utilize; target creature other where it.hp == 0; range touch; charges 1
+    use { stabilize(target) }
+  }
+}
+
+// --- traps and restraints --------------------------------------------------------------------------------
+item ball_bearings "Ball Bearings" {
+  cost 1 gp; weight 2; consumable
+  action spill "Spill Ball Bearings" {
+    utilize; target point ground; range 10
+    use { create_zone(scattered_bearings) }
+  }
+}
+zone scattered_bearings "Ball Bearings" {
+  area cube 10
+  once_per_turn
+  on enter { if !save(who, dex, 10) { apply(who, prone) } }
+}
+item caltrops "Caltrops" {
+  cost 1 gp; weight 2; consumable
+  action spread "Spread Caltrops" {
+    utilize; target point ground; range 5
+    use { create_zone(scattered_caltrops) }
+  }
+}
+zone scattered_caltrops "Caltrops" {
+  area cube 5
+  once_per_turn
+  on enter { if !save(who, dex, 15) { damage(who, 1 piercing); apply(who, pinned_foot, until: start_of(who)) } }
+}
+effect pinned_foot "Pinned Foot" { flag speed_zero }
+item hunting_trap "Hunting Trap" {
+  cost 5 gp; weight 25; consumable
+  action set "Set a Hunting Trap" {
+    utilize; target point ground; range 5
+    use { create_zone(set_hunting_trap) }
+  }
+}
+zone set_hunting_trap "Hunting Trap" {
+  area cube 5
+  on enter {
+    if !save(who, dex, 13) { damage(who, 1d4 piercing); apply(who, trapped_leg, dc: 13, free: true); end }
+  }
+}
+effect trapped_leg "Caught in a Trap" {
+  tags [escapable]
+  flag speed_zero
+  action pry_open "Pry the Trap Open" {
+    use { if check(self, athletics, effect.dc) { remove(self, trapped_leg) } else { damage(self, 1 piercing) } }
+  }
+}
+fn can_be_bound(t: ent) -> bool = has(t, grappled) || has(t, incapacitated) || has(t, restrained)
+item manacles "Manacles" {
+  cost 2 gp; weight 6; consumable
+  action bind "Bind with Manacles" {
+    utilize; target creature other where it.size in [small medium] && can_be_bound(it); range touch
+    use { if check(self, sleight_of_hand, 13) { apply(target, manacled, dc: 20) } }
+  }
+}
+effect manacled "Manacled" {
+  tags [escapable]
+  disadvantage attack
+  action slip_free "Slip out of the Manacles" { use { if check(self, sleight_of_hand, 20) { remove(self, manacled) } } }
+  action burst "Burst the Manacles" { use { if check(self, athletics, 25) { remove(self, manacled) } } }
+}
+item rope "Rope" {
+  cost 1 gp; weight 5
+  action bind "Bind with Rope" {
+    utilize; target creature other where can_be_bound(it); range touch
+    use { apply(target, roped, dc: 15) }
+  }
+}
+effect roped "Bound with Rope" {
+  tags [escapable]
+  conditions [restrained]
+  action wriggle_free "Wriggle Free" { use { if check(self, acrobatics, 15) { remove(self, roped) } } }
+  action burst "Burst the Rope" { use { if check(self, athletics, 20) { remove(self, roped) } } }
+}
+item chain "Chain" {
+  cost 5 gp; weight 10
+  action bind "Bind with a Chain" {
+    utilize; target creature other where can_be_bound(it); range touch
+    use { if check(self, athletics, 13) { apply(target, chained, dc: 18) } }
+  }
+}
+effect chained "Bound with a Chain" {
+  tags [escapable]
+  conditions [restrained]
+  action wriggle_free "Wriggle Free" { use { if check(self, acrobatics, 18) { remove(self, chained) } } }
+  action burst "Burst the Chain" { use { if check(self, athletics, 20) { remove(self, chained) } } }
+}
+// Anybody nearby may help a creature out of nets, ropes and traps.
+action free_creature "Free a Creature" {
+  universal; utilize
+  target creature other where tagged(it, "escapable"); range touch
+  use {
+    let bond = effect_tagged(target, "escapable")
+    if check(self, athletics, bond.dc) { end_effect(bond) }
+  }
+}
+
+// --- spellcasting focuses ---------------------------------------------------------------------------------
+item component_pouch "Component Pouch" { cost 25 gp; weight 2; focus pouch }
+item arcane_focus_crystal "Arcane Focus (Crystal)" { cost 10 gp; weight 1; focus arcane }
+item arcane_focus_orb "Arcane Focus (Orb)" { cost 20 gp; weight 3; focus arcane }
+item arcane_focus_rod "Arcane Focus (Rod)" { cost 10 gp; weight 2; focus arcane }
+item arcane_focus_staff "Arcane Focus (Staff)" { cost 5 gp; weight 4; focus arcane; simple melee; damage 1d6 bludgeoning; versatile 1d8; mastery topple }
+item arcane_focus_wand "Arcane Focus (Wand)" { cost 10 gp; weight 1; focus arcane }
+item druidic_focus_mistletoe "Druidic Focus (Sprig of Mistletoe)" { cost 1 gp; weight 0; focus druidic }
+item druidic_focus_staff "Druidic Focus (Wooden Staff)" { cost 5 gp; weight 4; focus druidic; simple melee; damage 1d6 bludgeoning; versatile 1d8; mastery topple }
+item druidic_focus_wand "Druidic Focus (Yew Wand)" { cost 10 gp; weight 1; focus druidic }
+item holy_symbol_amulet "Holy Symbol (Amulet)" { cost 5 gp; weight 1; focus holy }
+item holy_symbol_emblem "Holy Symbol (Emblem)" { cost 5 gp; weight 0; focus holy }
+item holy_symbol_reliquary "Holy Symbol (Reliquary)" { cost 5 gp; weight 2; focus holy }
+item spellbook "Spellbook" { cost 50 gp; weight 3; focus arcane }
+
+// --- everything else ----------------------------------------------------------------------------------------
+item backpack "Backpack" { cost 2 gp; weight 5; capacity 30 }
+item barrel "Barrel" { cost 2 gp; weight 70; capacity 300 }
+item basket "Basket" { cost 4 sp; weight 2; capacity 40 }
+item bedroll "Bedroll" { cost 1 gp; weight 7 }
+item bell "Bell" { cost 1 gp; weight 0; text "Can be heard up to 60 feet away." }
+item blanket "Blanket" { cost 5 sp; weight 3 }
+item block_and_tackle "Block and Tackle" { cost 1 gp; weight 5; text "Hoists up to four times the weight you can normally lift." }
+item book "Book" { cost 25 gp; weight 5; text "+5 bonus to Intelligence checks about its topic." }
+item glass_bottle "Glass Bottle" { cost 2 gp; weight 2 }
+item bucket "Bucket" { cost 5 cp; weight 2 }
+item bolt_case "Crossbow Bolt Case" { cost 1 gp; weight 1; capacity 2 }
+item map_case "Map or Scroll Case" { cost 1 gp; weight 1 }
+item chest "Chest" { cost 5 gp; weight 25; capacity 300 }
+item climbers_kit "Climber's Kit" {
+  cost 25 gp; weight 12
+  action anchor "Anchor Yourself" { utilize; use { apply(self, anchored) } }
+}
+effect anchored "Anchored" {
+  text "You can't fall or move more than 25 feet from the anchor point."
+  on fall when distance_fallen > 25 { cancel() }
+  bonus_action undo "Undo the Anchor" { use { remove(self, anchored) } }
+}
+item fine_clothes "Fine Clothes" { cost 15 gp; weight 6; slot body }
+item travelers_clothes "Traveler's Clothes" { cost 2 gp; weight 4; slot body }
+item costume "Costume" { cost 5 gp; weight 4; slot body }
+item robe "Robe" { cost 1 gp; weight 4; slot body }
+item crowbar "Crowbar" { cost 2 gp; weight 5; text "Advantage on Strength checks where leverage applies." }
+item flask "Flask" { cost 2 cp; weight 1 }
+item grappling_hook "Grappling Hook" {
+  cost 2 gp; weight 4
+  action throw "Throw the Grappling Hook" { utilize; use { note("hook_holds", check(self, acrobatics, 13)) } }
+}
+item ink "Ink" { cost 10 gp; weight 0; stackable }
+item ink_pen "Ink Pen" { cost 2 cp; weight 0; stackable }
+item jug "Jug" { cost 2 cp; weight 4 }
+item ladder "Ladder" { cost 1 sp; weight 25 }
+item lock "Lock" { cost 10 gp; weight 1; text "Thieves' Tools, DC 15 Dexterity (Sleight of Hand)." }
+item magnifying_glass "Magnifying Glass" { cost 100 gp; weight 0; text "Advantage on checks to appraise or inspect detailed items." }
+item map "Map" { cost 1 gp; weight 0; text "+5 bonus to Wisdom (Survival) checks to find your way." }
+item mirror "Mirror" { cost 5 gp; weight 1/2 }
+item paper "Paper" { cost 2 sp; weight 0; stackable }
+item parchment "Parchment" { cost 1 sp; weight 0; stackable }
+item perfume "Perfume" {
+  cost 5 gp; weight 0; consumable
+  action apply_scent "Apply Perfume" { utilize; use { apply(self, perfumed, dur: 1 hour) } }
+}
+effect perfumed "Perfumed" { advantage check.persuasion when opponent.type == humanoid && distance(self, opponent) <= 5 }
+item pole "Pole" { cost 5 cp; weight 7 }
+item iron_pot "Iron Pot" { cost 2 gp; weight 10 }
+item pouch "Pouch" { cost 5 sp; weight 1; capacity 6 }
+item quiver "Quiver" { cost 1 gp; weight 1; capacity 1 }
+item portable_ram "Portable Ram" { cost 4 gp; weight 35; text "+4 bonus to Strength checks to break down doors." }
+item rations "Rations" { cost 5 sp; weight 2; stackable }
+item sack "Sack" { cost 1 cp; weight 1/2; capacity 30 }
+item shovel "Shovel" { cost 2 gp; weight 5 }
+item signal_whistle "Signal Whistle" { cost 5 cp; weight 0; text "Can be heard up to 600 feet away." }
+item iron_spikes "Iron Spikes" { cost 1 gp; weight 1/2; bundle 10 }
+item spyglass "Spyglass" { cost 1000 gp; weight 1 }
+item string "String" { cost 1 sp; weight 0 }
+item tent "Tent" { cost 2 gp; weight 20 }
+item tinderbox "Tinderbox" { cost 5 sp; weight 1 }
+item vial "Vial" { cost 1 gp; weight 0; stackable }
+item waterskin "Waterskin" { cost 2 sp; weight 5 }
+
+scroll spell_scroll "Spell Scroll" { rarity common; cost 50 gp; weight 0; text "Holds a single spell." }
+
+// --- equipment packs (unpacked when acquired) -----------------------------------------------------------------
+item burglars_pack "Burglar's Pack" {
+  cost 16 gp; weight 42
+  contents [backpack ball_bearings bell candle*10 crowbar hooded_lantern oil*7 rations*5 rope tinderbox waterskin]
+}
+item diplomats_pack "Diplomat's Pack" {
+  cost 39 gp; weight 39
+  contents [chest fine_clothes ink ink_pen*5 lamp map_case*2 oil*4 paper*5 parchment*5 perfume tinderbox]
+}
+item dungeoneers_pack "Dungeoneer's Pack" {
+  cost 12 gp; weight 55
+  contents [backpack caltrops crowbar oil*2 rations*10 rope tinderbox torch*10 waterskin]
+}
+item entertainers_pack "Entertainer's Pack" {
+  cost 40 gp; weight 58 1/2
+  contents [backpack bedroll bell bullseye_lantern costume*3 mirror oil*8 rations*9 tinderbox waterskin]
+}
+item explorers_pack "Explorer's Pack" {
+  cost 10 gp; weight 55
+  contents [backpack bedroll oil*2 rations*10 rope tinderbox torch*10 waterskin]
+}
+item priests_pack "Priest's Pack" {
+  cost 33 gp; weight 29
+  contents [backpack blanket holy_water lamp rations*7 robe tinderbox]
+}
+item scholars_pack "Scholar's Pack" {
+  cost 40 gp; weight 22
+  contents [backpack book ink ink_pen lamp oil*10 parchment*10 tinderbox]
+}
+
+// --- tack, harness, drawn vehicles -------------------------------------------------------------------------------
+mount_gear carriage "Carriage" { cost 100 gp; weight 600 }
+mount_gear cart "Cart" { cost 15 gp; weight 200 }
+mount_gear chariot "Chariot" { cost 250 gp; weight 100 }
+mount_gear animal_feed "Feed (per day)" { cost 5 cp; weight 10; stackable }
+mount_gear exotic_saddle "Exotic Saddle" { cost 60 gp; weight 40 }
+mount_gear military_saddle "Military Saddle" { cost 20 gp; weight 30 }
+mount_gear riding_saddle "Riding Saddle" { cost 10 gp; weight 25 }
+mount_gear sled "Sled" { cost 20 gp; weight 300 }
+mount_gear wagon "Wagon" { cost 35 gp; weight 400 }
+
+vehicle airship "Airship" { cost 40000 gp; speed10 80; crew 10; passengers 20; cargo 2000; ac 13; hp 300 }
+vehicle galley "Galley" { cost 30000 gp; speed10 40; crew 80; cargo 300000; ac 15; hp 500; threshold 20 }
+vehicle keelboat "Keelboat" { cost 3000 gp; speed10 10; crew 1; passengers 6; cargo 1000; ac 15; hp 100; threshold 10 }
+vehicle longship "Longship" { cost 10000 gp; speed10 30; crew 40; passengers 150; cargo 20000; ac 15; hp 300; threshold 15 }
+vehicle rowboat "Rowboat" { cost 50 gp; speed10 15; crew 1; passengers 3; ac 11; hp 50 }
+vehicle sailing_ship "Sailing Ship" { cost 10000 gp; speed10 20; crew 20; passengers 20; cargo 200000; ac 15; hp 300; threshold 15 }
+vehicle warship "Warship" { cost 25000 gp; speed10 25; crew 60; passengers 60; cargo 400000; ac 15; hp 500; threshold 20 }
+
+// --- services, lifestyles, food and lodging ---------------------------------------------------------------------------
+service lifestyle_wretched "Wretched Lifestyle" 0 per day
+service lifestyle_squalid "Squalid Lifestyle" 1 sp per day
+service lifestyle_poor "Poor Lifestyle" 2 sp per day
+service lifestyle_modest "Modest Lifestyle" 1 gp per day
+service lifestyle_comfortable "Comfortable Lifestyle" 2 gp per day
+service lifestyle_wealthy "Wealthy Lifestyle" 4 gp per day
+service lifestyle_aristocratic "Aristocratic Lifestyle" 10 gp per day
+service inn_squalid "Squalid Inn Stay" 7 cp per day
+service inn_poor "Poor Inn Stay" 1 sp per day
+service inn_modest "Modest Inn Stay" 5 sp per day
+service inn_comfortable "Comfortable Inn Stay" 8 sp per day
+service inn_wealthy "Wealthy Inn Stay" 2 gp per day
+service inn_aristocratic "Aristocratic Inn Stay" 4 gp per day
+service meal_squalid "Squalid Meal" 1 cp per meal
+service meal_poor "Poor Meal" 2 cp per meal
+service meal_modest "Modest Meal" 1 sp per meal
+service meal_comfortable "Comfortable Meal" 2 sp per meal
+service meal_wealthy "Wealthy Meal" 3 sp per meal
+service meal_aristocratic "Aristocratic Meal" 6 sp per meal
+service ale "Mug of Ale" 4 cp per mug
+service bread "Loaf of Bread" 2 cp per loaf
+service cheese "Wedge of Cheese" 1 sp per wedge
+service wine_common "Bottle of Common Wine" 2 sp per bottle
+service wine_fine "Bottle of Fine Wine" 10 gp per bottle
+service stabling "Stabling" 5 sp per day
+service skilled_hireling "Skilled Hireling" 2 gp per day
+service untrained_hireling "Untrained Hireling" 2 sp per day
+service messenger "Messenger" 2 cp per mile
+service passage_hammock "Ship Passage (Hammock)" 5 sp per day
+service passage_cabin "Ship Passage (Cabin)" 2 gp per day
+service cast_cantrip "Spellcasting: Cantrip" 30 gp per casting
+service cast_level_1 "Spellcasting: Level 1" 50 gp per casting
+service cast_level_2 "Spellcasting: Level 2" 200 gp per casting
+service cast_level_3 "Spellcasting: Level 3" 300 gp per casting
+service cast_level_4_5 "Spellcasting: Levels 4-5" 2000 gp per casting
+service cast_level_6_8 "Spellcasting: Levels 6-8" 20000 gp per casting
+service cast_level_9 "Spellcasting: Level 9" 100000 gp per casting
+
+// --- travel terrain ------------------------------------------------------------------------------------------------------
+biome arctic "Arctic" { pace fast; distance 6d6; forage 20; navigate 10; search 10 }
+biome coastal "Coastal" { pace normal; distance 2d10; forage 10; navigate 5; search 15 }
+biome desert "Desert" { pace normal; distance 6d6; forage 20; navigate 10; search 10 }
+biome forest "Forest" { pace normal; distance 2d8; forage 10; navigate 15; search 15 }
+biome grassland "Grassland" { pace fast; distance 6d6; forage 15; navigate 5; search 15 }
+biome hill "Hill" { pace normal; distance 2d10; forage 15; navigate 10; search 15 }
+biome mountain "Mountain" { pace slow; distance 4d10; forage 20; navigate 15; search 20 }
+biome swamp "Swamp" { pace slow; distance 2d8; forage 10; navigate 15; search 20 }
+biome underdark "Underdark" { pace normal; distance 2d6; forage 20; navigate 10; search 20 }
+biome urban "Urban" { pace normal; distance 2d6; forage 20; navigate 15; search 15 }
+biome waterborne "Waterborne" { pace normal; distance 6d6; forage 15; navigate 10; search 15 }

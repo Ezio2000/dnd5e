@@ -1,0 +1,602 @@
+// Movement: costs, paths, Opportunity Attacks, forced movement, falling, teleportation, mounts.
+#include "engine/session.h"
+
+constexpr i32 STEP = 5;
+
+// --- costs ------------------------------------------------------------------------------------------------
+static bool zone_difficult(session *s, ent *e, point p)
+{
+    FOR_ROWS(&s->w, TB_ZONE, zone, z) {
+        const zone_def *d = db_zone(s->db, z->def);
+        if (!d->difficult)
+            continue;
+        const area_inst a = zone_area(s, z);
+        if (area_has_cell(s, &a, p) && zone_affects(s, z, e))
+            return true;
+    }
+    return false;
+}
+
+static bool may_pass(session *s, ent *e, ent *o)
+{
+    return is_ally(s, e, o) || has_flag(s, o, FL_CANT_ACT) || size_of(s, o) == SZ_TINY ||
+           iabs(size_of(s, o) - size_of(s, e)) >= 2 || has_flag(s, e, FL_INCORPOREAL) ||
+           has_flag(s, e, FL_SHARED_SPACE) || has_flag(s, o, FL_SHARED_SPACE);
+}
+
+typedef struct step_info {
+    bool ok;
+    i32 cost;
+    enum move_mode mode; // speed that pays for the step
+} step_info;
+
+static bool footprint_clear(session *s, ent *e, point to, bool *difficult)
+{
+    const i32 n = space_of(s, e);
+    if (!can_stand(s, e, to, true))
+        return false;
+    FOR_ROWS(&s->w, TB_ENT, ent, o) {
+        if (o->h.id == e->h.id || o->dead || o->pos.map != to.map || o->h.id == e->mount ||
+            o->h.id == e->rider)
+            continue;
+        const i32 on = space_of(s, o);
+        if (!(o->pos.x < to.x + n && to.x < o->pos.x + on && o->pos.y < to.y + n && to.y < o->pos.y + on &&
+              o->pos.z < to.z + n && to.z < o->pos.z + on))
+            continue;
+        if (!may_pass(s, e, o))
+            return false;
+        if (size_of(s, o) != SZ_TINY && !is_ally(s, e, o))
+            *difficult = true;
+    }
+    return true;
+}
+
+static step_info step_cost(session *s, ent *e, point from, point to, bool flying)
+{
+    step_info r = {.cost = STEP, .mode = MM_WALK};
+    const i32 dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
+    if (from.map != to.map || imax(imax(iabs(dx), iabs(dy)), iabs(dz)) != 1)
+        return r;
+    bool difficult = false;
+    if (!footprint_clear(s, e, to, &difficult))
+        return r;
+    // Diagonal movement can't cut the corner of something that fills its space.
+    if (dx != 0 && dy != 0 && !has_flag(s, e, FL_INCORPOREAL)) {
+        const point a = {.x = (i16)(from.x + dx), .y = from.y, .z = from.z, .map = from.map};
+        const point b = {.x = from.x, .y = (i16)(from.y + dy), .z = from.z, .map = from.map};
+        const terrain_def *ta = terrain_at(s, a), *tb = terrain_at(s, b);
+        if (ta == nullptr || tb == nullptr || ta->blocks_move || tb->blocks_move)
+            return r;
+    }
+    const terrain_def *t = terrain_at(s, to);
+    const bool liquid = t->liquid || s->w.hdr->maps[to.map].underwater;
+    if (flying) {
+        r.mode = MM_FLY;
+    } else if (liquid && t->deep) {
+        r.mode = speed_of(s, e, MM_SWIM) > 0 ? MM_SWIM : MM_WALK;
+        if (r.mode == MM_WALK && !has_flag(s, e, FL_WATER_WALK))
+            r.cost += STEP;
+    } else if (t->climb || dz > 0) {
+        r.mode = speed_of(s, e, MM_CLIMB) > 0 ? MM_CLIMB : MM_WALK;
+        if (r.mode == MM_WALK && !has_flag(s, e, FL_FAST_CLIMB))
+            r.cost += STEP;
+    } else if (liquid && !has_flag(s, e, FL_WATER_WALK) && speed_of(s, e, MM_SWIM) == 0) {
+        difficult = true; // shin- to waist-deep
+    }
+    if ((t->difficult && !flying) || t->ice)
+        difficult |= !flying;
+    difficult |= zone_difficult(s, e, to);
+    if (difficult && !has_flag(s, e, FL_IGNORE_DIFFICULT))
+        r.cost += STEP;
+    if (has_flag(s, e, FL_CRAWL) && !flying)
+        r.cost += STEP;
+    // Dragging a grappled creature.
+    FOR_ROWS(&s->w, TB_EFFECT, effect, f)
+        if (f->def == s->db->wk.grappled && f->source == e->h.id && f->owner != e->h.id) {
+            ent *held = E(s, f->owner);
+            if (held != nullptr && size_of(s, held) != SZ_TINY && size_of(s, e) - size_of(s, held) < 2) {
+                r.cost += STEP;
+                break;
+            }
+        }
+    r.ok = true;
+    return r;
+}
+
+i32 movement_left(session *s, ent *e, enum move_mode m)
+{
+    const i32 speed = speed_of(s, e, m);
+    return speed <= 0 ? 0 : imax(speed + e->turn.extra_move - e->turn.moved, 0);
+}
+
+static bool counts_movement(session *s, const ent *e) { return s->w.hdr->combat.active && e->in_combat; }
+
+// --- grapples ---------------------------------------------------------------------------------------------------
+static status check_grapples(session *s, ent_id who)
+{
+    FOR_ROWS(&s->w, TB_EFFECT, effect, f) {
+        if (f->def != s->db->wk.grappled || (f->owner != who && f->source != who) || f->owner == f->source)
+            continue;
+        ent *a = E(s, f->source), *b = E(s, f->owner);
+        const i32 range = f->vars[0] > 0 ? (i32)f->vars[0] : STEP;
+        if (a == nullptr || b == nullptr || distance_ft(s, a, b) > range)
+            TRY(eff_remove(s, f->h.id));
+    }
+    return DND_OK;
+}
+
+static status drag_grappled(session *s, ent_id who, point from)
+{
+    FOR_ROWS(&s->w, TB_EFFECT, effect, f) {
+        if (f->def != s->db->wk.grappled || f->source != who || f->owner == who)
+            continue;
+        ent *a = E(s, who), *b = E(s, f->owner);
+        const i32 range = f->vars[0] > 0 ? (i32)f->vars[0] : STEP;
+        if (b == nullptr || distance_ft(s, a, b) <= range)
+            continue;
+        point to = from;
+        if (!can_stand(s, b, to, false))
+            to = nearest_free(s, b, from);
+        EMIT(s, PUSHED, pushed, f->def, .who = f->owner,
+             .from = {b->pos.x, b->pos.y, b->pos.z, b->pos.map, 0},
+             .to = {to.x, to.y, to.z, to.map, 0});
+        TRY(relocate(s, f->owner, to, true));
+    }
+    return DND_OK;
+}
+
+// --- position changes ------------------------------------------------------------------------------------------------
+status relocate(session *s, ent_id who, point to, bool forced)
+{
+    ent *e = E(s, who);
+    if (e == nullptr)
+        return DND_OK;
+    const point from = e->pos;
+    e->pos = to;
+    e->pos.corner = 0;
+    if (e->rider != 0) {
+        ent *r = E(s, e->rider);
+        if (r != nullptr)
+            r->pos = e->pos;
+    }
+    FOR_ROWS(&s->w, TB_ZONE, zone, z)
+        if (z->host == who)
+            z->pos = e->pos;
+    TRY(zones_after_move(s, who, from));
+    if (e->rider != 0)
+        TRY(zones_after_move(s, e->rider, from));
+    if (forced)
+        TRY(check_grapples(s, who));
+    return DND_OK;
+}
+
+static dnd_point pub(point p) { return (dnd_point){p.x, p.y, p.z, p.map, 0}; }
+
+// --- opportunity attacks ----------------------------------------------------------------------------------------------------
+static status provoke(session *s, ent_id mover, point to)
+{
+    ent *m = E(s, mover);
+    if (has_flag(s, m, FL_NO_OPPORTUNITY) || !s->w.hdr->combat.active)
+        return DND_OK;
+    FOR_ROWS(&s->w, TB_ENT, ent, o) {
+        m = E(s, mover);
+        if (m == nullptr || m->dead || speed_of(s, m, MM_WALK) + speed_of(s, m, MM_FLY) == 0)
+            return DND_OK;
+        if (o->h.id == mover || o->dead || !o->in_combat || !is_enemy(s, o, m) || o->turn.reaction_used ||
+            has_flag(s, o, FL_CANT_ACT) || has_flag(s, o, FL_NO_REACTION) || !can_see(s, o, m))
+            continue;
+        const i32 reach = reach_of(s, o);
+        const point here = m->pos;
+        if (reach <= 0 || distance_ft(s, o, m) > reach)
+            continue;
+        m->pos = to;
+        const i32 after = distance_ft(s, o, m);
+        m->pos = here;
+        if (after <= reach)
+            continue;
+        bool made = false;
+        TRY(opportunity_attack(s, o->h.id, mover, &made));
+    }
+    return DND_OK;
+}
+
+static bool approaches_fear(session *s, ent *e, point to)
+{
+    effect *f;
+    def_id def;
+    const effect_def *d;
+    for (eff_iter it = eff_begin(s, e); (d = eff_next(&it, &f, &def)) != nullptr;) {
+        if (!(d->flags & bit64(FL_CANT_APPROACH)))
+            continue;
+        ent *src = E(s, f->source);
+        if (src == nullptr || src->h.id == e->h.id || !same_map(src, e))
+            continue;
+        if (point_distance(src->pos, to) < point_distance(src->pos, e->pos))
+            return true;
+    }
+    return false;
+}
+
+static void track_straight(ent *e, i32 dx, i32 dy)
+{
+    if (e->turn.dir_x == dx && e->turn.dir_y == dy) {
+        e->turn.straight += STEP;
+    } else {
+        e->turn.dir_x = (i8)dx;
+        e->turn.dir_y = (i8)dy;
+        e->turn.straight = STEP;
+    }
+}
+
+status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mode mode, bool jump)
+{
+    static const char *const names[] = {"walk", "climb", "swim", "fly", "burrow"};
+    ent *e = E(s, who);
+    if (e == nullptr || e->pos.map == 0 || e->pos.map == MAP_ELSEWHERE)
+        return refuse(s, DND_E_TARGET, "not_on_a_map", 0, who, 0);
+    if (e->dead || has_flag(s, e, FL_CANT_ACT) || has_flag(s, e, FL_CANT_MOVE_WILLINGLY))
+        return refuse(s, DND_E_INCAPACITATED, "cannot_move", 0, who, 0);
+    const bool in_combat = counts_movement(s, e);
+    if (mode == MM_FLY && speed_of(s, e, MM_FLY) == 0)
+        return refuse(s, DND_E_NO_MOVEMENT, "no_fly_speed", 0, who, 0);
+    if (in_combat && has_flag(s, e, FL_MOVE_OR_ACT) && (e->turn.action_used || e->turn.bonus_used))
+        return refuse(s, DND_E_NO_MOVEMENT, "may_only_move_or_act", 0, who, 0);
+    for (u32 i = 0; i < n; i++) {
+        e = E(s, who);
+        if (e == nullptr || e->dead || has_flag(s, e, FL_CANT_ACT))
+            break; // something on the way stopped the creature
+        const point from = e->pos;
+        point to = path[i];
+        if (to.x == from.x && to.y == from.y && to.z == from.z)
+            continue;
+        const bool fly = mode == MM_FLY || (e->flying && mode != MM_WALK);
+        const step_info st = step_cost(s, e, from, to, fly || jump);
+        if (!st.ok)
+            return refuse(s, DND_E_BLOCKED, "path_blocked", 0, who, (i32)i);
+        const enum move_mode pay = mode == MM_BURROW ? MM_BURROW : jump ? MM_WALK : st.mode;
+        const i32 cost = jump ? STEP : st.cost;
+        if (in_combat && movement_left(s, e, pay) < cost) {
+            if (i == 0)
+                return refuse(s, DND_E_NO_MOVEMENT, "not_enough_movement", 0, who, cost);
+            break;
+        }
+        if (approaches_fear(s, e, to))
+            return refuse(s, DND_E_BLOCKED, "frightened_of_going_closer", 0, who, 0);
+        TRY(provoke(s, who, to));
+        e = E(s, who);
+        if (e == nullptr || e->dead || has_flag(s, e, FL_CANT_ACT) ||
+            (in_combat && movement_left(s, e, pay) < cost))
+            break;
+        if (in_combat)
+            e->turn.moved = (i16)(e->turn.moved + cost);
+        track_straight(e, to.x - from.x, to.y - from.y);
+        e->flying = fly;
+        EMIT(s, MOVED, moved, 0, .who = who, .from = pub(from), .to = pub(to), .cost = cost,
+             .mode = jump ? "jump" : names[pay]);
+        TRY(relocate(s, who, to, false));
+        TRY(drag_grappled(s, who, from));
+        fire_args a = {.role = {who}, .ctx = {.s = s, .mover = who}, .observers = true, .reactions = true};
+        TRY(fire(s, EV_MOVED, &a));
+    }
+    e = E(s, who);
+    if (e == nullptr || e->dead)
+        return DND_OK;
+    // A move can't end in another creature's space: back out to the nearest free one.
+    if (!can_stand(s, e, e->pos, false))
+        TRY(relocate(s, who, nearest_free(s, e, e->pos), true));
+    e = E(s, who);
+    if (e->flying && e->pos.z <= height_at(s, e->pos))
+        e->flying = false;
+    return settle(s, who);
+}
+
+status move_to(session *s, ent_id who, point dest, enum move_mode mode)
+{
+    point path[256];
+    u32 n = 0;
+    i32 cost = 0;
+    ent *e = E(s, who);
+    if (e == nullptr)
+        return refuse(s, DND_E_NOT_FOUND, "no_such_creature", 0, who, 0);
+    TRY(find_path(s, e, dest, 0, mode, -1, path, countof(path), &n, &cost));
+    if (n == 0)
+        return refuse(s, DND_E_BLOCKED, "no_path", 0, who, 0);
+    return move_along(s, who, path, n, mode, false);
+}
+
+// --- forced movement -----------------------------------------------------------------------------------------------------------
+status teleport(session *s, ent_id who, point to)
+{
+    ent *e = E(s, who);
+    if (e == nullptr || e->dead || has_flag(s, e, FL_NO_TELEPORT))
+        return DND_OK;
+    const point from = e->pos;
+    to.z = (i16)imax(to.z, height_at(s, to));
+    if (to.map != 0 && !can_stand(s, e, to, false))
+        to = nearest_free(s, e, to);
+    if (e->mount != 0)
+        TRY(leave_mount(s, who, false));
+    EMIT(s, TELEPORTED, teleported, 0, .who = who, .from = pub(from), .to = pub(to));
+    TRY(relocate(s, who, to, true));
+    return to.map != 0 ? settle(s, who) : DND_OK;
+}
+
+static status keep_saddle(session *s, ent_id mount)
+{
+    // About to be moved against its will: the rider must hold on.
+    ent *m = E(s, mount);
+    if (m == nullptr || m->rider == 0)
+        return DND_OK;
+    bool ok = false;
+    TRY(saving_throw(s, &(save_req){.who = m->rider, .ability = 1, .dc = 10, .cause = s->db->wk.mounted},
+                     &ok, nullptr));
+    return ok ? DND_OK : leave_mount(s, E(s, mount)->rider, true);
+}
+
+status push_entity(session *s, ent_id who, point from, i32 feet, bool toward)
+{
+    ent *e = E(s, who);
+    if (e == nullptr || e->pos.map == 0 || e->pos.map != from.map)
+        return DND_OK;
+    TRY(keep_saddle(s, who));
+    e = E(s, who);
+    const point start = e->pos;
+    for (i32 i = 0; i < feet / STEP; i++) {
+        e = E(s, who);
+        i32 dx = e->pos.x - from.x, dy = e->pos.y - from.y;
+        if (toward) {
+            if (imax(iabs(dx), iabs(dy)) <= 1)
+                break;
+            dx = -dx;
+            dy = -dy;
+        }
+        if (dx == 0 && dy == 0)
+            dx = 1; // same space: pick a direction
+        if (iabs(dx) >= 2 * iabs(dy))
+            dy = 0;
+        else if (iabs(dy) >= 2 * iabs(dx))
+            dx = 0;
+        point to = {.x = (i16)(e->pos.x + isign(dx)), .y = (i16)(e->pos.y + isign(dy)), .z = e->pos.z,
+                    .map = e->pos.map};
+        const i32 ground = height_at(s, to);
+        if (ground == to.z + 1)
+            break; // a ledge stops the creature
+        if (!can_stand(s, e, to, false))
+            break;
+        TRY(relocate(s, who, to, true));
+        e = E(s, who);
+        if (e == nullptr || e->dead)
+            return DND_OK;
+        if (!e->flying && e->pos.z > height_at(s, e->pos))
+            break; // over the edge
+    }
+    e = E(s, who);
+    if (e->pos.x != start.x || e->pos.y != start.y)
+        EMIT(s, PUSHED, pushed, 0, .who = who, .from = pub(start), .to = pub(e->pos));
+    return settle(s, who);
+}
+
+// --- falling ----------------------------------------------------------------------------------------------------------------------------
+status settle(session *s, ent_id who)
+{
+    ent *e = E(s, who);
+    if (e == nullptr || e->pos.map == 0 || e->pos.map == MAP_ELSEWHERE || e->mount != 0)
+        return DND_OK;
+    const i32 ground = height_at(s, e->pos);
+    if (e->pos.z <= ground) {
+        e->flying = false;
+        return DND_OK;
+    }
+    if (e->flying) {
+        const bool grounded = has_flag(s, e, FL_CANT_ACT) || has_flag(s, e, FL_CRAWL) ||
+                              speed_of(s, e, MM_FLY) == 0;
+        if (!grounded || (has_flag(s, e, FL_HOVER) && !e->dead))
+            return DND_OK;
+    }
+    const i32 feet = (e->pos.z - ground) * STEP;
+    e->flying = false;
+    point to = e->pos;
+    to.z = (i16)ground;
+    if (!can_stand(s, e, to, false))
+        to = nearest_free(s, e, to);
+    TRY(relocate(s, who, to, true));
+    return fall(s, who, feet);
+}
+
+status fall(session *s, ent_id who, i32 feet)
+{
+    ent *e = E(s, who);
+    if (e == nullptr || feet < 10)
+        return DND_OK;
+    EMIT(s, FELL, fell, 0, .who = who, .feet = feet);
+    if (has_flag(s, e, FL_FALL_SAFE))
+        return DND_OK;
+    bool safe = false;
+    fire_args a = {.role = {who}, .ctx = {.s = s, .mover = who, .fallen = feet, .cancel = &safe},
+                   .observers = true, .reactions = true};
+    TRY(fire(s, EV_FALL, &a));
+    e = E(s, who);
+    if (safe || e == nullptr || e->dead)
+        return DND_OK;
+    i32 den = 1;
+    const terrain_def *t = terrain_at(s, e->pos);
+    if (t != nullptr && t->liquid && !e->turn.reaction_used && !has_flag(s, e, FL_CANT_ACT)) {
+        // Hitting the surface head or feet first halves the damage.
+        bool yes = false, ok = false;
+        TRY(ask_confirm(s, who, "dive_into_water", 0, 0, &yes));
+        if (yes) {
+            E(s, who)->turn.reaction_used = true;
+            const u32 ath = db_index(s->db, s->db->wk.athletics), acr = db_index(s->db, s->db->wk.acrobatics);
+            e = E(s, who);
+            const bool strong = check_bonus(s, e, 0, ath, 0, nullptr) > check_bonus(s, e, 1, acr, 0, nullptr);
+            TRY(ability_check(s, who, strong ? 0 : 1, strong ? ath : acr, 0, 15, 0, 0, 0, &ok, nullptr));
+            den = ok ? 2 : 1;
+        }
+    }
+    dmg_ctx d = {.target = who, .falling = true};
+    dmg_add(&d, dice_make(imin(feet / 10, 20), 6, 0), db_index(s->db, s->db->wk.bludgeoning), 0);
+    TRY(dmg_roll_all(s, &d, nullptr));
+    TRY(dmg_apply(s, &d, who, 1, den, nullptr));
+    e = E(s, who);
+    if (d.dealt > 0 && e != nullptr && !e->dead) {
+        const apply_args p = {.def = s->db->wk.prone, .source = who, .no_cast = true};
+        TRY(eff_apply(s, who, &p, nullptr));
+    }
+    return DND_OK;
+}
+
+// --- mounts ---------------------------------------------------------------------------------------------------------------------------------
+status leave_mount(session *s, ent_id rider, bool prone)
+{
+    ent *r = E(s, rider);
+    if (r == nullptr || r->mount == 0)
+        return DND_OK;
+    ent *m = E(s, r->mount);
+    r->mount = 0;
+    if (m != nullptr)
+        m->rider = 0;
+    TRY(eff_remove_def(s, rider, s->db->wk.mounted, nullptr));
+    r = E(s, rider);
+    TRY(relocate(s, rider, nearest_free(s, r, r->pos), true));
+    if (prone) {
+        const apply_args p = {.def = s->db->wk.prone, .source = rider, .no_cast = true};
+        TRY(eff_apply(s, rider, &p, nullptr));
+    }
+    return DND_OK;
+}
+
+// --- pathfinding: Dijkstra over cells, using the same cost function as real movement ---------------------------------------------------------
+typedef struct heap_node {
+    i32 cost;
+    u32 cell;
+} heap_node;
+
+static void heap_push(heap_node *h, u32 *n, heap_node v)
+{
+    u32 i = (*n)++;
+    while (i > 0 && h[(i - 1) / 2].cost > v.cost) {
+        h[i] = h[(i - 1) / 2];
+        i = (i - 1) / 2;
+    }
+    h[i] = v;
+}
+
+static heap_node heap_pop(heap_node *h, u32 *n)
+{
+    const heap_node top = h[0], last = h[--(*n)];
+    u32 i = 0;
+    for (;;) {
+        u32 c = 2 * i + 1;
+        if (c >= *n)
+            break;
+        if (c + 1 < *n && h[c + 1].cost < h[c].cost)
+            c++;
+        if (h[c].cost >= last.cost)
+            break;
+        h[i] = h[c];
+        i = c;
+    }
+    h[i] = last;
+    return top;
+}
+
+static i32 gap_cells(i32 a, i32 n, i32 b) { return a + n <= b ? b - (a + n) + 1 : b < a ? a - b : 0; }
+
+status find_path(session *s, ent *e, point dest, i32 stop_within, enum move_mode mode, i32 budget,
+                 point *out, u32 cap, u32 *n_out, i32 *cost_out)
+{
+    *n_out = 0;
+    *cost_out = 0;
+    if (e->pos.map == 0 || (dest.map != 0 && dest.map != e->pos.map))
+        return DND_OK;
+    const map_rec *m = &s->w.hdr->maps[e->pos.map];
+    const u32 cells = (u32)m->w * m->h;
+    const usize bytes = cells * (sizeof(i32) + 1) + (usize)cells * 8 * sizeof(heap_node);
+    u8 *mem = mem_realloc(&s->alloc, nullptr, 0, bytes);
+    if (mem == nullptr)
+        return DND_E_NOMEM;
+    heap_node *heap = (heap_node *)(void *)mem;
+    i32 *best = (i32 *)(void *)(mem + (usize)cells * 8 * sizeof(heap_node));
+    u8 *from = (u8 *)(best + cells);
+    for (u32 i = 0; i < cells; i++)
+        best[i] = INT32_MAX;
+    const bool fly = mode == MM_FLY;
+    const i32 level = fly ? imax(e->pos.z, dest.z) : 0;
+    const u32 start = (u32)e->pos.y * m->w + (u32)e->pos.x;
+    u32 n = 0, goal = UINT32_MAX;
+    best[start] = 0;
+    heap_push(heap, &n, (heap_node){0, start});
+    static const i8 dirs[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+    while (n > 0) {
+        const heap_node cur = heap_pop(heap, &n);
+        if (cur.cost > best[cur.cell])
+            continue;
+        const i32 cx = (i32)(cur.cell % m->w), cy = (i32)(cur.cell / m->w);
+        point p = {.x = (i16)cx, .y = (i16)cy, .map = e->pos.map};
+        p.z = (i16)(cur.cell == start ? e->pos.z : fly ? level : height_at(s, p));
+        const i32 away = imax(iabs(p.x - dest.x), iabs(p.y - dest.y)) * STEP;
+        const bool near = stop_within == 0 ? away == 0
+                                           : imax(gap_cells(p.x, space_of(s, e), dest.x),
+                                                  gap_cells(p.y, space_of(s, e), dest.y)) * STEP <= stop_within;
+        if (near && (cur.cell == start || can_stand(s, e, p, false))) {
+            goal = cur.cell;
+            break;
+        }
+        for (u32 k = 0; k < 8; k++) {
+            point q = {.x = (i16)(cx + dirs[k][0]), .y = (i16)(cy + dirs[k][1]), .map = p.map};
+            if (map_cell(&s->w, q.map, q.x, q.y) == nullptr)
+                continue;
+            q.z = (i16)(fly ? level : height_at(s, q));
+            point base = p;
+            if (fly && iabs(q.z - base.z) > 1)
+                base.z = q.z; // climbing to cruising altitude is charged when moving
+            if (!fly && q.z < base.z - 1)
+                continue; // don't walk off ledges
+            const step_info st = step_cost(s, e, base, q, fly);
+            if (!st.ok)
+                continue;
+            const i32 cost = cur.cost + st.cost;
+            const u32 id = (u32)q.y * m->w + (u32)q.x;
+            if ((budget >= 0 && cost > budget) || cost >= best[id] || n >= cells * 8 - 1)
+                continue;
+            best[id] = cost;
+            from[id] = (u8)k;
+            heap_push(heap, &n, (heap_node){cost, id});
+        }
+    }
+    if (goal != UINT32_MAX) {
+        u32 len = 0;
+        for (u32 c = goal; c != start; len++) {
+            const i8 *d = dirs[from[c]];
+            c = (u32)((i32)c - d[1] * (i32)m->w - d[0]);
+        }
+        u32 rise = 0;
+        // Vertical legs for flight: go up first, come down last.
+        point up[64];
+        if (fly)
+            for (i32 z = e->pos.z + 1; z <= level && rise < countof(up); z++)
+                up[rise++] = (point){.x = e->pos.x, .y = e->pos.y, .z = (i16)z, .map = e->pos.map};
+        u32 at = rise + len;
+        if (at <= cap) {
+            for (u32 i = 0; i < rise; i++)
+                out[i] = up[i];
+            for (u32 c = goal; c != start;) {
+                point p = {.x = (i16)(c % m->w), .y = (i16)(c / m->w), .map = e->pos.map};
+                p.z = (i16)(fly ? level : height_at(s, p));
+                out[--at] = p;
+                const i8 *d = dirs[from[c]];
+                c = (u32)((i32)c - d[1] * (i32)m->w - d[0]);
+            }
+            u32 total = rise + len;
+            if (fly && dest.z < level)
+                for (i32 z = level - 1; z >= dest.z && total < cap; z--) {
+                    out[total] = out[total - 1];
+                    out[total++].z = (i16)z;
+                }
+            *n_out = total;
+            *cost_out = best[goal] + (i32)rise * STEP;
+        }
+    }
+    mem_free(&s->alloc, mem, bytes);
+    return DND_OK;
+}

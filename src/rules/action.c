@@ -1,0 +1,701 @@
+// Performing actions and spells: what is available, choosing targets, paying costs, resolving.
+#include "engine/session.h"
+
+// --- enumeration -------------------------------------------------------------------------------------------
+static bool add_src(action_src *out, u32 *n, u32 cap, action_src v)
+{
+    for (u32 i = 0; i < *n; i++)
+        if (out[i].action == v.action && out[i].item == v.item)
+            return true;
+    if (*n < cap)
+        out[(*n)++] = v;
+    return *n < cap;
+}
+
+u32 list_actions(session *s, ent *e, action_src *out, u32 cap)
+{
+    u32 n = 0;
+    const dnd_content *db = s->db;
+    if (e->kind == ENT_OBJECT)
+        return 0;
+    const monster_def *m = stat_block(s, e);
+    if (m != nullptr)
+        for (u32 i = 0; i < m->actions.n; i++)
+            add_src(out, &n, cap, (action_src){.action = m->actions.p[i]});
+    effect *f;
+    def_id def;
+    const effect_def *d;
+    for (eff_iter it = eff_begin(s, e); (d = eff_next(&it, &f, &def)) != nullptr;)
+        for (u32 i = 0; i < d->actions.n; i++)
+            add_src(out, &n, cap, (action_src){.action = d->actions.p[i], .via = f->h.id, .item = f->item});
+    FOR_ROWS(&s->w, TB_ZONE, zone, z)
+        if (z->source == e->h.id) {
+            const zone_def *q = db_zone(db, z->def);
+            for (u32 i = 0; i < q->actions.n; i++)
+                add_src(out, &n, cap, (action_src){.action = q->actions.p[i], .zone = z->h.id});
+        }
+    for (item_id id = e->item_first; id != 0;) {
+        const item *i = item_get(&s->w, id);
+        const item_def *q = db_item(db, i->def);
+        for (u32 k = 0; k < q->actions.n; k++)
+            if (item_works(s, i))
+                add_src(out, &n, cap, (action_src){.action = q->actions.p[k], .item = id});
+        id = i->next;
+    }
+    for (u32 i = 0; i < db->universal.len; i++)
+        add_src(out, &n, cap, (action_src){.action = db->universal.data[i]});
+    return n;
+}
+
+action_src find_action(session *s, ent *e, def_id action)
+{
+    action_src all[128];
+    const u32 n = list_actions(s, e, all, countof(all));
+    for (u32 i = 0; i < n; i++)
+        if (all[i].action == action)
+            return all[i];
+    return (action_src){};
+}
+
+// --- availability ----------------------------------------------------------------------------------------------
+static def_id usage_key(const action_def *a, def_id action)
+{
+    return a->shared_use != 0 ? a->shared_use : action;
+}
+
+i32 action_uses_max(session *s, ent *e, def_id action, eff_id via)
+{
+    const action_def *a = db_action(s->db, action);
+    if (a->shared_use != 0)
+        a = db_action(s->db, a->shared_use);
+    const bool lair = e->pos.map != 0 && e->pos.map < MAX_MAPS && s->w.hdr->maps[e->pos.map].lair;
+    return lair && a->uses_lair > 0 ? a->uses_lair : num_now(s, e->h.id, via, a->uses);
+}
+
+static i32 multi_group_of(const action_def *multi, def_id action, const u8 *left)
+{
+    for (u32 g = 0; g < multi->multi.n; g++) {
+        if (left != nullptr && left[g] == 0)
+            continue;
+        for (u32 i = 0; i < multi->multi.p[g].options.n; i++)
+            if (multi->multi.p[g].options.p[i] == action)
+                return (i32)g;
+    }
+    return -1;
+}
+
+static def_id multiattack_of(session *s, ent *e)
+{
+    const monster_def *m = stat_block(s, e);
+    for (u32 i = 0; m != nullptr && i < m->actions.n; i++)
+        if (db_action(s->db, m->actions.p[i])->flags & AF_MULTI)
+            return m->actions.p[i];
+    return 0;
+}
+
+// Stat block attacks: paid by an open Multiattack, else by the Attack action.
+static status stat_block_attack_cost(session *s, ent *e, def_id action, const action_def *a, bool take)
+{
+    if (!s->w.hdr->combat.active || !e->in_combat)
+        return DND_OK;
+    turn_state *t = &e->turn;
+    if (t->multi != 0) {
+        const i32 g = multi_group_of(db_action(s->db, t->multi), action, t->multi_left);
+        if (g >= 0) {
+            if (take)
+                t->multi_left[g]--;
+            return DND_OK;
+        }
+    }
+    const def_id multi = multiattack_of(s, e);
+    const i32 g = multi != 0 ? multi_group_of(db_action(s->db, multi), action, nullptr) : -1;
+    if (g < 0 && a->cost != COST_ATTACK)
+        return take ? pay_cost(s, e, a->cost, a->cost_n, (a->flags & AF_MAGIC) != 0, a->flags, action)
+                    : check_cost(s, e, a->cost, a->cost_n, (a->flags & AF_MAGIC) != 0, a->flags, action);
+    if (!take)
+        return check_cost(s, e, COST_ACTION, 1, false, AF_ATTACK, action);
+    TRY(pay_cost(s, e, COST_ACTION, 1, false, AF_ATTACK, action));
+    if (g >= 0 && !has_flag(s, e, FL_ONE_ATTACK) && !t->haste_attack) {
+        const action_def *k = db_action(s->db, multi);
+        t->multi = multi;
+        for (u32 i = 0; i < countof(t->multi_left); i++)
+            t->multi_left[i] = i < k->multi.n ? k->multi.p[i].count : 0;
+        t->multi_left[g]--;
+    }
+    t->haste_attack = false;
+    return DND_OK;
+}
+
+status monster_cast_cost(session *s, ent *e, def_id spellcasting)
+{
+    return stat_block_attack_cost(s, e, spellcasting, db_action(s->db, spellcasting), true);
+}
+
+static status action_cost(session *s, ent *e, def_id action, const action_def *a, bool take)
+{
+    const bool magic = (a->flags & AF_MAGIC) != 0;
+    if (stat_block(s, e) != nullptr && (a->cost == COST_ATTACK || (a->cost == COST_ACTION && !(a->flags & AF_UNIVERSAL))))
+        return stat_block_attack_cost(s, e, action, a, take);
+    if (a->cost == COST_ATTACK) { // replaces one attack of the Attack action
+        if (take)
+            return spend_attack(s, e);
+        if (e->turn.attack_open && e->turn.attacks_left > 0)
+            return DND_OK;
+        return check_cost(s, e, COST_ACTION, 1, false, AF_ATTACK, action);
+    }
+    return take ? pay_cost(s, e, a->cost, a->cost_n, magic, a->flags, action)
+                : check_cost(s, e, a->cost, a->cost_n, magic, a->flags, action);
+}
+
+status action_ready(session *s, ent *e, def_id action, eff_id via, item_id item_)
+{
+    const action_def *a = db_action(s->db, action);
+    const ent_id who = e->h.id;
+    if (e->dead)
+        return refuse(s, DND_E_DEAD, "dead", action, who, 0);
+    if (has_flag(s, e, FL_CANT_ACT) && !(a->flags & AF_NO_ACT_CHECK))
+        return refuse(s, DND_E_INCAPACITATED, "incapacitated", action, who, 0);
+    if ((a->flags & AF_VERBAL) && has_flag(s, e, FL_CANT_SPEAK))
+        return refuse(s, DND_E_REQUIREMENT, "cannot_speak", action, who, 0);
+    if ((a->flags & AF_TURN_ONLY) && s->w.hdr->combat.active && !is_turn_of(s, who))
+        return refuse(s, DND_E_NOT_TURN, "not_your_turn", action, who, 0);
+    if ((a->flags & AF_LAIR_ONLY) && !(e->pos.map < MAX_MAPS && s->w.hdr->maps[e->pos.map].lair))
+        return refuse(s, DND_E_REQUIREMENT, "only_in_lair", action, who, 0);
+    if (a->requires.at != 0) {
+        const effect *f = eff_get(&s->w, via);
+        rctx c = f != nullptr ? ctx_for_effect(s, f) : ctx_for_entity(s, who);
+        c.item = item_;
+        if (!vm_test(&c, a->requires))
+            return refuse(s, DND_E_REQUIREMENT,
+                          a->requires_text != 0 ? db_str(s->db, a->requires_text) : "requirement_not_met",
+                          action, who, 0);
+    }
+    if (a->per != PER_NONE && a->per != PER_TURN &&
+        uses_spent(s, who, 0, usage_key(a, action)) >= action_uses_max(s, e, action, via))
+        return refuse(s, DND_E_NO_USES, "no_uses_left", action, who, 0);
+    if (a->per == PER_TURN) {
+        // Counted against the current turn: the stored value is the turn it was last used in.
+        if (uses_spent(s, who, 0, usage_key(a, action)) == (i32)(s->w.hdr->turn_no & 0x7FFF))
+            return refuse(s, DND_E_NO_USES, "once_per_turn", action, who, 0);
+    }
+    if (a->resource != 0 && resource_left(s, e, a->resource) < num_now(s, who, via, a->spend))
+        return refuse(s, DND_E_NO_USES, "not_enough_resource", a->resource, who, 0);
+    const item *i = item_get(&s->w, item_);
+    if (i != nullptr && (a->charges.k > 0 || a->charges.code.at != 0) &&
+        i->charges < num_now(s, who, via, a->charges))
+        return refuse(s, DND_E_NO_USES, "not_enough_charges", i->def, who, i->charges);
+    return action_cost(s, e, action, a, false);
+}
+
+bool action_available(session *s, ent *e, def_id action, eff_id via, item_id item_)
+{
+    return action_ready(s, e, action, via, item_) == DND_OK;
+}
+
+// --- numbers -----------------------------------------------------------------------------------------------------
+static rctx use_context(session *s, use_ctx *u)
+{
+    rctx c = u->trigger != nullptr ? *u->trigger : (rctx){.s = s};
+    const effect *f = eff_get(&s->w, u->via);
+    c.s = s;
+    c.self = u->actor;
+    c.source = f != nullptr && f->source != 0 ? f->source : u->actor;
+    c.eff = u->via;
+    c.zone = u->via_zone;
+    c.item = u->item;
+    c.use = u;
+    return c;
+}
+
+static status compute_numbers(session *s, use_ctx *u)
+{
+    ent *e = E(s, u->actor);
+    if (u->ability == NO_INDEX) {
+        const effect *f = eff_get(&s->w, u->via);
+        const u32 a = spell_ability_of(s, e, u->cls != 0 ? u->cls : f != nullptr ? f->origin : 0);
+        u->ability = (u8)a;
+    }
+    if (u->mod == 0 && u->ability != NO_INDEX)
+        u->mod = ability_mod(s, e, u->ability);
+    if (u->dc == 0)
+        u->dc = e->dc_fixed != 0          ? e->dc_fixed
+                : u->ability != NO_INDEX ? spell_dc_of(s, e, u->ability)
+                                         : 8 + prof_bonus(s, e);
+    if (u->atk == 0)
+        u->atk = e->atk_fixed != 0        ? e->atk_fixed
+                 : u->ability != NO_INDEX ? spell_attack_of(s, e, u->ability)
+                                          : prof_bonus(s, e);
+    rctx c = use_context(s, u);
+    if (num_present(u->act->dc))
+        TRY(num_eval(&c, u->act->dc, &u->dc));
+    TRY(num_eval(&c, u->act->range, &u->range));
+    if (u->act->form != ATKF_NONE) // how far the attack can possibly go; disadvantage is judged later
+        u->range = imax(u->act->form & ATKF_MELEE ? stat_value(s, e, ST_REACH, 0, u->act->reach, nullptr, nullptr) : 0,
+                        u->act->form & ATKF_RANGED ? imax(u->range, u->act->range_long) : 0);
+    if (u->range == RANGE_TOUCH)
+        u->range = stat_value(s, e, ST_REACH, 0, 5, nullptr, nullptr);
+    TRY(num_eval(&c, u->act->tgt.area.size, &u->area_size));
+    TRY(num_eval(&c, u->act->tgt.area.width, &u->area_width));
+    if (u->sp != nullptr) {
+        u->seconds = u->sp->dur.kind == DUR_TIME ? u->sp->dur.seconds
+                     : u->sp->dur.kind == DUR_INSTANT ? 0
+                                                      : -1;
+        u->concentration = u->sp->dur.concentration &&
+                           (u->sp->no_conc_from == 0 || u->slot < u->sp->no_conc_from);
+        if (u->sp->dur_up.at != 0) {
+            i64 v = 0;
+            TRY(vm_run(&c, u->sp->dur_up, &v));
+            u->seconds = v;
+        }
+    }
+    return DND_OK;
+}
+
+// --- targeting -------------------------------------------------------------------------------------------------------
+static bool relation_ok(session *s, const use_ctx *u, ent *a, ent *t, enum relation rel)
+{
+    (void)u;
+    switch (rel) {
+    case REL_ALLY: return is_ally(s, a, t);
+    case REL_ENEMY: return is_enemy(s, a, t);
+    case REL_OTHER: return a->h.id != t->h.id;
+    case REL_WILLING: return is_ally(s, a, t) || has_flag(s, t, FL_CANT_ACT);
+    default: return true;
+    }
+}
+
+static bool passes_filter(session *s, use_ctx *u, ent *t)
+{
+    const target_spec *g = &u->act->tgt;
+    if (g->max_size != 0xFF && size_of(s, t) > g->max_size)
+        return false;
+    if (g->filter.at == 0)
+        return true;
+    rctx c = use_context(s, u);
+    c.it = t->h.id;
+    return vm_test(&c, g->filter);
+}
+
+// DND_OK, or why `t` can't be a target.
+static status judge_target(session *s, use_ctx *u, ent *a, ent *t)
+{
+    const target_spec *g = &u->act->tgt;
+    if (g->kind == TGT_CORPSE ? !t->dead : t->dead)
+        return DND_E_TARGET;
+    if ((g->kind == TGT_CREATURE && t->kind != ENT_CREATURE) || (g->kind == TGT_OBJECT && t->kind != ENT_OBJECT))
+        return DND_E_TARGET;
+    if (!relation_ok(s, u, a, t, g->rel) || !passes_filter(s, u, t))
+        return DND_E_TARGET;
+    if (t->h.id == a->h.id)
+        return DND_OK;
+    if (u->range != RANGE_UNLIMITED && distance_ft(s, a, t) > u->range)
+        return DND_E_RANGE;
+    if (g->must_see && !can_see(s, a, t))
+        return DND_E_NO_SIGHT;
+    if (u->range != RANGE_UNLIMITED && cover_between(s, a->pos, a->h.id, t) >= 3)
+        return DND_E_BLOCKED; // no clear path to the target
+    return DND_OK;
+}
+
+static status refuse_target(session *s, status why, def_id cause, ent_id who, i32 range)
+{
+    const char *key = why == DND_E_RANGE      ? "out_of_range"
+                      : why == DND_E_NO_SIGHT ? "cannot_see_target"
+                      : why == DND_E_BLOCKED  ? "total_cover"
+                                              : "invalid_target";
+    return refuse(s, why, key, cause, who, why == DND_E_RANGE ? range : 0);
+}
+
+static status pick_entities(session *s, use_ctx *u, const dnd_command *cmd)
+{
+    const target_spec *g = &u->act->tgt;
+    ent *a = E(s, u->actor);
+    rctx c = use_context(s, u);
+    i32 count = 1;
+    TRY(num_eval(&c, g->count, &count));
+    count += u->extra_targets;
+    if (g->unlimited)
+        count = MAX_TARGETS;
+    count = iclamp(count, 1, MAX_TARGETS);
+    const def_id cause = u->spell != 0 ? u->spell : u->action;
+    if (cmd != nullptr && (cmd->target_count > 0 || cmd->target != 0)) {
+        const u32 n = cmd->target_count > 0 ? cmd->target_count : 1;
+        if (n > (u32)count)
+            return refuse(s, DND_E_TARGET, "too_many_targets", cause, u->actor, count);
+        for (u32 i = 0; i < n; i++) {
+            const ent_id id = cmd->target_count > 0 ? cmd->targets[i] : cmd->target;
+            ent *t = E(s, id);
+            const status why = t != nullptr ? judge_target(s, u, a, t) : DND_E_TARGET;
+            if (why != DND_OK)
+                return refuse_target(s, why, cause, id, u->range);
+            for (u32 k = 0; k < i && !g->repeat; k++)
+                if (u->targets[k] == id)
+                    return refuse(s, DND_E_TARGET, "duplicate_target", cause, id, 0);
+            u->targets[u->n++] = id;
+        }
+        return DND_OK;
+    }
+    ent_id list[256];
+    u32 n = 0;
+    FOR_ROWS(&s->w, TB_ENT, ent, t)
+        if (n < countof(list) && judge_target(s, u, a, t) == DND_OK)
+            list[n++] = t->h.id;
+    if (n == 0)
+        return refuse(s, DND_E_TARGET, "no_valid_target", cause, u->actor, 0);
+    const i32 max = g->repeat ? count : imin(count, (i32)n);
+    return ask_entities(s, u->actor, "targets", cause, list, n, g->repeat ? max : 1, max, g->repeat,
+                        u->targets, &u->n);
+}
+
+static status pick_place(session *s, use_ctx *u, const dnd_command *cmd, bool direction)
+{
+    const target_spec *g = &u->act->tgt;
+    ent *a = E(s, u->actor);
+    const def_id cause = u->spell != 0 ? u->spell : u->action;
+    if (cmd != nullptr && cmd->has_point) {
+        u->point = (point){.x = cmd->point.x, .y = cmd->point.y, .z = cmd->point.z,
+                           .map = cmd->point.map != 0 ? cmd->point.map : a->pos.map,
+                           .corner = cmd->point.corner};
+        u->has_point = true;
+    }
+    if (cmd != nullptr && (cmd->dir_x != 0 || cmd->dir_y != 0)) {
+        u->dir_x = cmd->dir_x;
+        u->dir_y = cmd->dir_y;
+        u->has_dir = true;
+    }
+    if (direction) {
+        if (!u->has_dir && u->has_point) {
+            u->dir_x = 2 * u->point.x + 1 - (2 * a->pos.x + space_of(s, a));
+            u->dir_y = 2 * u->point.y + 1 - (2 * a->pos.y + space_of(s, a));
+            u->has_dir = u->dir_x != 0 || u->dir_y != 0;
+        }
+        if (!u->has_dir && a->pos.map != 0) {
+            const dnd_decision q = {.kind = DND_DECIDE_DIRECTION, .entity = u->actor, .prompt = "direction",
+                                    .def = cause, .origin = {a->pos.x, a->pos.y, a->pos.z, a->pos.map, 0},
+                                    .area_shape = (u32)g->area.shape, .area_size = u->area_size,
+                                    .area_width = u->area_width};
+            i64 v[2] = {};
+            u32 n = 0;
+            TRY(ask(s, &q, v, 2, &n));
+            u->dir_x = (i32)v[0];
+            u->dir_y = (i32)v[1];
+            u->has_dir = true;
+        }
+        u->dir_x = iclamp(u->dir_x, -1'000, 1'000);
+        u->dir_y = iclamp(u->dir_y, -1'000, 1'000);
+        if (g->area.from_self) {
+            u->point = a->pos;
+            u->has_point = true;
+        }
+        if (g->area.from_self)
+            return DND_OK;
+    }
+    if (!u->has_point && a->pos.map != 0) {
+        const dnd_decision q = {.kind = DND_DECIDE_POINT, .entity = u->actor, .prompt = "point",
+                                .def = cause, .origin = {a->pos.x, a->pos.y, a->pos.z, a->pos.map, 0},
+                                .range = u->range, .area_shape = (u32)g->area.shape,
+                                .area_size = u->area_size, .area_width = u->area_width};
+        i64 v[4] = {};
+        u32 n = 0;
+        TRY(ask(s, &q, v, 4, &n));
+        u->point = (point){.x = (i16)v[0], .y = (i16)v[1], .z = (i16)(n > 2 ? v[2] : 0), .map = a->pos.map,
+                           .corner = (u8)(n > 3 ? v[3] & 1 : 0)};
+        u->has_point = true;
+    }
+    if (a->pos.map == 0)
+        u->point = (point){};
+    if (u->range != RANGE_UNLIMITED && distance_point(s, a, u->point) > u->range)
+        return refuse(s, DND_E_RANGE, "out_of_range", cause, u->actor, u->range);
+    if (g->must_see && !can_see_point(s, a, u->point))
+        return refuse(s, DND_E_NO_SIGHT, "cannot_see_point", cause, u->actor, 0);
+    // Placed beyond an obstruction, the origin comes into being on the near side.
+    if (u->range != RANGE_UNLIMITED && !line_clear(s, a->pos, u->point, false)) {
+        const i32 steps = imax(iabs(u->point.x - a->pos.x), iabs(u->point.y - a->pos.y));
+        point last = a->pos;
+        for (i32 i = 1; i <= steps; i++) {
+            point p = u->point;
+            p.x = (i16)(a->pos.x + (u->point.x - a->pos.x) * i / steps);
+            p.y = (i16)(a->pos.y + (u->point.y - a->pos.y) * i / steps);
+            const terrain_def *t = terrain_at(s, p);
+            if (t == nullptr || t->blocks_move || !line_clear(s, a->pos, p, false))
+                break;
+            last = p;
+        }
+        u->point = last;
+    }
+    return DND_OK;
+}
+
+static status pick_area(session *s, use_ctx *u, const dnd_command *cmd)
+{
+    const target_spec *g = &u->act->tgt;
+    const enum area_shape shape = g->area.shape;
+    ent *a = E(s, u->actor);
+    const bool directional = shape == AREA_CONE || shape == AREA_LINE ||
+                             (shape == AREA_CUBE && g->area.from_self) ||
+                             (shape == AREA_WALL && cmd != nullptr && (cmd->dir_x != 0 || cmd->dir_y != 0));
+    if (shape == AREA_EMANATION || (g->area.from_self && !directional)) {
+        u->point = a->pos;
+        u->has_point = true;
+    } else {
+        TRY(pick_place(s, u, cmd, directional));
+    }
+    a = E(s, u->actor);
+    if (a->pos.map == 0 && shape != AREA_EMANATION) { // no grid: the table decides who is caught
+        ent_id list[128];
+        u32 n = 0;
+        if (cmd != nullptr && cmd->target_count > 0) {
+            for (u32 i = 0; i < cmd->target_count && u->n < MAX_TARGETS; i++)
+                if (E(s, cmd->targets[i]) != nullptr)
+                    u->targets[u->n++] = cmd->targets[i];
+            return DND_OK;
+        }
+        FOR_ROWS(&s->w, TB_ENT, ent, t)
+            if (!t->dead && t->pos.map == 0 && n < countof(list) && relation_ok(s, u, a, t, g->rel) &&
+                passes_filter(s, u, t))
+                list[n++] = t->h.id;
+        return n == 0 ? DND_OK
+                      : ask_entities(s, u->actor, "area_targets", u->spell != 0 ? u->spell : u->action, list,
+                                     n, 0, imin((i32)n, MAX_TARGETS), false, u->targets, &u->n);
+    }
+    const area_inst area = {.shape = shape, .origin = u->point, .dir_x = u->dir_x, .dir_y = u->dir_y,
+                            .size = u->area_size, .width = u->area_width, .thick = g->area.thick,
+                            .host = shape == AREA_EMANATION ? u->actor : 0};
+    ent_id all[256];
+    const u32 n = area_entities(s, &area, all, countof(all));
+    ent_id fit[MAX_TARGETS];
+    u32 k = 0;
+    for (u32 i = 0; i < n && k < MAX_TARGETS; i++) {
+        ent *t = E(s, all[i]);
+        const bool self = all[i] == u->actor;
+        // The origin of a self-centered area isn't part of it unless the rule says so.
+        if (self && g->area.from_self && !g->include_self)
+            continue;
+        if (relation_ok(s, u, a, t, g->rel) && passes_filter(s, u, t))
+            fit[k++] = all[i];
+    }
+    if (g->area.from_self && g->include_self) {
+        bool have = false;
+        for (u32 i = 0; i < k; i++)
+            have |= fit[i] == u->actor;
+        if (!have && k < MAX_TARGETS && passes_filter(s, u, a))
+            fit[k++] = u->actor;
+    }
+    if (g->rel == REL_CHOSEN && k > 0)
+        return ask_entities(s, u->actor, "choose_affected", u->spell != 0 ? u->spell : u->action, fit, k, 0,
+                            (i32)k, false, u->targets, &u->n);
+    memcpy(u->targets, fit, k * sizeof(ent_id));
+    u->n = k;
+    return DND_OK;
+}
+
+static status acquire_targets(session *s, use_ctx *u, const dnd_command *cmd)
+{
+    if (u->n > 0)
+        return DND_OK; // supplied by the caller
+    switch (u->act->tgt.kind) {
+    case TGT_SELF:
+        u->targets[0] = u->actor;
+        u->n = 1;
+        return DND_OK;
+    case TGT_CREATURE:
+    case TGT_OBJECT:
+    case TGT_ANY:
+    case TGT_CORPSE: return pick_entities(s, u, cmd);
+    case TGT_POINT: return pick_place(s, u, cmd, false);
+    case TGT_AREA:
+    case TGT_CELLS: return pick_area(s, u, cmd);
+    default: return DND_OK;
+    }
+}
+
+// --- the pipeline -------------------------------------------------------------------------------------------------------------
+static status pay_usage(session *s, use_ctx *u)
+{
+    ent *e = E(s, u->actor);
+    const action_def *a = u->act;
+    const def_id key = usage_key(a, u->action);
+    if (a->per == PER_TURN) {
+        const i32 stamp = (i32)(s->w.hdr->turn_no & 0x7FFF);
+        TRY(uses_add(s, u->actor, 0, key, stamp - uses_spent(s, u->actor, 0, key)));
+    } else if (a->per != PER_NONE) {
+        TRY(uses_add(s, u->actor, 0, key, 1));
+        EMIT(s, RESOURCE, resource, 0, .who = u->actor, .resource = key,
+             .used = uses_spent(s, u->actor, 0, key), .maximum = action_uses_max(s, e, u->action, u->via));
+    }
+    if (a->resource != 0) {
+        rctx c = use_context(s, u);
+        i32 n = 0;
+        TRY(num_eval(&c, a->spend, &n));
+        if (resource_left(s, e, a->resource) < n)
+            return refuse(s, DND_E_NO_USES, "not_enough_resource", a->resource, u->actor, n);
+        TRY(resource_change(s, e, a->resource, -n));
+    }
+    item *i = item_get(&s->w, u->item);
+    if (i != nullptr && (a->charges.k > 0 || a->charges.code.at != 0)) {
+        i32 n = num_now(s, u->actor, u->via, a->charges);
+        if (a->charges_max > 0 && imin(a->charges_max, i->charges) > n)
+            TRY(ask_number(s, u->actor, "charges", i->def, n, imin(a->charges_max, i->charges), &n));
+        u->charges = n;
+        TRY(spend_charges(s, u->item, n));
+    }
+    return DND_OK;
+}
+
+static status emit_use(session *s, const use_ctx *u)
+{
+    static const char *const costs[] = {"action", "bonus", "reaction", "free", "attack",
+                                        "legendary", "movement", "time", "lair"};
+    if (u->spell != 0) {
+        EMIT(s, SPELL_CAST, spell_cast, u->action, .who = u->actor, .spell = u->spell, .level = u->slot,
+             .slot_spent = u->slot_spent != 0, .ritual = u->ritual, .with_item = u->from_item ? u->item : 0);
+    } else {
+        EMIT(s, ACTION, action, 0, .who = u->actor, .action = u->action, .cost = costs[u->cost],
+             .with_item = u->item);
+    }
+    return DND_OK;
+}
+
+static status announce(session *s, use_ctx *u, event_id ev, bool *cancel)
+{
+    fire_args a = {.role = {u->actor, u->n > 0 && u->targets[0] != u->actor ? u->targets[0] : 0},
+                   .ctx = {.s = s, .use = u, .cancel = cancel}, .observers = true, .reactions = true};
+    if (u->trigger != nullptr) { // keep the original event visible to counter-reactions
+        a.ctx.atk = u->trigger->atk;
+        a.ctx.test = u->trigger->test;
+        a.ctx.dmg = u->trigger->dmg;
+    }
+    return fire(s, ev, &a);
+}
+
+static status resolve(session *s, use_ctx *u)
+{
+    rctx c = use_context(s, u);
+    if (u->act->form != ATKF_NONE) { // a stat block attack
+        for (u32 i = 0; i < u->n; i++) {
+            const attack_req r = {.attacker = u->actor, .target = u->targets[i], .action = u->action};
+            atk_ctx *a = arena_new(&s->tmp, atk_ctx);
+            if (a == nullptr)
+                return DND_E_NOMEM;
+            TRY(attack_prepare(s, &r, a));
+            TRY(attack_resolve(s, a));
+        }
+        return DND_OK;
+    }
+    if (u->act->casts != 0) {
+        i32 level = 0;
+        TRY(num_eval(&c, u->act->cast_level, &level));
+        return cast_free(s, u, u->actor, u->act->casts, level, u->targets, u->n, u->point, u->has_point,
+                         u->trigger);
+    }
+    TRY(vm_run(&c, u->act->use, nullptr));
+    if (u->attack != nullptr) {
+        TRY(attack_finish(s, u->attack));
+        u->attack = nullptr;
+    }
+    return DND_OK;
+}
+
+static status finish_item(session *s, use_ctx *u)
+{
+    const item *i = item_get(&s->w, u->item);
+    if (i == nullptr || !u->from_item)
+        return DND_OK;
+    return db_item(s->db, i->def)->consumable ? take_item(s, u->item, 1) : DND_OK;
+}
+
+status perform(session *s, use_ctx *u, const dnd_command *cmd)
+{
+    ent *e = E(s, u->actor);
+    TRY(compute_numbers(s, u));
+    TRY(announce(s, u, EV_DECLARE, nullptr));
+    TRY(acquire_targets(s, u, cmd));
+    e = E(s, u->actor);
+    if (u->spell != 0) {
+        if (!u->free)
+            TRY(check_slot(s, e, u));
+        if (!u->readied && !u->from_item)
+            TRY(pay_cost(s, e, u->cost, 1, u->cost == COST_ACTION, 0, 0));
+        else if (u->from_item && u->cost != COST_FREE)
+            TRY(pay_cost(s, e, u->cost, 1, u->cost == COST_ACTION, 0, 0));
+        if (u->concentration)
+            TRY(end_concentration(s, u->actor));
+        TRY(emit_use(s, u));
+        bool countered = false;
+        TRY(announce(s, u, EV_CAST, &countered));
+        if (countered || u->cancelled) { // the slot isn't expended, the action is
+            EMIT(s, SPELL_FAILED, spell_failed, 0, .who = u->actor, .spell = u->spell, .reason = "countered");
+            return DND_OK;
+        }
+        if (!u->free)
+            TRY(take_slot(s, u));
+        // Speaking the words gives a hidden caster away.
+        if (u->sp->components & COMP_V && !u->no_components)
+            TRY(eff_remove_def(s, u->actor, s->db->wk.hidden, nullptr));
+    } else {
+        if (!u->readied)
+            TRY(action_cost(s, e, u->action, u->act, true));
+        TRY(pay_usage(s, u));
+        TRY(emit_use(s, u));
+        bool stopped = false;
+        TRY(announce(s, u, EV_USE, &stopped));
+        if (stopped)
+            return finish_item(s, u);
+    }
+    if (E(s, u->actor) == nullptr || E(s, u->actor)->dead)
+        return DND_OK;
+    TRY(resolve(s, u));
+    if ((db_def(s->db, u->spell != 0 ? u->spell : u->action)->flags & DEFF_NARRATIVE) != 0) {
+        const def_id what = u->spell != 0 ? u->spell : u->action;
+        EMIT(s, NARRATIVE, narrative, what, .who = u->actor, .rule = what,
+             .text = db_str(s->db, db_def(s->db, what)->text));
+    }
+    TRY(finish_item(s, u));
+    return announce(s, u, u->spell != 0 ? EV_CASTED : EV_USED, nullptr);
+}
+
+status use_action(session *s, ent_id actor, def_id action, const dnd_command *cmd)
+{
+    ent *e = E(s, actor);
+    if (e == nullptr)
+        return refuse(s, DND_E_NOT_FOUND, "no_such_creature", 0, actor, 0);
+    if (db_def(s->db, action)->kind != K_ACTION)
+        return refuse(s, DND_E_ARG, "not_an_action", action, actor, 0);
+    action_src src = find_action(s, e, action);
+    if (cmd != nullptr && cmd->item != 0) { // a specific item among several of the same kind
+        action_src all[128];
+        const u32 n = list_actions(s, e, all, countof(all));
+        for (u32 i = 0; i < n; i++)
+            if (all[i].action == action && all[i].item == cmd->item)
+                src = all[i];
+    }
+    if (src.action == 0)
+        return refuse(s, DND_E_REQUIREMENT, "action_not_available", action, actor, 0);
+    const action_def *a = db_action(s->db, action);
+    if (a->flags & AF_MULTI)
+        return refuse(s, DND_E_ARG, "use_the_individual_attacks", action, actor, 0);
+    if (a->trigger != 0 && (cmd == nullptr || cmd->c == 0))
+        return refuse(s, DND_E_REQUIREMENT, "needs_its_trigger", action, actor, 0);
+    TRY(action_ready(s, e, action, src.via, src.item));
+    use_ctx u = {.actor = actor, .action = action, .act = a, .via = src.via, .item = src.item,
+                 .via_zone = src.zone, .ability = a->cast_ability, .cost = a->cost, .swap_from = NO_INDEX,
+                 .from_item = src.item != 0 && src.via == 0};
+    const effect *f = eff_get(&s->w, src.via);
+    u.slot = f != nullptr ? f->level : e->summon_level > 0 ? (u8)e->summon_level : 0;
+    if (f != nullptr && f->dc != 0 && f->cast != 0) { // later uses of an ongoing spell keep its numbers
+        const cast_rec *k = cast_get(&s->w, f->cast);
+        u.dc = f->dc;
+        u.atk = f->atk;
+        if (k != nullptr) {
+            u.ability = k->ability;
+            u.mod = k->mod;
+        }
+    }
+    const zone *z = zone_get(&s->w, src.zone);
+    if (z != nullptr) {
+        u.slot = z->level;
+        u.dc = z->dc;
+        u.atk = z->atk;
+    }
+    return perform(s, &u, cmd);
+}
