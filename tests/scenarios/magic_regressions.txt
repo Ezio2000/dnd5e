@@ -1,0 +1,57 @@
+# Items whose scripts look at mounts, loads, stat blocks and equipment.
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"fighter","name":"Hero","level":5,"at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","background":"criminal","ability_method":"manual","abilities.str":16,"abilities.dex":14,"abilities.con":14,"abilities.int":10,"abilities.wis":12,"abilities.cha":10,"increase_by_two":"dex","increase_by_one":"con","class_equipment":"b","background_equipment":"b"}}
+# --- Goat of Terror: enemies near its rider save against fear
+@goat {"op":"give_item","target":"$hero","item":"figurine_goat_of_terror"}
+@steed {"op":"use","actor":"$hero","action":"figurine_goat_of_terror.throw_figurine","at":[6,5,0,1]}
+@orc {"op":"spawn","monster":"guard","at":[10,5,0,1],"team":2,"name":"Foe"}
+{"op":"mount","actor":"$hero","target":"$steed"}
+dice 20 3
+auto {"op":"start_combat"}
+{"op":"state"}
+= {"combat":{"order":[{"entity":"$hero"},{"entity":"$steed"},{"entity":"$orc"}]}}
+dice 4
+{"op":"end_turn"}
++ d20_test {"who":"$orc","kind":"save","ability":"wis","target_number":15,"success":false}
++ condition {"who":"$orc","condition":"frightened","active":true}
+{"op":"end_turn"}
+{"op":"dismount","actor":"$hero"}
+{"op":"end_turn"}
+{"op":"end_turn"}
++ effect_lost {"who":"$orc","effect":"dread_of_the_goat"}
+{"op":"end_combat"}
+{"op":"remove","target":"$orc"}
+# --- Pipes of the Sewers: swarms of rats nearby fall under the player's sway
+@swarm {"op":"spawn","monster":"swarm_of_rats","at":[8,8,0,1],"team":2,"name":"Rats"}
+@pipes {"op":"give_item","target":"$hero","item":"pipes_of_the_sewers"}
+{"op":"attune","actor":"$hero","item":"$pipes","now":1}
+dice 2
+{"op":"use","actor":"$hero","action":"pipes_of_the_sewers.play"}
++ d20_test {"who":"$swarm","kind":"save","ability":"wis","target_number":15}
++ effect_gained {"who":"$swarm","effect":"swayed_by_music"}
+# --- Broom of Flying: 50 feet, but only 30 under a load of more than 200 pounds
+@broom {"op":"give_item","target":"$hero","item":"broom_of_flying"}
+{"op":"attune","actor":"$hero","item":"$broom","now":1}
+{"op":"use","actor":"$hero","action":"broom_of_flying.ride"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"speeds":{"fly":50}}}
+{"op":"give_item","target":"$hero","item":"plate_armor","quantity":4}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"speeds":{"fly":30}}}
+# --- Helm of Brilliance: a fire opal sets the weapon ablaze for as long as it is wielded
+{"op":"use","actor":"$hero","action":"astride_broom.dismount"}
+@helm {"op":"give_item","target":"$hero","item":"helm_of_brilliance"}
+@sword {"op":"give_item","target":"$hero","item":"longsword"}
+{"op":"equip","actor":"$hero","item":"$helm"}
+{"op":"attune","actor":"$hero","item":"$helm","now":1}
+{"op":"equip","actor":"$hero","item":"$sword","slot":"main_hand"}
+{"op":"use","actor":"$hero","action":"helm_of_brilliance.ignite_weapon"}
++ effect_gained {"effect":"opal_flames"}
+@dummy {"op":"spawn","monster":"ogre","at":[7,5,0,1],"team":2,"name":"Dummy"}
+{"op":"remove","target":"$swarm"}
+auto {"op":"start_combat","targets":["$hero"]}
+auto {"op":"end_turn"}
+- effect_lost {"effect":"opal_flames"}
+{"op":"unequip","actor":"$hero","item":"$sword"}
+auto {"op":"end_turn"}
++ effect_lost {"effect":"opal_flames"}

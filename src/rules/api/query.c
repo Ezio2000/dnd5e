@@ -122,6 +122,13 @@ FN(immune_to)
     *ret = e != nullptr && (damage_mask(c->s, e, ST_IMMUNE, nullptr) & bit64((u64)a[1] & 63)) != 0;
     return DND_OK;
 }
+FN(resists)
+{
+    ent *e = who(c, a[0]);
+    *ret = e != nullptr && ((damage_mask(c->s, e, ST_RESIST, nullptr) | damage_mask(c->s, e, ST_IMMUNE, nullptr)) &
+                            bit64((u64)a[1] & 63)) != 0;
+    return DND_OK;
+}
 FN(is_species)
 {
     const ent *e = who(c, a[0]);
@@ -618,6 +625,12 @@ FN(owns)
     *ret = e != nullptr ? find_item(c->s, e, (def_id)a[1]) : 0;
     return DND_OK;
 }
+FN(proficient_with)
+{
+    ent *e = who(c, a[0]);
+    *ret = e != nullptr && item_proficient(c->s, e, (def_id)a[1]);
+    return DND_OK;
+}
 FN(rule) { *ret = c->s->w.hdr->options[db_index(c->s->db, (def_id)a[0]) % MAX_OPTIONS]; return DND_OK; }
 FN(light_level)
 {
@@ -651,6 +664,7 @@ static const builtin TABLE[] = {
     {"hands_free", 0, "t:ent=0 -> int", hands_free, "Number of hands that hold nothing."},
     {"hit_die", 0, "t:ent=0 -> int", hit_die_of, "Sides of a creature's (largest) Hit Die."},
     {"immune_to", 0, "t:ent, d:damage -> bool", immune_to, "Has Immunity to a type of damage."},
+    {"resists", 0, "t:ent, d:damage -> bool", resists, "Has Resistance or Immunity to a type of damage."},
     {"is_species", 0, "t:ent, s:species -> bool", is_species, "Belongs to a species of player characters."},
     {"base_score", 0, "a:ability, of:ent=0 -> int", base_score, "Ability score before items, spells and other effects."},
     {"wears", 0, "t:ent, d:itemdef -> bool", wears, "Has such an item equipped (and attuned, where needed)."},
@@ -712,6 +726,7 @@ static const builtin TABLE[] = {
     {"item_is", 0, "i:item, d:itemdef -> bool", item_is, "Item is of this type."},
     {"held", 0, "t:ent=0 -> item", held, "Weapon in the main hand."},
     {"owns", 0, "t:ent, d:itemdef -> item", owns, "An item of this type the creature carries."},
+    {"proficient_with", 0, "t:ent, d:itemdef -> bool", proficient_with, "Proficiency with a tool, weapon or armor."},
     {"rule", 0, "o:option -> int", rule, "Value of a rules option."},
     {"light_level", 0, "t:ent -> int", light_level, "0 magical darkness, 1 dark, 2 dim, 3 bright."},
     {"hour_of_day", 0, "-> int", hour, "0 to 23."},

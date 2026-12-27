@@ -26,6 +26,8 @@ constexpr u8 NO_INDEX = 0xFF;
 struct rctx;
 
 // An action or spell being performed.
+constexpr u8 POTENCY_LASTING = 0xFF;
+
 typedef struct use_ctx {
     ent_id actor;
     def_id action;
@@ -74,6 +76,7 @@ typedef struct use_ctx {
     u32 mark;           // effects born later were brought about by this very use
     bool finished;      // everything is resolved, listeners to its completion are being told
     bool declared;      // numbers are computed and `declare` listeners have had their say
+    u8 potency;         // of a potion, in halves; 0 = as usual, POTENCY_LASTING = its effects are permanent
     i32 extra_targets;
     i32 spread;           // extra targets must be within this many feet of the first
     cast_id cast;      // created on demand for lasting consequences
@@ -223,6 +226,8 @@ struct dnd_session {
     // command and replay
     cmd_store cmd;
     bool running, has_pending;
+    u32 shoving;           // > 0 while a creature is moved against its will
+    u8 potency;            // strength of the potion being drunk, see use_ctx
     vec(i64) answers;       // all recorded answers, flattened
     vec(u32) answer_end;    // answers of decision i end here
     u32 decision_no;        // decisions met during this run
@@ -398,9 +403,12 @@ typedef struct apply_args {
     bool linked;      // ends when `by` ends
     eff_id parent;
     bool no_cast;     // independent of concentration
+    bool on_corpse;     // the dead are affected as well
 } apply_args;
 [[nodiscard]] status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out);
 [[nodiscard]] status eff_remove(session *s, eff_id id);
+// Contact with a poison, contagion...: `by` is whom it came from (0 = nobody), a dc of 0 means the usual one.
+[[nodiscard]] status expose(session *s, ent_id who, def_id def, i32 level, i32 dc, ent_id by);
 [[nodiscard]] status eff_remove_def(session *s, ent_id who, def_id def, bool *removed);
 [[nodiscard]] eff_id eff_find(session *s, const ent *e, def_id def, ent_id source); // source 0 = any
 [[nodiscard]] status eff_expire_turn(session *s, ent_id who, bool start); // turn-bound expiry
@@ -504,10 +512,21 @@ typedef struct area_shape_inst {
 [[nodiscard]] status push_entity(session *s, ent_id who, point from, i32 feet, bool toward);
 [[nodiscard]] status fall(session *s, ent_id who, i32 feet);
 [[nodiscard]] status settle(session *s, ent_id who); // falls if nothing supports the creature
+
+// environment.c
+[[nodiscard]] bool in_heavy_rain(session *s, const ent *e);
+[[nodiscard]] bool flame_goes_out(session *s, const ent *e, def_id what); // too much wind or rain for it
+[[nodiscard]] status weather_sweep(session *s, u32 map);
+[[nodiscard]] status wind_brings_down(session *s, ent_id who);
 [[nodiscard]] i32 movement_left(session *s, ent *e, enum move_mode m);
 [[nodiscard]] status find_path(session *s, ent *e, point dest, i32 stop_within, enum move_mode mode,
                                i32 budget, point *out, u32 cap, u32 *n, i32 *cost);
 [[nodiscard]] status leave_mount(session *s, ent_id rider, bool prone);
+// DC 10 Dexterity or the rider falls off; with `gone` the mount is no longer there to stay on.
+[[nodiscard]] status keep_saddle(session *s, ent_id rider, bool gone, bool *stays);
+[[nodiscard]] ent *steered_mount(session *s, const ent *rider); // the mount it controls, nullptr if there is none
+[[nodiscard]] bool is_steered(session *s, const ent *mount);    // it acts on its rider's turn
+[[nodiscard]] status ride_along(session *s, ent_id rider);      // the mount takes over its rider's Initiative
 
 // --- zones ---------------------------------------------------------------------------------------
 typedef struct zone_args {
@@ -525,6 +544,7 @@ typedef struct zone_args {
 [[nodiscard]] status zone_create(session *s, const zone_args *a, zone_id *out);
 [[nodiscard]] status zone_remove(session *s, zone_id id);
 [[nodiscard]] status zone_move(session *s, zone_id id, point to);
+[[nodiscard]] status discover_zones(session *s, ent_id who, u32 skill, i32 total, i32 feet, u32 *found);
 [[nodiscard]] status zones_after_move(session *s, ent_id who, point from);
 [[nodiscard]] status zones_turn(session *s, ent_id who, bool start);
 [[nodiscard]] bool zone_covers(session *s, const zone *z, ent *e);
@@ -669,6 +689,7 @@ void free_uses(session *s, u32 first);
 [[nodiscard]] status unequip_item(session *s, ent_id who, item_id id);
 [[nodiscard]] status item_command(session *s, const dnd_command *c);
 [[nodiscard]] item_id equipped(session *s, const ent *e, enum item_slot slot);
+[[nodiscard]] enum armor_cat armor_worn(session *s, const ent *e, bool shield);
 [[nodiscard]] item_id find_item(session *s, const ent *e, def_id def);
 [[nodiscard]] bool shield_hovers(session *s, ent *e); // the Shield on the arm needs no hand
 [[nodiscard]] const item_def *weapon_of(session *s, const item *i, def_id *def); // mundane base
@@ -680,6 +701,7 @@ void free_uses(session *s, u32 first);
 [[nodiscard]] status drop_held(session *s, ent_id who);
 [[nodiscard]] status drop_item(session *s, item_id id, point at, i32 qty);
 [[nodiscard]] status burn_items(session *s, i64 seconds);
+[[nodiscard]] status put_out(session *s, item_id id); // a light goes out
 [[nodiscard]] status recharge_items(session *s, enum usage_per when);
 [[nodiscard]] status recharge_item(session *s, const item *i, enum usage_per when); // limited uses of one
 [[nodiscard]] status turn_into(session *s, item_id id, def_id def, i32 n, item_id *out);

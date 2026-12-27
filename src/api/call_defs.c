@@ -37,7 +37,7 @@ static void when_nonzero(jw *w, const char *key, i64 v)
 // Numbers that depend on the creature or the moment are left out.
 static void write_num(jw *w, const char *key, num n)
 {
-    if (num_present(n) && n.code.at == 0)
+    if (num_present(n) && n.code.at == 0 && n.k != 0)
         JW_INT(w, key, n.k);
 }
 
@@ -228,6 +228,7 @@ static void write_action_def(jw *w, session *s, const action_def *a)
     when_true(w, "utilize", (a->flags & AF_UTILIZE) != 0);
     when_true(w, "universal", (a->flags & AF_UNIVERSAL) != 0);
     when_true(w, "hidden", (a->flags & AF_HIDDEN) != 0);
+    when_true(w, "offered_to_all", (a->flags & AF_OFFERED) != 0);
     when_true(w, "only_in_lair", (a->flags & AF_LAIR_ONLY) != 0);
     when_true(w, "calls_for_saves", (a->flags & AF_SAVES) != 0);
     when_true(w, "deals_damage", (a->flags & AF_DAMAGES) != 0 || a->form != ATKF_NONE);
@@ -458,6 +459,8 @@ static void write_item_casts(jw *w, const session *s, const item_def *d)
     jw_close(w, ']');
 }
 
+static void write_effect_def(jw *w, session *s, const effect_def *d);
+
 static void write_item_def(jw *w, session *s, const item_def *d)
 {
     JW_STR(w, "category", ITEM_CATS[d->cat]);
@@ -514,6 +517,12 @@ static void write_item_def(jw *w, session *s, const item_def *d)
     }
     write_def(w, s, "stat_block", d->mount);
     write_named(w, s, "actions", d->actions.p, d->actions.n, sizeof(def_id));
+    if (d->effect != 0) { // on whoever wears, wields or carries it
+        jw_key(w, "effect");
+        jw_open(w, '{');
+        write_effect_def(w, s, db_effect(s->db, d->effect));
+        jw_close(w, '}');
+    }
 }
 
 // --- characters -------------------------------------------------------------------------------------------------------
@@ -687,6 +696,87 @@ static void write_background_def(jw *w, session *s, const background_def *d)
     write_equipment(w, s, &d->equipment);
 }
 
+static void write_selection(jw *w, const session *s, const modifier *m)
+{
+    static const u8 kinds[] = {
+#define X(n, str, k) [ST_##n] = k,
+        STAT_LIST(X)
+#undef X
+    };
+    static const char *const modes[] = {
+#define X(n, str) str,
+        MOVE_MODE_LIST(X)
+#undef X
+    };
+    if (m->sel == ~UINT64_C(0))
+        return;
+    switch (kinds[m->stat]) {
+    case SEL_ABILITY: write_mask(w, "of", ABILITIES, 6, m->sel); break;
+    case SEL_MODE: write_mask(w, "of", modes, MM_COUNT, m->sel); break;
+    case SEL_DAMAGE: ids_of_mask(w, s, "of", s->db->enum_def[K_DAMAGE], m->sel); break;
+    case SEL_LANG: ids_of_mask(w, s, "of", s->db->enum_def[K_LANGUAGE], m->sel); break;
+    case SEL_CONDITION: ids_of_mask(w, s, "of", s->db->conditions, m->sel); break;
+    case SEL_CHECK:
+        ids_of_mask(w, s, "of", s->db->enum_def[K_SKILL], m->sel & (bit64(CHECK_ABILITY_SHIFT) - 1));
+        write_mask(w, "of_abilities", ABILITIES, 6, m->sel >> CHECK_ABILITY_SHIFT);
+        break;
+    default: break;
+    }
+}
+
+// What an effect changes about its owner. Values that depend on the situation are marked as computed.
+static void write_modifiers(jw *w, const session *s, const effect_def *d)
+{
+    static const char *const stats[] = {
+#define X(n, str, k) str,
+        STAT_LIST(X)
+#undef X
+    };
+    static const char *const flags[] = {
+#define X(n, str) str,
+        FLAG_LIST(X)
+#undef X
+    };
+    static const char *const ops[] = {"bonus", "set", "at_least", "at_most", "multiply", "grant",
+                                      "advantage", "disadvantage", "fail", "succeed"};
+    if (d->mods.n > 0) {
+        jw_key(w, "modifiers");
+        jw_open(w, '[');
+        for (u32 i = 0; i < d->mods.n; i++) {
+            const modifier *m = &d->mods.p[i];
+            jw_open(w, '{');
+            JW_STR(w, "stat", stats[m->stat]);
+            JW_STR(w, "op", ops[m->op]);
+            write_selection(w, s, m);
+            if (m->op == MOP_MUL) {
+                JW_INT(w, "numerator", m->a);
+                JW_INT(w, "denominator", m->b);
+            } else if (m->value.at != 0) {
+                JW_BOOL(w, "computed", true);
+            } else if (m->op <= MOP_CAP) {
+                JW_INT(w, "value", m->a);
+            }
+            when_true(w, "of_opponents", m->role != 0);
+            when_true(w, "conditional", m->when.at != 0);
+            jw_close(w, '}');
+        }
+        jw_close(w, ']');
+    }
+    bool any = false;
+    for (u32 i = 0; i < countof(flags); i++) {
+        if (!flag_in(d->flags, (flag_id)i))
+            continue;
+        if (!any) {
+            jw_key(w, "flags");
+            jw_open(w, '[');
+        }
+        any = true;
+        jw_cstr(w, flags[i]);
+    }
+    if (any)
+        jw_close(w, ']');
+}
+
 static void write_effect_def(jw *w, session *s, const effect_def *d)
 {
     static const char *const feats[] = {"origin", "general", "fighting_style", "epic_boon"};
@@ -705,6 +795,7 @@ static void write_effect_def(jw *w, session *s, const effect_def *d)
                 d->conditions & ~(d->cat == CAT_CONDITION ? bit64(d->cond_index) : 0));
     write_num(w, "bright_light", d->light_bright);
     write_num(w, "dim_light", d->light_dim);
+    write_modifiers(w, s, d);
     WRITE_IDS(w, s, "resources", d->resources);
     WRITE_IDS(w, s, "grants", d->grants);
     write_choices(w, s, d);
@@ -728,6 +819,11 @@ static void write_zone_def(jw *w, session *s, const zone_def *d)
     when_true(w, "blocks_movement", d->blocks_move);
     when_true(w, "blocks_sight", d->blocks_sight);
     when_true(w, "antimagic", d->antimagic);
+    when_true(w, "secret", d->secret);
+    if (d->detect_dc > 0) {
+        write_def(w, s, "detected_with", s->db->enum_def[K_SKILL][d->detect_skill]);
+        JW_INT(w, "detect_dc", d->detect_dc);
+    }
     when_nonzero(w, "bright_light", d->light_bright);
     when_nonzero(w, "dim_light", d->light_dim);
     write_named(w, s, "actions", d->actions.p, d->actions.n, sizeof(def_id));

@@ -147,6 +147,7 @@ constexpr u32 HOOK_WORDS = (HOOK_COUNT + 63) / 64;
     X(IN_COMBAT, "in_combat", VT_BOOL, 0, 0)                                                       \
     X(MY_TURN, "my_turn", VT_BOOL, 0, 0)                                                           \
     X(IN_LAIR, "in_lair", VT_BOOL, 0, 0)                                                           \
+    X(FORCED, "forced", VT_BOOL, 0, 0) /* the creature is pushed or pulled at the moment */        \
     X(ACTOR, "actor", VT_ENT, CX_USE, 0)                                                           \
     X(TARGETS, "targets", VT_LIST, CX_USE, 0)                                                      \
     X(TARGET, "target", VT_ENT, 0, 0)                                                              \
@@ -187,6 +188,7 @@ constexpr u32 HOOK_WORDS = (HOOK_COUNT + 63) / 64;
     X(PROFICIENT, "proficient", VT_BOOL, CX_TEST, 0)                                               \
     X(ATTACKER, "attacker", VT_ENT, CX_ATK, 0)                                                     \
     X(WEAPON, "weapon", VT_ITEM, CX_ATK, 0)                                                        \
+    X(AMMO, "ammo", VT_ITEM, CX_ATK, 0) /* piece of ammunition shot */                             \
     X(IS_ATTACK, "is_attack", VT_BOOL, CX_ATK, 0)                                                  \
     X(MELEE, "melee", VT_BOOL, CX_ATK, 0)                                                          \
     X(RANGED, "ranged", VT_BOOL, CX_ATK, 0)                                                        \
@@ -292,6 +294,7 @@ enum field_id : u8 {
     X(Z_SOURCE, "source", VT_ZONEI, VT_ENT)                                                        \
     X(Z_POINT, "point", VT_ZONEI, VT_POINT)                                                        \
     X(Z_HOST, "host", VT_ZONEI, VT_ENT)                                                            \
+    X(Z_SECRET, "secret", VT_ZONEI, VT_BOOL)                                                       \
     X(Z_LEVEL, "level", VT_ZONEI, VT_INT)                                                          \
     X(S_LEVEL, "level", VT_DEF + K_SPELL, VT_INT)                                                  \
     X(S_SCHOOL, "school", VT_DEF + K_SPELL, VT_DEF + K_SCHOOL)                                     \

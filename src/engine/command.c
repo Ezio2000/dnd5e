@@ -75,10 +75,9 @@ static status set_terrain(session *s, const dnd_command *c)
 {
     if (c->def != 0 && db_def(s->db, c->def)->kind != K_TERRAIN)
         return refuse(s, DND_E_ARG, "not_terrain", c->def, 0, 0);
-    s->w.hdr->cells_version++;
     for (u32 i = 0; i < c->path_count; i++) {
         const dnd_point p = c->path[i];
-        cell *k = map_cell(&s->w, p.map != 0 ? p.map : 1, p.x, p.y);
+        cell *k = edit_cell(&s->w, p.map != 0 ? p.map : 1, p.x, p.y);
         if (k == nullptr)
             return refuse(s, DND_E_ARG, "outside_the_map", 0, 0, (i32)i);
         if (c->def != 0)
@@ -98,12 +97,12 @@ static status set_property(session *s, const dnd_command *c)
         map_rec *m = &h->maps[c->point.map != 0 && c->point.map < MAX_MAPS ? c->point.map : 1];
         if (sv_is(key, "lair"))
             m->lair = v != 0;
+        else if (sv_is(key, "strong_wind") || sv_is(key, "heavy_rain")) {
+            *(sv_is(key, "heavy_rain") ? &m->heavy_rain : &m->strong_wind) = v != 0;
+            return weather_sweep(s, (u32)(m - h->maps));
+        }
         else if (sv_is(key, "underwater"))
             m->underwater = v != 0;
-        else if (sv_is(key, "strong_wind"))
-            m->strong_wind = v != 0;
-        else if (sv_is(key, "heavy_rain"))
-            m->heavy_rain = v != 0;
         else if (sv_is(key, "sunlight"))
             m->sunlit = v != 0;
         else if (sv_is(key, "light"))
@@ -209,8 +208,10 @@ static status move_command(session *s, const dnd_command *c)
     ent *e;
     TRY(need_entity(s, c->actor, &e));
     TRY(need_turn(s, e));
-    if (e->mount != 0) // riding: the mount does the walking
+    if (e->mount != 0) { // riding: the mount does the walking, an independent one when it likes
         TRY(need_entity(s, e->mount, &e));
+        TRY(need_turn(s, e));
+    }
     const enum move_mode mode = (enum move_mode)iclamp(c->a, 0, MM_COUNT - 1);
     if (c->b != 0)
         return long_jump(s, e, to_point(s, c->point, e->h.id));
@@ -268,9 +269,11 @@ static status mount_command(session *s, const dnd_command *c)
     TRY(half_speed(s, e));
     e->mount = c->target;
     m->rider = c->actor;
+    m->independent = c->a != 0;
     TRY(relocate(s, c->actor, m->pos, false));
     const apply_args a = {.def = s->db->wk.mounted, .source = c->target, .no_cast = true};
-    return eff_apply(s, c->actor, &a, nullptr);
+    TRY(eff_apply(s, c->actor, &a, nullptr));
+    return ride_along(s, c->actor);
 }
 
 static status land(session *s, ent_id who)
@@ -384,6 +387,8 @@ static status apply_command(session *s, const dnd_command *c)
         TRY(eff_remove_def(s, c->target, c->def, &any));
         return any ? DND_OK : refuse(s, DND_E_NOT_FOUND, "effect_not_present", c->def, c->target, 0);
     }
+    if (c->type == DND_CMD_EXPOSE)
+        return expose(s, c->target, c->def, imax(c->a, 1), c->b, c->actor);
     if (c->def == s->db->wk.exhaustion)
         return add_exhaustion(s, c->target, imax(c->c, 1), 0);
     const apply_args a = {.def = c->def, .source = c->actor != 0 ? c->actor : c->target, .seconds = c->a,
@@ -393,17 +398,17 @@ static status apply_command(session *s, const dnd_command *c)
 
 static status dismiss(session *s, const dnd_command *c)
 {
-    const effect *f = eff_get(&s->w, c->item);
+    const effect *f = c->a == 0 ? eff_get(&s->w, c->item) : nullptr;
     if (f != nullptr) {
-        const ent *e = E(s, c->actor);
-        if (f->source != c->actor || (f->state & (EFS_PERMANENT | EFS_ITEM)) || e == nullptr)
+        const bool master = c->actor == 0; // the game master may end anything
+        if ((!master && f->source != c->actor) || (f->state & (EFS_PERMANENT | EFS_ITEM)))
             return refuse(s, DND_E_REQUIREMENT, "not_yours_to_end", f->def, c->actor, 0);
         return f->cast != 0 ? cast_end(s, f->cast) : eff_remove(s, c->item);
     }
-    const zone *z = zone_get(&s->w, c->item);
-    if (z == nullptr || z->source != c->actor)
+    const zone *z = zone_get(&s->w, (zone_id)c->a);
+    if (z == nullptr || (c->actor != 0 && z->source != c->actor))
         return refuse(s, DND_E_NOT_FOUND, "nothing_to_end", 0, c->actor, 0);
-    return z->cast != 0 ? cast_end(s, z->cast) : zone_remove(s, c->item);
+    return z->cast != 0 ? cast_end(s, z->cast) : zone_remove(s, z->h.id);
 }
 
 static status copy_spell(session *s, const dnd_command *c)
@@ -451,7 +456,8 @@ status execute(session *s, const dnd_command *c)
         if (!can_stand(s, e, p, false))
             return refuse(s, DND_E_BLOCKED, "space_is_occupied", 0, e->h.id, 0);
         e->flying = p.z > height_at(s, p);
-        return relocate(s, e->h.id, p, true);
+        TRY(relocate(s, e->h.id, p, true));
+        return weather_sweep(s, p.map);
     }
     case DND_CMD_REMOVE:
         TRY(need_entity(s, c->target, &e));
@@ -536,6 +542,7 @@ status execute(session *s, const dnd_command *c)
     case DND_CMD_SAVE: return c->text != nullptr ? save_command(s, c) : DND_E_ARG;
     case DND_CMD_DAMAGE:
     case DND_CMD_HEAL: return harm_command(s, c);
+    case DND_CMD_EXPOSE:
     case DND_CMD_APPLY:
     case DND_CMD_UNAPPLY: return apply_command(s, c);
     case DND_CMD_KILL:

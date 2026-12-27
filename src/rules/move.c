@@ -411,16 +411,15 @@ status teleport(session *s, ent_id who, point to)
     return to.map != 0 ? settle(s, who) : DND_OK;
 }
 
-static status keep_saddle(session *s, ent_id mount)
+status keep_saddle(session *s, ent_id rider, bool gone, bool *stays)
 {
-    // About to be moved against its will: the rider must hold on.
-    ent *m = E(s, mount);
-    if (m == nullptr || m->rider == 0)
+    ent *r = E(s, rider);
+    *stays = false;
+    if (r == nullptr || r->mount == 0)
         return DND_OK;
-    bool ok = false;
-    TRY(saving_throw(s, &(save_req){.who = m->rider, .ability = 1, .dc = 10, .cause = s->db->wk.mounted},
-                     &ok, nullptr));
-    return ok ? DND_OK : leave_mount(s, E(s, mount)->rider, true);
+    TRY(saving_throw(s, &(save_req){.who = rider, .ability = 1, .dc = 10, .cause = s->db->wk.mounted},
+                     stays, nullptr));
+    return *stays && !gone ? DND_OK : leave_mount(s, rider, !*stays);
 }
 
 status push_entity(session *s, ent_id who, point from, i32 feet, bool toward)
@@ -428,7 +427,10 @@ status push_entity(session *s, ent_id who, point from, i32 feet, bool toward)
     ent *e = E(s, who);
     if (e == nullptr || e->pos.map == 0 || e->pos.map != from.map || has_flag(s, e, FL_CANT_BE_MOVED))
         return DND_OK;
-    TRY(keep_saddle(s, who));
+    if (e->rider != 0) {
+        bool stays;
+        TRY(keep_saddle(s, e->rider, false, &stays));
+    }
     e = E(s, who);
     if (has_tagged_effect(s, e, "stands_firm") && !e->turn.reaction_used && !has_flag(s, e, FL_NO_REACTION) &&
         !has_flag(s, e, FL_CANT_ACT) && !e->flying) { // Dwarven Plate
@@ -463,7 +465,10 @@ status push_entity(session *s, ent_id who, point from, i32 feet, bool toward)
             break; // a ledge stops the creature
         if (!can_stand(s, e, to, false))
             break;
-        TRY(relocate(s, who, to, true));
+        s->shoving++;
+        const status moved = relocate(s, who, to, true);
+        s->shoving--;
+        TRY(moved);
         e = E(s, who);
         if (e == nullptr || e->dead)
             return DND_OK;
@@ -545,7 +550,19 @@ status fall(session *s, ent_id who, i32 feet)
     return DND_OK;
 }
 
-// --- mounts ---------------------------------------------------------------------------------------------------------------------------------
+// --- mounts --------------------------------------------------------------------------------------------------------
+ent *steered_mount(session *s, const ent *rider)
+{
+    ent *m = rider != nullptr && rider->mount != 0 && !rider->dead ? E(s, rider->mount) : nullptr;
+    return m != nullptr && !m->independent && !m->dead ? m : nullptr;
+}
+
+bool is_steered(session *s, const ent *mount)
+{
+    const ent *r = E(s, mount->rider);
+    return r != nullptr && r->in_combat && steered_mount(s, r) == mount;
+}
+
 status leave_mount(session *s, ent_id rider, bool prone)
 {
     ent *r = E(s, rider);

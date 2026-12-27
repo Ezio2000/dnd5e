@@ -383,9 +383,14 @@ static dnd_command random_command(player *p, ent *e)
         c.text = c.type == DND_CMD_SAVE ? "con" : c.type == DND_CMD_CHECK ? "athletics" : c.type == DND_CMD_ROLL ? "2d6+1" : "";
         if (c.type == DND_CMD_DISMISS) {
             u32 n = 0;
+            c.item = 0;
+            c.a = 0;
             FOR_ROWS(&s->w, TB_EFFECT, effect, f)
                 if (f->source == e->h.id && rnd(p, ++n) == 0)
                     c.item = f->h.id;
+            FOR_ROWS(&s->w, TB_ZONE, zone, z)
+                if (z->source == e->h.id && rnd(p, ++n) == 0)
+                    c.a = (i32)z->h.id;
         } else if (c.type == DND_CMD_READY) {
             static action_src src[512];
             const u32 n = list_actions(s, e, src, countof(src));
@@ -493,6 +498,34 @@ static void between_fights(player *p)
     (void)run(p, &c);
 }
 
+// What a game master may throw at the party: poisons, contagions, traps, weather.
+static void adversity(player *p)
+{
+    session *s = p->s;
+    const dnd_content *db = s->db;
+    static const char *const weather[] = {"strong_wind", "heavy_rain", "underwater", "lair", "sunlight"};
+    dnd_command c = {.type = DND_CMD_EXPOSE, .target = random_ent(p, true), .a = 1 + (i32)rnd(p, 20)};
+    const u32 what = rnd(p, 10);
+    if (what < 5) {
+        for (u32 tries = 0; tries < 400 && c.def == 0; tries++) {
+            const def_id d = random_def(p, K_EFFECT, nullptr);
+            if (db_effect(db, d)->exposure.at != 0)
+                c.def = d;
+        }
+    } else if (what < 9) {
+        const def_id trap = random_def(p, K_ZONE, nullptr);
+        if (db_def(db, trap)->parent != 0)
+            return; // belongs to a spell or an item
+        c = (dnd_command){.type = DND_CMD_ZONE, .def = trap, .c = 1 + (i32)rnd(p, 20), .has_point = true,
+                          .a = chance(p, 50) ? 60 : 0, .b = 13, .dir_x = (i32)rnd(p, 3) - 1, .dir_y = (i32)rnd(p, 3) - 1,
+                          .point = {(i16)rnd(p, 24), (i16)rnd(p, 20), 0, 1, 0}};
+    } else {
+        c = (dnd_command){.type = DND_CMD_SET, .text = weather[rnd(p, countof(weather))], .a = (i32)rnd(p, 2),
+                          .point = {.map = 1}};
+    }
+    (void)run(p, &c);
+}
+
 static void play(const dnd_content *db, u64 seed, u64 *hash, u64 *commands)
 {
     player p = {.rng = seed * 0x9E3779B97F4A7C15u + 12345};
@@ -530,6 +563,8 @@ static void play(const dnd_content *db, u64 seed, u64 *hash, u64 *commands)
     (void)run(&p, &c);
     for (int i = 0; i < opt.steps; i++) {
         ++*commands;
+        if (chance(&p, 2))
+            adversity(&p);
         ent *e = E(s, dnd_current_turn(s));
         if (s->w.hdr->combat.active && e != nullptr) {
             const bool stuck = has_flag(s, e, FL_CANT_ACT);

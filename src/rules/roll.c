@@ -180,10 +180,14 @@ static status collect_all(session *s, test_ctx *t, atk_ctx *atk, use_ctx *use)
     return DND_OK;
 }
 
-static void armor_penalties(session *s, test_ctx *t)
+static void weather_and_armor(session *s, test_ctx *t)
 {
     ent *e = E(s, t->roller);
-    if (e == nullptr || e->monster != 0 || t->kind == TEST_DEATH)
+    if (e == nullptr)
+        return;
+    if (t->kind == TEST_CHECK && t->skill == db_index(s->db, s->db->wk.perception) && in_heavy_rain(s, e))
+        t->dis++;
+    if (e->monster != 0 || t->kind == TEST_DEATH)
         return;
     const item *worn = item_get(&s->w, equipped(s, e, SLOT_ARMOR));
     if (worn == nullptr)
@@ -202,7 +206,7 @@ static void armor_penalties(session *s, test_ctx *t)
 status preview_test(session *s, test_ctx *t)
 {
     t->dry = true;
-    armor_penalties(s, t);
+    weather_and_armor(s, t);
     return collect_all(s, t, nullptr, nullptr);
 }
 
@@ -309,7 +313,7 @@ status run_test(session *s, test_ctx *t, atk_ctx *atk, use_ctx *use)
         [TEST_INIT] = {EV_INIT_ROLL, EV_INIT_ROLLED},
         [TEST_DEATH] = {EV_DEATH_ROLL, EV_DEATH_ROLLED},
     };
-    armor_penalties(s, t);
+    weather_and_armor(s, t);
     TRY(collect_all(s, t, atk, use));
     TRY(fire_test(s, t, atk, use, EV_D20_ROLL, events[t->kind].roll, true));
     if (t->auto_fail && !t->auto_succeed && atk == nullptr) {

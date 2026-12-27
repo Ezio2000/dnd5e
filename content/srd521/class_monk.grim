@@ -166,11 +166,11 @@ class monk "Monk" {
   feature heightened_focus "Heightened Focus" { }
   feature self_restoration "Self-Restoration" {
     tags [fasts_safely]
-    on turn_end when has(self, charmed) || has(self, frightened) || has(self, poisoned) {
+    on turn_end when has(self, charmed) || has(self, frightened) || has(self, poisoned) || tagged(self, "silent_poison") {
       choose "self_restoration" {
         "charmed" when has(self, charmed) { remove(self, charmed) }
         "frightened" when has(self, frightened) { remove(self, frightened) }
-        "poisoned" when has(self, poisoned) { remove(self, poisoned) }
+        "poisoned" when has(self, poisoned) || tagged(self, "silent_poison") { remove(self, poisoned) }
         "none" { }
       }
     }

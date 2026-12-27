@@ -264,27 +264,36 @@ FN(pick_any_spell)
     }
     return ask_spell(c, o, n, ret);
 }
+// Kinds of items: 0 any, 1 weapons, 2 armor, 3 magic items, 4 nonmagical weapons, 5 nonmagical ammunition and
+// Melee weapons that slash or pierce, 6 potions, 7 weapons and ammunition.
+static bool item_fits(session *s, const item *i, i64 filter)
+{
+    def_id base = 0;
+    const item_def *d = weapon_of(s, i, &base);
+    const bool magic = db_item(s->db, i->def)->rarity != RARITY_NONE || i->bonus > 0;
+    switch (filter) {
+    case 1: return d->cat == ITEM_WEAPON;
+    case 2: return d->armor != ARMOR_NONE;
+    case 3: return magic;
+    case 4: return d->cat == ITEM_WEAPON && !magic;
+    case 5:
+        return !magic && (d->cat == ITEM_AMMO ||
+                          ((d->wprops & WP_MELEE) &&
+                           dice_type(d->damage) != db_index(s->db, s->db->wk.bludgeoning)));
+    case 6: return d->cat == ITEM_POTION;
+    case 7: return d->cat == ITEM_WEAPON || d->cat == ITEM_AMMO;
+    default: return true;
+    }
+}
 FN(pick_item)
 {
-    // Items carried by the actor: 0 any, 1 weapons, 2 armor, 3 magic items, 4 nonmagical weapons,
-    // 5 nonmagical ammunition and Melee weapons that slash or pierce.
     session *s = c->s;
     const ent *e = who(c, a[1] != 0 ? a[1] : actor_of(c));
     dnd_option o[128];
     u32 n = 0;
     for (item_id id = e != nullptr ? e->item_first : 0; id != 0 && n < countof(o);) {
         const item *i = item_get(&s->w, id);
-        def_id base = 0;
-        const item_def *d = weapon_of(s, i, &base);
-        const bool magic = db_item(s->db, i->def)->rarity != RARITY_NONE || i->bonus > 0;
-        const bool blunt = dice_type(d->damage) == db_index(s->db, s->db->wk.bludgeoning);
-        const bool fits = a[0] == 0   ? true
-                          : a[0] == 1 ? d->cat == ITEM_WEAPON
-                          : a[0] == 2 ? d->armor != ARMOR_NONE
-                          : a[0] == 3 ? magic
-                          : a[0] == 4 ? d->cat == ITEM_WEAPON && !magic
-                                      : !magic && (d->cat == ITEM_AMMO || ((d->wprops & WP_MELEE) && !blunt));
-        if (fits)
+        if (item_fits(s, i, a[0]) && (id != (item_id)a[2] || i->qty > 1))
             o[n++] = (dnd_option){.label = db_id(s->db, i->def), .def = i->def, .item = id};
         id = i->next;
     }
@@ -293,6 +302,17 @@ FN(pick_item)
     u32 pick = 0;
     TRY(ask_option(s, actor_of(c), "item", cause_of(c), o, n, &pick));
     *ret = o[pick].item;
+    return DND_OK;
+}
+FN(carried)
+{
+    const ent *e = who(c, a[0]);
+    for (item_id id = e != nullptr ? e->item_first : 0; id != 0;) {
+        const item *i = item_get(&c->s->w, id);
+        if (item_fits(c->s, i, a[1]))
+            *ret += i->qty;
+        id = i->next;
+    }
     return DND_OK;
 }
 
@@ -324,7 +344,9 @@ static const builtin TABLE[] = {
      "Chooses a spell of a class list by level; spells cast as Reactions are left out."},
     {"pick_prepared", 0, "max:int -> spell", pick_prepared, "Chooses one of the actor's own leveled spells."},
     {"pick_any_spell", 0, "max:int -> spell", pick_any_spell, "Chooses any spell up to a level."},
-    {"pick_item", 0, "filter:int=0, of:ent=0 -> item", pick_item,
-     "Chooses a carried item: 0 any, 1 weapon, 2 armor, 3 magic item, 4 nonmagical weapon."},
+    {"pick_item", 0, "filter:int=0, of:ent=0, except:item=0 -> item", pick_item,
+     "Chooses a carried item: 0 any, 1 weapon, 2 armor, 3 magic item, 4 nonmagical weapon, "
+     "5 nonmagical ammunition or blade, 6 potion, 7 weapon or ammunition."},
+    {"carried", 0, "t:ent, filter:int=0 -> int", carried, "Number of carried items of a kind, see `pick_item`."},
 };
 const builtin_table API_CHOOSE = {TABLE, countof(TABLE)};

@@ -336,11 +336,90 @@ FN(create_zone)
         z.dir_x = u->dir_x;
         z.dir_y = u->dir_y;
     }
+    const zone *like = zone_get(&s->w, (zone_id)a[6]);
+    if (like != nullptr) {
+        z.dir_x = like->dir_x;
+        z.dir_y = like->dir_y;
+    }
     zone_id id = 0;
     TRY(zone_create(s, &z, &id));
     *ret = id;
     return DND_OK;
 }
+FN(discover)
+{
+    u32 n = 0;
+    TRY(discover_zones(c->s, actor_of(c), (u32)a[0], (i32)a[1], (i32)a[2], &n));
+    *ret = n;
+    return DND_OK;
+}
+// The square of cells around a point: one cell for 5 feet, 2 x 2 for 10.
+static status each_ground(rctx *c, i64 at, i64 feet, i32 terrain, i32 depth)
+{
+    session *s = c->s;
+    const point p = point_unpack(at);
+    const i32 n = imax((i32)feet / 5, 1), x0 = p.x - (n - 1) / 2, y0 = p.y - (n - 1) / 2;
+    for (i32 y = y0; y < y0 + n; y++)
+        for (i32 x = x0; x < x0 + n; x++) {
+            cell *k = edit_cell(&s->w, p.map, x, y);
+            if (k == nullptr)
+                continue;
+            if (terrain >= 0)
+                k->terrain = (u8)terrain;
+            k->height = (i8)iclamp(k->height - depth / 5, -128, 127);
+        }
+    EMIT(s, TERRAIN_CHANGED, terrain_changed, 0, .at = {(i16)x0, (i16)y0, p.z, p.map}, .size = n * 5,
+         .terrain = terrain >= 0 ? s->db->enum_def[K_TERRAIN][terrain & 63] : 0, .depth = depth);
+    if (depth <= 0)
+        return DND_OK;
+    FOR_ROWS(&s->w, TB_ENT, ent, e)
+        if (e->pos.map == p.map && !e->flying && e->pos.z > height_at(s, e->pos))
+            TRY(settle(s, e->h.id));
+    return DND_OK;
+}
+FN(reveal_zone)
+{
+    zone *z = zone_get(&c->s->w, (zone_id)a[0]);
+    if (z == nullptr || !z->secret)
+        return DND_OK;
+    z->secret = false;
+    EMIT(c->s, DISCOVERED, discovered, 0, .zone = (i32)z->h.id, .zone_type = z->def);
+    return DND_OK;
+}
+FN(facing) // compass direction a zone points to
+{
+    const zone *z = zone_get(&c->s->w, (zone_id)a[0]);
+    i32 best = INT32_MIN;
+    for (i32 d = 0; z != nullptr && d < 8; d++) {
+        // The best match by angle: diagonals are longer, so compare against their length.
+        const i32 dot = (COMPASS[d][0] * z->dir_x + COMPASS[d][1] * z->dir_y) * (d % 2 != 0 ? 70 : 99);
+        if (dot > best) {
+            best = dot;
+            *ret = d;
+        }
+    }
+    return DND_OK;
+}
+FN(step_) // 5 feet in a compass direction, through creatures but not through walls
+{
+    session *s = c->s;
+    ent *e = who(c, a[0]);
+    if (!on_grid(e))
+        return DND_OK;
+    point p = e->pos;
+    p.x = (i16)(p.x + COMPASS[a[1] & 7][0]);
+    p.y = (i16)(p.y + COMPASS[a[1] & 7][1]);
+    p.z = (i16)height_at(s, p);
+    if (!can_stand(s, e, p, true) || p.z > e->pos.z + 1)
+        return DND_OK;
+    *ret = true;
+    const point from = e->pos;
+    EMIT(s, MOVED, moved, cause_of(c), .who = (ent_id)a[0], .from = {from.x, from.y, from.z, from.map},
+         .to = {p.x, p.y, p.z, p.map}, .cost = 5, .mode = "walk");
+    return relocate(s, (ent_id)a[0], p, true);
+}
+FN(set_terrain) { return each_ground(c, a[0], a[1], (i32)a[2], 0); }
+FN(dig) { return each_ground(c, a[0], a[1], -1, (i32)a[2]); }
 FN(end_zone) { return zone_remove(c->s, (zone_id)a[0]); }
 FN(move_zone) { return zone_move(c->s, (zone_id)a[0], point_unpack(a[1])); }
 FN(my_zone) // a zone of this kind created by the actor
@@ -499,14 +578,16 @@ FN(summon)
 {
     session *s = c->s;
     use_ctx *u = own_use(c);
-    const ent *e = who(c, dealer_of(c));
-    if (e == nullptr || a[0] == 0)
+    const ent *e = who(c, dealer_of(c)); // nobody: what a trap releases is on no side
+    if (a[0] == 0 || (e == nullptr && a[1] == 0))
         return DND_OK;
-    const spawn_args k = {.monster = (def_id)a[0], .use = u, .summoner = dealer_of(c), .average_hp = true,
+    const spawn_args k = {.monster = (def_id)a[0], .use = u, .summoner = e != nullptr ? e->h.id : 0,
+                          .average_hp = true,
                           .at = a[1] != 0                      ? point_unpack(a[1])
                                 : u != nullptr && u->has_point ? u->point
                                                                : e->pos,
-                          .team = e->team, .controller = e->controller, .level = (i32)a[2]};
+                          .team = e != nullptr ? e->team : 0, .controller = e != nullptr ? e->controller : 0,
+                          .level = (i32)a[2]};
     ent_id id = 0;
     TRY(spawn(s, &k, &id));
     *ret = id;
@@ -623,8 +704,16 @@ static const builtin TABLE[] = {
     {"charged", 0, "t:ent -> int", charged, "Feet moved in a straight line just now."},
     // zones, summons, shapes
     {"create_zone", 0,
-     "z:zonedef, at:point=0, dur:int=0, until:until=0, on:ent=0, size:int=0 -> zone", create_zone,
-     "Creates a zone at the chosen point or attached to a creature."},
+     "z:zonedef, at:point=0, dur:int=0, until:until=0, on:ent=0, size:int=0, facing:zone=0 -> zone", create_zone,
+     "Creates a zone at the chosen point or attached to a creature, pointing where another one points."},
+    {"discover", 0, "s:skill, total:int, feet:int=10 -> int", discover,
+     "A Search or Study with this result reveals hidden traps close to the actor."},
+    {"reveal_zone", 0, "z:zone", reveal_zone, "A hidden zone becomes known to everybody."},
+    {"facing", 0, "z:zone -> int", facing, "Compass direction (0 north, clockwise) in which a zone points."},
+    {"step", 0, "t:ent, dir:int -> bool", step_,
+     "Moves 5 feet in a compass direction, through other creatures' spaces; false if something solid is in the way."},
+    {"set_terrain", 0, "at:point, feet:int, what:terrain", set_terrain, "Changes the ground in a square around a point."},
+    {"dig", 0, "at:point, feet:int, depth:int", dig, "Lowers the ground in a square; whoever stands there falls."},
     {"end_zone", 0, "z:zone", end_zone, "Removes a zone."},
     {"move_zone", 0, "z:zone, to:point", move_zone, "Moves a zone."},
     {"my_zone", 0, "z:zonedef, nth:int=1 -> zone", my_zone, "A zone of this kind created by the actor."},

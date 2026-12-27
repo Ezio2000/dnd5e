@@ -36,6 +36,22 @@ item_id equipped(session *s, const ent *e, enum item_slot slot)
     return 0;
 }
 
+enum armor_cat armor_worn(session *s, const ent *e, bool shield)
+{
+    const item *i = item_get(&s->w, equipped(s, e, shield ? SLOT_OFF : SLOT_ARMOR));
+    def_id base = 0;
+    if (i == nullptr && e->monster != 0) // a stat block wears the armor among its gear
+        for (item_id id = e->item_first; id != 0 && i == nullptr;) {
+            const item *j = item_get(&s->w, id);
+            const enum armor_cat a = weapon_of(s, j, &base)->armor;
+            if (a != ARMOR_NONE && (a == ARMOR_SHIELD) == shield)
+                i = j;
+            id = j->next;
+        }
+    const enum armor_cat a = i != nullptr ? weapon_of(s, i, &base)->armor : ARMOR_NONE;
+    return (a == ARMOR_SHIELD) == shield ? a : ARMOR_NONE;
+}
+
 item_id find_item(session *s, const ent *e, def_id def)
 {
     item_id best = 0;
@@ -815,6 +831,16 @@ static status pick_up(session *s, const dnd_command *c)
     return take_up_item(s, c->actor, c->item);
 }
 
+status put_out(session *s, item_id id)
+{
+    item *i = item_get(&s->w, id);
+    if (i == nullptr || !i->lit)
+        return DND_OK;
+    i->lit = false;
+    note(s, i->owner, "light_put_out", i->def, 0);
+    return sync_effect(s, id);
+}
+
 static status light(session *s, const dnd_command *c)
 {
     item *i = item_get(&s->w, c->item);
@@ -828,6 +854,8 @@ static status light(session *s, const dnd_command *c)
     if (i->lit == on)
         return DND_OK;
     if (on) {
+        if (flame_goes_out(s, e, i->def))
+            return refuse(s, DND_E_REQUIREMENT, "wind_or_rain_puts_it_out", i->def, c->actor, 0);
         if (d->fuel != 0 && i->burn_left <= 0) {
             const item_id oil = find_item(s, e, d->fuel);
             if (oil == 0)

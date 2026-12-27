@@ -153,6 +153,8 @@ typedef struct ent {
     i8 pb_fixed, mod_fixed;
     i8 summon_level;
     ent_id mount, rider;
+    bool independent;  // as a mount: ignores its rider's control
+    u32 acted_round;   // round in which it acted on its rider's turn
     ent_id carrier;   // creature this one is attached to or inside of; it moves along
     // survival clock
     i64 stable_until;  // a Stable creature regains 1 Hit Point at this time
@@ -275,6 +277,7 @@ typedef struct zone {
     enum area_shape shape;
     i16 size, width, thick; // feet
     u8 level;
+    bool secret;     // nobody has noticed it yet
     i16 dc, atk;
     i32 hp;
     u8 until, until_skip;
@@ -426,5 +429,6 @@ void row_free(world *w, enum table_id t, u32 id);
 
 // --- maps ----------------------------------------------------------------------------------------
 [[nodiscard]] status map_create(world *w, u8 map, u16 width, u16 height, u8 terrain, u8 light);
-[[nodiscard]] cell *map_cell(const world *w, u8 map, i32 x, i32 y); // nullptr outside
+[[nodiscard]] const cell *map_cell(const world *w, u8 map, i32 x, i32 y); // nullptr outside
+[[nodiscard]] cell *edit_cell(world *w, u8 map, i32 x, i32 y);            // the only way to change one
 [[nodiscard]] const map_rec *map_info(const world *w, u8 map); // elsewhere: a featureless one

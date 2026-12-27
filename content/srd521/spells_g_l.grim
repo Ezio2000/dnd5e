@@ -240,6 +240,9 @@ spell greater_restoration "Greater Restoration" {
       "hit_point_maximum" { restore_max_hp(target) }
       "shattered_mind" when tagged(target, "mind_ruined") { remove_tagged(target, "mind_ruined") }
       "compulsion" when tagged(target, "magical_compulsion") { remove_tagged(target, "magical_compulsion") }
+      "mental_stress" when tagged(target, "ended_by_greater_restoration") {
+        remove_tagged(target, "ended_by_greater_restoration")
+      }
     }
   }
 }
@@ -438,6 +441,7 @@ spell heal "Heal" {
     remove(target, deafened)
     remove(target, poisoned)
     remove(target, befuddlement.befuddled)
+    remove_tagged(target, "ended_by_heal")
   }
 }
 
@@ -887,8 +891,8 @@ spell lesser_restoration "Lesser Restoration" {
       "blinded" when has(target, blinded) { remove(target, blinded) }
       "deafened" when has(target, deafened) { remove(target, deafened) }
       "paralyzed" when has(target, paralyzed) { remove(target, paralyzed) }
-      "poisoned" when has(target, poisoned) { remove(target, poisoned) }
-      "sneezing" when tagged(target, "ended_by_lesser_restoration") {
+      "poisoned" when has(target, poisoned) || tagged(target, "silent_poison") { remove(target, poisoned) }
+      "ailment" when tagged(target, "ended_by_lesser_restoration") {
         remove_tagged(target, "ended_by_lesser_restoration")
       }
       "none" { }

@@ -15,7 +15,7 @@ bool is_turn_of(const session *s, ent_id who)
     if (cur == who)
         return true;
     const ent *e = ent_get(&s->w, who); // a controlled mount acts on its rider's turn
-    return e != nullptr && e->rider == cur;
+    return e != nullptr && e->rider == cur && !e->independent;
 }
 
 void reset_turn(session *s, ent *e)
@@ -87,6 +87,10 @@ static status cost_step(session *s, ent *e, enum cost_kind k, i32 n, bool magic,
         return refuse(s, DND_E_INCAPACITATED, "incapacitated", 0, who, 0);
     const bool own = is_turn_of(s, who);
     turn_state *t = &e->turn;
+    const well_known *wk = &s->db->wk;
+    if ((k == COST_ACTION || k == COST_BONUS || k == COST_ATTACK) && is_steered(s, e) && action != wk->dash &&
+        action != wk->disengage && action != wk->dodge)
+        return refuse(s, DND_E_REQUIREMENT, "controlled_mounts_only_dash_disengage_dodge", action, who, 0);
     switch (k) {
     case COST_ACTION:
         if (!own)
@@ -254,6 +258,16 @@ status join_combat(session *s, ent_id who)
     return insert_combatant(s, who, total, 0);
 }
 
+status ride_along(session *s, ent_id rider)
+{
+    const ent *r = E(s, rider);
+    ent *m = steered_mount(s, r);
+    if (m == nullptr || !s->w.hdr->combat.active || !r->in_combat || !m->in_combat)
+        return DND_OK;
+    reset_turn(s, m); // it can move and act even on the turn it is mounted
+    return insert_combatant(s, m->h.id, r->init, rider);
+}
+
 status leave_combat(session *s, ent_id who)
 {
     ent *e = E(s, who);
@@ -307,17 +321,8 @@ static status recharge_rolls(session *s, ent_id who)
     return DND_OK;
 }
 
-static status begin_turn(session *s, ent_id who)
+static status open_turn(session *s, ent_id who)
 {
-    ent *e = E(s, who);
-    s->w.hdr->turn_no++;
-    reset_turn(s, e);
-    if (e->mount != 0 && E(s, e->mount) != nullptr)
-        reset_turn(s, E(s, e->mount));
-    FOR_ROWS(&s->w, TB_ENT, ent, o) // some take a Reaction on every turn of a fight
-        if (o->turn.reaction_used && o->in_combat && has_tagged_effect(s, o, "reacts_every_turn"))
-            o->turn.reaction_used = false;
-    EMIT(s, TURN_STARTED, turn_started, 0, .who = who, .round = (i32)s->w.hdr->combat.round);
     TRY(eff_expire_turn(s, who, true));
     TRY(recharge_uses(s, E(s, who), PER_ROUND));
     TRY(recharge_rolls(s, who));
@@ -325,6 +330,25 @@ static status begin_turn(session *s, ent_id who)
     TRY(turn_event(s, EV_TURN_START, who));
     TRY(zones_turn(s, who, true));
     return eff_saves(s, who, SAVE_TURN_START);
+}
+
+static status begin_turn(session *s, ent_id who)
+{
+    ent *e = E(s, who);
+    s->w.hdr->turn_no++;
+    reset_turn(s, e);
+    ent *m = steered_mount(s, e); // has its turn together with its rider
+    if (m != nullptr) {
+        reset_turn(s, m);
+        m->acted_round = s->w.hdr->combat.round;
+    }
+    FOR_ROWS(&s->w, TB_ENT, ent, o) // some take a Reaction on every turn of a fight
+        if (o->turn.reaction_used && o->in_combat && has_tagged_effect(s, o, "reacts_every_turn"))
+            o->turn.reaction_used = false;
+    EMIT(s, TURN_STARTED, turn_started, 0, .who = who, .round = (i32)s->w.hdr->combat.round);
+    TRY(open_turn(s, who));
+    m = steered_mount(s, E(s, who));
+    return m != nullptr ? open_turn(s, m->h.id) : DND_OK;
 }
 
 static status crowded_space(session *s, ent_id who)
@@ -402,8 +426,30 @@ static status next_turn(session *s)
                     TRY(fire_simple(s, EV_ROUND_START, e->h.id));
         }
         const ent *e = E(s, c->order[c->current]);
-        if (e != nullptr && !e->dead && e->in_combat)
+        if (e != nullptr && !e->dead && e->in_combat && !is_steered(s, e) &&
+            (e->acted_round != c->round || c->round == 0))
             return begin_turn(s, e->h.id);
+    }
+    return DND_OK;
+}
+
+static status close_turn(session *s, ent_id who)
+{
+    ent *e = E(s, who);
+    if (e != nullptr && !e->dead) {
+        TRY(turn_event(s, EV_TURN_END, who));
+        TRY(zones_turn(s, who, false));
+        TRY(eff_saves(s, who, SAVE_TURN_END));
+        TRY(crowded_space(s, who));
+        TRY(wind_brings_down(s, who));
+        TRY(breathe(s, who, 6));
+    }
+    TRY(eff_expire_turn(s, who, false));
+    e = E(s, who);
+    if (e != nullptr) { // actions left open don't carry over
+        e->turn.attack_open = false;
+        e->turn.attacks_left = 0;
+        e->turn.multi = 0;
     }
     return DND_OK;
 }
@@ -413,22 +459,11 @@ status end_turn(session *s)
     const ent_id who = current_turn(s);
     if (who == 0 && !s->w.hdr->combat.active)
         return refuse(s, DND_E_STATE, "not_in_combat", 0, 0, 0);
-    ent *e = E(s, who);
-    if (e != nullptr && !e->dead) {
-        TRY(turn_event(s, EV_TURN_END, who));
-        TRY(zones_turn(s, who, false));
-        TRY(eff_saves(s, who, SAVE_TURN_END));
-        TRY(crowded_space(s, who));
-        TRY(breathe(s, who, 6));
-    }
-    TRY(eff_expire_turn(s, who, false));
+    const ent *m = steered_mount(s, E(s, who));
+    if (m != nullptr && m->in_combat)
+        TRY(close_turn(s, m->h.id));
+    TRY(close_turn(s, who));
     EMIT(s, TURN_ENDED, turn_ended, 0, .who = who);
-    e = E(s, who);
-    if (e != nullptr) { // actions left open don't carry over
-        e->turn.attack_open = false;
-        e->turn.attacks_left = 0;
-        e->turn.multi = 0;
-    }
     TRY(legendary_actions(s, who));
     return next_turn(s);
 }
@@ -505,6 +540,8 @@ status start_combat(session *s, const dnd_command *cmd)
         }
         TRY(insert_combatant(s, list[i], total, 0));
     }
+    for (u32 i = 0; i < n; i++)
+        TRY(ride_along(s, list[i]));
     c->round = 1;
     c->current = 0;
     EMIT(s, ROUND_STARTED, round_started, 0, .round = 1);

@@ -296,6 +296,8 @@ u8 cover_between(session *s, point from, ent_id from_ent, ent *target)
 // --- areas of effect --------------------------------------------------------------------------------------------------------
 bool area_has_cell(session *s, const area_inst *a, point p)
 {
+    if (a->shape == AREA_MAP)
+        return a->origin.map == p.map;
     if (a->origin.map == 0 || a->origin.map != p.map)
         return false;
     const point o = a->origin;
@@ -305,6 +307,7 @@ bool area_has_cell(session *s, const area_inst *a, point p)
     const i32 r = 2 * a->size / FT; // size in half cells
     switch (a->shape) {
     case AREA_NONE: return p.x == o.x && p.y == o.y;
+    case AREA_MAP: return true;
     case AREA_SPHERE: return vx * vx + vy * vy + vz * vz <= r * r;
     case AREA_CYLINDER:
         return vx * vx + vy * vy <= r * r && p.z >= o.z - 1 && (p.z - o.z) * FT < imax(a->width, FT);
@@ -362,6 +365,8 @@ bool area_has_entity(session *s, const area_inst *a, ent *e)
 {
     if (e->pos.map != a->origin.map || e->pos.map == MAP_ELSEWHERE)
         return false;
+    if (a->shape == AREA_MAP)
+        return true;
     if (e->pos.map == 0) // areas without a grid: only what is attached to a creature is certain
         return a->shape == AREA_EMANATION && a->host != e->h.id && a->host != 0;
     const i32 n = space_of(s, e);

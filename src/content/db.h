@@ -135,6 +135,7 @@ typedef struct effect_def {
     u8 save_abilities;
     u8 save_needed;  // successes needed to end (default 1)
     code_ref save_dc;
+    code_ref exposure; // what happens to a creature that comes into contact: poisons, contagions
     u64 conditions; // conferred while active (closure over implied conditions)
     flagset flags;
     u64 hook_mask[HOOK_WORDS];
@@ -220,6 +221,7 @@ enum action_flag : u32 {
     AF_SAVES = 1u << 13,     // its script calls for saving throws
     AF_DAMAGES = 1u << 14,   // ... deals damage
     AF_STRIKES = 1u << 15,   // ... makes attack rolls
+    AF_OFFERED = 1u << 16,   // of a zone: anybody next to it may take it
 };
 
 typedef struct trigger_spec { // event a Reaction answers
@@ -311,6 +313,9 @@ typedef struct zone_def {
     bool antimagic;
     bool once_per_turn;    // each creature is affected at most once per turn
     bool dispel_dark;
+    bool secret;           // unknown to the players until somebody discovers it
+    u8 detect_skill;       // registry index of the skill that finds it with
+    u8 detect_dc;          // ... a Search or Study action
     u8 cover;              // cover granted to creatures behind/inside
     i16 light_bright, light_dim; // radius around the zone's point
     u8 lit;                // the whole area is 2 dimly / 3 brightly lit

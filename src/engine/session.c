@@ -169,6 +169,8 @@ dnd_status dnd_submit(dnd_session *s, const dnd_command *c)
     s->answer_end.len = 0;
     s->delivered = 0;
     s->running = true;
+    s->shoving = 0;
+    s->potency = 0;
     world_copy(&s->base, &s->w);
     s->error = run_command(s);
     return s->error;
@@ -187,6 +189,8 @@ status resume_command(session *s, const dnd_command *c, const i64 *answers, u32 
         TRY(vec_push(&s->alloc, &s->answer_end, ends[i]));
     }
     s->running = true;
+    s->shoving = 0;
+    s->potency = 0;
     s->delivered = 0;
     s->error = run_command(s);
     return s->error == DND_PENDING ? DND_OK : s->error;
@@ -340,7 +344,15 @@ static bool parse_int(sv w, i64 *out)
     return true;
 }
 
-// Turns "yes", "3", "fire_bolt,light" or "2,2,5" into answer values.
+static i32 option_with_id(const dnd_decision *d, i64 id)
+{
+    for (u32 i = 0; i < d->option_count; i++)
+        if (d->options[i].item == id || d->options[i].entity == id)
+            return (i32)i;
+    return -1;
+}
+
+// Turns "yes", "3", "fire_bolt,light", "2,2,5" or "#17" (the option for item or creature 17) into answer values.
 bool parse_answer(session *s, const dnd_decision *d, const char *text, i64 *out, u32 cap, u32 *n)
 {
     *n = 0;
@@ -362,7 +374,10 @@ bool parse_answer(session *s, const dnd_decision *d, const char *text, i64 *out,
         const i32 label = d->kind == DND_DECIDE_OPTION ? match_label(d, w, s->db) : -1;
         if (label >= 0)
             v = label;
-        else if (sv_is(w, "yes") || sv_is(w, "true"))
+        else if (d->kind == DND_DECIDE_OPTION && w.n > 1 && w.p[0] == '#') {
+            if (!parse_int((sv){w.p + 1, w.n - 1}, &v) || (v = option_with_id(d, v)) < 0)
+                return false;
+        } else if (sv_is(w, "yes") || sv_is(w, "true"))
             v = 1;
         else if (sv_is(w, "no") || sv_is(w, "false"))
             v = 0;

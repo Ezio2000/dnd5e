@@ -11,15 +11,21 @@ FN(apply)
     const effect *f = eff_get(&s->w, c->eff);
     const zone *z = zone_get(&s->w, c->zone);
     use_ctx *u = own_use(c);
+    const bool lasting = u != nullptr && u->potency == POTENCY_LASTING;
     const apply_args k = {.def = (def_id)a[1], .source = a[11] != 0 ? (ent_id)a[11] : dealer_of(c), .use = u,
                           .by = u == nullptr ? f : nullptr, .by_zone = u == nullptr && f == nullptr ? z : nullptr,
-                          .seconds = a[2], .until = a[3], .dc = (i32)a[4], .level = (i32)a[5],
+                          .seconds = lasting ? 100 * 365 * (i64)86'400 : potent(u, a[2]),
+                          .until = lasting ? 0 : a[3], .dc = (i32)a[4], .level = (i32)a[5],
                           .stacks = (i32)a[6], .vars = {a[7]}, .n_vars = a[7] != 0, .no_cast = a[8] != 0,
                           .linked = a[9] != 0, .parent = (eff_id)a[10], .item = c->item};
     eff_id id = 0;
     TRY(eff_apply(s, target, &k, &id));
     *ret = id;
     return DND_OK;
+}
+FN(expose_)
+{
+    return expose(c->s, (ent_id)a[0], (def_id)a[1], (i32)a[2], (i32)a[3], a[4] != 0 ? (ent_id)a[4] : dealer_of(c));
 }
 FN(remove)
 {
@@ -232,8 +238,9 @@ FN(hide)
 // "The target is immune to this creature's Stench for 24 hours."
 FN(immunize)
 {
-    const apply_args k = {.def = db_find(c->s->db, K_EFFECT, "seasoned"), .source = dealer_of(c),
-                          .seconds = a[2], .vars = {a[1]}, .n_vars = 1, .no_cast = true};
+    const apply_args k = {.def = db_find(c->s->db, K_EFFECT, "seasoned"),
+                          .source = a[3] != 0 ? (ent_id)a[3] : dealer_of(c),
+                          .seconds = a[2], .vars = {a[1]}, .n_vars = 1, .no_cast = true, .on_corpse = true};
     return eff_apply(c->s, (ent_id)a[0], &k, nullptr);
 }
 FN(immunized)
@@ -242,7 +249,7 @@ FN(immunized)
     const def_id def = db_find(c->s->db, K_EFFECT, "seasoned");
     for (eff_id id = e != nullptr ? e->eff_first : 0; id != 0;) {
         const effect *f = eff_get(&c->s->w, id);
-        if (f->def == def && f->vars[0] == a[1] && f->source == dealer_of(c))
+        if (f->def == def && f->vars[0] == a[1] && f->source == (a[2] != 0 ? (ent_id)a[2] : dealer_of(c)))
             *ret = true;
         id = f->next;
     }
@@ -277,6 +284,9 @@ static const builtin TABLE[] = {
      "Applies an effect. Within a spell it shares the spell's duration, DC and Concentration unless free. "
      "It ends with the effect that applies it (linked) or with another one (tied_to). `by`: somebody else is "
      "its source, e.g. the creature one is charmed by."},
+    {"expose", 0, "t:ent, what:effect, level:int=1, dc:int=0, by:ent=0", expose_,
+     "Contact with a poison, contagion, curse or trap: runs its `exposure`, where `self` is the victim, `actor` "
+     "whom it came from, `slot` the level and `dc` a DC other than the usual one."},
     {"remove", 0, "t:ent, what:effect -> bool", remove, "Ends an effect or condition."},
     {"remove_tagged", 0, "t:ent, tag:str -> bool", remove_tagged, "Ends all effects with a tag (curse, poison...)."},
     {"end", 0, "", end, "Ends this effect or zone."},
@@ -300,9 +310,10 @@ static const builtin TABLE[] = {
     {"dispel", 0, "t:ent, level:int -> bool", dispel, "Dispel Magic on a creature."},
     {"dispel_at", 0, "p:point, level:int -> bool", dispel_at, "Dispel Magic on the spells that cover a point."},
     {"dispel_zone", 0, "z:zone", dispel_zone, "Ends the spell that made a zone."},
-    {"immunize", 0, "t:ent, key:str, dur:int=86400", immunize,
-     "The creature can't be affected by this ability of the actor for a while (24 hours)."},
-    {"immunized", 0, "t:ent, key:str -> bool", immunized, "It was made immune to that ability of the actor."},
+    {"immunize", 0, "t:ent, key:str, dur:int=86400, from:ent=0", immunize,
+     "The creature can't be affected by this ability of the actor (or `from`) for a while (24 hours)."},
+    {"immunized", 0, "t:ent, key:str, from:ent=0 -> bool", immunized,
+     "It was made immune to that ability of the actor (or `from`)."},
     {"hide", 0, "t:ent, total:int", hide, "Hides with a Stealth total."},
     {"can_hide", 0, "t:ent -> bool", can_hide, "Circumstances allow hiding."},
 };

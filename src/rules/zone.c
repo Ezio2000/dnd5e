@@ -5,6 +5,8 @@ area_inst zone_area(session *s, const zone *z)
 {
     area_inst a = {.shape = z->shape, .origin = z->pos, .dir_x = z->dir_x, .dir_y = z->dir_y,
                    .size = z->size, .width = z->width, .thick = z->thick, .host = z->host};
+    if (z->shape == AREA_CUBE && !db_zone(s->db, z->def)->area.from_self)
+        a.dir_x = a.dir_y = 0; // it surrounds its point; the direction is for scripts, see `facing`
     const ent *h = E(s, z->host);
     if (h != nullptr)
         a.origin = h->pos;
@@ -158,6 +160,20 @@ static status trigger(session *s, zone_id id, event_id ev, ent_id who)
     return run_zone_hooks(s, id, hid, &c);
 }
 
+// Whoever leaves one of several overlapping zones of a kind stays under the influence of the others.
+static status sync_inside(session *s, zone_id id, ent_id who, bool inside);
+static status sync_others(session *s, def_id inside, ent_id who)
+{
+    FOR_ROWS(&s->w, TB_ZONE, zone, z) {
+        ent *e = E(s, who);
+        if (e == nullptr || e->dead)
+            return DND_OK;
+        if (db_zone(s->db, z->def)->inside == inside && zone_covers(s, z, e))
+            TRY(sync_inside(s, z->h.id, who, true));
+    }
+    return DND_OK;
+}
+
 static status sync_inside(session *s, zone_id id, ent_id who, bool inside)
 {
     zone *z = zone_get(&s->w, id);
@@ -168,19 +184,27 @@ static status sync_inside(session *s, zone_id id, ent_id who, bool inside)
     if (d->inside == 0)
         return DND_OK;
     eff_id have = 0;
+    const effect *other = nullptr; // from another zone of the same kind: only the most potent one applies
     for (eff_id f = e->eff_first; f != 0 && have == 0;) {
         const effect *x = eff_get(&s->w, f);
-        if (x->zone == id && x->def == d->inside)
-            have = f;
+        if (x->def == d->inside && !(x->state & EFS_ENDING)) {
+            if (x->zone == id)
+                have = f;
+            else if (x->state & EFS_ZONE)
+                other = x;
+        }
         f = x->next;
     }
     const bool want = inside && zone_affects(s, z, e);
-    if (want && have == 0) {
+    if (want && have == 0 && (other == nullptr || other->level < z->level)) {
         const apply_args a = {.def = d->inside, .source = z->source, .by_zone = z, .state = EFS_ZONE,
                               .no_cast = true};
         return eff_apply(s, who, &a, nullptr);
     }
-    return !want && have != 0 ? eff_remove(s, have) : DND_OK;
+    if (want || have == 0)
+        return DND_OK;
+    TRY(eff_remove(s, have));
+    return sync_others(s, d->inside, who);
 }
 
 static status settle_pair(session *s, zone_id id, ent_id who, bool was, bool now, bool moved)
@@ -256,6 +280,23 @@ status zone_turn(session *s, zone_id id, i32 dir_x, i32 dir_y)
     return DND_OK;
 }
 
+// A search or study with this result notices hidden zones (traps) close by.
+status discover_zones(session *s, ent_id who, u32 skill, i32 total, i32 feet, u32 *found)
+{
+    *found = 0;
+    FOR_ROWS(&s->w, TB_ZONE, zone, z) {
+        const zone_def *d = db_zone(s->db, z->def);
+        ent *e = E(s, who);
+        if (!z->secret || d->detect_dc == 0 || d->detect_skill != skill || total < d->detect_dc || e == nullptr ||
+            (!zone_covers(s, z, e) && (z->pos.map != e->pos.map || distance_point(s, e, z->pos) > feet)))
+            continue;
+        z->secret = false;
+        ++*found;
+        EMIT(s, DISCOVERED, discovered, 0, .who = who, .zone = (i32)z->h.id, .zone_type = z->def);
+    }
+    return DND_OK;
+}
+
 status zone_exempt(session *s, zone_id id, ent_id who)
 {
     zone *z = zone_get(&s->w, id);
@@ -292,6 +333,7 @@ status zone_create(session *s, const zone_args *a, zone_id *out)
     if ((z->shape == AREA_WALL || z->shape == AREA_LINE || z->shape == AREA_CONE) && a->dir_x == 0 && a->dir_y == 0)
         z->dir_x = 1;
     z->thick = d->area.thick;
+    z->secret = d->secret;
     z->level = a->use != nullptr ? a->use->slot : a->by != nullptr ? a->by->level : 0;
     z->dc = (i16)(a->use != nullptr ? a->use->dc : a->by != nullptr ? a->by->dc : 0);
     z->atk = (i16)(a->use != nullptr ? a->use->atk : a->by != nullptr ? a->by->atk : 0);
@@ -359,8 +401,11 @@ status zone_remove(session *s, zone_id id)
     row_free(&s->w, TB_ZONE, id);
     EMIT(s, ZONE_REMOVED, zone_removed, def, .zone = (i32)id);
     FOR_ROWS(&s->w, TB_EFFECT, effect, f)
-        if (f->zone == id && (f->state & EFS_ZONE))
+        if (f->zone == id && (f->state & EFS_ZONE)) {
+            const ent_id who = f->owner;
             TRY(eff_remove(s, f->h.id));
+            TRY(sync_others(s, db_zone(s->db, def)->inside, who));
+        }
     return cast_release(s, cast);
 }
 
@@ -375,8 +420,6 @@ status zones_turn(session *s, ent_id who, bool start)
         ent *e = E(s, who);
         if (z != nullptr && e != nullptr && zone_covers(s, z, e))
             TRY(trigger(s, id, start ? EV_START_IN : EV_END_IN, who));
-        if (zone_get(&s->w, id) == nullptr)
-            break;
     }
     return DND_OK;
 }

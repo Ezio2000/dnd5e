@@ -49,10 +49,11 @@ static bool can_breathe(session *s, ent *e)
     if (has_flag(s, e, FL_NO_BREATH) || e->pos.map == 0 || e->pos.map >= MAX_MAPS)
         return true;
     const terrain_def *t = terrain_at(s, e->pos);
-    const bool under = map_info(&s->w, e->pos.map)->underwater ||
-                       (t != nullptr && t->deep && speed_of(s, e, MM_SWIM) == 0 && !has_flag(s, e, FL_WATER_WALK) &&
-                        e->pos.z <= height_at(s, e->pos));
-    return under ? has_flag(s, e, FL_BREATHE_WATER) : !has_flag(s, e, FL_BREATHE_AIR_NOT);
+    const bool under = map_info(&s->w, e->pos.map)->underwater;
+    const bool afloat = t != nullptr && t->liquid && e->pos.z <= height_at(s, e->pos) && !has_flag(s, e, FL_WATER_WALK);
+    // Anybody can swim at the surface; the helpless sink.
+    const bool air = !under && !(afloat && t->deep && has_flag(s, e, FL_CANT_ACT));
+    return (air && !has_flag(s, e, FL_BREATHE_AIR_NOT)) || ((under || afloat) && has_flag(s, e, FL_BREATHE_WATER));
 }
 
 // Air lasts for 1 minute plus 1 per point of the Constitution modifier, at least 30 seconds. After that
@@ -391,7 +392,8 @@ status travel(session *s, const dnd_command *c)
             ent *e = E(s, c->targets[i]);
             if (e == nullptr || e->dead)
                 continue;
-            e->travel_hours++;
+            const bool thin_air = has_tagged_effect(s, e, "thin_air"); // each hour counts as two
+            e->travel_hours = (u8)imin(e->travel_hours + (thin_air ? 2 : 1), 200);
             if (e->travel_hours <= 8)
                 continue;
             bool ok = false; // a forced march

@@ -381,8 +381,11 @@ status kill_entity(session *s, ent_id who, ent_id killer, def_id cause)
     FOR_ROWS(&s->w, TB_EFFECT, effect, f)
         if (f->def == s->db->wk.grappled && (f->source == who || f->owner == who))
             TRY(eff_remove(s, f->h.id));
-    if (e->rider != 0)
-        TRY(leave_mount(s, e->rider, true));
+    if (e->rider != 0) {
+        bool stays;
+        TRY(keep_saddle(s, e->rider, true, &stays));
+        e = E(s, who);
+    }
     if (e->mount != 0)
         TRY(leave_mount(s, who, false));
     for (item_id id = e->item_first; id != 0;) {

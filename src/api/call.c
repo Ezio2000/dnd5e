@@ -22,8 +22,8 @@ static const struct {
     {DND_CMD_ATTACK, "ammunition", FB}, {DND_CMD_MOVE, "jump", FB}, {DND_CMD_CAST, "level", FA}, {DND_CMD_CAST, "ritual", FB},
     {DND_CMD_CAST, "force", FC}, {DND_CMD_USE, "force", FC},
     {DND_CMD_READY, "level", FA}, {DND_CMD_READY, "when", FB}, {DND_CMD_READY, "range", FC},
-    {DND_CMD_READY, "trigger", FTEXT},
-    {DND_CMD_DISMISS, "effect_id", FITEM}, {DND_CMD_DISMISS, "zone_id", FITEM},
+    {DND_CMD_READY, "trigger", FTEXT}, {DND_CMD_MOUNT, "independent", FA},
+    {DND_CMD_DISMISS, "effect_id", FITEM}, {DND_CMD_DISMISS, "zone_id", FA},
     {DND_CMD_GIVE_ITEM, "quantity", FA}, {DND_CMD_GIVE_ITEM, "unidentified", FC},
     {DND_CMD_TRANSFER, "quantity", FA}, {DND_CMD_STOW, "container", FA}, {DND_CMD_STOW, "quantity", FB}, {DND_CMD_ATTUNE, "now", FA}, {DND_CMD_IDENTIFY, "now", FA},
     {DND_CMD_LIGHT_ITEM, "on", FA}, {DND_CMD_BUY, "quantity", FA}, {DND_CMD_SELL, "quantity", FA},
@@ -36,7 +36,7 @@ static const struct {
     {DND_CMD_CHECK, "sight", FC}, {DND_CMD_SAVE, "ability", FTEXT}, {DND_CMD_SAVE, "dc", FA},
     {DND_CMD_SAVE, "advantage", FB}, {DND_CMD_DAMAGE, "dice", FTEXT}, {DND_CMD_HEAL, "dice", FTEXT},
     {DND_CMD_ROLL, "dice", FTEXT}, {DND_CMD_APPLY, "seconds", FA}, {DND_CMD_APPLY, "dc", FB},
-    {DND_CMD_APPLY, "stacks", FC}, {DND_CMD_REVIVE, "hp", FA}, {DND_CMD_PUSH, "feet", FA},
+    {DND_CMD_APPLY, "stacks", FC}, {DND_CMD_EXPOSE, "level", FA}, {DND_CMD_EXPOSE, "dc", FB}, {DND_CMD_REVIVE, "hp", FA}, {DND_CMD_PUSH, "feet", FA},
 };
 
 // Words accepted for numeric parameters.
@@ -185,6 +185,7 @@ static def_kind default_kind(u32 cmd)
     case DND_CMD_GIVE_ITEM:
     case DND_CMD_BUY:
     case DND_CMD_CRAFT: return K_ITEM;
+    case DND_CMD_EXPOSE:
     case DND_CMD_APPLY:
     case DND_CMD_UNAPPLY: return K_EFFECT;
     case DND_CMD_TRAVEL: return K_BIOME;

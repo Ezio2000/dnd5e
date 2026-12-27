@@ -44,7 +44,7 @@ bool has_tagged_effect(session *s, ent *e, const char *tag)
     def_id def;
     const effect_def *d;
     for (eff_iter it = eff_begin(s, e); (d = eff_next(&it, &f, &def)) != nullptr;)
-        if (id != 0 && db_has_tag(s->db, def, id))
+        if (id != 0 && db_has_tag(s->db, def, id) && (f == nullptr || !(f->state & EFS_ENDING)))
             return true;
     return false;
 }

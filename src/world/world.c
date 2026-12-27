@@ -148,13 +148,22 @@ status map_create(world *w, u8 map, u16 width, u16 height, u8 terrain, u8 light)
     return DND_OK;
 }
 
-cell *map_cell(const world *w, u8 map, i32 x, i32 y)
+const cell *map_cell(const world *w, u8 map, i32 x, i32 y)
 {
     if (map == 0 || map >= MAX_MAPS)
         return nullptr;
     const map_rec *m = &w->hdr->maps[map];
     if (!m->used || x < 0 || y < 0 || x >= m->w || y >= m->h)
         return nullptr;
+    return row_at(w, TB_CELL, m->first + (u32)y * m->w + (u32)x);
+}
+
+cell *edit_cell(world *w, u8 map, i32 x, i32 y)
+{
+    if (map_cell(w, map, x, y) == nullptr)
+        return nullptr;
+    w->hdr->cells_version++; // snapshots copy the cells only when this has changed
+    const map_rec *m = &w->hdr->maps[map];
     return row_at(w, TB_CELL, m->first + (u32)y * m->w + (u32)x);
 }
 

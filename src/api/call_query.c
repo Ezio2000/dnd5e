@@ -81,6 +81,8 @@ static void zone_summary(jw *w, session *s, const zone *z)
     JW_INT(w, "source", z->source);
     if (z->host != 0)
         JW_INT(w, "host", z->host);
+    if (z->secret)
+        JW_BOOL(w, "secret", true);
     write_point(w, "position", pub(a.origin));
     JW_STR(w, "shape", shapes[z->shape]);
     JW_INT(w, "size", z->size);

@@ -641,6 +641,8 @@ bool effect_prop(cc *c, sv key, void *data)
         parse_vars(c, e->var_name, e->var_init, &e->n_vars);
     } else if (sv_is(key, "active")) {
         e->active = cc_expr_code(c, VT_BOOL, CX_EFF);
+    } else if (sv_is(key, "exposure")) { // exposure { if !save(self, con, 13) { apply(self, ...) } }
+        e->exposure = cc_block_code(c, 0);
     } else if (sv_is(key, "requires")) {
         e->requires = cc_expr_code(c, VT_BOOL, 0);
         if (c->tok.kind == TK_STR)

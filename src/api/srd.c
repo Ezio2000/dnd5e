@@ -105,6 +105,9 @@ static const char MAGIC_ITEMS_N_R[] = {
 static const char MAGIC_ITEMS_S_Z[] = {
 #embed <srd521/magic_items_s_z.grim>
 };
+static const char TOOLBOX[] = {
+#embed <srd521/toolbox.grim>
+};
 
 #define PACK(file, text) {"srd521/" file ".grim", text, sizeof text}
 static const struct {
@@ -145,6 +148,7 @@ static const struct {
     PACK("magic_items_e_m", MAGIC_ITEMS_E_M),
     PACK("magic_items_n_r", MAGIC_ITEMS_N_R),
     PACK("magic_items_s_z", MAGIC_ITEMS_S_Z),
+    PACK("toolbox", TOOLBOX),
 };
 #undef PACK
 

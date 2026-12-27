@@ -28,12 +28,14 @@ u32 list_actions(session *s, ent *e, action_src *out, u32 cap)
     for (eff_iter it = eff_begin(s, e); (d = eff_next(&it, &f, &def)) != nullptr;)
         for (u32 i = 0; i < d->actions.n; i++)
             add_src(out, &n, cap, (action_src){.action = d->actions.p[i], .via = f->h.id, .item = f->item});
-    FOR_ROWS(&s->w, TB_ZONE, zone, z)
-        if (z->source == e->h.id) {
-            const zone_def *q = db_zone(db, z->def);
-            for (u32 i = 0; i < q->actions.n; i++)
+    FOR_ROWS(&s->w, TB_ZONE, zone, z) {
+        const zone_def *q = db_zone(db, z->def);
+        const bool near = q->actions.n > 0 && !z->secret && z->pos.map == e->pos.map &&
+                          (distance_point(s, e, z->pos) <= 5 || zone_covers(s, z, e));
+        for (u32 i = 0; i < q->actions.n; i++)
+            if (z->source == e->h.id || (near && (db_action(db, q->actions.p[i])->flags & AF_OFFERED)))
                 add_src(out, &n, cap, (action_src){.action = q->actions.p[i], .zone = z->h.id});
-        }
+    }
     for (item_id id = e->item_first; id != 0;) {
         const item *i = item_get(&s->w, id);
         const item_def *q = db_item(db, i->def);
@@ -182,6 +184,7 @@ status action_ready(session *s, ent *e, const action_src *src)
         rctx c = f != nullptr ? ctx_for_effect(s, f) : ctx_for_entity(s, who);
         c.item = item_;
         c.object = src->object;
+        c.zone = src->zone;
         if (!vm_test(&c, a->requires))
             return refuse(s, DND_E_REQUIREMENT,
                           a->requires_text != 0 ? db_str(s->db, a->requires_text) : "requirement_not_met",

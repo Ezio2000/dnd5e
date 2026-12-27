@@ -286,8 +286,9 @@ enum area_shape : u8 {
     AREA_EMANATION,
     AREA_WALL,
     AREA_RING, // a wall around a circle
+    AREA_MAP,  // everything on the map: weather, temperature
 };
-#define AREA_NAMES "none", "sphere", "cube", "cone", "line", "cylinder", "emanation", "wall", "ring"
+#define AREA_NAMES "none", "sphere", "cube", "cone", "line", "cylinder", "emanation", "wall", "ring", "map"
 
 // --- action economy ---------------------------------------------------------------------------
 enum cost_kind : u8 {

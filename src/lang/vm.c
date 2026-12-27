@@ -228,6 +228,7 @@ static status field_get(rctx *c, enum field_id f, i64 *out)
     case F_IN_LAIR:
         v = self != nullptr && map_info(&s->w, self->pos.map)->lair;
         break;
+    case F_FORCED: v = s->shoving > 0; break;
     case F_ACTOR: v = c->use != nullptr ? c->use->actor : 0; break;
     case F_TARGETS: {
         i64 ids[MAX_TARGETS];
@@ -303,6 +304,7 @@ static status field_get(rctx *c, enum field_id f, i64 *out)
     case F_PROFICIENT: v = t->proficient; break;
     case F_ATTACKER: v = a->attacker; break;
     case F_WEAPON: v = a->weapon ? a->item : 0; break;
+    case F_AMMO: v = a->ammo; break;
     case F_IS_ATTACK: v = c->atk != nullptr; break;
     case F_MELEE: v = c->atk != nullptr && a->melee; break;
     case F_RANGED: v = c->atk != nullptr && !a->melee; break;
@@ -397,18 +399,8 @@ static i64 ent_prop(session *s, enum prop_id p, ent *e)
         return e->monster != 0 ? dice_n(db_monster(s->db, e->monster)->hp) - e->monster_hd_used : n;
     }
     case P_E_SUMMONER: return e->summoner;
-    case P_E_ARMOR: {
-        const item *worn = item_get(&s->w, equipped(s, e, SLOT_ARMOR));
-        def_id base = 0;
-        const item_def *d = worn != nullptr ? weapon_of(s, worn, &base) : nullptr;
-        return d != nullptr ? d->armor : ARMOR_NONE;
-    }
-    case P_E_SHIELD: {
-        const item *off = item_get(&s->w, equipped(s, e, SLOT_OFF));
-        def_id base = 0;
-        const item_def *d = off != nullptr ? weapon_of(s, off, &base) : nullptr;
-        return d != nullptr && d->armor == ARMOR_SHIELD;
-    }
+    case P_E_ARMOR: return armor_worn(s, e, false);
+    case P_E_SHIELD: return armor_worn(s, e, true) != ARMOR_NONE;
     case P_E_FLYING: return e->flying;
     case P_E_IN_WATER: {
         const terrain_def *t = terrain_at(s, e->pos);
@@ -437,17 +429,23 @@ static i64 ent_prop(session *s, enum prop_id p, ent *e)
     }
 }
 
+static const u16 RECEIVER[P_COUNT] = { // type of what a property belongs to
+#define X(n, s, r, t) [P_##n] = r,
+    PROP_LIST(X)
+#undef X
+};
+
 static i64 prop_get(session *s, enum prop_id p, i64 ref)
 {
     const world *w = &s->w;
     const dnd_content *db = s->db;
-    if (p <= P_E_WEIGHT) {
+    if (RECEIVER[p] == VT_ENT) {
         ent *e = E(s, (ent_id)ref);
         return e != nullptr ? ent_prop(s, p, e) : 0;
     }
-    const item *i = p <= P_I_HOLDER ? item_get(w, (item_id)ref) : nullptr;
-    const effect *f = p >= P_F_SOURCE && p <= P_F_STACKS ? eff_get(w, (eff_id)ref) : nullptr;
-    const zone *z = p >= P_Z_SOURCE && p <= P_Z_LEVEL ? zone_get(w, (zone_id)ref) : nullptr;
+    const item *i = RECEIVER[p] == VT_ITEM ? item_get(w, (item_id)ref) : nullptr;
+    const effect *f = RECEIVER[p] == VT_EFF ? eff_get(w, (eff_id)ref) : nullptr;
+    const zone *z = RECEIVER[p] == VT_ZONEI ? zone_get(w, (zone_id)ref) : nullptr;
     switch (p) {
     case P_I_BONUS: return i != nullptr ? item_bonus(s, i) : 0;
     case P_I_CHARGES: return i != nullptr ? i->charges : 0;
@@ -470,6 +468,7 @@ static i64 prop_get(session *s, enum prop_id p, i64 ref)
     case P_Z_SOURCE: return z != nullptr ? z->source : 0;
     case P_Z_POINT: return z != nullptr ? point_pack(z->pos) : 0;
     case P_Z_HOST: return z != nullptr ? z->host : 0;
+    case P_Z_SECRET: return z != nullptr && z->secret;
     case P_Z_LEVEL: return z != nullptr ? z->level : 0;
     case P_S_LEVEL: return ref != 0 ? db_spell(db, (def_id)ref)->level : 0;
     case P_S_SCHOOL: return ref != 0 ? db_spell(db, (def_id)ref)->school : NO_INDEX;

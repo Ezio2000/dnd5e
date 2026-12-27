@@ -248,6 +248,7 @@ effect oiled "Covered in Oil" {
 }
 zone oil_slick "Oil Slick" { area cube 5 }
 zone burning_oil "Burning Oil" {
+  tags [open_flame]
   area cube 5
   once_per_turn
   on enter|end_inside { damage(who, 5 fire) }
@@ -264,11 +265,11 @@ effect poison_coating "Poisoned Weapon" (blade) {
   }
 }
 item torch "Torch" {
-  cost 1 cp; weight 1; bundle 1; light 20 20; burns 1 hour; slot off_hand
+  cost 1 cp; weight 1; bundle 1; light 20 20; burns 1 hour; slot off_hand; tags [open_flame]
   simple melee; damage 1 fire
 }
-item candle "Candle" { cost 1 cp; weight 0; stackable; light 5 5; burns 1 hour }
-item lamp "Lamp" { cost 5 sp; weight 1; light 15 30; burns 6 hours; fuel oil }
+item candle "Candle" { tags [open_flame]; cost 1 cp; weight 0; stackable; light 5 5; burns 1 hour }
+item lamp "Lamp" { tags [open_flame]; cost 5 sp; weight 1; light 15 30; burns 6 hours; fuel oil }
 item hooded_lantern "Hooded Lantern" { cost 5 gp; weight 2; light 30 30; burns 6 hours; fuel oil }
 item bullseye_lantern "Bullseye Lantern" {
   cost 10 gp; weight 2; light 5 5; burns 6 hours; fuel oil

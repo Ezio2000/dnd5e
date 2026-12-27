@@ -165,6 +165,7 @@ FN(set_weather)
         map_rec *m = &c->s->w.hdr->maps[e->pos.map];
         m->strong_wind = a[0] != 0;
         m->heavy_rain = a[1] != 0;
+        return weather_sweep(c->s, e->pos.map);
     }
     return DND_OK;
 }

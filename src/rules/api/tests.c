@@ -187,6 +187,29 @@ FN(unarmed_strike)
     *ret = k->hit;
     return DND_OK;
 }
+// Drinks a potion as part of something else; mixed with another it may work differently.
+FN(drink)
+{
+    session *s = c->s;
+    const ent_id me = actor_of(c);
+    const item *i = item_get(&s->w, (item_id)a[0]);
+    if (i == nullptr || i->owner != me || E(s, me) == nullptr)
+        return DND_OK;
+    const def_id def = i->def;
+    const item_def *d = db_item(s->db, def);
+    for (u32 k = 0; k < d->actions.n; k++) {
+        const action_def *act = db_action(s->db, d->actions.p[k]);
+        if (act->cost != COST_BONUS)
+            continue; // oils and the like are applied, not drunk
+        use_ctx u = {.actor = me, .action = d->actions.p[k], .act = act, .item = (item_id)a[0], .from_item = true,
+                     .ability = act->cast_ability, .cost = COST_FREE, .readied = true, .potency = (u8)a[1],
+                     .targets = {me}, .n = 1};
+        const status st = perform(s, &u, nullptr);
+        *ret = st == DND_OK;
+        return is_refusal(st) ? DND_OK : st;
+    }
+    return DND_OK;
+}
 // A stat block attack or ability used as part of something else (legendary actions).
 FN(perform_action)
 {
@@ -341,6 +364,12 @@ FN(heal_)
     i32 n = 0, got = 0;
     TRY(roll_dice(s, dealer_of(c), "healing", d, &n));
     const use_ctx *u = own_use(c);
+    n = (i32)potent(u, n);
+    if (u != nullptr && u->potency == POTENCY_LASTING) { // more Hit Points for good
+        const apply_args k = {.def = db_find(s->db, K_EFFECT, "lasting_vigor"), .source = (ent_id)a[0],
+                              .vars = {n}, .n_vars = 1, .no_cast = true};
+        TRY(k.def != 0 ? eff_apply(s, (ent_id)a[0], &k, nullptr) : DND_OK);
+    }
     TRY(heal_with(s, (heal_ctx){.target = (ent_id)a[0], .healer = dealer_of(c), .amount = n, .cause = cause_of(c),
                                 .magic = magic_now(c), .spell = spell_now(c),
                                 .slot = u != nullptr ? u->slot_spent : 0}, &got));
@@ -362,7 +391,7 @@ FN(temp_hp)
 {
     i32 n = 0;
     TRY(roll_dice(c->s, dealer_of(c), "temporary_hit_points", a[1], &n));
-    return give_temp_hp(c->s, (ent_id)a[0], n, cause_of(c));
+    return give_temp_hp(c->s, (ent_id)a[0], (i32)potent(own_use(c), n), cause_of(c));
 }
 FN(clear_temp_hp)
 {
@@ -666,6 +695,8 @@ static const builtin TABLE[] = {
      "hurled one is thrown even if it isn't made for that."},
     {"can_strike", 0, "who:ent, t:ent, with:item=0 -> bool", can_strike, "Whether strike() could be made: in range, not behind Total Cover..."},
     {"unarmed_strike", 0, "who:ent, t:ent -> bool", unarmed_strike, "A full Unarmed Strike."},
+    {"drink", 0, "potion:item, potency:int=0 -> bool", drink,
+     "The actor drinks a potion they carry; potency in halves (1 = half, 4 = twice the effect), 255 = for good."},
     {"perform", 0, "a:action, t:ent=0 -> bool", perform_action,
      "Uses another action of the actor at no cost; false if it wasn't possible."},
     // damage and healing

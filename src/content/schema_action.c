@@ -31,6 +31,8 @@ void parse_area(cc *c, area_spec *a)
     }
     *a = (area_spec){.shape = (enum area_shape)s};
     a->from_self = s == AREA_CONE || s == AREA_LINE || s == AREA_EMANATION;
+    if (s == AREA_MAP)
+        return;
     const u32 cx = CX_USE;
     a->size = cc_num(c, cx);
     if (s == AREA_LINE || s == AREA_CYLINDER || s == AREA_WALL || s == AREA_RING)
@@ -246,7 +248,7 @@ bool action_prop(cc *c, sv key, void *data)
         u32 flag;
     } flags[] = {
         {"magic", AF_MAGIC}, {"utilize", AF_UTILIZE}, {"universal", AF_UNIVERSAL},
-        {"while_incapacitated", AF_NO_ACT_CHECK}, {"verbal", AF_VERBAL}, {"hand", AF_HAND},
+        {"while_incapacitated", AF_NO_ACT_CHECK}, {"offered", AF_OFFERED}, {"verbal", AF_VERBAL}, {"hand", AF_HAND},
         {"hidden", AF_HIDDEN}, {"lair_only", AF_LAIR_ONLY}, {"turn_only", AF_TURN_ONLY},
         {"ignores_cover", AF_NO_COVER},
     };
@@ -400,10 +402,14 @@ bool zone_prop(cc *c, sv key, void *data)
         if (z->inside == 0)
             z->inside = implicit_def(c, K_EFFECT, CAT_EFFECT, "inside");
         const def_id saved = c->scope;
+        const str_id *names = c->var_name;
         if (z->inside != 0) {
+            effect_def *e = c->db->defs.data[z->inside].data;
             c->scope = z->inside;
-            parse_body(c, inside_prop, c->db->defs.data[z->inside].data);
+            c->var_name = e->var_name; // every creature inside has variables of its own
+            parse_body(c, inside_prop, e);
             c->scope = saved;
+            c->var_name = names;
         }
     } else if (sv_is(key, "obscured")) {
         z->obscured = cc_accept_id(c, "heavy") ? 2 : (cc_accept_id(c, "light"), 1);
@@ -435,6 +441,11 @@ bool zone_prop(cc *c, sv key, void *data)
         z->antimagic = true;
     } else if (sv_is(key, "once_per_turn")) {
         z->once_per_turn = true;
+    } else if (sv_is(key, "secret")) {
+        z->secret = true;
+    } else if (sv_is(key, "detect")) { // detect perception 15
+        z->detect_skill = (u8)cc_enum(c, K_SKILL);
+        z->detect_dc = (u8)cc_int(c);
     } else if (sv_is(key, "cover")) {
         z->cover = (u8)imax(word_index(cc_ident(c), covers, countof(covers)), 0);
     } else if (sv_is(key, "light")) {

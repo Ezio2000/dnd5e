@@ -242,12 +242,16 @@ static void request(runner *r, const char *text) { send(r, text, false); }
 
 static void name_added(runner *r, const char *name)
 {
-    const json *creature = find_event(r, "entity_added", nullptr), *item = find_event(r, "item_gained", nullptr);
-    if (creature != nullptr)
-        bind(r, name, json_int(creature, "who", 0));
-    else if (item != nullptr)
-        bind(r, name, json_int(item, "gained", 0));
-    else
+    static const struct {
+        const char *event, *id;
+    } added[] = {{"entity_added", "who"}, {"item_gained", "gained"}, {"zone_added", "zone"}};
+    const json *e = nullptr;
+    for (usize i = 0; i < sizeof added / sizeof *added && e == nullptr; i++) {
+        e = find_event(r, added[i].event, nullptr);
+        if (e != nullptr)
+            bind(r, name, json_int(e, added[i].id, 0));
+    }
+    if (e == nullptr)
         failed(r, "nothing was added for", name);
 }
 

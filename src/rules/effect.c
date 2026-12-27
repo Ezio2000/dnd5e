@@ -150,8 +150,15 @@ static status enforce_conditions(session *s, ent_id who, u64 before)
             FOR_ROWS(&s->w, TB_EFFECT, effect, f)
                 if (f->source == who && f->owner != who && f->def == s->db->wk.grappled)
                     TRY(eff_remove(s, f->h.id));
-        if (e->mount != 0 && (gained & bit64(db_index(s->db, s->db->wk.prone))))
-            TRY(leave_mount(s, who, true));
+        if (gained & bit64(db_index(s->db, s->db->wk.prone))) { // the rider holds on or is thrown off
+            bool stays = false;
+            if (e->mount != 0) {
+                TRY(keep_saddle(s, who, false, &stays));
+                return stays ? eff_remove_def(s, who, s->db->wk.prone, nullptr) : DND_OK;
+            }
+            if (e->rider != 0)
+                TRY(keep_saddle(s, e->rider, false, &stays));
+        }
     }
     return DND_OK;
 }
@@ -200,7 +207,8 @@ status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out)
     *out = 0;
     ent *e = E(s, target);
     const effect_def *d = db_effect(s->db, a->def);
-    const bool on_corpse = a->use != nullptr && a->use->act != nullptr && a->use->act->tgt.kind == TGT_CORPSE;
+    const bool on_corpse = a->on_corpse || (a->use != nullptr && a->use->act != nullptr &&
+                                            a->use->act->tgt.kind == TGT_CORPSE);
     if (e == nullptr || a->def == 0 ||
         (e->dead && !(a->state & EFS_PERMANENT) && !on_corpse))
         return DND_OK;
@@ -440,6 +448,25 @@ status eff_remove(session *s, eff_id id)
     return cast_release(s, cast);
 }
 
+// A creature comes into contact with a poison, a contagion or the like.
+status expose(session *s, ent_id who, def_id def, i32 level, i32 dc, ent_id by)
+{
+    const effect_def *d = db_effect(s->db, def);
+    if (E(s, who) == nullptr || E(s, who)->dead)
+        return DND_OK;
+    if (by == 0)
+        by = who;
+    if (d->exposure.at == 0) {
+        const apply_args a = {.def = def, .source = by, .dc = dc, .no_cast = true};
+        return eff_apply(s, who, &a, nullptr);
+    }
+    use_ctx u = {.actor = by, .action = def, .ability = NO_INDEX, .slot = (u8)iclamp(level, 0, 20), .dc = dc,
+                 .n = 1, .targets = {who}};
+    rctx c = ctx_for_entity(s, who);
+    c.use = &u;
+    return vm_run(&c, d->exposure, nullptr);
+}
+
 // Some effects resist being ended by anything but their own terms (Contagion).
 static status lets_go(session *s, eff_id id, bool *ok)
 {
@@ -462,6 +489,7 @@ status eff_remove_def(session *s, ent_id who, def_id def, bool *removed)
         return DND_OK;
     eff_id kept[8]; // effects that wouldn't let go
     u32 n_kept = 0;
+    const str_id silent = str_find(&s->db->strings, SV("silent_poison")); // hasn't made itself felt yet
     // Restart after each removal: ending one effect may end others.
     for (;;) {
         e = E(s, who);
@@ -471,7 +499,8 @@ status eff_remove_def(session *s, ent_id who, def_id def, bool *removed)
             const effect_def *d = db_effect(s->db, f->def);
             const effect_def *w = db_effect(s->db, def);
             bool same = f->def == def || (w->cat == CAT_CONDITION && !(f->state & EFS_PERMANENT) &&
-                                          (d->conditions & bit64(w->cond_index)) && d->cat != CAT_CONDITION);
+                                          (d->conditions & bit64(w->cond_index)) && d->cat != CAT_CONDITION) ||
+                        (def == s->db->wk.poisoned && silent != 0 && db_has_tag(s->db, f->def, silent));
             for (u32 i = 0; i < n_kept; i++)
                 same &= kept[i] != id;
             if (same && !(f->state & EFS_ENDING))
@@ -505,9 +534,12 @@ status add_exhaustion(session *s, ent_id who, i32 levels, def_id cause)
         if (id == 0)
             return DND_OK;
         effect *f = eff_get(&s->w, id);
-        if (f->stacks + levels <= 0)
+        const i32 left = imax(f->stacks + levels, has_tagged_effect(s, e, "keeps_exhaustion") ? 1 : 0);
+        if (left == f->stacks)
+            return DND_OK;
+        if (left <= 0)
             return eff_remove(s, id);
-        f->stacks = (u8)(f->stacks + levels);
+        f->stacks = (u8)left;
         mark_dirty(s, e);
         EMIT(s, EFFECT_GAINED, effect_gained, cause, .who = who, .effect = def,
              .effect_id = (i32)id, .stacks = f->stacks);

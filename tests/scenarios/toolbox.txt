@@ -1,0 +1,302 @@
+# Gameplay Toolbox: traps, poisons, contagions, curses, the environment, mental stress.
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"rogue","name":"Hero","level":3,"at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","background":"criminal","ability_method":"manual","abilities.str":10,"abilities.dex":14,"abilities.con":14,"abilities.int":14,"abilities.wis":12,"abilities.cha":10,"increase_by_two":"dex","increase_by_one":"int","class_equipment":"a"}}
+@ogre {"op":"spawn","monster":"ogre","at":[30,30,0,1],"team":2,"name":"Ogre"}
+# --- a hidden pit: 10 feet deep, sprung by the first who steps on it; the lid stays open
+{"op":"zone","zone":"hidden_pit","at":[10,5,0,1]}
++ zone_added {"zone_type":"hidden_pit"}
+{"op":"map_info","map":1}
+{"op":"place","actor":"$hero","at":[8,5,0,1]}
+dice 5
+{"op":"move","actor":"$hero","to":[10,5,0,1]}
++ fell {"who":"$hero","feet":10}
++ damage {"target":"$hero","amount":5}
++ zone_removed {}
+{"op":"place","actor":"$hero","at":[5,5,0,1]}
+{"op":"set","target":"$hero","property":"hp","value":100}
+# --- found by an Investigation check (DC 15), it is stepped over; a push still sends a creature in
+@pit {"op":"zone","zone":"hidden_pit","at":[10,10,0,1],"level":5}
+{"op":"place","actor":"$hero","at":[8,10,0,1]}
+dice 18
+auto {"op":"use","actor":"$hero","action":"study","choices":{"study":"investigation"}}
++ discovered {"who":"$hero","zone_type":"hidden_pit"}
+{"op":"move","actor":"$hero","to":[10,10,0,1]}
+- fell {}
+{"op":"place","actor":"$ogre","at":[8,10,0,1]}
+{"op":"place","actor":"$hero","at":[5,10,0,1]}
+dice 1 2 3
+{"op":"push","target":"$ogre","actor":"$hero","feet":10}
++ fell {"who":"$ogre","feet":30}
++ damage {"target":"$ogre","amount":6}
+{"op":"place","actor":"$ogre","at":[30,30,0,1]}
+# --- a collapsing roof buries everybody below; rubble stays behind
+@bystander {"op":"spawn","monster":"commoner","at":[21,11,0,1],"team":1,"name":"Bystander"}
+{"op":"set","target":"$bystander","property":"hp","value":4}
+{"op":"zone","zone":"collapsing_roof","at":[20,10,0,1]}
+{"op":"place","actor":"$hero","at":[18,10,0,1]}
+dice 6 5 2 3
+{"op":"move","actor":"$hero","to":[20,10,0,1]}
++ damage {"target":"$hero","amount":11}
++ damage {"target":"$bystander","damage_type":"bludgeoning"}
++ zone_added {"zone_type":"fallen_rubble"}
++ zone_removed {}
+# --- a falling net: DC 10, Restrained until somebody makes a DC 10 Athletics check
+{"op":"set","target":"$hero","property":"hp","value":100}
+{"op":"zone","zone":"falling_net","at":[25,10,0,1]}
+{"op":"place","actor":"$hero","at":[23,10,0,1]}
+dice 2
+{"op":"move","actor":"$hero","to":[25,10,0,1]}
++ condition {"who":"$hero","condition":"restrained","active":true}
+{"op":"place","actor":"$ogre","at":[26,9,0,1]}
+dice 12
+{"op":"use","actor":"$ogre","action":"free_creature","target":"$hero"}
++ condition {"who":"$hero","condition":"restrained","active":false}
+{"op":"place","actor":"$ogre","at":[40,30,0,1]}
+# --- the wire is found with DC 11 and cut without a check
+@net {"op":"zone","zone":"falling_net","at":[28,10,0,1]}
+{"op":"place","actor":"$hero","at":[27,10,0,1]}
+{"op":"use","actor":"$hero","action":"falling_net.cut_wire"}
+= {"status":"requirement_not_met","error":{"reason":"action_not_available"}}
+dice 15
+auto {"op":"use","actor":"$hero","action":"search","choices":{"search":"perception"}}
++ discovered {"zone_type":"falling_net"}
+{"op":"use","actor":"$hero","action":"falling_net.cut_wire"}
++ zone_removed {"zone":"$net"}
+# --- a fire-casting statue breathes a 15-foot Cone from the plate; its glyph is easier to find (DC 10)
+@statue {"op":"zone","zone":"fire_casting_statue","at":[10,20,0,1],"direction":[1,0]}
+{"op":"place","actor":"$hero","at":[8,20,0,1]}
+@bystander {"op":"spawn","monster":"commoner","at":[12,20,0,1],"team":1,"name":"Bystander"}
+dice 5 6 2 3
+{"op":"move","actor":"$hero","to":[10,20,0,1]}
++ damage {"target":"$hero","amount":11,"damage_type":"fire"}
++ damage {"target":"$bystander","damage_type":"fire"}
+{"op":"place","actor":"$hero","at":[8,20,0,1]}
+dice 10
+auto {"op":"use","actor":"$hero","action":"search","choices":{"search":"perception"}}
++ discovered {"zone_type":"fire_casting_statue.glyph"}
+{"op":"place","actor":"$hero","at":[9,20,0,1]}
+dice 14
+{"op":"use","actor":"$hero","action":"fire_casting_statue.glyph.study_glyph"}
++ note {"key":"glyph_means_fire"}
+{"op":"use","actor":"$hero","action":"fire_casting_statue.glyph.deface_glyph"}
++ zone_removed {"zone":"$statue"}
+{"op":"remove","target":"$bystander"}
+# --- poisoned darts: 1d3 darts for everyone in the line, three volleys and the tubes are empty
+{"op":"zone","zone":"poisoned_darts","at":[10,25,0,1],"direction":[0,1],"level":5}
+{"op":"place","actor":"$hero","at":[8,25,0,1]}
+{"op":"set","target":"$hero","property":"hp","value":100}
+dice 2 3 1 2 3 4 5 6
+{"op":"move","actor":"$hero","to":[10,25,0,1]}
++ damage {"target":"$hero","damage_type":"poison"}
++ note {"key":"trap_sprung","value":1}
+# --- a poisoned needle in a lock: 1d10 and Poisoned for an hour, half damage only on a success
+@captain {"op":"spawn","monster":"bandit_captain","at":[20,20,0,1],"team":2,"name":"Captain"}
+dice 8 7
+{"op":"expose","target":"$captain","effect":"poisoned_needle"}
++ d20_test {"kind":"save","ability":"con","target_number":11,"success":false}
++ damage {"amount":7,"damage_type":"poison"}
++ condition {"who":"$captain","condition":"poisoned","active":true}
+{"op":"unapply","target":"$captain","effect":"poisoned"}
+dice 14 3 4 8 9
+{"op":"expose","target":"$captain","effect":"poisoned_needle","level":12}
++ d20_test {"target_number":15,"success":true}
++ damage {"amount":12}
+- condition {}
+# --- injury poison: a coated dagger delivers Serpent Venom with the first wound, then it is clean again
+@venom {"op":"give_item","target":"$hero","item":"serpent_venom"}
+@dagger {"op":"give_item","target":"$hero","item":"dagger"}
+{"op":"equip","actor":"$hero","item":"$dagger"}
+{"op":"use","actor":"$hero","action":"serpent_venom.coat"}
+= {"status":"pending","decision":{"prompt":"item"}}
+{"op":"answer","value":"#$dagger"}
++ effect_gained {"effect":"coated_weapon","seconds":0}
+{"op":"place","actor":"$hero","at":[19,20,0,1]}
+{"op":"unapply","target":"$hero","effect":"prone"}
+dice 19 2 5 4 5 6
+auto {"op":"attack","actor":"$hero","target":"$captain","item":"$dagger"}
++ damage {"damage_type":"piercing"}
++ d20_test {"kind":"save","ability":"con","target_number":11,"success":false}
++ damage {"target":"$captain","damage_type":"poison","amount":14,"cause":"serpent_venom"}
++ effect_lost {"effect":"coated_weapon"}
+# --- on ammunition the poison goes with the arrow, hit or miss
+@wyvern {"op":"give_item","target":"$hero","item":"wyvern_poison"}
+@arrows {"op":"give_item","target":"$hero","item":"arrow","quantity":5}
+@bow {"op":"give_item","target":"$hero","item":"shortbow"}
+{"op":"equip","actor":"$hero","item":"$bow"}
+{"op":"place","actor":"$hero","at":[14,20,0,1]}
+auto {"op":"use","actor":"$hero","action":"wyvern_poison.coat","choices":{"item":"#$arrows"}}
++ effect_gained {"effect":"coated_weapon"}
+dice 2
+auto {"op":"attack","actor":"$hero","target":"$captain","item":"$bow"}
++ attack {"hit":false}
++ effect_lost {"effect":"coated_weapon"}
+{"op":"remove","target":"$captain"}
+{"op":"remove","target":"$ogre"}
+# --- Spider's Sting: failing by 5 or more also knocks the creature out; damage wakes it
+@guard {"op":"spawn","monster":"guard","at":[20,20,0,1],"team":2,"name":"Guard"}
+dice 11
+{"op":"expose","target":"$guard","effect":"spiders_sting"}
++ condition {"who":"$guard","condition":"poisoned","active":true}
+- condition {"condition":"unconscious"}
+{"op":"unapply","target":"$guard","effect":"poisoned"}
+dice 5
+{"op":"expose","target":"$guard","effect":"spiders_sting"}
++ condition {"who":"$guard","condition":"unconscious","active":true}
+{"op":"damage","target":"$guard","dice":"1","type":"cold"}
++ condition {"who":"$guard","condition":"unconscious","active":false}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"conditions":["poisoned","prone"]}}
+{"op":"unapply","target":"$guard","effect":"poisoned"}
+# --- Assassin's Blood slipped into a drink: Poisoned for 24 hours
+@blood {"op":"give_item","target":"$hero","item":"assassins_blood"}
+{"op":"place","actor":"$hero","at":[19,20,0,1]}
+dice 4 2
+{"op":"use","actor":"$hero","action":"assassins_blood.slip","target":"$guard"}
++ damage {"target":"$guard","amount":2,"dealer":"$hero"}
++ effect_gained {"effect":"poisoned","seconds":86400}
++ item_lost {"item_type":"assassins_blood"}
+{"op":"unapply","target":"$guard","effect":"poisoned"}
+{"op":"set","target":"$guard","property":"hp","value":100}
+# --- Malice fills a 5-foot Cube: Poisoned and Blinded for an hour
+@malice {"op":"give_item","target":"$hero","item":"malice"}
+dice 3
+{"op":"use","actor":"$hero","action":"malice.release","at":[20,20,0,1]}
++ condition {"who":"$guard","condition":"blinded","active":true}
+- condition {"who":"$hero"}
+{"op":"advance_time","seconds":3600}
++ condition {"who":"$guard","condition":"blinded","active":false}
+# --- Burnt Othur Fumes: a save at the start of each turn until three have succeeded
+dice 2 1 1 1
+{"op":"expose","target":"$guard","effect":"burnt_othur_fumes"}
++ damage {"target":"$guard","amount":3}
+{"op":"set","target":"$guard","property":"hp","value":100}
+# --- Midnight Tears wait for midnight; what ends the Poisoned condition neutralizes them
+{"op":"expose","target":"$guard","effect":"midnight_tears"}
+- d20_test {}
+{"op":"unapply","target":"$guard","effect":"poisoned"}
++ effect_lost {"effect":"midnight_tears"}
+{"op":"expose","target":"$guard","effect":"midnight_tears"}
+{"op":"set","target":"$guard","property":"hp","value":100}
+dice 1 1 1 1 1 1 1 1 1 20
+{"op":"advance_time","seconds":86400}
++ d20_test {"who":"$guard","target_number":17}
++ damage {"target":"$guard","amount":4,"rolled":9}
++ effect_lost {"effect":"midnight_tears"}
+# --- Pale Tincture: its damage can't be healed while the creature stays Poisoned
+{"op":"set","target":"$guard","property":"hp","value":100}
+dice 3 6
+{"op":"expose","target":"$guard","effect":"pale_tincture"}
++ damage {"target":"$guard","amount":6,"hp":5}
+{"op":"heal","target":"$guard","dice":"20"}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"hp":5,"conditions":["poisoned"]}}
+{"op":"unapply","target":"$guard","effect":"poisoned"}
+{"op":"heal","target":"$guard","dice":"20"}
++ healing {"target":"$guard","hp":11}
+# --- Torpor halves the Speed for 4d6 hours
+dice 2 1 1 1 1
+{"op":"expose","target":"$guard","effect":"torpor"}
++ effect_gained {"effect":"torpor","seconds":14400}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"speeds":{"walk":15}}}
+{"op":"unapply","target":"$guard","effect":"torpor"}
+# --- Essence of Ether: unconscious for 8 hours, but a shake is enough
+dice 4
+{"op":"expose","target":"$guard","effect":"essence_of_ether"}
++ condition {"condition":"unconscious","active":true}
+{"op":"use","actor":"$hero","action":"shake_awake","target":"$guard"}
++ condition {"condition":"unconscious","active":false}
++ condition {"condition":"poisoned","active":false}
+# --- harvesting: DC 20 Nature with a Poisoner's Kit, once per creature; failing by 5 poisons the harvester
+@snake {"op":"spawn","monster":"venomous_snake","at":[18,21,0,1],"team":2,"name":"Snake"}
+{"op":"kill","target":"$snake"}
+{"op":"use","actor":"$hero","action":"harvest_poison","target":"$snake"}
+= {"status":"requirement_not_met","error":{"reason":"needs_a_poisoners_kit"}}
+@kit {"op":"give_item","target":"$hero","item":"poisoners_kit"}
+dice 12 1 1 1 3
+{"op":"use","actor":"$hero","action":"harvest_poison","target":"$snake"}
++ d20_test {"kind":"save","target_number":11}
+dice 20
+{"op":"use","actor":"$hero","action":"harvest_poison","target":"$snake"}
++ item_gained {"item_type":"serpent_venom"}
+{"op":"use","actor":"$hero","action":"harvest_poison","target":"$snake"}
+= {"status":"invalid_target"}
+# --- Cackle Fever: Exhaustion after 1d4 days, laughter when hurt, three Long Rest saves to be rid of it
+{"op":"remove","target":"$guard"}
+@knight {"op":"spawn","monster":"knight","at":[20,20,0,1],"team":2,"name":"Knight"}
+dice 2 1
+{"op":"expose","target":"$knight","effect":"cackle_fever"}
++ effect_gained {"effect":"cackle_fever"}
+- effect_gained {"effect":"exhaustion"}
+{"op":"advance_time","seconds":86400}
++ effect_gained {"who":"$knight","effect":"exhaustion","stacks":1}
+dice 2 4
+{"op":"damage","target":"$knight","dice":"3","type":"cold"}
++ damage {"damage_type":"psychic","amount":4}
++ condition {"who":"$knight","condition":"incapacitated","active":true}
+{"op":"damage","target":"$knight","dice":"3","type":"psychic"}
+- d20_test {}
+{"op":"unapply","target":"$knight","effect":"helpless_with_laughter"}
+dice 15
+{"op":"long_rest","targets":["$knight"]}
+- effect_lost {"effect":"exhaustion"}
+{"op":"advance_time","seconds":57600}
+dice 15
+{"op":"long_rest","targets":["$knight"]}
+{"op":"advance_time","seconds":57600}
+dice 15
+{"op":"long_rest","targets":["$knight"]}
++ effect_lost {"effect":"cackle_fever"}
++ effect_lost {"effect":"exhaustion"}
+{"op":"expose","target":"$knight","effect":"cackle_fever"}
+- d20_test {}
+# --- Sewer Plague: a Long Rest neither heals nor eases the fatigue; a save at dawn does
+dice 2 1
+{"op":"expose","target":"$knight","effect":"sewer_plague"}
++ effect_gained {"effect":"sewer_plague"}
+{"op":"advance_time","seconds":86400}
++ effect_gained {"who":"$knight","effect":"exhaustion","stacks":1}
++ effect_gained {"who":"$knight","effect":"plague_ridden"}
+{"op":"set","target":"$knight","property":"hp","value":20}
+{"op":"long_rest","targets":["$knight"]}
+{"op":"sheet","actor":"$knight"}
+= {"sheet":{"hp":20}}
+dice 20
+{"op":"advance_time","seconds":86400}
++ effect_lost {"effect":"sewer_plague"}
++ effect_lost {"effect":"exhaustion"}
+# --- Sight Rot: blind until cured; an ointment suppresses it for a day, the third dose ends it
+dice 2
+{"op":"expose","target":"$knight","effect":"sight_rot"}
++ condition {"who":"$knight","condition":"blinded","active":true}
+@ointment {"op":"give_item","target":"$hero","item":"eye_ointment","quantity":3}
+{"op":"place","actor":"$hero","at":[19,20,0,1]}
+{"op":"use","actor":"$hero","action":"eye_ointment.treat","target":"$knight"}
++ condition {"who":"$knight","condition":"blinded","active":false}
+{"op":"advance_time","seconds":90000}
++ condition {"who":"$knight","condition":"blinded","active":true}
+{"op":"use","actor":"$hero","action":"eye_ointment.treat","target":"$knight"}
+{"op":"advance_time","seconds":90000}
++ condition {"who":"$knight","condition":"blinded","active":true}
+{"op":"use","actor":"$hero","action":"eye_ointment.treat","target":"$knight"}
+{"op":"advance_time","seconds":90000}
+- condition {"condition":"blinded","active":true}
++ effect_lost {"effect":"sight_rot"}
+# --- Demonic Possession: a natural 1 hands control to the demon until a DC 15 Charisma save succeeds
+dice 3
+{"op":"expose","target":"$knight","effect":"demonic_possession"}
++ effect_gained {"effect":"demonic_possession"}
+dice 1
+{"op":"check","actor":"$knight","skill":"athletics","dc":10}
++ effect_gained {"effect":"demon_in_control"}
+{"op":"sheet","actor":"$knight"}
+= {"sheet":{"effects":[{"effect":"demonic_possession"},{"effect":"demon_in_control"}]}}
+dice 19
+{"op":"advance_time","seconds":6}
+{"op":"unapply","target":"$knight","effect":"demonic_possession"}
++ effect_lost {"effect":"demon_in_control"}
+# --- a background of one's own: any abilities, an Origin feat, two skills, a tool and 50 GP
+@custom auto {"op":"create_character","class":"fighter","name":"Custom","level":1,"at":[30,5,0,1],"team":1,"choices":{"species":"elf","background":"custom","ability_method":"manual","abilities.str":15,"abilities.dex":12,"abilities.con":14,"abilities.int":10,"abilities.wis":10,"abilities.cha":10,"increase_by_two":"str","increase_by_one":"cha","custom.feat":"savage_attacker","custom.skill":["arcana","stealth"],"custom.tool":"thieves_tools","class_equipment":"b"}}
+- preset_ignored {}
+{"op":"sheet","actor":"$custom"}
+= {"sheet":{"background":"custom","abilities":{"str":{"score":17},"cha":{"score":11}},"skills":{"arcana":{"proficient":true},"stealth":{"proficient":true}},"max_hp":12}}

@@ -603,10 +603,10 @@ i32 passive_score(session *s, ent *e, u32 skill)
     const monster_def *m = stat_block(s, e);
     if (m != nullptr && m->passive != 0 && skill == db_index(s->db, s->db->wk.perception) &&
         !(e->form_keep & FORM_KEEP_SKILLS))
-        return stat_value(s, e, ST_PASSIVE, skill, m->passive, nullptr, nullptr);
+        return stat_value(s, e, ST_PASSIVE, skill, m->passive - (in_heavy_rain(s, e) ? 5 : 0), nullptr, nullptr);
     i32 v = 10 + check_bonus(s, e, ability, skill, 0, nullptr);
     // Standing Advantage or Disadvantage shifts the score by 5.
-    i32 adv = 0, dis = 0;
+    i32 adv = 0, dis = skill == db_index(s->db, s->db->wk.perception) && in_heavy_rain(s, e);
     test_ctx t = {.kind = TEST_CHECK, .roller = e->h.id, .ability = (u8)ability, .skill = (u8)skill};
     effect *f;
     def_id def;

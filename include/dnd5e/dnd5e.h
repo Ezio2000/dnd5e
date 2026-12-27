@@ -128,12 +128,12 @@ typedef struct dnd_point {
     X(TRIGGER_READY, "trigger_ready")   /* actor: the readied trigger occurs now */                \
     X(STAND, "stand")                                                                              \
     X(DROP_PRONE, "drop_prone")                                                                    \
-    X(MOUNT, "mount")                   /* actor, target */                                        \
+    X(MOUNT, "mount")                   /* actor, target, a=1: a mount that ignores its rider */   \
     X(DISMOUNT, "dismount")                                                                        \
     X(LAND, "land")                                                                                \
     X(RELEASE, "release")               /* actor, target: let go of a grapple */                   \
     X(END_CONCENTRATION, "end_concentration")                                                      \
-    X(DISMISS, "dismiss")               /* actor, item=effect or zone id */                        \
+    X(DISMISS, "dismiss")               /* actor (0 = game master), item=effect id or a=zone id */ \
     /* equipment */                                                                                \
     X(GIVE_ITEM, "give_item")           /* target, def=item, a=quantity, b=base def */             \
     X(TRANSFER, "transfer")             /* actor, item, target (0 = drop), a=quantity */           \
@@ -169,6 +169,7 @@ typedef struct dnd_point {
     X(HEAL, "heal")                     /* target, text=dice expression */                         \
     X(APPLY, "apply")                   /* target, def=effect, a=seconds, b=dc, actor=source */    \
     X(UNAPPLY, "unapply")               /* target, def=effect */                                   \
+    X(EXPOSE, "expose")                 /* target, def=poison, contagion..., a=level, b=dc, actor */ \
     X(KILL, "kill")                     /* target */                                               \
     X(REVIVE, "revive")                 /* target, a=hit points */                                 \
     X(TELEPORT, "teleport")             /* target, point */                                        \
@@ -334,6 +335,9 @@ typedef enum dnd_area_shape {
     X(READIED, readied, DND_E(who) DND_D(action) DND_S(trigger))                                   \
     X(TRAVELED, traveled, DND_N(miles_tenths) DND_N(hours) DND_S(pace) DND_B(lost))                \
     X(CRAFTED, crafted, DND_E(who) DND_D(item_type) DND_N(days) DND_N(cost_cp))                    \
+    X(DISCOVERED, discovered, DND_E(who) DND_I(zone) DND_D(zone_type)) /* a hidden trap */         \
+    X(TERRAIN_CHANGED, terrain_changed, DND_P(at) DND_N(size) DND_D(terrain) DND_I(depth))         \
+        /* a square of `size` feet starting at `at` became `terrain` or sank by `depth` feet */    \
     X(PRESET_IGNORED, preset_ignored, DND_E(who) DND_S(prompt)) /* it wasn't a legal answer */     \
     X(NOTE, note, DND_E(who) DND_S(key) DND_D(rule) DND_N(value))                                  \
     X(NARRATIVE, narrative, DND_E(who) DND_D(rule) DND_S(text))

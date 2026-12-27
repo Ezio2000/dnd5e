@@ -7,6 +7,12 @@
 #include "engine/session.h"
 #include "lang/compile.h"
 
+// Potions mixed with others may work half, twice as well, or for good.
+[[nodiscard]] static inline i64 potent(const use_ctx *u, i64 v)
+{
+    return u == nullptr || u->potency == 0 || u->potency == POTENCY_LASTING ? v : v * u->potency / 2;
+}
+
 #define FN(name) static status name([[maybe_unused]] rctx *c, [[maybe_unused]] const i64 *a, \
                                     [[maybe_unused]] i64 *ret)
 

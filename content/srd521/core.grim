@@ -225,6 +225,7 @@ effect readied "Ready" (what, held_slot, kind, subject, range) {
 
 // --- hazards -------------------------------------------------------------------------------------------
 hazard burning "Burning" {
+  tags [open_flame]
   on turn_start { damage(self, 1d4 fire) }
   action extinguish "Put Out Flames" {
     use { apply(self, prone, free: true); remove(self, burning) }
@@ -340,6 +341,7 @@ action search "Search" {
       "perception" {
         let total = check_total(self, perception)
         note("perception_total", total)
+        discover(perception, total)
         each foe in enemies_near(self, 1000) {
           let h = effect_on(foe, hidden)
           if h.dc > 0 && total >= h.dc { end_effect(h); note("found", total, foe) }
@@ -358,7 +360,11 @@ action study "Study" {
     choose "study" {
       "arcana" { note("arcana_total", check_total(self, arcana)) }
       "history" { note("history_total", check_total(self, history)) }
-      "investigation" { note("investigation_total", check_total(self, investigation)) }
+      "investigation" {
+        let total = check_total(self, investigation)
+        note("investigation_total", total)
+        discover(investigation, total)
+      }
       "nature" { note("nature_total", check_total(self, nature)) }
       "religion" { note("religion_total", check_total(self, religion)) }
     }
