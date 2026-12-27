@@ -71,7 +71,7 @@ void parse_item_refs(cc *c, item_refs *out)
 
 static void parse_cast(cc *c, item_def *it)
 {
-    // casts fireball [level 3] [charges 1] [per_level 1 max 9] [dc 15] [attack 7] [uses 1 per dawn]
+    // casts fireball [level 3] [charges 1] [per_level 1 max 9] [dc 15] [attack 7] [uses 1 per dawn] [self]
     item_cast k = {.spell = cc_ref(c, K_SPELL)};
     while (!cc_at_end(c)) {
         const sv w = cc_ident(c);
@@ -87,6 +87,8 @@ static void parse_cast(cc *c, item_def *it)
             k.dc = (i8)cc_int(c);
         else if (sv_is(w, "attack"))
             k.attack = (i8)cc_int(c);
+        else if (sv_is(w, "self"))
+            k.self_only = true;
         else if (sv_is(w, "uses")) {
             k.uses = (u8)cc_int(c);
             if (!cc_accept_id(c, "per"))
@@ -241,8 +243,14 @@ bool item_prop(cc *c, sv key, void *data)
         parse_base(c, it);
     } else if (sv_is(key, "magic_bonus")) {
         it->bonus = (i8)cc_int(c);
-    } else if (sv_is(key, "charges")) {
-        it->charges = (i16)cc_int(c);
+    } else if (sv_is(key, "charges")) { // charges 7 | charges 1d6 + 3 | charges 1d10 max 50
+        if (c->tok.kind == TK_DICE) {
+            const dice_t d = const_dice(c, VT_DICE);
+            it->charges_dice = d;
+            it->charges = (i16)(cc_accept_id(c, "max") ? cc_int(c) : dice_max(d));
+        } else {
+            it->charges = (i16)cc_int(c);
+        }
     } else if (sv_is(key, "recharge")) { // recharge 1d6+1 dawn | recharge all dawn
         if (cc_accept_id(c, "all"))
             it->recharge_all = true;
@@ -251,6 +259,27 @@ bool item_prop(cc *c, sv key, void *data)
         it->recharge_per = parse_per(c);
     } else if (sv_is(key, "fragile")) {
         it->destroy_on_empty = true;
+    } else if (sv_is(key, "used_up")) {
+        it->used_up = true;
+    } else if (sv_is(key, "on_empty")) {
+        it->on_empty = cc_block_code(c, 0);
+    } else if (sv_is(key, "while_carried")) { // { effect properties }
+        if (it->burden == 0)
+            it->burden = implicit_def(c, K_EFFECT, CAT_EFFECT, "burden");
+        if (it->burden != 0) {
+            const def_id saved = c->scope;
+            effect_def *e = c->db->defs.data[it->burden].data;
+            e->magical = it->rarity != RARITY_NONE;
+            c->scope = it->burden;
+            parse_body(c, effect_prop, e);
+            c->scope = saved;
+        }
+    } else if (sv_is(key, "mithral")) {
+        it->mithral = true;
+    } else if (sv_is(key, "while_lit")) {
+        it->while_lit = true;
+    } else if (sv_is(key, "fuel")) {
+        it->fuel = cc_ref(c, K_ITEM);
     } else if (sv_is(key, "casts")) {
         parse_cast(c, it);
     } else if (sv_is(key, "contents")) {
@@ -295,8 +324,10 @@ bool item_prop(cc *c, sv key, void *data)
         cc_expect(c, ']');
     } else if (sv_is(key, "stat_block")) {
         it->mount = cc_ref(c, K_MONSTER);
-    } else if (sv_is(key, "action") || sv_is(key, "bonus_action") || sv_is(key, "reaction") ||
-               sv_is(key, "free_action") || sv_is(key, "attack")) {
+    } else if ((sv_is(key, "action") || sv_is(key, "bonus_action") || sv_is(key, "reaction") ||
+                sv_is(key, "free_action") || sv_is(key, "attack")) &&
+               (it->effect == 0 || ((const effect_def *)c->db->defs.data[it->effect].data)->n_vars == 0)) {
+        // (After `vars` the actions belong to the effect as well, so that they can use them.)
         const def_id id = parse_def_or_ref(c, K_ACTION, nullptr);
         slice_push(c, &it->actions, &id);
     } else {

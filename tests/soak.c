@@ -2,7 +2,7 @@
 // answers. Looks for crashes, broken invariants, refused commands that changed something, saves that
 // don't round-trip and replays that don't repeat themselves.
 //
-//   soak [--games N] [--seed S] [--steps N] [--log] [--stats] [--monster ID] [--class ID]
+//   soak [--games N] [--seed S] [--steps N] [--log] [--stats] [--monster ID] [--class ID] [--item ID]
 #include "engine/session.h"
 
 // The engine's point and the public one have the same layout.
@@ -16,7 +16,7 @@ static struct {
     u64 seed;
     int games, steps;
     bool log, stats;
-    const char *monster, *class;
+    const char *monster, *class, *item;
 } opt = {.seed = 1, .games = 20, .steps = 400};
 
 typedef struct player {
@@ -341,11 +341,23 @@ static dnd_command random_command(player *p, ent *e)
             c.type = DND_CMD_USE;
             c.def = q->action;
             c.item = q->item;
-            if (action_available(s, e, q->action, q->via, q->item))
+            if (action_available(s, e, q))
                 break;
         }
         if (n == 0)
             c.type = DND_CMD_END_TURN;
+    } else if (k < 81) { // what wands, scrolls and stored spells offer
+        c.item = random_item(p, e, false);
+        const item *i = item_get(&s->w, c.item);
+        const item_def *d = i != nullptr ? db_item(s->db, i->def) : nullptr;
+        if (d == nullptr || (i->spell == 0 && d->casts.n == 0)) {
+            c.type = DND_CMD_STOW;
+            c.a = (i32)random_item(p, e, false);
+        } else {
+            c.type = DND_CMD_CAST;
+            c.def = i->spell != 0 ? i->spell : d->casts.p[rnd(p, d->casts.n)].spell;
+            c.a = chance(p, 50) ? 0 : (i32)rnd(p, 10);
+        }
     } else if (k < 93) {
         static def_id sp[512];
         const u32 n = list_spells(s, e, sp, countof(sp));
@@ -410,8 +422,21 @@ static void add_character(player *p, u8 map, i32 level)
                           .def = chance(p, 5) && opt.class == nullptr ? random_def(p, K_CLASS, nullptr) : 0};
         (void)run(p, &c);
     }
-    for (u32 i = rnd(p, 6); i > 0; i--) {
-        c = (dnd_command){.type = DND_CMD_GIVE_ITEM, .target = who, .def = random_def(p, K_ITEM, nullptr), .a = 1};
+    for (u32 i = rnd(p, 7); i > 0; i--) {
+        c = (dnd_command){.type = DND_CMD_GIVE_ITEM, .target = who, .def = random_def(p, K_ITEM, opt.item), .a = 1};
+        (void)run(p, &c);
+    }
+    // Put magic items to use: whatever can be attuned to and worn.
+    item_id mine[64];
+    u32 n = 0;
+    for (item_id id = E(s, who) != nullptr ? E(s, who)->item_first : 0; id != 0 && n < countof(mine);
+         id = item_get(&s->w, id)->next)
+        if (db_item(s->db, item_get(&s->w, id)->def)->rarity != RARITY_NONE)
+            mine[n++] = id;
+    for (u32 i = 0; i < n; i++) {
+        c = (dnd_command){.type = DND_CMD_ATTUNE, .actor = who, .item = mine[i], .a = 1};
+        (void)run(p, &c);
+        c = (dnd_command){.type = DND_CMD_EQUIP, .actor = who, .item = mine[i]};
         (void)run(p, &c);
     }
 }
@@ -556,6 +581,8 @@ int main(int argc, char **argv)
             opt.monster = v;
         else if (strcmp(argv[i], "--class") == 0)
             opt.class = v;
+        else if (strcmp(argv[i], "--item") == 0)
+            opt.item = v;
         i++;
     }
     dnd_content *db = nullptr;

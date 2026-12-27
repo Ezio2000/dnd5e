@@ -71,7 +71,7 @@ const monster_def *stat_block(session *s, ent *e)
 // --- derived facts ------------------------------------------------------------------------------------
 void mark_dirty(session *, ent *e) { e->d.valid = false; }
 
-bool mod_applies(session *s, const effect *f, const modifier *m, rctx *c)
+bool mod_applies(session *s, const effect *f, const modifier *m, const rctx *c)
 {
     if (m->when.at == 0)
         return true;
@@ -415,7 +415,8 @@ i32 speed_of(session *s, ent *e, enum move_mode mode)
     if (m == nullptr) {
         const item *worn = item_get(&s->w, equipped(s, e, SLOT_ARMOR));
         def_id armor = 0;
-        if (worn != nullptr && weapon_of(s, worn, &armor)->str_req > ability_score(s, e, 0))
+        if (worn != nullptr && !db_item(s->db, worn->def)->mithral &&
+            weapon_of(s, worn, &armor)->str_req > ability_score(s, e, 0))
             v -= 10;
     }
     return imax(v, 0);
@@ -430,7 +431,8 @@ i32 sense_range(session *s, ent *e, stat_id sense)
                : sense == ST_BLINDSIGHT  ? m->blindsight
                : sense == ST_TREMORSENSE ? m->tremorsense
                : sense == ST_TRUESIGHT   ? m->truesight
-                                         : m->telepathy;
+               : sense == ST_TELEPATHY   ? m->telepathy
+                                         : 0;
     }
     return stat_value(s, e, sense, 0, base, nullptr, nullptr);
 }
@@ -453,7 +455,7 @@ i32 carried_weight(session *s, ent *e)
         const i32 w = d->weight != 0 || i->base == 0 ? d->weight : db_item(s->db, i->base)->weight;
         const item *box = item_get(&s->w, i->container);
         // Extradimensional containers weigh the same however full they are.
-        if (box == nullptr || db_item(s->db, box->def)->rarity == RARITY_NONE)
+        if (box == nullptr || !db_has_tag(s->db, box->def, str_find(&s->db->strings, SV("extradimensional"))))
             sum += (i64)w * i->qty;
     }
     return sat_i32(sum);
@@ -633,7 +635,7 @@ i32 passive_score(session *s, ent *e, u32 skill)
     return stat_value(s, e, ST_PASSIVE, skill, v, nullptr, nullptr);
 }
 
-u64 damage_mask(session *s, ent *e, stat_id which)
+u64 damage_mask(session *s, ent *e, stat_id which, const rctx *how)
 {
     const monster_def *m = stat_block(s, e);
     u64 mask = 0;
@@ -648,7 +650,7 @@ u64 damage_mask(session *s, ent *e, stat_id which)
     const effect_def *d;
     for (eff_iter it = eff_begin(s, e); (d = eff_next(&it, &f, &def)) != nullptr;)
         for (u32 i = 0; i < d->mods.n; i++)
-            if (d->mods.p[i].stat == which && mod_applies(s, f, &d->mods.p[i], nullptr)) {
+            if (d->mods.p[i].stat == which && mod_applies(s, f, &d->mods.p[i], how)) {
                 const modifier *m2 = &d->mods.p[i];
                 mask |= m2->value.at != 0 ? picked_bit(s, e, f, m2) : m2->sel;
             }

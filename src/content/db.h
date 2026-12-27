@@ -174,6 +174,7 @@ typedef struct target_spec {
     bool or_point;       // a point in space will do as well
     bool ground;         // points: on a surface
     bool include_self;   // areas: the actor may be affected
+    bool not_self;       // somebody else, besides what `rel` demands
     u8 max_size;         // largest size affected, 0xFF = any
     i16 spread;          // targets must be within this many feet of each other, 0 = no limit
     num count;
@@ -238,7 +239,7 @@ typedef struct action_def {
     u32 flags;       // action_flag
     enum usage_per per;
     u8 recharge;     // PER_RECHARGE: regained on d6 >= recharge
-    num uses;
+    num uses;        // PER_COOLDOWN: seconds until the next use
     u8 uses_lair;
     def_id shared_use; // usage is counted on this action instead
     def_id resource;
@@ -249,6 +250,7 @@ typedef struct action_def {
     i32 range_long;
     target_spec tgt;
     num dc;
+    num to_hit;        // attack bonus of the use, instead of the user's spell attack bonus
     SLICE(trigger_spec) triggers;
     code_ref requires;
     str_id requires_text;
@@ -383,6 +385,7 @@ typedef struct item_cast {
     i8 dc, attack; // 0 = the user's own
     u8 per;        // own usage limit instead of charges
     u8 uses;
+    bool self_only;
 } item_cast;
 
 typedef struct tool_use {
@@ -417,6 +420,7 @@ typedef struct item_def {
     i8 ac, dex_cap;   // dex_cap: maximum Dexterity bonus, 127 = unlimited
     u8 str_req;
     bool stealth_dis;
+    bool mithral;     // no Strength requirement, no Disadvantage on Stealth
     i32 don_s, doff_s;
     // magic-item base constraints
     u32 base_all, base_any;     // weapon property masks
@@ -425,12 +429,18 @@ typedef struct item_def {
     // use
     i16 light_bright, light_dim;
     i32 burn_s;
-    i16 charges;
+    def_id fuel;                // what a lamp burns
+    bool while_lit;             // works only while it burns
+    i16 charges;                // the most it can hold
+    dice_t charges_dice;        // charges of a newly found one, if random
     dice_t recharge;
     u8 recharge_per;
     bool recharge_all;
     bool destroy_on_empty;      // roll a d20 when the last charge is spent; destroyed on a 1
+    bool used_up;               // destroyed with the last charge
+    code_ref on_empty;          // anything else that happens then
     def_id effect; // active while equipped (and attuned, if required); slot `carried`: while owned
+    def_id burden; // on whoever carries it, attuned or not
     SLICE(def_id) actions;
     SLICE(item_cast) casts;
     item_refs contents;
@@ -527,6 +537,7 @@ typedef struct table_def {
 
 typedef struct terrain_def {
     bool blocks_move, blocks_sight, difficult, liquid, deep, climb, ice, pit;
+    bool earth;       // rubble, rock or dirt
     u8 cover;
     u8 obscured;
     i16 light;       // -1 inherits the map's ambient light

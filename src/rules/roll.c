@@ -137,7 +137,11 @@ static status collect(session *s, test_ctx *t, atk_ctx *atk, use_ctx *use, ent_i
                 i64 v = m->is_dice ? (i64)((u64)(u32)m->a | (u64)(u32)m->b << 32) : m->a;
                 if (m->value.at != 0)
                     TRY(vm_run(&c, m->value, &v));
-                if (m->is_dice) {
+                if (m->is_dice && t->dry) {
+                    if (t->n_terms < MAX_TERMS)
+                        t->terms[t->n_terms++] = (dnd_term){.def = def, .dice = (i16)dice_n(v),
+                                                            .sides = (i16)dice_sides(v)};
+                } else if (m->is_dice) {
                     i32 r = 0;
                     TRY(roll_dice(s, t->roller, "bonus", v, &r));
                     test_term(t, def, nullptr, r, dice_n(v), dice_sides(v));
@@ -189,10 +193,17 @@ static void armor_penalties(session *s, test_ctx *t)
     derive(s, e);
     if (!(e->d.armor_prof & (1u << d->armor)) && t->ability <= 1)
         t->dis++; // untrained: Disadvantage on Strength and Dexterity tests
-    if (d->stealth_dis && t->kind == TEST_CHECK &&
+    if (d->stealth_dis && !db_item(s->db, worn->def)->mithral && t->kind == TEST_CHECK &&
         t->skill == db_index(s->db, s->db->wk.stealth) &&
         db_item(s->db, worn->def)->rarity != RARITY_ARTIFACT)
         t->dis++;
+}
+
+status preview_test(session *s, test_ctx *t)
+{
+    t->dry = true;
+    armor_penalties(s, t);
+    return collect_all(s, t, nullptr, nullptr);
 }
 
 i32 test_edge(const test_ctx *t)
@@ -401,12 +412,15 @@ status ability_check(session *s, ent_id who, u32 ability, u32 skill, def_id tool
         *ok = false;
         return DND_OK;
     }
+    const def_id task = db_def(s->db, tool)->kind == K_TAG ? tool : 0;
+    if (task != 0)
+        tool = 0;
     if (ability == NO_INDEX && skill != NO_INDEX)
         ability = DB_GET(s->db, skill, s->db->enum_def[K_SKILL][skill])->ability;
     if (ability == NO_INDEX && tool != 0)
         ability = db_item(s->db, tool)->tool_ability;
     test_ctx t = {.kind = TEST_CHECK, .roller = who, .opponent = opponent, .ability = (u8)ability,
-                  .skill = (u8)skill, .tool = tool, .dc = dc, .cause = cause};
+                  .skill = (u8)skill, .tool = tool, .dc = dc, .cause = cause, .task = task};
     t.adv = adv > 0 ? adv : 0;
     t.dis = adv < 0 ? -adv : 0;
     t.social = opponent != 0 && ability == 5;

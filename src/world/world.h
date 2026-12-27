@@ -230,9 +230,15 @@ typedef struct item {
     bool attuned, identified, lit, curse_broken;
     i16 charges;
     i8 bonus;        // extra enhancement from spells such as Magic Weapon
-    def_id spell;    // Spell Scroll
+    def_id spell;    // Spell Scroll or stored spell
     u8 spell_level;
+    u8 spell_ability; // of whoever stored the spell
+    i8 spell_mod;
     i16 spell_dc, spell_atk;
+    u32 use_first;   // uses of what the item itself can do
+    bool has_vars;
+    i64 vars[EFFECT_VARS]; // of the effect on its user: they stay with the item,
+    u32 once_mask;         // like the hooks of that effect which must wait for a rest or the next dawn
     i32 burn_left;   // seconds
     point pos;       // lying on the ground when owner == 0
     ent_id thrower;  // for returning / recovering ammunition
@@ -308,6 +314,7 @@ typedef struct use_count {
     u32 next;
     def_id key;      // action, resource or spell
     i16 used;
+    i64 ready;       // cooldowns: time of the next use
 } use_count;
 
 typedef struct choice_rec {

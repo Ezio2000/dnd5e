@@ -50,11 +50,18 @@ item_id find_item(session *s, const ent *e, def_id def)
     return best;
 }
 
+bool shield_hovers(session *s, ent *e)
+{
+    def_id def = 0;
+    const item *i = item_get(&s->w, equipped(s, e, SLOT_OFF));
+    return i != nullptr && weapon_of(s, i, &def)->armor == ARMOR_SHIELD && has_flag(s, e, FL_SHIELD_HOVERS);
+}
+
 i32 free_hands(session *s, ent *e)
 {
     i32 n = 2;
     n -= equipped(s, e, SLOT_MAIN) != 0;
-    n -= equipped(s, e, SLOT_OFF) != 0;
+    n -= equipped(s, e, SLOT_OFF) != 0 && !shield_hovers(s, e);
     n -= equipped(s, e, SLOT_BOTH) != 0 ? 2 : 0;
     FOR_ROWS(&s->w, TB_EFFECT, effect, f)
         if (f->def == s->db->wk.grappled && f->source == e->h.id && e->monster == 0)
@@ -77,28 +84,37 @@ i32 item_value(session *s, def_id def, def_id base)
 }
 
 // --- the effect an item has on its user --------------------------------------------------------------------------
-static status sync_effect(session *s, item_id id)
+static status keep_effect(session *s, item_id id, def_id def, ent_id owner, bool want)
 {
-    const item *i = item_get(&s->w, id);
-    const item_def *d = i != nullptr ? db_item(s->db, i->def) : nullptr;
-    const ent_id owner = i != nullptr ? i->owner : 0;
-    const bool want = i != nullptr && owner != 0 && d->effect != 0 && d->slot != SLOT_NONE && item_works(s, i);
-    eff_id have = 0;
+    bool have = false;
     FOR_ROWS(&s->w, TB_EFFECT, effect, f)
-        if ((f->state & EFS_ITEM) && f->item == id) {
+        if ((f->state & EFS_ITEM) && f->item == id && f->def == def) {
             if (want && f->owner == owner)
-                have = f->h.id;
+                have = true;
             else
                 TRY(eff_remove(s, f->h.id));
         }
+    if (!want || have)
+        return DND_OK;
+    const apply_args a = {.def = def, .source = owner, .item = id, .state = EFS_ITEM | EFS_MAGICAL,
+                          .no_cast = true};
+    return eff_apply(s, owner, &a, nullptr);
+}
+
+static status sync_effect(session *s, item_id id)
+{
+    const item *i = item_get(&s->w, id);
+    if (i == nullptr)
+        return DND_OK;
+    const item_def *d = db_item(s->db, i->def);
+    const ent_id owner = i->owner;
+    const bool works = owner != 0 && d->slot != SLOT_NONE && (!d->while_lit || i->lit) && item_works(s, i);
     ent *e = E(s, owner);
     if (e != nullptr)
         mark_dirty(s, e);
-    if (!want || have != 0)
-        return DND_OK;
-    const apply_args a = {.def = d->effect, .source = owner, .item = id, .state = EFS_ITEM | EFS_MAGICAL,
-                          .no_cast = true};
-    return eff_apply(s, owner, &a, nullptr);
+    if (d->effect != 0)
+        TRY(keep_effect(s, id, d->effect, owner, works));
+    return d->burden != 0 ? keep_effect(s, id, d->burden, owner, owner != 0) : DND_OK;
 }
 
 // --- lists ----------------------------------------------------------------------------------------------------------
@@ -206,9 +222,15 @@ status give_item(session *s, ent_id who, def_id def, def_id base, i32 qty, item_
         i->base = base;
         i->qty = d->stackable ? qty : 1;
         i->charges = d->charges;
-        i->burn_left = d->burn_s;
+        i->burn_left = d->fuel != 0 ? 0 : d->burn_s;
         i->identified = true;
         const item_id id = i->h.id;
+        if (d->charges_dice != 0) {
+            i32 n = 0;
+            TRY(roll_dice(s, who, "item_charges", d->charges_dice, &n));
+            i = item_get(&s->w, id);
+            i->charges = (i16)n;
+        }
         link_item(s, e, i);
         *out = id;
         EMIT(s, ITEM_GAINED, item_gained, 0, .who = who, .gained = id, .item_type = def, .quantity = i->qty);
@@ -217,6 +239,8 @@ status give_item(session *s, ent_id who, def_id def, def_id base, i32 qty, item_
     }
     return DND_OK;
 }
+
+static status move_contents(session *s, item_id box, ent_id to, point at, u32 depth);
 
 status take_item(session *s, item_id id, i32 qty)
 {
@@ -232,10 +256,53 @@ status take_item(session *s, item_id id, i32 qty)
     }
     i->slot = SLOT_NONE;
     unlink_item(s, i);
+    free_uses(s, i->use_first);
     row_free(&s->w, TB_ITEM, id);
+    FOR_ROWS(&s->w, TB_ITEM, item, k)
+        if (k->container == id)
+            k->container = 0; // spills out
     FOR_ROWS(&s->w, TB_EFFECT, effect, f)
         if ((f->state & EFS_ITEM) && f->item == id)
             TRY(eff_remove(s, f->h.id));
+    return DND_OK;
+}
+
+// Takes some items off a stack; they belong to nobody yet.
+static status split_stack(session *s, item_id id, i32 qty, item_id *out)
+{
+    NEW_ROW(s, TB_ITEM, item, part);
+    const row_hdr h = part->h;
+    item *i = item_get(&s->w, id);
+    *part = *i;
+    part->h = h;
+    part->qty = qty;
+    part->slot = SLOT_NONE;
+    part->owner = part->next = 0;
+    part->container = 0;
+    part->use_first = 0;
+    part->thrower = i->owner;
+    i->qty -= qty;
+    *out = part->h.id;
+    return DND_OK;
+}
+
+// What a container holds goes wherever it goes: to its new owner or to the ground.
+static status move_contents(session *s, item_id box, ent_id to, point at, u32 depth)
+{
+    if (depth > 4)
+        return DND_OK;
+    FOR_ROWS(&s->w, TB_ITEM, item, k) {
+        if (k->container != box)
+            continue;
+        const item_id id = k->h.id;
+        unlink_item(s, k);
+        k->pos = at;
+        ent *e = E(s, to);
+        if (e != nullptr)
+            link_item(s, e, k);
+        TRY(sync_effect(s, id));
+        TRY(move_contents(s, id, to, at, depth + 1));
+    }
     return DND_OK;
 }
 
@@ -248,24 +315,18 @@ status drop_item(session *s, item_id id, point at, i32 qty)
     EMIT(s, ITEM_LOST, item_lost, 0, .who = owner, .lost = id, .item_type = i->def,
          .quantity = imin(qty, i->qty));
     if (qty < i->qty) { // part of a stack: the rest stays
-        NEW_ROW(s, TB_ITEM, item, part);
-        const row_hdr h = part->h;
-        i = item_get(&s->w, id);
-        *part = *i;
-        part->h = h;
-        part->qty = qty;
-        part->slot = SLOT_NONE;
-        part->owner = part->next = 0;
-        part->pos = at;
-        part->thrower = owner;
-        i->qty -= qty;
+        item_id part = 0;
+        TRY(split_stack(s, id, qty, &part));
+        item_get(&s->w, part)->pos = at;
         return DND_OK;
     }
     i->slot = SLOT_NONE;
+    i->container = 0;
     unlink_item(s, i);
     i->pos = at;
     i->thrower = owner;
-    return sync_effect(s, id);
+    TRY(sync_effect(s, id));
+    return move_contents(s, id, 0, at, 0);
 }
 
 status drop_held(session *s, ent_id who)
@@ -286,11 +347,13 @@ status drop_held(session *s, ent_id who)
 }
 
 // --- equipment -----------------------------------------------------------------------------------------------------------
-static status swap_cost(session *s, ent *e, const item_def *d)
+static status swap_cost(session *s, ent *e, const item_def *d, bool on)
 {
     turn_state *t = &e->turn;
     if (!s->w.hdr->combat.active || !e->in_combat)
         return DND_OK;
+    if (d->slot == SLOT_ORBIT) // tossed into the air as a Magic action, seized with a Utilize action
+        return pay_cost(s, e, COST_ACTION, 1, on, on ? AF_MAGIC : AF_UTILIZE, 0);
     if (d->armor != ARMOR_NONE && d->armor != ARMOR_SHIELD)
         return refuse(s, DND_E_STATE, "takes_too_long_in_combat", 0, e->h.id, 0);
     if (!is_turn_of(s, e->h.id))
@@ -346,7 +409,7 @@ status equip_now(session *s, ent_id who, item_id id, enum item_slot slot)
     const item_def *d = weapon_of(s, i, &def);
     const item_def *own = db_item(s->db, i->def);
     if (slot == SLOT_NONE) {
-        slot = own->slot != SLOT_NONE ? own->slot : d->slot;
+        slot = own->slot != SLOT_NONE && (own->slot != SLOT_CARRIED || d->slot == SLOT_NONE) ? own->slot : d->slot;
         if (slot == SLOT_NONE)
             slot = SLOT_MAIN; // anything can be held (and swung)
         const bool two = (d->wprops & WP_TWO_HANDED) ||
@@ -359,21 +422,24 @@ status equip_now(session *s, ent_id who, item_id id, enum item_slot slot)
     }
     if (slot == SLOT_CARRIED || i->slot == slot)
         return DND_OK;
-    TRY(swap_cost(s, e, d));
+    TRY(swap_cost(s, e, own->slot == SLOT_ORBIT ? own : d, true));
     if (slot == SLOT_BOTH) {
         TRY(stow(s, who, SLOT_MAIN));
-        TRY(stow(s, who, SLOT_OFF));
+        if (!shield_hovers(s, E(s, who)))
+            TRY(stow(s, who, SLOT_OFF));
     }
     if (slot == SLOT_MAIN || slot == SLOT_OFF)
         TRY(stow(s, who, SLOT_BOTH));
-    if (slot != SLOT_RING) {
+    if (slot != SLOT_RING && slot != SLOT_ORBIT) {
         TRY(stow(s, who, slot));
     } else {
-        u32 rings = 0;
+        u32 worn = 0;
         for (item_id k = E(s, who)->item_first; k != 0; k = item_get(&s->w, k)->next)
-            rings += item_get(&s->w, k)->slot == SLOT_RING;
-        if (rings >= 10)
+            worn += item_get(&s->w, k)->slot == slot;
+        if (slot == SLOT_RING && worn >= 10)
             return refuse(s, DND_E_HANDS, "no_finger_left", 0, who, 0);
+        if (slot == SLOT_ORBIT && worn >= 3)
+            return refuse(s, DND_E_LIMIT, "three_stones_orbit_already", i->def, who, 3);
     }
     i = item_get(&s->w, id);
     if (i->qty > 1 && slot != SLOT_MAIN) { // wield one of a stack
@@ -387,6 +453,7 @@ status equip_now(session *s, ent_id who, item_id id, enum item_slot slot)
             }
     }
     i->slot = (u8)slot;
+    i->container = 0;
     mark_dirty(s, E(s, who));
     EMIT(s, ITEM_EQUIPPED, item_equipped, 0, .who = who, .equipped = id, .slot = names[slot]);
     return sync_effect(s, id);
@@ -402,7 +469,8 @@ status unequip_item(session *s, ent_id who, item_id id)
         return refuse(s, DND_E_REQUIREMENT, "cursed", i->def, who, 0);
     def_id def = 0;
     const item_def *d = weapon_of(s, i, &def);
-    TRY(swap_cost(s, e, d));
+    const item_def *own = db_item(s->db, i->def);
+    TRY(swap_cost(s, e, own->slot == SLOT_ORBIT ? own : d, false));
     if (d->armor != ARMOR_NONE && d->armor != ARMOR_SHIELD && !s->w.hdr->combat.active && d->doff_s > 0)
         TRY(pass_time(s, d->doff_s));
     return stow(s, who, (enum item_slot)i->slot);
@@ -486,13 +554,46 @@ status spend_charges(session *s, item_id id, i32 n)
     }
     i->charges = (i16)imax(i->charges - n, 0);
     EMIT(s, ITEM_CHARGES, item_charges, i->def, .who = i->owner, .charged = id, .charges = i->charges);
-    if (i->charges == 0 && db_item(s->db, i->def)->destroy_on_empty) {
-        i32 r = 0;
+    const item_def *d = db_item(s->db, i->def);
+    if (i->charges > 0)
+        return DND_OK;
+    if (d->on_empty.at != 0) {
+        rctx c = ctx_for_entity(s, i->owner);
+        c.item = id;
+        return vm_run(&c, d->on_empty, nullptr);
+    }
+    i32 r = 1;
+    if (d->destroy_on_empty)
         TRY(roll_die(s, i->owner, "item_survives", 20, &r));
-        if (r == 1) {
-            note(s, i->owner, "item_destroyed", i->def, 0);
-            return take_item(s, id, i->qty);
-        }
+    if (r > 1 || (!d->destroy_on_empty && !d->used_up))
+        return DND_OK;
+    note(s, i->owner, "item_destroyed", i->def, 0);
+    return take_item(s, id, i->qty);
+}
+
+// `n` of a stack become other items. The new kind may need the old item as its mundane base.
+status turn_into(session *s, item_id id, def_id def, i32 n, item_id *out)
+{
+    item_id fresh = 0;
+    if (out != nullptr)
+        *out = 0;
+    const item *i = item_get(&s->w, id);
+    if (i == nullptr || def == 0)
+        return DND_OK;
+    const ent_id owner = i->owner;
+    const def_id base = i->base != 0 ? i->base : i->def;
+    const enum item_slot slot = (enum item_slot)i->slot;
+    n = iclamp(n, 1, i->qty);
+    const bool whole = n == i->qty;
+    TRY(take_item(s, id, n));
+    TRY(give_item(s, owner, def, needs_base(db_item(s->db, def)) ? base : 0, n, &fresh));
+    if (out != nullptr)
+        *out = fresh;
+    item *k = item_get(&s->w, fresh);
+    if (k != nullptr && whole && slot != SLOT_NONE && k->slot == SLOT_NONE) {
+        k->slot = (u8)slot;
+        mark_dirty(s, E(s, owner));
+        return sync_effect(s, fresh);
     }
     return DND_OK;
 }
@@ -501,11 +602,7 @@ status recharge_items(session *s, enum usage_per when)
 {
     FOR_ROWS(&s->w, TB_ITEM, item, i) {
         const item_def *d = db_item(s->db, i->def);
-        for (u32 k = 0; k < s->w.hdr->t[TB_USE].len; k++) { // castings limited per dawn
-            use_count *u = row_at(&s->w, TB_USE, k);
-            if (k > 0 && u->h.id != 0 && u->item == i->h.id && when == PER_DAWN)
-                u->used = 0;
-        }
+        TRY(recharge_item(s, i, when));
         if (d->charges == 0 || d->recharge_per != when || i->charges >= d->charges)
             continue;
         i32 n = d->charges;
@@ -524,12 +621,21 @@ status burn_items(session *s, i64 seconds)
         if (!i->lit || d->burn_s == 0)
             continue;
         i->burn_left = sat_i32(i->burn_left - seconds);
+        const ent *e = E(s, i->owner);
+        while (i->burn_left <= 0 && d->fuel != 0 && e != nullptr && find_item(s, e, d->fuel) != 0) {
+            TRY(take_item(s, find_item(s, e, d->fuel), 1)); // refilled in passing
+            i->burn_left = sat_i32((i64)i->burn_left + d->burn_s);
+        }
         if (i->burn_left > 0)
             continue;
+        const item_id id = i->h.id;
         i->lit = false;
-        i->burn_left = d->burn_s;
+        i->burn_left = d->fuel != 0 ? 0 : d->burn_s;
         note(s, i->owner, "light_burned_out", i->def, 0);
-        TRY(take_item(s, i->h.id, 1));
+        if (d->fuel != 0)
+            TRY(sync_effect(s, id));
+        else
+            TRY(take_item(s, id, 1));
     }
     return DND_OK;
 }
@@ -593,14 +699,91 @@ static status transfer(session *s, const dnd_command *c)
     else if (from->in_combat)
         TRY(pay_cost(s, from, COST_ACTION, 1, false, AF_UTILIZE, 0));
     const def_id def = i->def;
-    TRY(drop_item(s, c->item, from->pos, qty));
-    FOR_ROWS(&s->w, TB_ITEM, item, k)
-        if (k->owner == 0 && k->thrower == c->actor && k->def == def && k->qty == qty) {
-            link_item(s, E(s, c->target), k);
-            EMIT(s, ITEM_GAINED, item_gained, 0, .who = c->target, .gained = k->h.id, .item_type = def,
-                 .quantity = qty);
-            return sync_effect(s, k->h.id);
+    item_id moved = c->item;
+    EMIT(s, ITEM_LOST, item_lost, 0, .who = c->actor, .lost = c->item, .item_type = def, .quantity = qty);
+    if (qty < i->qty) {
+        TRY(split_stack(s, c->item, qty, &moved));
+    } else {
+        i->slot = SLOT_NONE;
+        i->container = 0;
+        unlink_item(s, i);
+        TRY(sync_effect(s, moved));
+    }
+    link_item(s, E(s, c->target), item_get(&s->w, moved));
+    EMIT(s, ITEM_GAINED, item_gained, 0, .who = c->target, .gained = moved, .item_type = def, .quantity = qty);
+    TRY(sync_effect(s, moved));
+    return move_contents(s, moved, c->target, from->pos, 0);
+}
+
+// --- containers -------------------------------------------------------------------------------------------------------
+static i32 weight_of(session *s, const item *i, u32 depth)
+{
+    const item_def *d = db_item(s->db, i->def);
+    i64 w = (i64)(d->weight != 0 || i->base == 0 ? d->weight : db_item(s->db, i->base)->weight) * i->qty;
+    if (d->capacity > 0 && depth < 5 && !db_has_tag(s->db, i->def, str_find(&s->db->strings, SV("extradimensional"))))
+        FOR_ROWS(&s->w, TB_ITEM, item, k)
+            if (k->container == i->h.id)
+                w += weight_of(s, k, depth + 1);
+    return sat_i32(w);
+}
+
+// One extradimensional space inside another tears a hole into the Astral Plane.
+static status astral_rift(session *s, item_id one, item_id other, point at)
+{
+    note(s, item_get(&s->w, one)->owner, "rift_to_the_astral_plane", item_get(&s->w, other)->def, 10);
+    TRY(take_item(s, one, 1));
+    TRY(take_item(s, other, 1));
+    FOR_ROWS(&s->w, TB_ENT, ent, e)
+        if (e->kind == ENT_CREATURE && !e->dead && e->pos.map == at.map && distance_point(s, e, at) <= 10) {
+            const ent_id who = e->h.id;
+            TRY(relocate(s, who, (point){.map = MAP_ELSEWHERE}, true));
+            TRY(leave_combat(s, who));
         }
+    return DND_OK;
+}
+
+static status stow_item(session *s, const dnd_command *c)
+{
+    ent *e = E(s, c->actor);
+    item *i = item_get(&s->w, c->item), *box = item_get(&s->w, (item_id)c->a);
+    if (e == nullptr || i == nullptr || i->owner != c->actor || (c->a != 0 && (box == nullptr || box->owner != c->actor)))
+        return refuse(s, DND_E_NOT_FOUND, "no_such_item", 0, c->actor, 0);
+    if (i->container == (item_id)c->a)
+        return DND_OK;
+    if (e->in_combat && !e->turn.object_used)
+        e->turn.object_used = true;
+    else if (e->in_combat)
+        TRY(pay_cost(s, e, COST_ACTION, 1, false, AF_UTILIZE, 0));
+    if (box == nullptr) {
+        i->container = 0;
+        return DND_OK;
+    }
+    const item_def *d = db_item(s->db, box->def);
+    for (const item *k = box; k != nullptr; k = item_get(&s->w, k->container))
+        if (k == i)
+            return refuse(s, DND_E_ARG, "inside_itself", i->def, c->actor, 0);
+    if (d->capacity == 0)
+        return refuse(s, DND_E_REQUIREMENT, "not_a_container", box->def, c->actor, 0);
+    const i32 qty = iclamp(c->b > 0 ? c->b : i->qty, 1, i->qty);
+    i64 inside = (i64)weight_of(s, i, 0) * qty / i->qty;
+    FOR_ROWS(&s->w, TB_ITEM, item, k)
+        if (k->container == box->h.id)
+            inside += weight_of(s, k, 0);
+    if (inside > d->capacity)
+        return refuse(s, DND_E_LIMIT, "container_full", box->def, c->actor, d->capacity / 100);
+    if (i->slot != SLOT_NONE)
+        TRY(unequip_item(s, c->actor, c->item));
+    const str_id folded = str_find(&s->db->strings, SV("extradimensional"));
+    i = item_get(&s->w, c->item);
+    if (folded != 0 && db_has_tag(s->db, i->def, folded) && db_has_tag(s->db, item_get(&s->w, (item_id)c->a)->def, folded))
+        return astral_rift(s, c->item, (item_id)c->a, E(s, c->actor)->pos);
+    item_id part = c->item;
+    if (qty < i->qty) {
+        TRY(split_stack(s, c->item, qty, &part));
+        link_item(s, E(s, c->actor), item_get(&s->w, part));
+    }
+    item_get(&s->w, part)->container = (item_id)c->a;
+    mark_dirty(s, E(s, c->actor));
     return DND_OK;
 }
 
@@ -610,9 +793,11 @@ status take_up_item(session *s, ent_id who, item_id id)
     ent *e = E(s, who);
     if (e == nullptr || i == nullptr || i->owner != 0)
         return DND_OK;
+    i->container = 0;
     link_item(s, e, i);
     EMIT(s, ITEM_GAINED, item_gained, 0, .who = who, .gained = id, .item_type = i->def, .quantity = i->qty);
-    return sync_effect(s, id);
+    TRY(sync_effect(s, id));
+    return move_contents(s, id, who, E(s, who)->pos, 0);
 }
 
 static status pick_up(session *s, const dnd_command *c)
@@ -642,11 +827,20 @@ static status light(session *s, const dnd_command *c)
     const bool on = c->a != 0;
     if (i->lit == on)
         return DND_OK;
-    if (on)
-        TRY(pay_cost(s, e, COST_BONUS, 1, false, 0, 0)); // with a Tinderbox
+    if (on) {
+        if (d->fuel != 0 && i->burn_left <= 0) {
+            const item_id oil = find_item(s, e, d->fuel);
+            if (oil == 0)
+                return refuse(s, DND_E_REQUIREMENT, "no_fuel", d->fuel, c->actor, 0);
+            TRY(take_item(s, oil, 1));
+            i->burn_left = d->burn_s;
+        }
+        const bool magic = db_has_tag(s->db, i->def, str_find(&s->db->strings, SV("lit_by_magic")));
+        TRY(pay_cost(s, e, magic ? COST_ACTION : COST_BONUS, 1, magic, magic ? AF_MAGIC : 0, 0)); // or a Tinderbox
+    }
     i->lit = on;
     note(s, c->actor, on ? "light_on" : "light_off", i->def, 0);
-    return DND_OK;
+    return sync_effect(s, c->item);
 }
 
 status item_command(session *s, const dnd_command *c)
@@ -666,6 +860,7 @@ status item_command(session *s, const dnd_command *c)
     }
     case DND_CMD_TRANSFER: return transfer(s, c);
     case DND_CMD_PICK_UP: return pick_up(s, c);
+    case DND_CMD_STOW: return stow_item(s, c);
     case DND_CMD_EQUIP: return equip_item(s, c->actor, c->item, (enum item_slot)iclamp(c->a, 0, SLOT_COUNT - 1));
     case DND_CMD_UNEQUIP: return unequip_item(s, c->actor, c->item);
     case DND_CMD_LIGHT_ITEM: return light(s, c);

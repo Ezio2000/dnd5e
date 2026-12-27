@@ -121,7 +121,7 @@ typedef struct dnd_point {
     X(JOIN_COMBAT, "join_combat")       /* target */                                               \
     X(END_TURN, "end_turn")                                                                        \
     X(MOVE, "move")                     /* actor, point or path, a=mode, b=jump */                 \
-    X(ATTACK, "attack")                 /* actor, target, item or def, a=two-handed/thrown */      \
+    X(ATTACK, "attack")                 /* actor, target, item or def, a=mode bits, b=ammo item */ \
     X(USE, "use")                       /* actor, def=action, targets, point, dir, item */         \
     X(CAST, "cast")                     /* actor, def=spell, a=slot level, b=ritual, item */       \
     X(READY, "ready")                   /* actor, def=action/spell, text=trigger */                \
@@ -138,6 +138,7 @@ typedef struct dnd_point {
     X(GIVE_ITEM, "give_item")           /* target, def=item, a=quantity, b=base def */             \
     X(TRANSFER, "transfer")             /* actor, item, target (0 = drop), a=quantity */           \
     X(PICK_UP, "pick_up")               /* actor, item */                                          \
+    X(STOW, "stow")                     /* actor, item, a=container (0 = take out), b=quantity */  \
     X(EQUIP, "equip")                   /* actor, item, a=slot */                                  \
     X(UNEQUIP, "unequip")               /* actor, item */                                          \
     X(ATTUNE, "attune")                 /* actor, item: next Short Rest; a=1: at once */           \
@@ -161,7 +162,8 @@ typedef struct dnd_point {
     X(COPY_SPELL, "copy_spell")         /* actor, def=spell */                                     \
     X(INSPIRE, "inspire")               /* target: grant Heroic Inspiration */                     \
     /* adjudication */                                                                             \
-    X(CHECK, "check")                   /* actor, text=ability/skill, a=dc, b=adv, c=1 sight */    \
+    X(CHECK, "check")                   /* actor, text=skill/ability/tool, a=dc, b=adv, c=1 sight, \
+                                           def2=other ability, d=tag such as "climb" */            \
     X(SAVE, "save")                     /* actor, text=ability, a=dc, b=adv */                     \
     X(DAMAGE, "damage")                 /* target, text=dice expression, def=damage type */        \
     X(HEAL, "heal")                     /* target, text=dice expression */                         \
@@ -332,6 +334,7 @@ typedef enum dnd_area_shape {
     X(READIED, readied, DND_E(who) DND_D(action) DND_S(trigger))                                   \
     X(TRAVELED, traveled, DND_N(miles_tenths) DND_N(hours) DND_S(pace) DND_B(lost))                \
     X(CRAFTED, crafted, DND_E(who) DND_D(item_type) DND_N(days) DND_N(cost_cp))                    \
+    X(PRESET_IGNORED, preset_ignored, DND_E(who) DND_S(prompt)) /* it wasn't a legal answer */     \
     X(NOTE, note, DND_E(who) DND_S(key) DND_D(rule) DND_N(value))                                  \
     X(NARRATIVE, narrative, DND_E(who) DND_D(rule) DND_S(text))
 

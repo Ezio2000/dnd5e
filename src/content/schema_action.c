@@ -7,6 +7,7 @@ void action_defaults(action_def *a, enum cost_kind cost)
     a->cost_n = 1;
     a->dc.k = NUM_ABSENT;
     a->atk.k = NUM_ABSENT;
+    a->to_hit.k = NUM_ABSENT;
     a->tgt.count.k = 1;
     a->spend.k = 1;
     a->cast_ability = 0xFF;
@@ -56,7 +57,9 @@ static bool target_word(cc *c, target_spec *t)
     } else if (cc_accept_id(c, "enemy") || cc_accept_id(c, "enemies")) {
         t->rel = REL_ENEMY;
     } else if (cc_accept_id(c, "other") || cc_accept_id(c, "others")) {
-        t->rel = REL_OTHER;
+        t->not_self = true; // `other willing` and the like combine
+        if (t->rel == REL_ANY)
+            t->rel = REL_OTHER;
     } else if (cc_accept_id(c, "willing")) {
         t->rel = REL_WILLING;
     } else if (cc_accept_id(c, "chosen")) {
@@ -263,6 +266,11 @@ bool action_prop(cc *c, sv key, void *data)
         a->per = parse_per(c);
         if (cc_accept_id(c, "lair"))
             a->uses_lair = (u8)cc_int(c);
+    } else if (sv_is(key, "cooldown")) { // cooldown 5 days
+        a->uses = cc_num(c, cx);
+        a->per = PER_COOLDOWN;
+    } else if (sv_is(key, "to_hit")) {
+        a->to_hit = cc_num(c, CX_USE | (cx & CX_EFF));
     } else if (sv_is(key, "recharge")) {
         a->per = PER_RECHARGE;
         a->uses.k = 1;

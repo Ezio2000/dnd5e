@@ -206,6 +206,8 @@ bool terrain_prop(cc *c, sv key, void *data)
         t->climb = true;
     else if (sv_is(key, "ice"))
         t->ice = true;
+    else if (sv_is(key, "earth"))
+        t->earth = true;
     else if (sv_is(key, "pit"))
         t->pit = true;
     else if (sv_is(key, "obscured"))
@@ -341,6 +343,12 @@ static void parse_scoped(cc *c, def_id id, prop_fn prop, void *data)
         if (d->kind == K_ZONE) {
             const zone_def *z = d->data;
             c->var_name = z->var_name;
+            c->n_vars = EFFECT_VARS;
+            break;
+        }
+        if (d->kind == K_ITEM && s != id && ((const item_def *)d->data)->effect != 0) { // `vars` of an item
+            const effect_def *e = db_effect(db, ((const item_def *)d->data)->effect);
+            c->var_name = e->var_name;
             c->n_vars = EFFECT_VARS;
             break;
         }

@@ -196,6 +196,7 @@ static status field_get(rctx *c, enum field_id f, i64 *out)
     case F_EFFECT: v = c->eff; break;
     case F_ZONE_SELF: v = c->zone; break;
     case F_ITEM: v = c->item; break;
+    case F_THING: v = c->object; break;
     case F_SLOT: v = slot_in(c); break;
     case F_UP: {
         const def_id sp = spell_in(c);
@@ -259,6 +260,7 @@ static status field_get(rctx *c, enum field_id f, i64 *out)
     case F_CAST_BY:
     case F_CAST_SPELL:
     case F_CAST_SLOT:
+    case F_ALONE_TARGETED:
     case F_WITH_COMPONENTS:
     case F_WITH_GESTURES:
     case F_DEALS_DAMAGE: {
@@ -273,6 +275,8 @@ static status field_get(rctx *c, enum field_id f, i64 *out)
         v = f == F_CAST_BY           ? u->actor
             : f == F_CAST_SPELL      ? u->spell
             : f == F_CAST_SLOT       ? u->slot
+            : f == F_ALONE_TARGETED  ? u->n == 1 && u->targets[0] == c->self && u->act != nullptr &&
+                                           (u->act->tgt.kind == TGT_CREATURE || u->act->tgt.kind == TGT_ANY)
             : f == F_WITH_COMPONENTS ? parts != 0
             : f == F_WITH_GESTURES   ? (parts & COMP_S) != 0
                                      : (u->act->flags & (AF_DAMAGES | AF_STRIKES)) != 0;
@@ -295,6 +299,7 @@ static status field_get(rctx *c, enum field_id f, i64 *out)
     case F_VS_CONCENTRATION: v = t->concentration; break;
     case F_RELIES_ON_SIGHT: v = t->sight; break;
     case F_SOCIAL: v = t->social; break;
+    case F_TASK: v = t->task; break;
     case F_PROFICIENT: v = t->proficient; break;
     case F_ATTACKER: v = a->attacker; break;
     case F_WEAPON: v = a->weapon ? a->item : 0; break;
@@ -424,6 +429,9 @@ static i64 ent_prop(session *s, enum prop_id p, ent *e)
     }
     case P_E_IN_COMBAT: return e->in_combat;
     case P_E_CR8: return e->monster != 0 ? db_monster(s->db, e->monster)->cr8 : e->level * 8;
+    case P_E_LOAD: return carried_weight(s, e) / 100; // pounds
+    case P_E_STAT_BLOCK: return e->monster;
+    case P_E_MOUNT: return e->mount;
     case P_E_WEIGHT: return carried_weight(s, e) / 100;
     default: (void)m; return 0;
     }
@@ -447,6 +455,7 @@ static i64 prop_get(session *s, enum prop_id p, i64 ref)
     case P_I_MAGIC:
         return i != nullptr && (db_item(db, i->def)->rarity != RARITY_NONE || i->bonus > 0);
     case P_I_HOLDER: return i != nullptr ? i->owner : 0;
+    case P_I_EQUIPPED: return i != nullptr && i->slot != SLOT_NONE;
     case P_F_SOURCE: return f != nullptr ? f->source : 0;
     case P_F_TARGET: return f != nullptr ? f->owner : 0;
     case P_F_DEF: return f != nullptr ? f->def : 0;

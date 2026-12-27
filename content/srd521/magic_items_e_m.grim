@@ -1,0 +1,1356 @@
+// SRD 5.2.1 magic items: Magic items, E to M.
+
+wondrous efficient_quiver "Efficient Quiver" {
+  rarity uncommon
+  tags [extradimensional]
+  weight 2; capacity 60
+  text "Three compartments hold up to 60 Arrows, Bolts or similar objects, 18 Javelins or similar objects, and 6 long objects such as bows or Spears."
+}
+
+wondrous efreeti_bottle "Efreeti Bottle" {
+  rarity very_rare
+  weight 1; slot carried
+  vars mood = 0 // 0: never opened, else the number of times the efreeti has served
+  action open_bottle "Open the Bottle" {
+    magic; uses 1 per dawn
+    use {
+      create_zone(bottle_smoke, at: self.point, until: end_of(self))
+      let r = mood == 0 ? roll_on(efreeti_mood) : 2
+      if r == 1 {
+        let foe = summon(efreeti, at: self.point)
+        set_side(foe, none)
+        apply(foe, called_servant, dur: 5 rounds, free: true)
+        turn_mundane(item)
+      }
+      else if r == 10 {
+        let servant = call_creature(efreeti, self.point, 1 hour)
+        apply(servant, one_wish, free: true)
+        turn_mundane(item)
+      }
+      else if mood == 3 { narrate("The efreeti escapes and disappears, and the bottle loses its magic."); turn_mundane(item) }
+      else { mood += 1; call_creature(efreeti, self.point, 1 hour) }
+    }
+  }
+}
+zone bottle_smoke "Thick Smoke" { area emanation 10; obscured heavy }
+effect one_wish "Owes a Wish" {
+  duration dispelled
+  action grant_wish "Grant a Wish" { magic; use { cast(wish); dismiss(self) } }
+}
+table efreeti_mood "Efreeti Bottle" {
+  dice 1d10
+  row 1 "The efreeti attacks you. After fighting for 5 rounds it disappears, and the bottle loses its magic."
+  row 2..9 "The efreeti obeys your commands for 1 hour, then returns to the bottle. The next two times the same happens; the fourth time it escapes."
+  row 10 "The efreeti can cast Wish once for you. It disappears when it grants the wish or after 1 hour, and the bottle loses its magic."
+}
+
+wondrous elemental_gem_air "Elemental Gem (Blue Sapphire)" {
+  rarity uncommon
+  consumable; weight 0
+  action break_gem "Break the Gem" { utilize; use { call_creature(air_elemental, self.point, 1 hour) } }
+}
+
+wondrous elemental_gem_water "Elemental Gem (Emerald)" {
+  rarity uncommon
+  consumable; weight 0
+  action break_gem "Break the Gem" { utilize; use { call_creature(water_elemental, self.point, 1 hour) } }
+}
+
+wondrous elemental_gem_fire "Elemental Gem (Red Corundum)" {
+  rarity uncommon
+  consumable; weight 0
+  action break_gem "Break the Gem" { utilize; use { call_creature(fire_elemental, self.point, 1 hour) } }
+}
+
+wondrous elemental_gem_earth "Elemental Gem (Yellow Diamond)" {
+  rarity uncommon
+  consumable; weight 0
+  action break_gem "Break the Gem" { utilize; use { call_creature(earth_elemental, self.point, 1 hour) } }
+}
+
+potion elixir_of_health "Elixir of Health" {
+  rarity rare; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" {
+    target creature with_self; range touch
+    use {
+      remove_tagged(target, "contagion")
+      remove(target, blinded)
+      remove(target, deafened)
+      remove(target, paralyzed)
+      remove(target, poisoned)
+    }
+  }
+}
+
+armor elven_chain "Elven Chain" {
+  rarity rare; base [chain_mail chain_shirt]; slot armor
+  magic_bonus 1
+  prof armor [medium heavy] // only while this very armor is worn
+}
+
+weapon energy_bow "Energy Bow" {
+  rarity very_rare; attunement; base [longbow shortbow]; slot main_hand
+  magic_bonus 1
+  tags [makes_ammunition]
+  vars restraining = 0
+  on attack_declared ask "arrow_of_restraint" when weapon == item && ranged && !target.is_object { restraining = 1 }
+  on attack_miss { restraining = 0 }
+  on damage_roll when is_attack && weapon == item { set_damage_type(force) }
+  on take_damage as dealer when is_attack && weapon == item && restraining == 1 {
+    negate()
+    restraining = 0
+    if !save(target, str, 15) { apply(target, arrow_of_restraint, dur: 1 minute, free: true) }
+  }
+  action transport "Arrow of Transport" {
+    magic
+    target any willing seen where it.size <= medium
+    range 60
+    use { teleport(target, pick_point(10)) }
+  }
+  action ladder "Energy Ladder" {
+    magic; target point; range 60
+    use { create_zone(energy_ladder, at: point, dur: 1 minute) }
+  }
+}
+effect arrow_of_restraint "Arrow of Restraint" {
+  conditions [restrained]
+  tags [escapable]
+  action break_restraint "Break the Restraint" { use { if check(self, athletics, 20) { remove(self, arrow_of_restraint) } } }
+}
+zone energy_ladder "Energy Ladder" {
+  text "Glowing rungs form a ladder up to 60 feet long on the wall."
+  area cube 5
+  inside { flag climb_free }
+}
+
+wondrous eversmoking_bottle "Eversmoking Bottle" {
+  rarity uncommon
+  weight 1; slot carried
+  vars opened = -1
+  action open_bottle "Open the Bottle" {
+    magic; requires opened < 0 "already_open"
+    use { opened = now; create_zone(billowing_smoke, on: self) }
+  }
+  action close_bottle "Close the Bottle" {
+    magic; requires opened >= 0 "not_open"
+    use {
+      create_zone(lingering_smoke, at: self.point, dur: 10 minutes, size: smoke_reach(now - opened))
+      end_zone(my_zone(billowing_smoke))
+      opened = -1
+    }
+  }
+  on turn_end|ten_minutes when opened >= 0 { set_zone_size(my_zone(billowing_smoke), smoke_reach(now - opened)) }
+}
+fn smoke_reach(seconds: int) -> int = min(120, 60 + seconds / 60 * 10)
+zone billowing_smoke "Eversmoking Bottle" { tags [wind_disperses]; area emanation 60; obscured heavy }
+zone lingering_smoke "Lingering Smoke" { tags [wind_disperses]; area sphere 60; obscured heavy }
+
+wondrous eyes_of_charming "Eyes of Charming" {
+  rarity uncommon; attunement; slot eyes
+  charges 3; recharge all dawn
+  casts charm_person dc 13 charges 1 per_level 1 max 3
+}
+
+wondrous eyes_of_minute_seeing "Eyes of Minute Seeing" {
+  rarity uncommon; slot eyes
+  sense darkvision 1
+  advantage check.investigation when task == examine
+}
+
+wondrous eyes_of_the_eagle "Eyes of the Eagle" {
+  rarity uncommon; slot eyes
+  advantage check.perception when relies_on_sight
+}
+
+wondrous feather_token_anchor "Feather Token (Anchor)" {
+  rarity uncommon
+  consumable; weight 0
+  action touch_vessel "Anchor a Vessel" {
+    magic
+    use { narrate("For the next 24 hours the vessel can't be moved by any means, unless the token touches it again.") }
+  }
+}
+
+wondrous feather_token_bird "Feather Token (Bird)" {
+  rarity rare
+  consumable; weight 0
+  action toss "Toss the Token" {
+    magic; target point; range 5
+    use { apply(call_creature(roc, point, 1 day), feathered_carrier, free: true) }
+  }
+}
+effect feathered_carrier "Giant Bird" {
+  text "Obeys simple commands. Carries up to 500 pounds at 16 miles per hour (144 miles per day), or 1,000 pounds at half that speed."
+  duration dispelled
+  flag cant_attack
+}
+
+wondrous feather_token_fan "Feather Token (Fan)" {
+  rarity uncommon
+  consumable; weight 0
+  action toss "Toss the Token" {
+    magic
+    use { narrate("A giant flapping fan creates a strong wind for 8 hours: one ship's speed increases by 5 miles per hour.") }
+  }
+}
+
+wondrous feather_token_swan_boat "Feather Token (Swan Boat)" {
+  rarity rare
+  consumable; weight 0
+  action touch_water "Touch the Water" {
+    magic
+    use { narrate("A 50-foot-long, 20-foot-wide swan boat appears for 24 hours. It moves at 6 miles per hour on command.") }
+  }
+}
+
+wondrous feather_token_tree "Feather Token (Tree)" {
+  rarity uncommon
+  consumable; weight 0
+  action plant "Plant the Token" { magic; target point ground; range 5; use { summon(oak_tree, at: point) } }
+}
+object oak_tree "Oak Tree" {
+  size medium; ac 15; hp 60
+  text "60 feet tall with a trunk 5 feet in diameter; its branches spread out in a 20-foot radius."
+  speed 0
+  abilities 1 1 10 1 1 1
+}
+
+wondrous feather_token_whip "Feather Token (Whip)" {
+  rarity rare
+  consumable; weight 0
+  action toss "Throw the Token" {
+    magic; target point; range 10
+    use { apply(self, floating_whip, var: point, dur: 1 hour, free: true) }
+  }
+}
+effect floating_whip "Floating Whip" (at) {
+  bonus_action lash "Floating Whip: Attack" {
+    to_hit 9
+    target creature other where distance_to(it, at) <= 30
+    range unlimited
+    use { at = target.point; if spell_attack(target, melee: true) { damage(target, 1d6 + 5 force) } }
+  }
+  action dismiss_whip "Dismiss the Whip" { magic; use { remove(self, floating_whip) } }
+  on turn_end when has(self, incapacitated) { end }
+}
+
+wondrous figurine_bronze_griffon "Figurine of Wondrous Power (Bronze Griffon)" {
+  rarity rare
+  weight 1
+  action throw_figurine "Throw the Figurine" {
+    magic; cooldown 5 days; target point ground; range 60
+    requires count(figurines_of(self, griffon)) == 0 "already_alive"
+    use { bring_to_life(griffon, point, 6 hours) }
+  }
+}
+
+wondrous figurine_ebony_fly "Figurine of Wondrous Power (Ebony Fly)" {
+  rarity rare
+  weight 1
+  action throw_figurine "Throw the Figurine" {
+    magic; cooldown 2 days; target point ground; range 60
+    use { bring_to_life(giant_fly, point, 12 hours) }
+  }
+}
+monster giant_fly "Giant Fly" {
+  size large; type beast; alignment unaligned
+  ac 11; init +1
+  hp 19 3d10+3
+  speed 30 fly 60
+  abilities 14 13 13 2 10 3
+  senses darkvision 60 passive 10
+  languages none
+  cr 0 xp 0 pb 2
+}
+
+wondrous figurine_golden_lion "Figurine of Wondrous Power (Golden Lion)" {
+  rarity rare
+  weight 1
+  text "Golden lions are always created in pairs, which can be used one by one or together."
+  action throw_figurine "Throw the Figurine" {
+    magic; cooldown 7 days; target point ground; range 60
+    use { bring_to_life(lion, point, 1 hour) }
+  }
+}
+
+wondrous figurine_goat_of_terror "Figurine of Wondrous Power (Ivory Goat of Terror)" {
+  rarity rare
+  weight 1
+  action throw_figurine "Throw the Figurine" {
+    magic; cooldown 15 days; target point ground; range 60
+    use { apply(bring_to_life(giant_goat, point, 3 hours), goat_of_terror, var: self, free: true) }
+  }
+}
+effect goat_of_terror "Goat of Terror" (rider) {
+  duration dispelled
+  flag cant_attack
+  vars horns = 0
+  on begin { create_zone(terrifying_goat, on: self) }
+  action remove_horn "Offer a Horn" {
+    magic; requires horns < 2 "no_horns_left"
+    use {
+      horns += 1
+      let blade = give(rider, horns == 1 ? item@goat_horn_lance : item@goat_horn_sword)
+      note("horn_removed", horns, rider)
+    }
+  }
+  on end {
+    let one = owns(rider, goat_horn_lance)
+    if one != none { consume(one) }
+    let other = owns(rider, goat_horn_sword)
+    if other != none { consume(other) }
+  }
+}
+zone terrifying_goat "Terrifying Goat" {
+  area emanation 30; affects enemies
+  on start_inside when source.mount == zone.host && !immunized(who, "goat_of_terror") {
+    if save(who, wis, 15) { immunize(who, "goat_of_terror") }
+    else { apply(who, dread_of_the_goat, dur: 1 minute, dc: 15, var: zone.host, free: true) }
+  }
+}
+effect dread_of_the_goat "Dread of the Goat" (goat) {
+  conditions [frightened]
+  save_ends wis
+  on turn_end when source.mount != goat { end }
+  on end { immunize(self, "goat_of_terror") }
+}
+weapon goat_horn_lance "Goat Horn (+1 Lance)" { rarity uncommon; base lance; magic_bonus 1; slot main_hand }
+weapon goat_horn_sword "Goat Horn (+2 Longsword)" { rarity rare; base longsword; magic_bonus 2; slot main_hand }
+
+wondrous figurine_goat_of_travail "Figurine of Wondrous Power (Ivory Goat of Travail)" {
+  rarity rare
+  weight 1
+  action throw_figurine "Throw the Figurine" {
+    magic; cooldown 30 days; target point ground; range 60
+    use { bring_to_life(giant_goat, point, 3 hours) }
+  }
+}
+
+wondrous figurine_goat_of_traveling "Figurine of Wondrous Power (Ivory Goat of Traveling)" {
+  rarity rare
+  weight 1; charges 24
+  on_empty { cool_down(figurine_goat_of_traveling.throw_figurine, 7 days) }
+  action throw_figurine "Throw the Figurine" {
+    magic; cooldown 0; target point ground; range 60
+    use {
+      if item.charges == 0 { gain_charges(item, 24) }
+      apply(bring_to_life(riding_horse, point, item.charges * 1 hour), goat_of_traveling, free: true)
+    }
+  }
+}
+effect goat_of_traveling "Goat of Traveling" {
+  text "Each hour or portion thereof in goat form costs 1 charge."
+  duration dispelled
+  on begin|hour { use_charges(item) }
+}
+
+wondrous figurine_marble_elephant "Figurine of Wondrous Power (Marble Elephant)" {
+  rarity rare
+  weight 1
+  action throw_figurine "Throw the Figurine" {
+    magic; cooldown 7 days; target point ground; range 60
+    use { bring_to_life(elephant, point, 1 day) }
+  }
+}
+
+wondrous figurine_obsidian_steed "Figurine of Wondrous Power (Obsidian Steed)" {
+  rarity very_rare
+  weight 1
+  action throw_figurine "Throw the Figurine" {
+    magic; cooldown 5 days; target point ground; range 60
+    use {
+      let steed = bring_to_life(nightmare, point, 1 day)
+      if roll(1d100) <= 10 { apply(steed, unruly_steed, free: true) }
+    }
+  }
+}
+effect unruly_steed "Unruly Steed" {
+  text "Ignores all orders, even the command to turn back into a figurine. Whoever mounts it is carried off to the plane of Hades."
+  duration dispelled
+  flag controlled
+  on turn_start|turn_end when source.mount == self { send_away(source); dismiss(self) }
+}
+
+wondrous figurine_onyx_dog "Figurine of Wondrous Power (Onyx Dog)" {
+  rarity rare
+  weight 1
+  action throw_figurine "Throw the Figurine" {
+    magic; cooldown 7 days; target point ground; range 60
+    use { apply(bring_to_life(mastiff, point, 6 hours), onyx_dog, free: true) }
+  }
+}
+effect onyx_dog "Onyx Dog" { duration dispelled; set ability.int 8; language common; sense blindsight 60 }
+
+wondrous figurine_serpentine_owl "Figurine of Wondrous Power (Serpentine Owl)" {
+  rarity rare
+  weight 1
+  text "You and the owl can communicate telepathically at any range on the same plane."
+  action throw_figurine "Throw the Figurine" {
+    magic; cooldown 2 days; target point ground; range 60
+    use { bring_to_life(giant_owl, point, 8 hours) }
+  }
+}
+
+wondrous figurine_silver_raven "Figurine of Wondrous Power (Silver Raven)" {
+  rarity uncommon
+  weight 1
+  action throw_figurine "Throw the Figurine" {
+    magic; cooldown 2 days; target point ground; range 60
+    use { bring_to_life(raven, point, 12 hours) }
+  }
+  action send_message "Animal Messenger (on the Raven)" {
+    magic; requires count(figurines_of(self, raven)) > 0 "still_a_figurine"
+    use { cast(animal_messenger) }
+  }
+}
+
+weapon flame_tongue "Flame Tongue" {
+  rarity rare; attunement; base weapon melee; slot main_hand
+  bonus_action command "Flames On or Off" {
+    use { if !remove(self, blade_aflame) { apply(self, blade_aflame, var: item, free: true) } }
+  }
+  on end { remove(self, blade_aflame) }
+}
+effect blade_aflame "Flame Tongue" (blade) {
+  duration dispelled
+  light 40 40
+  on damage_roll when is_attack && hit && weapon == blade { add_damage(2d6 fire) }
+}
+
+wondrous folding_boat "Folding Boat" {
+  rarity rare
+  weight 4
+  text "A wooden box that unfolds into a Rowboat or a Keelboat; each command word is a Magic action."
+  action unfold_rowboat "Unfold into a Rowboat" { magic; use { narrate("The box unfolds into a Rowboat.") } }
+  action unfold_keelboat "Unfold into a Keelboat" { magic; use { narrate("The box unfolds into a Keelboat.") } }
+  action fold "Fold the Boat" { magic; use { narrate("The vessel folds back into a box if no creatures are aboard.") } }
+}
+
+weapon frost_brand "Frost Brand" {
+  rarity very_rare; attunement; base [glaive greatsword longsword rapier scimitar shortsword]; slot main_hand
+  resist [fire]
+  on damage_roll when is_attack && hit && weapon == item { add_damage(1d6 cold) }
+  text "In freezing temperatures the weapon sheds Bright Light in a 10-foot radius and Dim Light for an additional 10 feet."
+  free_action quench "Extinguish Flames" {
+    cooldown 1 hour
+    use { each t in both(self, creatures_near(self, 30)) { remove(t, burning) } }
+  }
+}
+
+wondrous gauntlets_of_ogre_power "Gauntlets of Ogre Power" {
+  rarity uncommon; attunement; slot hands
+  floor ability.str 19
+}
+
+wondrous gem_of_brightness "Gem of Brightness" {
+  rarity uncommon
+  weight 0; slot main_hand; charges 50
+  on_empty { consume(item); give(self, gemstone_50) }
+  bonus_action glow "First Command Word: Glow" {
+    use { if !remove(self, glowing_gem) { apply(self, glowing_gem, free: true) } }
+  }
+  action beam "Second Command Word: Beam" {
+    magic; charges 1; dc 15
+    target creature other seen; range 60
+    use { remove(self, glowing_gem); if !save(target, con) { apply(target, dazzled_by_gem, dur: 1 minute) } }
+  }
+  action flare "Third Command Word: Flare" {
+    magic; charges 5; dc 15
+    area cone 30
+    use { remove(self, glowing_gem); each t in targets { if !save(t, con) { apply(t, dazzled_by_gem, dur: 1 minute) } } }
+  }
+}
+effect glowing_gem "Gem of Brightness" { duration dispelled; light 30 30 }
+effect dazzled_by_gem "Blinding Light" { conditions [blinded]; save_ends con }
+
+wondrous gem_of_seeing "Gem of Seeing" {
+  rarity rare; attunement
+  weight 0; slot main_hand; charges 3; recharge 1d3 dawn
+  action peer "Peer through the Gem" { magic; charges 1; use { apply(self, gem_sight, dur: 10 minutes) } }
+}
+effect gem_sight "Gem of Seeing" { sense truesight 120 }
+
+weapon giant_slayer "Giant Slayer" {
+  rarity rare; base weapon any; slot main_hand
+  magic_bonus 1
+  on damage_roll when is_attack && hit && weapon == item && target.type == giant { add_damage(2d6) }
+  on attack_done when hit && weapon == item && target.type == giant { if !save(target, str, 15) { apply(target, prone) } }
+}
+
+armor glamoured_studded_leather "Glamoured Studded Leather" {
+  rarity rare; base [studded_leather_armor]; slot armor
+  magic_bonus 1
+  bonus_action glamour "Change the Armor's Appearance" {
+    use { narrate("The armor assumes the appearance of normal clothing or another kind of armor.") }
+  }
+}
+
+wondrous gloves_of_missile_snaring "Gloves of Missile Snaring" {
+  rarity uncommon; attunement; slot hands
+  reaction snare "Snare a Missile" {
+    trigger take_damage when is_attack && hit && amount > 0 && with_weapon && (ranged || thrown) && hands_free(self) > 0
+    use { reduce(roll(1d10) + mod(dex)) }
+  }
+}
+
+wondrous gloves_of_swimming_and_climbing "Gloves of Swimming and Climbing" {
+  rarity uncommon; attunement; slot hands
+  speed_equal [climb swim]
+  bonus check.athletics 5 when task == climb || task == swim
+}
+
+wondrous gloves_of_thievery "Gloves of Thievery" {
+  rarity uncommon; slot hands
+  bonus check.sleight_of_hand 5
+}
+
+wondrous goggles_of_night "Goggles of Night" {
+  rarity uncommon; slot eyes
+  bonus darkvision 60
+}
+
+weapon hammer_of_thunderbolts "Hammer of Thunderbolts" {
+  rarity legendary; attunement; base [maul warhammer]; slot main_hand
+  magic_bonus 1; charges 5; recharge 1d4+1 dawn; tags [returning]
+  floor ability.str giant_might(self) > 0 ? min(30, giant_might(self) + 4) : 0
+  action hurl "Hurl the Hammer" {
+    cost attack; charges 1
+    target any other; range 60
+    use {
+      if strike(self, target, with: item, hurled: true) {
+        each t in both(target, creatures_near(target, 30)) where it != self && !it.is_object {
+          if !save(t, con, 17) { apply(t, stunned, until: end_of(self)) }
+        }
+      }
+    }
+  }
+  on attack_done when hit && weapon == item && crit && target.type == giant && giant_might(self) > 0 {
+    if !save(target, con, 17) { kill(target) }
+  }
+}
+// Strength bestowed by a Belt of Giant Strength or Gauntlets of Ogre Power.
+fn giant_might(t: ent) -> int =
+  wears(t, belt_of_storm_giant_strength) ? 29
+  : wears(t, belt_of_cloud_giant_strength) ? 27
+  : wears(t, belt_of_fire_giant_strength) ? 25
+  : wears(t, belt_of_frost_giant_strength) || wears(t, belt_of_stone_giant_strength) ? 23
+  : wears(t, belt_of_hill_giant_strength) ? 21
+  : wears(t, gauntlets_of_ogre_power) ? 19 : 0
+
+wondrous handy_haversack "Handy Haversack" {
+  rarity rare
+  tags [extradimensional]
+  weight 5; capacity 900
+  text "The side pouches hold up to 200 pounds each, the central pouch up to 500 pounds."
+}
+
+wondrous hat_of_disguise "Hat of Disguise" {
+  rarity uncommon; attunement; slot head
+  casts disguise_self
+  on end { remove(self, disguise_self.disguised) }
+}
+
+wondrous hat_of_many_spells "Hat of Many Spells" {
+  rarity very_rare; attunement when level_in(wizard) > 0 "by a Wizard"; slot head
+  focus arcane
+  action pull_a_spell "Pull an Unknown Spell out of the Hat" {
+    uses 1 per short
+    use {
+      let what = pick_spell(wizard, 9, 1)
+      if what != none && lose_slot(what.level) {
+        if check(self, arcana, 10 + what.level) { cast(what, what.level) }
+        else { regain_uses(hat_of_many_spells.pull_a_spell); roll_on(hat_mishaps) }
+      }
+    }
+  }
+}
+table hat_mishaps "Hat of Many Spells" {
+  dice 1d100
+  row 1..50 "a random spell" {
+    let r = roll(1d10)
+    if r <= 2 { cast(enlarge_reduce) }
+    if r == 3 { cast(faerie_fire) }
+    if r == 4 { cast(fireball) }
+    if r == 5 { cast(gust_of_wind) }
+    if r == 6 { cast(invisibility, t: self) }
+    if r == 7 { cast(lightning_bolt) }
+    if r == 8 { cast(phantasmal_force) }
+    if r == 9 { cast(polymorph) }
+    if r == 10 { cast(stinking_cloud) }
+  }
+  row 51..55 "something awesome seems to have happened" { apply(self, stunned, until: end_of(self)) }
+  row 56..60 "a harmless swarm of butterflies fills a 10-foot Cube within 30 feet for 1 minute"
+  row 61..65 "a nonmagical object" {
+    let r = roll(1d4)
+    give(self, r == 1 ? item@acid_vial : r == 2 ? item@alchemists_fire : r == 3 ? item@crowbar : item@torch)
+  }
+  row 66..70 "a bout of magic sickness" { apply(self, poisoned, dur: 1 hour) }
+  row 71..75 "turned to stone for a moment" { apply(self, petrified, until: end_of(self)) }
+  row 76..80 "a nonmagical object" {
+    let r = roll(1d4)
+    if r == 2 { give(self, rope); give(self, grappling_hook) }
+    else { give(self, r == 1 ? item@dagger : r == 3 ? item@caltrops : item@gemstone_50) }
+  }
+  row 81..85 "a creature that isn't under your control" {
+    let r = roll(1d4)
+    let m: monster = r == 1 ? monster@camel : r == 2 ? monster@constrictor_snake : r == 3 ? monster@elephant : monster@mule
+    set_side(call_creature(m, self.point, 1 hour), none)
+  }
+  row 86..90 "a Hostile Swarm of Bats" { set_side(summon(swarm_of_bats, at: self.point), none) }
+  row 91..95 "a portal to another plane of existence opens within 30 feet until the end of your next turn"
+  row 96..100 "a magic item (1d6: 1-3 Common, 4-5 Uncommon, 6 Rare) that disappears after 1 hour"
+}
+
+wondrous headband_of_intellect "Headband of Intellect" {
+  rarity uncommon; attunement; slot head
+  floor ability.int 19
+}
+
+wondrous helm_of_brilliance "Helm of Brilliance" {
+  rarity very_rare; attunement; slot head
+  vars diamonds = roll(1d10), rubies = roll(2d10), fire_opals = roll(3d10), opals = roll(4d10), scorched = 0
+  resist [fire] when rubies > 0
+  on begin when diamonds > 0 { create_zone(diamond_light, on: self) }
+  action ignite_weapon "Fire Opal Flames" {
+    magic; requires fire_opals > 0 && held(self) != none "needs_a_fire_opal_and_a_weapon"
+    use { apply(self, opal_flames, var: held(self), free: true) }
+  }
+  action use_gem "Cast a Spell from a Gem" {
+    magic; dc 18; requires diamonds + rubies + fire_opals + opals > 0 "no_gems_left"
+    use {
+      choose "helm_of_brilliance" {
+        "daylight" when opals > 0 { opals -= 1; cast(daylight) }
+        "fireball" when fire_opals > 0 { fire_opals -= 1; cast(fireball) }
+        "prismatic_spray" when diamonds > 0 {
+          diamonds -= 1
+          if diamonds == 0 { end_zone(my_zone(diamond_light)) }
+          cast(prismatic_spray)
+        }
+        "wall_of_fire" when rubies > 0 { rubies -= 1; cast(wall_of_fire) }
+      }
+      if diamonds + rubies + fire_opals + opals == 0 { turn_mundane(item) }
+    }
+  }
+  on save_rolled when vs_spell { scorched = success ? 0 : 1 }
+  on damaged when from_spell && scorched == 1 && taken_type(fire) > 0 {
+    scorched = 0
+    if roll(1d20) == 1 {
+      let beams = diamonds + rubies + fire_opals + opals
+      each t in creatures_near(self, 60) { if !save(t, dex, 17) { damage(t, typed(dice(0, 1) + beams, radiant)) } }
+      consume(item)
+    }
+  }
+  on end { remove(self, opal_flames) }
+}
+zone diamond_light "Diamond Light" {
+  text "Filled with Dim Light while an Undead is inside."
+  area emanation 30; affects any
+  on start_inside when who.type == undead { damage(who, 1d6 radiant) }
+}
+effect opal_flames "Fire Opal Flames" (blade) {
+  duration dispelled
+  light 10 10
+  on damage_roll when is_attack && hit && weapon == blade { add_damage(1d6 fire) }
+  on turn_end when !blade.equipped { end }
+  bonus_action douse "Extinguish the Fire Opal Flames" { use { remove(self, opal_flames) } }
+}
+
+wondrous helm_of_comprehending_languages "Helm of Comprehending Languages" {
+  rarity uncommon; slot head
+  casts comprehend_languages
+}
+
+wondrous helm_of_telepathy "Helm of Telepathy" {
+  rarity uncommon; attunement; slot head
+  sense telepathy 30
+  casts detect_thoughts dc 13 uses 1 per dawn
+  casts suggestion dc 13 uses 1 per dawn
+}
+
+wondrous helm_of_teleportation "Helm of Teleportation" {
+  rarity rare; attunement; slot head
+  charges 3; recharge 1d3 dawn
+  casts teleport charges 1
+}
+
+weapon holy_avenger "Holy Avenger" {
+  rarity legendary; attunement when level_in(paladin) > 0 "by a Paladin"; base weapon any; slot main_hand
+  magic_bonus 3
+  on damage_roll when is_attack && hit && weapon == item && target.type in [fiend undead] { add_damage(2d10 radiant) }
+  on begin { create_zone(holy_avenger_aura, on: self, size: level_in(paladin) >= 17 ? 30 : 10) }
+}
+zone holy_avenger_aura "Aura of the Holy Avenger" {
+  area emanation 10; affects allies
+  inside { advantage save when vs_spell || vs_magic }
+}
+
+wondrous horn_of_blasting "Horn of Blasting" {
+  rarity rare
+  weight 2
+  action blow "Blow the Horn" {
+    magic; dc 15
+    area cone 30
+    use {
+      each t in save_half(targets, con, 5d8 thunder) { apply(t, deafened, dur: 1 minute) }
+      if roll(1d100) <= 20 { damage(self, 10d6 force); consume(item) }
+    }
+  }
+}
+
+wondrous horn_of_valhalla_silver "Horn of Valhalla (Silver)" {
+  rarity rare
+  weight 2
+  action blow "Blow the Horn" { magic; cooldown 7 days; use { spirits_of_ysgard(2, true) } }
+}
+fn spirits_of_ysgard(n: int, worthy: bool) {
+  for i in 1..n {
+    let warrior = call_creature(berserker, pick_point(60), 1 hour)
+    apply(warrior, spirit_of_ysgard, free: true)
+    if !worthy { set_side(warrior, none) }
+  }
+}
+effect spirit_of_ysgard "Spirit of Ysgard" { duration dispelled; immune_condition [charmed frightened] }
+
+wondrous horn_of_valhalla_brass "Horn of Valhalla (Brass)" {
+  rarity rare
+  weight 2
+  action blow "Blow the Horn" { magic; cooldown 7 days; use { spirits_of_ysgard(3, trained_with(self, "simple")) } }
+}
+
+wondrous horn_of_valhalla_bronze "Horn of Valhalla (Bronze)" {
+  rarity very_rare
+  weight 2
+  action blow "Blow the Horn" { magic; cooldown 7 days; use { spirits_of_ysgard(4, trained_with(self, "medium_armor")) } }
+}
+
+wondrous horn_of_valhalla_iron "Horn of Valhalla (Iron)" {
+  rarity legendary
+  weight 2
+  action blow "Blow the Horn" { magic; cooldown 7 days; use { spirits_of_ysgard(5, trained_with(self, "martial")) } }
+}
+
+wondrous horseshoes_of_a_zephyr "Horseshoes of a Zephyr" {
+  rarity very_rare; slot feet
+  weight 4
+  flags [ignore_difficult water_walk]
+  text "The creature floats 4 inches above the ground, leaves no tracks, and can travel for up to 12 hours a day without gaining Exhaustion levels. Affixing or removing each of the four horseshoes is a Magic action."
+  action shoe "Shoe a Horse or Similar Creature" {
+    time 1 minute
+    target creature willing other; range touch
+    use { hand_over(item, target); equip(target, item) }
+  }
+}
+
+wondrous horseshoes_of_speed "Horseshoes of Speed" {
+  rarity rare; slot feet
+  weight 4
+  bonus speed 30
+  text "Affixing or removing each of the four horseshoes is a Magic action."
+  action shoe "Shoe a Horse or Similar Creature" {
+    time 1 minute
+    target creature willing other; range touch
+    use { hand_over(item, target); equip(target, item) }
+  }
+}
+
+rod immovable_rod "Immovable Rod" {
+  rarity uncommon; slot main_hand; focus arcane
+  weight 2
+  action press_button "Press the Button" {
+    utilize; target point; range 5
+    text "Fixed in place, the rod holds up to 8,000 pounds."
+    use { summon(fixed_rod, at: point); consume(item) }
+  }
+}
+object fixed_rod "Immovable Rod" {
+  size tiny; ac 19; hp 40; speed 0; abilities 1 1 10 1 1 1
+  trait defies_gravity "Defies Gravity" { flags [cant_be_moved hover shared_space] }
+  action push_button "Push the Button Again" { utilize; use { give(self, immovable_rod); dismiss(thing) } }
+  action move_rod "Move the Fixed Rod" {
+    utilize
+    use { if check(self, athletics, 30) { place(thing, pick_point(10)) } }
+  }
+}
+
+wondrous instant_fortress "Instant Fortress" {
+  rarity rare; attunement
+  weight 1
+  action grow "Grow the Tower" {
+    magic; target point ground; range 30
+    use {
+      let tower = summon(adamantine_tower, at: point)
+      each t in creatures_near(tower, 0) { teleport_near(t, tower) }
+      consume(item)
+    }
+  }
+}
+object adamantine_tower "Instant Fortress" {
+  text "20 feet on a side and 30 feet high, two floors, arrow slits and a battlement. The door opens only at its owner's command and is immune to Knock. Only Wish repairs the tower."
+  size gargantuan; ac 20; hp 100; speed 0; abilities 1 1 10 1 1 1
+  immune [bludgeoning piercing slashing]
+  trait adamantine "Adamantine" { resist all except [bludgeoning piercing slashing] }
+  bonus_action open_door "Open or Close the Tower Door" {
+    requires thing.summoner == self "not_your_tower"
+    use { note("tower_door", 0, thing) }
+  }
+  action shrink "Shrink the Tower" {
+    magic; requires thing.summoner == self "not_your_tower"
+    use { dismiss(thing); give(self, instant_fortress) }
+  }
+}
+
+wondrous ioun_stone_absorption "Ioun Stone (Absorption)" {
+  rarity very_rare; attunement
+  weight 0; slot orbit; charges 20; used_up
+  reaction absorb "Absorb a Spell" {
+    trigger cast as observer when cast_slot <= 4 && cast_by != self && can_see(self, cast_by)
+    use { cancel(wasted: true); if cast_slot > 0 { use_charges(item, min(item.charges, cast_slot)) } }
+  }
+}
+
+wondrous ioun_stone_agility "Ioun Stone (Agility)" {
+  rarity very_rare; attunement
+  weight 0; slot orbit
+  bonus ability.dex min(2, max(0, 20 - base_score(dex)))
+}
+
+wondrous ioun_stone_awareness "Ioun Stone (Awareness)" {
+  rarity rare; attunement
+  weight 0; slot orbit
+  advantage init
+  advantage check.perception
+}
+
+wondrous ioun_stone_fortitude "Ioun Stone (Fortitude)" {
+  rarity very_rare; attunement
+  weight 0; slot orbit
+  bonus ability.con min(2, max(0, 20 - base_score(con)))
+}
+
+wondrous ioun_stone_greater_absorption "Ioun Stone (Greater Absorption)" {
+  rarity legendary; attunement
+  weight 0; slot orbit; charges 20; used_up
+  reaction absorb "Absorb a Spell" {
+    trigger cast as observer when cast_slot <= 8 && cast_by != self && can_see(self, cast_by)
+    use { cancel(wasted: true); if cast_slot > 0 { use_charges(item, min(item.charges, cast_slot)) } }
+  }
+}
+
+wondrous ioun_stone_insight "Ioun Stone (Insight)" {
+  rarity very_rare; attunement
+  weight 0; slot orbit
+  bonus ability.wis min(2, max(0, 20 - base_score(wis)))
+}
+
+wondrous ioun_stone_intellect "Ioun Stone (Intellect)" {
+  rarity very_rare; attunement
+  weight 0; slot orbit
+  bonus ability.int min(2, max(0, 20 - base_score(int)))
+}
+
+wondrous ioun_stone_leadership "Ioun Stone (Leadership)" {
+  rarity very_rare; attunement
+  weight 0; slot orbit
+  bonus ability.cha min(2, max(0, 20 - base_score(cha)))
+}
+
+wondrous ioun_stone_mastery "Ioun Stone (Mastery)" {
+  rarity legendary; attunement
+  weight 0; slot orbit
+  bonus pb 1
+}
+
+wondrous ioun_stone_protection "Ioun Stone (Protection)" {
+  rarity rare; attunement
+  weight 0; slot orbit
+  bonus ac 1
+}
+
+wondrous ioun_stone_regeneration "Ioun Stone (Regeneration)" {
+  rarity legendary; attunement
+  weight 0; slot orbit
+  on hour when self.hp > 0 { heal(self, 15) }
+}
+
+wondrous ioun_stone_reserve "Ioun Stone (Reserve)" {
+  rarity rare; attunement
+  weight 0; slot orbit
+  text "Stores up to 4 levels of spells; a newly found one holds 1d4 levels chosen by the game master."
+  action store "Cast a Spell into the Stone" {
+    magic; requires stored_levels(item) < 4 "stone_is_full"
+    target creature with_self willing; range 5
+    use { store_spell(item, target, 4 - stored_levels(item)) }
+  }
+}
+
+wondrous ioun_stone_strength "Ioun Stone (Strength)" {
+  rarity very_rare; attunement
+  weight 0; slot orbit
+  bonus ability.str min(2, max(0, 20 - base_score(str)))
+}
+
+wondrous ioun_stone_sustenance "Ioun Stone (Sustenance)" {
+  rarity rare; attunement
+  weight 0; slot orbit
+  tags [fasts_safely]
+}
+
+wondrous iron_bands "Iron Bands" {
+  rarity rare
+  weight 1
+  action throw_sphere "Throw the Sphere" {
+    magic; uses 1 per dawn; to_hit mod(dex) + self.pb
+    target creature other seen where it.size <= huge; range 60
+    use { if spell_attack(target) { apply(target, bound_in_iron, var: item, free: true) } }
+  }
+  bonus_action release "Release the Iron Bands" {
+    requires count(creatures_with(bound_in_iron, self)) > 0 "nobody_is_bound"
+    use { each t in creatures_with(bound_in_iron, self) { remove(t, bound_in_iron) } }
+  }
+}
+effect bound_in_iron "Iron Bands" (bands) {
+  duration dispelled
+  conditions [restrained]
+  vars retry = 0
+  action break_bands "Break the Iron Bands" {
+    requires now >= retry "failed_within_24_hours"
+    use {
+      if check(self, athletics, 20) { consume(bands); remove(self, bound_in_iron) }
+      else { retry = now + 1 day }
+    }
+  }
+}
+
+wondrous iron_flask "Iron Flask" {
+  rarity legendary
+  weight 1; slot carried
+  vars prisoner = 0
+  action trap "Trap a Creature" {
+    magic; dc 17; requires prisoner == 0 "flask_is_occupied"
+    target creature other seen; range 60
+    use {
+      let native = !(target.type in [aberration celestial elemental fey fiend])
+      if native { note("native_to_this_plane", 0, target) }
+      else if !save(target, wis, adv: immunized(target, "iron_flask") ? 1 : 0) {
+        immunize(target, "iron_flask", 36500 days)
+        prisoner = target
+        apply(target, in_the_flask, free: true)
+      }
+    }
+  }
+  action open_flask "Open the Flask" {
+    magic; requires prisoner != 0 "flask_is_empty"
+    use {
+      let who: ent = prisoner
+      prisoner = 0
+      remove(who, in_the_flask)
+      place(who, self.point)
+      apply(who, serves_the_flask, dur: 1 hour, free: true)
+    }
+  }
+}
+effect in_the_flask "Trapped in an Iron Flask" {
+  text "Doesn't age and doesn't need to breathe, eat or drink."
+  duration dispelled
+  conditions [incapacitated]
+  tags [undispellable]
+  on begin { vanish(self) }
+}
+effect serves_the_flask "Obeys the Owner of the Iron Flask" {
+  vars side = 0
+  on begin { side = set_side(self, source) }
+  on end { restore_side(self, side) }
+}
+
+weapon javelin_of_lightning "Javelin of Lightning" {
+  rarity uncommon; base [javelin]; slot main_hand
+  on damage_roll ask "lightning_damage" when is_attack && hit && weapon == item { set_damage_type(lightning) }
+  action bolt "Lightning Bolt" {
+    cost attack; uses 1 per dawn; dc 13
+    area line 120 5
+    text "The bolt ends at the creature chosen as its target."
+    use {
+      if count(targets) > 0 {
+        let aim = pick_one(targets, "target")
+        save_half(targets where distance(self, it) <= distance(self, aim), dex, 4d6 lightning)
+      }
+    }
+  }
+}
+
+wondrous lantern_of_revealing "Lantern of Revealing" {
+  rarity uncommon
+  weight 2; light 30 30; burns 6 hours; fuel oil; while_lit; slot carried
+  on begin { create_zone(revealing_light, on: self) }
+}
+zone revealing_light "Light of a Lantern of Revealing" { area emanation 30; affects any; inside { immune_condition invisible } }
+
+weapon luck_blade "Luck Blade" {
+  rarity legendary; attunement; base [glaive greatsword longsword rapier scimitar sickle shortsword]; slot main_hand
+  magic_bonus 1; slot carried; charges 1d3
+  bonus save 1
+  on d20_rolled once dawn ask "luck_blade" when !success && !has(self, incapacitated) { reroll() }
+  casts wish charges 1 uses 1 per dawn
+}
+
+weapon mace_of_disruption "Mace of Disruption" {
+  rarity rare; attunement; base [mace]; slot main_hand
+  light 20 20
+  on damage_roll when is_attack && hit && weapon == item && target.type in [fiend undead] { add_damage(2d6 radiant) }
+  on attack_done when hit && weapon == item && target.type in [fiend undead] && target.hp > 0 && target.hp <= 25 {
+    if save(target, wis, 15) { apply(target, frightened, until: end_of(self)) } else { destroy(target) }
+  }
+}
+
+weapon mace_of_smiting "Mace of Smiting" {
+  rarity rare; base [mace]; slot main_hand
+  magic_bonus 1
+  bonus attack 2 when weapon == item && target.type == construct
+  bonus damage 2 when is_attack && weapon == item && target.type == construct
+  on damage_roll when is_attack && hit && weapon == item && attack_die == 20 {
+    add_damage(typed(dice(0, 1) + (target.type == construct ? 14 : 7), bludgeoning))
+  }
+  on attack_done when hit && weapon == item && attack_die == 20 && target.type == construct && target.hp <= 25 { destroy(target) }
+}
+
+weapon mace_of_terror "Mace of Terror" {
+  rarity rare; attunement; base [mace]; slot main_hand
+  charges 3; recharge 1d3 dawn
+  action wave_of_terror "Wave of Terror" {
+    magic; charges 1; dc 15
+    use {
+      each t in pick(creatures_near(self, 30) where can_see(self, it), 100, "wave_of_terror", optional: true) {
+        if !save(t, wis) { apply(t, wave_of_terror, dur: 1 minute) }
+      }
+    }
+  }
+}
+effect wave_of_terror "Wave of Terror" {
+  conditions [frightened]
+  flag cant_opportunity
+  save_ends wis
+  on turn_start { perform(dash); lose_action(self); flee(self, source) }
+}
+
+wondrous mantle_of_spell_resistance "Mantle of Spell Resistance" {
+  rarity rare; attunement; slot cloak
+  advantage save when vs_spell
+}
+
+wondrous manual_of_bodily_health "Manual of Bodily Health" {
+  rarity very_rare
+  weight 5
+  action study "Study the Manual" { time 48 hours; use { raise_ability(self, con, 2, 30); consume(item) } }
+}
+
+wondrous manual_of_gainful_exercise "Manual of Gainful Exercise" {
+  rarity very_rare
+  weight 5
+  action study "Study the Manual" { time 48 hours; use { raise_ability(self, str, 2, 30); consume(item) } }
+}
+
+wondrous manual_of_clay_golems "Manual of Golems (Clay Golem)" {
+  rarity very_rare
+  weight 5
+  action build "Create a Clay Golem" { time 30 days; use { build_golem(clay_golem, 65000 gp, item) } }
+}
+// Whoever can't use the manual but tries to read it is hurt by it.
+fn build_golem(what: monster, price: int, manual: item) {
+  if slots(5) < 2 { damage(self, 6d6 psychic) }
+  else if pay(self, price) { summon(what, at: self.point); consume(manual) }
+  else { note("cannot_pay_for_supplies", price) }
+}
+
+wondrous manual_of_flesh_golems "Manual of Golems (Flesh Golem)" {
+  rarity very_rare
+  weight 5
+  action build "Create a Flesh Golem" { time 60 days; use { build_golem(flesh_golem, 50000 gp, item) } }
+}
+
+wondrous manual_of_iron_golems "Manual of Golems (Iron Golem)" {
+  rarity very_rare
+  weight 5
+  action build "Create an Iron Golem" { time 120 days; use { build_golem(iron_golem, 100000 gp, item) } }
+}
+
+wondrous manual_of_stone_golems "Manual of Golems (Stone Golem)" {
+  rarity very_rare
+  weight 5
+  action build "Create a Stone Golem" { time 90 days; use { build_golem(stone_golem, 80000 gp, item) } }
+}
+
+wondrous manual_of_quickness_of_action "Manual of Quickness of Action" {
+  rarity very_rare
+  weight 5
+  action study "Study the Manual" { time 48 hours; use { raise_ability(self, dex, 2, 30); consume(item) } }
+}
+
+wondrous marvelous_pigments "Marvelous Pigments" {
+  rarity very_rare
+  weight 1; charges 1d4; used_up
+  action paint "Paint with the Pigments" {
+    time 10 minutes; charges 1
+    use { narrate("Everything painted within a 20-foot Cube becomes real: objects worth up to 25 GP each and 500 GP in total, doors, pits and other terrain features.") }
+  }
+}
+
+wondrous medallion_of_thoughts "Medallion of Thoughts" {
+  rarity uncommon; attunement; slot neck
+  charges 5; recharge 1d4 dawn
+  casts detect_thoughts dc 13 charges 1
+}
+
+wondrous mirror_of_life_trapping "Mirror of Life Trapping" {
+  rarity very_rare
+  weight 50
+  action hang "Hang the Mirror" { utilize; target point ground; range 5; use { summon(life_trapping_mirror, at: point); consume(item) } }
+}
+object life_trapping_mirror "Mirror of Life Trapping" {
+  text "Twelve extradimensional cells hold creatures that neither age nor need to eat, drink or sleep. Within 5 feet you can call a prisoner to the surface with a Magic action and talk."
+  size medium; ac 11; hp 10; speed 0; abilities 1 1 10 1 1 1
+  immune [poison psychic]; vulnerable [bludgeoning]
+  trait cells "Extradimensional Cells" { }
+  action activate "Activate or Deactivate the Mirror" {
+    magic
+    use { if !remove(thing, reflecting) { apply(thing, reflecting, free: true) } }
+  }
+  action free_prisoner "Free a Prisoner from the Mirror" {
+    magic
+    requires count(creatures_with(mirror_cell)) > 0 "nobody_is_trapped"
+    use { remove(pick_one(creatures_with(mirror_cell), "free_prisoner"), mirror_cell) }
+  }
+  action take_down "Take the Mirror Down" {
+    utilize; requires count(creatures_with(mirror_cell)) == 0 "somebody_is_trapped"
+    use { dismiss(thing); give(self, mirror_of_life_trapping) }
+  }
+}
+effect reflecting "Activated Mirror" { duration dispelled; on begin { create_zone(life_trap, on: self) } }
+zone life_trap "Mirror of Life Trapping" {
+  area emanation 30; affects any
+  on appear|enter|start_inside when who != source && !who.is_object && who.type != construct && can_see(who, zone.host) {
+    if !save(who, cha, 15) { apply(who, mirror_cell, tied_to: effect_on(zone.host, life_trapping_mirror.cells), free: true) }
+  }
+}
+effect mirror_cell "Trapped in a Mirror" {
+  duration dispelled
+  tags [undispellable]
+  on begin { vanish(self) }
+  on end { come_back(self) }
+}
+
+armor mithral_armor "Mithral Armor" {
+  rarity uncommon; base [breastplate chain_shirt half_plate_armor scale_mail chain_mail plate_armor ring_mail splint_armor]; slot armor
+  mithral
+}
+
+wondrous mysterious_deck_13 "Mysterious Deck (13 Cards)" {
+  rarity legendary
+  weight 0; slot carried
+  vars jester_gone = 0
+  action draw_cards "Declare a Number of Cards and Draw Them" {
+    utilize
+    use {
+      let cards = pick_number(1, 20, "cards_to_draw")
+      let more = apply(self, drawing_cards, var: 0, free: true) // cards may let one draw further ones
+      while cards > 0 && !self.dead && !away(self) && !has(self, card_void) {
+        let r = roll(1d100)
+        while jester_gone == 1 && r >= 17 && r <= 24 { r = roll(1d100) }
+        if r >= 17 && r <= 24 { jester_gone = 1 }
+        roll_on(mysterious_cards_13, r)
+        let extra: int = get_var(more, 0)
+        cards += extra - 1
+        set_var(more, 0, 0)
+      }
+      end_effect(more)
+    }
+  }
+}
+
+wondrous mysterious_deck_22 "Mysterious Deck (22 Cards)" {
+  rarity legendary
+  weight 0; slot carried
+  vars jester_gone = 0, fool_gone = 0
+  action draw_cards "Declare a Number of Cards and Draw Them" {
+    utilize
+    use {
+      let cards = pick_number(1, 20, "cards_to_draw")
+      let more = apply(self, drawing_cards, var: 0, free: true)
+      while cards > 0 && !self.dead && !away(self) && !has(self, card_void) {
+        let r = roll(1d100)
+        while (jester_gone == 1 && r >= 37 && r <= 41) || (fool_gone == 1 && r >= 28 && r <= 31) { r = roll(1d100) }
+        if r >= 37 && r <= 41 { jester_gone = 1 }
+        if r >= 28 && r <= 31 { fool_gone = 1 }
+        roll_on(mysterious_cards_22, r)
+        let extra: int = get_var(more, 0)
+        cards += extra - 1
+        set_var(more, 0, 0)
+      }
+      end_effect(more)
+    }
+  }
+}
+effect drawing_cards "Drawing from a Mysterious Deck" (extra) { duration dispelled }
+fn draw_more(n: int) {
+  let more = effect_on(self, drawing_cards)
+  let extra: int = get_var(more, 0)
+  set_var(more, 0, extra + n)
+}
+table mysterious_cards_13 "Mysterious Deck (13 Cards)" {
+  dice 1d100
+  row 1..8 "Euryale" { apply(self, card_euryale, free: true) }
+  row 9..16 "Flames" { apply(self, card_flames, free: true) }
+  row 17..24 "Jester" { card_jester() }
+  row 25..32 "Key" { narrate("A Rare or rarer magic weapon with which you are proficient appears on your person.") }
+  row 33..40 "Knight" { summon(knight, at: pick_point(30)) }
+  row 41..48 "Moon" { apply(self, card_moon, free: true) }
+  row 49..56 "Rogue" { apply(self, card_rogue, free: true) }
+  row 57..64 "Ruin" { lose_belongings(self, false) }
+  row 65..72 "Skull" { death_comes_for(self) }
+  row 73..80 "Star" { raise_ability(self, pick_ability(), 2, 24) }
+  row 81..88 "Sun" { apply(self, card_sun, free: true) }
+  row 89..96 "Throne" { card_throne() }
+  row 97..100 "Void" { apply(self, card_void, free: true) }
+}
+table mysterious_cards_22 "Mysterious Deck (22 Cards)" {
+  dice 1d100
+  row 1..5 "Balance" { card_balance() }
+  row 6..10 "Comet" { apply(self, card_comet, free: true) }
+  row 11..14 "Donjon" { apply(self, card_donjon, free: true) }
+  row 15..18 "Euryale" { apply(self, card_euryale, free: true) }
+  row 19..23 "Fates" { apply(self, card_fates, free: true) }
+  row 24..27 "Flames" { apply(self, card_flames, free: true) }
+  row 28..31 "Fool" { apply(self, card_fool, dur: 72 hours, free: true); draw_more(1) }
+  row 32..36 "Gem" { choose "gem" { "jewelry" { give(self, jewelry_2000, 25) } "gems" { give(self, gemstone_1000, 50) } } }
+  row 37..41 "Jester" { card_jester() }
+  row 42..46 "Key" { narrate("A Rare or rarer magic weapon with which you are proficient appears on your person.") }
+  row 47..51 "Knight" { summon(knight, at: pick_point(30)) }
+  row 52..56 "Moon" { apply(self, card_moon, free: true) }
+  row 57..60 "Puzzle" {
+    raise_ability(self, pick_ability([int wis]), -(roll(1d4) + 1))
+    if confirm("draw_another_card") { draw_more(1) }
+  }
+  row 61..64 "Rogue" { apply(self, card_rogue, free: true) }
+  row 65..68 "Ruin" { lose_belongings(self, false) }
+  row 69..73 "Sage" { apply(self, card_sage, dur: 365 days, free: true) }
+  row 74..77 "Skull" { death_comes_for(self) }
+  row 78..82 "Star" { raise_ability(self, pick_ability(), 2, 24) }
+  row 83..87 "Sun" { apply(self, card_sun, free: true) }
+  row 88..91 "Talons" { lose_belongings(self, true) }
+  row 92..96 "Throne" { card_throne() }
+  row 97..100 "Void" { apply(self, card_void, free: true) }
+}
+fn card_balance() {
+  if confirm("balance_your_scores") {
+    let up = pick_ability()
+    let down = pick_ability()
+    if up != down && base_score(down) > 5 { raise_ability(self, up, 2, 22); raise_ability(self, down, -2) }
+  }
+}
+fn card_jester() {
+  choose "jester" {
+    "advantage_for_72_hours" { apply(self, card_jester_luck, dur: 72 hours, free: true) }
+    "two_more_cards" { draw_more(2) }
+  }
+}
+fn card_throne() {
+  choose "throne" {
+    "history" { apply(self, throne_history, free: true) }
+    "insight" { apply(self, throne_insight, free: true) }
+    "intimidation" { apply(self, throne_intimidation, free: true) }
+    "persuasion" { apply(self, throne_persuasion, free: true) }
+  }
+  narrate("You gain rightful ownership of a small keep that is currently home to one or more monsters.")
+}
+fn death_comes_for(victim: ent) {
+  let avatar = summon(avatar_of_death, at: victim.point)
+  set_side(avatar, none)
+  apply(avatar, hunts_one_soul, var: victim, free: true)
+}
+effect card_comet "Comet" {
+  text "In your next combat, if you reduce your chosen foe to 0 Hit Points, you have Advantage on Death Saving Throws for 1 year."
+  duration dispelled
+  vars foe = 0
+  on combat_start when foe == 0 && count(enemies_near(self, 1000000)) > 0 {
+    let who = pick(enemies_near(self, 1000000), 1, "choose_your_foe", optional: true)
+    if count(who) == 0 { end } else { foe = random_of(who) }
+  }
+  on zero_hp as dealer when target == foe { apply(self, card_comet_blessing, dur: 365 days, free: true); end }
+  on combat_end when foe != 0 { end }
+}
+effect card_comet_blessing "Blessing of the Comet" { advantage death_save }
+effect card_donjon "Donjon" {
+  text "Entombed in suspended animation in an extradimensional sphere until found and freed. A Wish spell can reveal the location."
+  duration dispelled
+  tags [undispellable]
+  flag no_divination
+  on begin { send_away(self) }
+}
+curse card_euryale "Euryale" { duration dispelled; tags [undispellable stubborn]; bonus save -2 }
+effect card_fates "Fates" {
+  text "You can avoid or erase one event as if it never happened."
+  duration dispelled
+  free_action rewrite "Erase an Event" {
+    use { remove(self, card_euryale); narrate("One event never happened."); remove(self, card_fates) }
+  }
+}
+effect card_flames "Flames" { duration dispelled; text "A powerful devil has become your enemy until either of you dies." }
+effect card_fool "Fool" { disadvantage d20 }
+effect card_jester_luck "Jester" { advantage d20 }
+effect card_moon "Moon" {
+  duration dispelled
+  vars wishes = roll(1d3)
+  action wish "Wish (Moon)" { magic; use { wishes -= 1; cast(wish); if wishes <= 0 { remove(self, card_moon) } } }
+}
+effect card_rogue "Rogue" { duration dispelled; text "Somebody you don't know has become Hostile toward you. Only a Wish spell or divine intervention can end this." }
+effect card_sage "Sage" {
+  text "Within one year of drawing this card you can receive a truthful answer to one question."
+  action ask "Ask the Sage a Question" { time 1 minute; use { narrate("You mentally receive a truthful answer to your question."); remove(self, card_sage) } }
+}
+effect card_sun "Sun" {
+  text "A magic item chosen by the game master appears on your person."
+  duration dispelled
+  on dawn { temp_hp(self, 10) }
+}
+effect throne_history "Throne" { duration dispelled; prof skill history; expertise history }
+effect throne_insight "Throne" { duration dispelled; prof skill insight; expertise insight }
+effect throne_intimidation "Throne" { duration dispelled; prof skill intimidation; expertise intimidation }
+effect throne_persuasion "Throne" { duration dispelled; prof skill persuasion; expertise persuasion }
+effect card_void "Void" {
+  text "The soul is contained in an object somewhere. The body is inert, doesn't age, and needs no food, air or water. Wish reveals where the object is."
+  duration dispelled
+  tags [undispellable fasts_safely]
+  conditions [unconscious]
+  flag no_breath
+}
+effect hunts_one_soul "Hunts One Soul" (victim) {
+  duration dispelled
+  tags [undispellable]
+  on turn_start|turn_end when victim.dead { dismiss(self) }
+  on zero_hp { dismiss(self) }
+  on damaged when dealer != none && dealer != victim && is_ally(dealer, victim) && !immunized(dealer, "avatar_of_death") {
+    immunize(dealer, "avatar_of_death", 365 days)
+    death_comes_for(dealer)
+  }
+  on zero_hp as dealer when target == victim { kill(target); apply(target, slain_by_death, free: true) }
+}
+effect slain_by_death "Slain by an Avatar of Death" { duration dispelled; tags [beyond_revival undispellable] }
+monster avatar_of_death "Avatar of Death" {
+  size medium; type undead; alignment "Neutral Evil"
+  ac 20; init +3
+  hp self.summoner.max_hp / 2
+  speed 60 fly 60 hover
+  abilities 16 16 16 16 16 16
+  immune [necrotic poison]
+  immune_condition [charmed exhaustion frightened paralyzed petrified poisoned unconscious]
+  senses truesight 60 passive 13
+  languages none
+  cr 0 xp 0 pb 2
+  trait incorporeal_movement
+  multi reaping_scythe * ((self.summoner.pb + 1) / 2)
+  action reaping_scythe "Reaping Scythe" {
+    target creature; range 5
+    text "Hits automatically. The avatar attacks only the soul it has come for."
+    use { damage(target, [1d8 + 3 slashing, 1d8 necrotic]) }
+  }
+}

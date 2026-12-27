@@ -90,6 +90,21 @@ static const char MONSTERS_P_Z[] = {
 static const char ANIMALS[] = {
 #embed <srd521/animals.grim>
 };
+static const char MAGIC_COMMON[] = {
+#embed <srd521/magic_common.grim>
+};
+static const char MAGIC_ITEMS_A_D[] = {
+#embed <srd521/magic_items_a_d.grim>
+};
+static const char MAGIC_ITEMS_E_M[] = {
+#embed <srd521/magic_items_e_m.grim>
+};
+static const char MAGIC_ITEMS_N_R[] = {
+#embed <srd521/magic_items_n_r.grim>
+};
+static const char MAGIC_ITEMS_S_Z[] = {
+#embed <srd521/magic_items_s_z.grim>
+};
 
 #define PACK(file, text) {"srd521/" file ".grim", text, sizeof text}
 static const struct {
@@ -125,6 +140,11 @@ static const struct {
     PACK("monsters_h_o", MONSTERS_H_O),
     PACK("monsters_p_z", MONSTERS_P_Z),
     PACK("animals", ANIMALS),
+    PACK("magic_common", MAGIC_COMMON),
+    PACK("magic_items_a_d", MAGIC_ITEMS_A_D),
+    PACK("magic_items_e_m", MAGIC_ITEMS_E_M),
+    PACK("magic_items_n_r", MAGIC_ITEMS_N_R),
+    PACK("magic_items_s_z", MAGIC_ITEMS_S_Z),
 };
 #undef PACK
 

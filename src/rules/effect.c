@@ -303,9 +303,16 @@ status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out)
     // Variables: explicit arguments first, then initializers.
     rctx c = ctx_for_effect(s, f);
     c.use = a->use;
+    const item *thing = (a->state & EFS_ITEM) ? item_get(&s->w, f->item) : nullptr;
+    if (thing != nullptr && db_item(s->db, thing->def)->effect != a->def)
+        thing = nullptr;
+    if (thing != nullptr)
+        f->once_rest_mask = thing->once_mask;
     for (u32 i = 0; i < d->n_vars; i++) {
         if (i < a->n_vars)
             f->vars[i] = a->vars[i];
+        else if (thing != nullptr && thing->has_vars)
+            f->vars[i] = thing->vars[i]; // items remember the state they are in
         else
             TRY(vm_run(&c, d->var_init[i], &f->vars[i]));
     }
@@ -393,6 +400,12 @@ status eff_remove(session *s, eff_id id)
         e = E(s, owner);
         if (f == nullptr || e == nullptr)
             return DND_OK;
+        item *thing = (f->state & EFS_ITEM) ? item_get(&s->w, f->item) : nullptr;
+        if (thing != nullptr && db_item(s->db, thing->def)->effect == def) {
+            memcpy(thing->vars, f->vars, sizeof thing->vars);
+            thing->has_vars = db_effect(s->db, def)->n_vars > 0;
+            thing->once_mask = f->once_rest_mask;
+        }
         if (e->form_eff == id)
             TRY(assume_form(s, owner, 0, 0));
         e = E(s, owner);
@@ -550,10 +563,15 @@ status eff_expire_time(session *s)
     FOR_ROWS(&s->w, TB_ZONE, zone, z)
         if (z->expires <= now && !waits_for_turn(s, z->anchor))
             TRY(zone_remove(s, z->h.id));
-    if (!s->w.hdr->combat.active) // turn-bound leftovers of a finished fight
-        FOR_ROWS(&s->w, TB_EFFECT, effect, g)
-            if (g->until >= UNTIL_TURN_START && g->until <= UNTIL_THIS_TURN)
-                TRY(eff_remove(s, g->h.id));
+    if (s->w.hdr->combat.active)
+        return DND_OK;
+    // Outside combat nobody takes turns: what lasts until some turn is over as soon as time passes.
+    FOR_ROWS(&s->w, TB_EFFECT, effect, g)
+        if (g->until >= UNTIL_TURN_START && g->until <= UNTIL_THIS_TURN)
+            TRY(eff_remove(s, g->h.id));
+    FOR_ROWS(&s->w, TB_ZONE, zone, k)
+        if (k->until >= UNTIL_TURN_START && k->until <= UNTIL_THIS_TURN)
+            TRY(zone_remove(s, k->h.id));
     return DND_OK;
 }
 

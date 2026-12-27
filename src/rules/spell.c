@@ -288,6 +288,74 @@ static status choose_slot(session *s, use_ctx *u, const spell_access *a, i32 wan
     return DND_OK;
 }
 
+// --- spells kept for later (Ring of Spell Storing) ----------------------------------------------------------------------------
+i32 stored_levels(session *s, item_id box)
+{
+    i32 sum = 0;
+    FOR_ROWS(&s->w, TB_ITEM, item, i)
+        if (i->container == box && i->spell != 0)
+            sum += i->spell_level;
+    return sum;
+}
+
+// A creature casts one of its spells into an item, which keeps the level, DC and modifiers it was cast with.
+status store_spell(session *s, item_id box, ent_id by, i32 most, bool *ok)
+{
+    *ok = false;
+    ent *e = E(s, by);
+    const def_id def = db_find(s->db, K_ITEM, "stored_spell");
+    if (e == nullptr || item_get(&s->w, box) == nullptr || def == 0 || most < 1)
+        return DND_OK;
+    def_id known[256];
+    const u32 n = list_spells(s, e, known, countof(known));
+    dnd_option o[128];
+    slot_choice c[12];
+    u32 k = 0, pick = 0;
+    for (u32 i = 0; i < n && k < countof(o); i++) {
+        const spell_def *sp = db_spell(s->db, known[i]);
+        const spell_access a = find_spell(s, e, known[i]);
+        const u32 slots = sp->level > 0 && a.ok ? slot_choices(s, e, sp, &a, c) : 0;
+        bool fits = false;
+        for (u32 q = 0; q < slots; q++)
+            fits |= c[q].level <= most;
+        if (fits)
+            o[k++] = (dnd_option){.label = db_id(s->db, known[i]), .def = known[i], .value = known[i]};
+    }
+    if (k == 0)
+        return refuse(s, DND_E_NO_SLOT, "nothing_to_store", item_get(&s->w, box)->def, by, most);
+    TRY(ask_option(s, by, "store_spell", item_get(&s->w, box)->def, o, k, &pick));
+    e = E(s, by);
+    const def_id spell = o[pick].def;
+    const spell_access a = find_spell(s, e, spell);
+    use_ctx u = {.actor = by, .spell = spell, .sp = db_spell(s->db, spell)};
+    TRY(choose_slot(s, &u, &a, 0));
+    e = E(s, by);
+    if (u.slot > most)
+        return refuse(s, DND_E_LIMIT, "no_room_for_that_level", spell, by, most);
+    if (!u.free)
+        TRY(spend_slot(s, e, u.slot, u.pact));
+    else if (a.grant_key != 0 && !a.at_will)
+        TRY(uses_add(s, by, 0, a.grant_key, 1));
+    item_id id = 0;
+    TRY(give_item(s, item_get(&s->w, box)->owner, def, 0, 1, &id));
+    item *i = item_get(&s->w, id);
+    e = E(s, by);
+    if (i == nullptr || e == nullptr)
+        return DND_OK;
+    const u32 ability = a.ability != NO_INDEX ? a.ability : spell_ability_of(s, e, a.cls);
+    i->container = box;
+    i->spell = spell;
+    i->spell_level = u.slot;
+    i->spell_ability = (u8)ability;
+    i->spell_mod = (i8)(ability != NO_INDEX ? ability_mod(s, e, ability) : 0);
+    i->spell_dc = (i16)(a.dc != 0 ? a.dc : ability != NO_INDEX ? spell_dc_of(s, e, ability) : 8 + prof_bonus(s, e));
+    i->spell_atk = (i16)(a.atk != 0               ? a.atk
+                         : ability != NO_INDEX ? spell_attack_of(s, e, ability)
+                                                  : prof_bonus(s, e));
+    *ok = true;
+    return DND_OK;
+}
+
 // --- casting ---------------------------------------------------------------------------------------------------------
 static status cast_from_item(session *s, use_ctx *u, const dnd_command *cmd)
 {
@@ -301,6 +369,17 @@ static status cast_from_item(session *s, use_ctx *u, const dnd_command *cmd)
     if (i->spell == u->spell && i->spell != 0) { // Spell Scroll
         const u8 level = i->spell_level;
         const i16 dc = i->spell_dc, atk = i->spell_atk;
+        const item *box = item_get(&s->w, i->container);
+        if (box != nullptr && i->def == db_find(s->db, K_ITEM, "stored_spell")) { // with whoever's numbers cast it
+            if (!item_works(s, box))
+                return refuse(s, DND_E_REQUIREMENT, "item_not_ready", box->def, u->actor, 0);
+            u->ability = i->spell_ability;
+            u->mod = i->spell_mod;
+            u->slot = level;
+            u->dc = dc;
+            u->atk = atk;
+            return DND_OK;
+        }
         if (!on_spell_list(s, e, u->spell)) {
             if (!has_tagged_effect(s, e, "use_magic_device"))
                 return refuse(s, DND_E_REQUIREMENT, "not_on_your_spell_list", u->spell, u->actor, 0);
@@ -350,6 +429,7 @@ static status cast_from_item(session *s, use_ctx *u, const dnd_command *cmd)
         u->slot = (u8)level;
         u->dc = q->dc;
         u->atk = q->attack;
+        u->self_only = q->self_only;
         return DND_OK;
     }
     return refuse(s, DND_E_ARG, "item_does_not_cast_that", i->def, u->actor, 0);
@@ -418,7 +498,7 @@ status cast_spell(session *s, ent_id actor, def_id spell, const dnd_command *cmd
     if (a != nullptr && u.free && a->grant_key != 0 && !a->at_will && !u.ritual)
         TRY(uses_add(s, actor, 0, a->grant_key, 1));
     TRY(consume_components(s, &u));
-    if (a != nullptr && a->self_only) {
+    if ((a != nullptr && a->self_only) || u.self_only) {
         u.targets[0] = actor;
         u.n = 1;
     }

@@ -266,7 +266,8 @@ FN(pick_any_spell)
 }
 FN(pick_item)
 {
-    // Items carried by the actor: 0 any, 1 weapons, 2 armor, 3 magic items, 4 nonmagical weapons.
+    // Items carried by the actor: 0 any, 1 weapons, 2 armor, 3 magic items, 4 nonmagical weapons,
+    // 5 nonmagical ammunition and Melee weapons that slash or pierce.
     session *s = c->s;
     const ent *e = who(c, a[1] != 0 ? a[1] : actor_of(c));
     dnd_option o[128];
@@ -276,11 +277,13 @@ FN(pick_item)
         def_id base = 0;
         const item_def *d = weapon_of(s, i, &base);
         const bool magic = db_item(s->db, i->def)->rarity != RARITY_NONE || i->bonus > 0;
+        const bool blunt = dice_type(d->damage) == db_index(s->db, s->db->wk.bludgeoning);
         const bool fits = a[0] == 0   ? true
                           : a[0] == 1 ? d->cat == ITEM_WEAPON
                           : a[0] == 2 ? d->armor != ARMOR_NONE
                           : a[0] == 3 ? magic
-                                      : d->cat == ITEM_WEAPON && !magic;
+                          : a[0] == 4 ? d->cat == ITEM_WEAPON && !magic
+                                      : !magic && (d->cat == ITEM_AMMO || ((d->wprops & WP_MELEE) && !blunt));
         if (fits)
             o[n++] = (dnd_option){.label = db_id(s->db, i->def), .def = i->def, .item = id};
         id = i->next;

@@ -11,7 +11,7 @@ FN(apply)
     const effect *f = eff_get(&s->w, c->eff);
     const zone *z = zone_get(&s->w, c->zone);
     use_ctx *u = own_use(c);
-    const apply_args k = {.def = (def_id)a[1], .source = dealer_of(c), .use = u,
+    const apply_args k = {.def = (def_id)a[1], .source = a[11] != 0 ? (ent_id)a[11] : dealer_of(c), .use = u,
                           .by = u == nullptr ? f : nullptr, .by_zone = u == nullptr && f == nullptr ? z : nullptr,
                           .seconds = a[2], .until = a[3], .dc = (i32)a[4], .level = (i32)a[5],
                           .stacks = (i32)a[6], .vars = {a[7]}, .n_vars = a[7] != 0, .no_cast = a[8] != 0,
@@ -272,10 +272,11 @@ static const builtin TABLE[] = {
     // effects
     {"apply", 0,
      "t:ent, what:effect, dur:int=0, until:until=0, dc:int=0, level:int=0, stacks:int=0, var:var=0, "
-     "free:bool=0, linked:bool=0, tied_to:eff=0 -> eff",
+     "free:bool=0, linked:bool=0, tied_to:eff=0, by:ent=0 -> eff",
      apply,
      "Applies an effect. Within a spell it shares the spell's duration, DC and Concentration unless free. "
-     "It ends with the effect that applies it (linked) or with another one (tied_to)."},
+     "It ends with the effect that applies it (linked) or with another one (tied_to). `by`: somebody else is "
+     "its source, e.g. the creature one is charmed by."},
     {"remove", 0, "t:ent, what:effect -> bool", remove, "Ends an effect or condition."},
     {"remove_tagged", 0, "t:ent, tag:str -> bool", remove_tagged, "Ends all effects with a tag (curse, poison...)."},
     {"end", 0, "", end, "Ends this effect or zone."},

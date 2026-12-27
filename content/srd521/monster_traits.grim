@@ -268,13 +268,16 @@ trait incorporeal_movement "Incorporeal Movement" {
   flag incorporeal
   on turn_end when occupied_by_wall(self) { damage(self, 1d10 force) }
 }
-fn occupied_by_wall(t: ent) -> bool = on_terrain(t, wall) || on_terrain(t, tree) || on_terrain(t, door_closed)
+fn occupied_by_wall(t: ent) -> bool = on_terrain(t, wall) || on_terrain(t, rock) || on_terrain(t, tree) || on_terrain(t, door_closed)
 trait swarm "Swarm" { tags [no_temporary_hit_points]; flags [shared_space no_heal] }
 trait undead_fortitude "Undead Fortitude" {
   on zero_hp when !crit && !has_type(radiant) { if save(self, con, 5 + amount) { survive(1) } }
 }
 trait tunneler "Tunneler" { text "Burrows through solid rock at half its Burrow Speed and leaves a 10-foot-diameter tunnel." }
-trait earth_glide "Earth Glide" { text "Burrows through nonmagical, unworked earth and stone without disturbing it." }
+trait earth_glide "Earth Glide" {
+  text "Burrows through nonmagical, unworked earth and stone without disturbing it."
+  tags [earth_glide]
+}
 trait ice_walk "Ice Walk" { flag climb_free; tags [ice_walk] }
 trait standing_leap "Standing Leap" (feet) { floor jump feet }
 trait running_leap "Running Leap" { floor jump 25 when charged(self) >= 10 }

@@ -99,6 +99,10 @@ static u32 stat_context(stat_id s)
     case ST_CRIT:
     case ST_ATTACK_ABILITY:
     case ST_WEAPON_DICE: return CX_EFF | CX_TEST | CX_ATK;
+    case ST_RESIST:
+    case ST_IMMUNE:
+    case ST_VULNERABLE:
+    case ST_IGNORE_RESIST:
     case ST_DAMAGE: return CX_EFF | CX_DMG | CX_ATK;
     case ST_SAVE:
     case ST_CHECK:
@@ -284,8 +288,8 @@ static bool modifier_prop(cc *c, sv key, effect_def *e)
         slice_push(c, &e->mods, &m);
         return true;
     }
-    if (sv_is(key, "sense")) { // sense darkvision 60
-        m.op = MOP_FLOOR;
+    if (sv_is(key, "sense")) { // sense darkvision 60; the longest range counts, then bonuses are added
+        m.op = MOP_SET;
         if (!parse_stat(c, &m))
             return true;
         parse_mod_value(c, &m);
@@ -308,7 +312,7 @@ enum usage_per parse_per(cc *c)
         enum usage_per per;
     } words[] = {
         {"turn", PER_TURN}, {"round", PER_ROUND}, {"short", PER_SHORT}, {"long", PER_LONG},
-        {"day", PER_LONG}, {"dawn", PER_DAWN}, {"combat", PER_COMBAT}, {"ever", PER_EVER},
+        {"day", PER_LONG}, {"dawn", PER_DAWN}, {"dusk", PER_DUSK}, {"combat", PER_COMBAT}, {"ever", PER_EVER},
     };
     const sv w = cc_ident(c);
     for (u32 i = 0; i < countof(words); i++)

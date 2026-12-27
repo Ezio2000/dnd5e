@@ -21,14 +21,39 @@ FN(regain)
     ent *e = who(c, c->self);
     return e != nullptr ? resource_change(c->s, e, (def_id)a[0], (i32)a[1]) : DND_OK;
 }
-FN(regain_uses) { return uses_add(c->s, c->self, 0, (def_id)a[0], -(i32)a[1]); }
+FN(regain_uses)
+{
+    return uses_add(c->s, c->self, usage_item(c->s, (def_id)a[0], c->item), (def_id)a[0], -(i32)a[1]);
+}
 FN(uses_left)
 {
     ent *e = who(c, c->self);
     if (e != nullptr)
         *ret = i64_max(action_uses_max(c->s, e, (def_id)a[0], find_action(c->s, e, (def_id)a[0]).via) -
-                           uses_spent(c->s, c->self, 0, (def_id)a[0]),
+                           uses_spent(c->s, c->self, usage_item(c->s, (def_id)a[0], c->item), (def_id)a[0]),
                        0);
+    return DND_OK;
+}
+FN(stored_levels_) { *ret = stored_levels(c->s, (item_id)a[0]); return DND_OK; }
+FN(store_spell_)
+{
+    bool ok = false;
+    TRY(store_spell(c->s, (item_id)a[0], (ent_id)a[1], (i32)a[2], &ok));
+    *ret = ok;
+    return DND_OK;
+}
+FN(cool_down_) // the action may have started a cooldown of its own already
+{
+    return cool_down(c->s, c->self, usage_item(c->s, (def_id)a[0], c->item), (def_id)a[0], a[1]);
+}
+FN(highest_slot)
+{
+    ent *e = who(c, c->self);
+    for (u32 lv = 1; e != nullptr && lv <= 9; lv++)
+        if (slots_max(c->s, e, lv) > 0)
+            *ret = lv;
+    if (e != nullptr && pact_max(c->s, e) > 0)
+        *ret = i64_max(*ret, pact_level(c->s, e));
     return DND_OK;
 }
 FN(slots_of)
@@ -201,8 +226,11 @@ FN(cast)
     const effect *f = eff_get(&c->s->w, c->eff);
     use_ctx parent = {.ability = NO_INDEX, .dc = f != nullptr ? f->dc : 0, .atk = f != nullptr ? f->atk : 0};
     use_ctx *u = own_use(c);
+    // Reaction spells see the event that the action casting them responds to.
+    const bool responds = db_def(c->s->db, (def_id)a[0])->kind == K_SPELL &&
+                          db_spell(c->s->db, (def_id)a[0])->act.triggers.n > 0;
     return cast_free(c->s, u != nullptr ? u : &parent, actor_of(c), (def_id)a[0], (i32)a[1], &t, t != 0, p,
-                     a[3] != 0, nullptr);
+                     a[3] != 0, responds && u != nullptr ? u->trigger : nullptr);
 }
 FN(learn)
 {
@@ -326,12 +354,17 @@ FN(damage_types)
 FN(protect)
 {
     ent_id ids[256];
-    const u32 n = ids_of(c, a[0], ids, countof(ids));
+    const u32 n = c->use != nullptr ? ids_of(c, a[0], ids, countof(ids)) : 0;
     for (u32 i = 0; i < n; i++)
         for (u32 k = 0; k < c->use->n; k++)
             if (c->use->targets[k] == ids[i])
                 c->use->protected_mask |= bit64(k);
     return DND_OK;
+}
+FN(bounce)
+{
+    const use_ctx *u = c->use != nullptr && c->use->trigger != nullptr ? c->use->trigger->use : c->use;
+    return bounce_spell(c->s, u, c->self, (ent_id)a[0]);
 }
 FN(heighten) { c->use->heightened = (ent_id)a[0]; return DND_OK; }
 FN(keep_slot)
@@ -362,6 +395,11 @@ static const builtin TABLE[] = {
     {"regain", 0, "r:resource, n:int=1", regain, "Restores a resource."},
     {"regain_uses", 0, "a:action, n:int=1", regain_uses, "Restores uses of an action."},
     {"uses_left", 0, "a:action -> int", uses_left, "Uses of an action remaining."},
+    {"cool_down", 0, "a:action, seconds:int", cool_down_, "The action can't be used again for a while."},
+    {"store_spell", 0, "i:item, by:ent, most:int -> bool", store_spell_,
+     "A creature casts a spell of at most this level into an item; it is then cast from the `stored_spell` inside."},
+    {"stored_levels", 0, "i:item -> int", stored_levels_, "Levels of the spells stored in an item."},
+    {"highest_slot", 0, "-> int", highest_slot, "Level of the best spell slots the creature has, spent or not."},
     {"slots", 0, "level:int -> int", slots_of, "Spell slots of a level remaining."},
     {"lose_slot", 0, "level:int -> bool", lose_slot, "Expends a slot without casting."},
     {"gain_slot", 0, "level:int, n:int=1", gain_slot, "Restores or creates a slot; level 0 = Pact Magic."},
@@ -404,7 +442,8 @@ static const builtin TABLE[] = {
     {"set_duration", CX_USE, "seconds:int", set_duration, "Changes the spell's duration."},
     {"reroll_dice", CX_DMG, "n:int", reroll_dice, "Rerolls up to this many of the lowest damage dice."},
     {"damage_types", CX_DMG, "-> ints", damage_types, "The types in the damage at hand."},
-    {"protect", CX_USE, "t:ents", protect, "These targets succeed on their saves against the spell."},
+    {"bounce", 0, "t:ent", bounce, "The spell one is responding to affects somebody else as well, usually its caster."},
+    {"protect", 0, "t:ents", protect, "These targets succeed on their saves against the current spell and take no damage from it."},
     {"heighten", CX_USE, "t:ent", heighten, "This target has Disadvantage on its saves against the spell."},
     {"keep_slot", CX_USE, "", keep_slot, "The slot isn't expended."},
     {"release_readied", 0, "", release_readied, "Carries out the readied action."},

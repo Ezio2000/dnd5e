@@ -53,6 +53,12 @@ school illusion "Illusion"
 school necromancy "Necromancy"
 school transmutation "Transmutation"
 
+// What an ability check is about, for features that care ({"op": "check", "skill": "athletics", "task": "climb"}).
+tag climb "Climbing"
+tag swim "Swimming"
+tag break_down "Breaking Through a Barrier"
+tag examine "Examining Something up Close"
+
 creature_type aberration "Aberration"
 creature_type beast "Beast"
 creature_type celestial "Celestial"
@@ -468,7 +474,8 @@ effect vexing "Vex" (prey) {
 // --- terrain -------------------------------------------------------------------------------------------------
 terrain floor "Floor"
 terrain wall "Wall" { blocks_move; blocks_sight; cover total }
-terrain rubble "Rubble" { difficult }
+terrain rock "Solid Earth or Rock" { blocks_move; blocks_sight; cover total; earth }
+terrain rubble "Rubble" { difficult; earth }
 terrain undergrowth "Undergrowth" { difficult; obscured light }
 terrain foliage "Dense Foliage" { difficult; obscured heavy; blocks_sight }
 terrain tree "Large Tree" { blocks_move; blocks_sight; cover total }

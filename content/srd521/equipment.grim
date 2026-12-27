@@ -268,10 +268,10 @@ item torch "Torch" {
   simple melee; damage 1 fire
 }
 item candle "Candle" { cost 1 cp; weight 0; stackable; light 5 5; burns 1 hour }
-item lamp "Lamp" { cost 5 sp; weight 1; light 15 30; burns 6 hours }
-item hooded_lantern "Hooded Lantern" { cost 5 gp; weight 2; light 30 30; burns 6 hours }
+item lamp "Lamp" { cost 5 sp; weight 1; light 15 30; burns 6 hours; fuel oil }
+item hooded_lantern "Hooded Lantern" { cost 5 gp; weight 2; light 30 30; burns 6 hours; fuel oil }
 item bullseye_lantern "Bullseye Lantern" {
-  cost 10 gp; weight 2; light 5 5; burns 6 hours
+  cost 10 gp; weight 2; light 5 5; burns 6 hours; fuel oil
   free_action aim "Aim the Lantern" {
     area cone 60
     use { create_zone(lantern_beam, until: start_of(self)); create_zone(lantern_glow, until: start_of(self)) }
@@ -280,7 +280,7 @@ item bullseye_lantern "Bullseye Lantern" {
 zone lantern_beam "Lantern Beam" { area cone 60; lit bright }
 zone lantern_glow "Lantern Glow" { area cone 120; lit dim }
 
-item healing_potion "Potion of Healing" {
+potion healing_potion "Potion of Healing" {
   rarity common; cost 50 gp; weight 1/2; consumable
   bonus_action drink "Drink or Administer" {
     target creature; range touch

@@ -42,6 +42,12 @@ u32 list_actions(session *s, ent *e, action_src *out, u32 cap)
                 add_src(out, &n, cap, (action_src){.action = q->actions.p[k], .item = id});
         id = i->next;
     }
+    FOR_ROWS(&s->w, TB_ENT, ent, o)
+        if (o->kind == ENT_OBJECT && !o->dead && o->monster != 0 && distance_ft(s, e, o) <= 5) {
+            const monster_def *q = db_monster(db, o->monster);
+            for (u32 i = 0; i < q->actions.n; i++)
+                add_src(out, &n, cap, (action_src){.action = q->actions.p[i], .object = o->h.id});
+        }
     for (u32 i = 0; i < db->universal.len; i++)
         add_src(out, &n, cap, (action_src){.action = db->universal.data[i]});
     return n;
@@ -152,10 +158,13 @@ static status action_cost(session *s, ent *e, def_id action, const action_def *a
                 : check_cost(s, e, a->cost, a->cost_n, magic, a->flags, action);
 }
 
-status action_ready(session *s, ent *e, def_id action, eff_id via, item_id item_)
+status action_ready(session *s, ent *e, const action_src *src)
 {
+    const def_id action = src->action;
+    const eff_id via = src->via;
+    const item_id item_ = src->item;
     const action_def *a = db_action(s->db, action);
-    const ent_id who = e->h.id;
+    const ent_id who = e->h.id, holder = src->object != 0 ? src->object : who; // who counts the uses
     if (e->dead)
         return refuse(s, DND_E_DEAD, "dead", action, who, 0);
     if (has_flag(s, e, FL_CANT_ACT) && !(a->flags & AF_NO_ACT_CHECK))
@@ -172,18 +181,24 @@ status action_ready(session *s, ent *e, def_id action, eff_id via, item_id item_
         const effect *f = eff_get(&s->w, via);
         rctx c = f != nullptr ? ctx_for_effect(s, f) : ctx_for_entity(s, who);
         c.item = item_;
+        c.object = src->object;
         if (!vm_test(&c, a->requires))
             return refuse(s, DND_E_REQUIREMENT,
                           a->requires_text != 0 ? db_str(s->db, a->requires_text) : "requirement_not_met",
                           action, who, 0);
     }
-    if (a->per != PER_NONE && a->per != PER_TURN &&
-        uses_spent(s, who, 0, usage_key(a, action)) >= action_uses_max(s, e, action, via))
-        return refuse(s, DND_E_NO_USES, "no_uses_left", action, who, 0);
-    if (a->per == PER_TURN) {
+    const item_id counter = usage_item(s, action, item_);
+    if (a->per == PER_COOLDOWN) {
+        const i64 wait = ready_at(s, holder, counter, usage_key(a, action)) - s->w.hdr->time;
+        if (wait > 0)
+            return refuse(s, DND_E_NO_USES, "not_ready_yet", action, who, sat_i32(wait));
+    } else if (a->per == PER_TURN) {
         // Counted against the current turn: the stored value is the turn it was last used in.
-        if (uses_spent(s, who, 0, usage_key(a, action)) == (i32)(s->w.hdr->turn_no & 0x7FFF))
+        if (uses_spent(s, holder, counter, usage_key(a, action)) == (i32)(s->w.hdr->turn_no & 0x7FFF))
             return refuse(s, DND_E_NO_USES, "once_per_turn", action, who, 0);
+    } else if (a->per != PER_NONE &&
+               uses_spent(s, holder, counter, usage_key(a, action)) >= action_uses_max(s, e, action, via)) {
+        return refuse(s, DND_E_NO_USES, "no_uses_left", action, who, 0);
     }
     if (a->resource != 0 && resource_left(s, e, a->resource) < num_now(s, who, via, a->spend))
         return refuse(s, DND_E_NO_USES, "not_enough_resource", a->resource, who, 0);
@@ -194,10 +209,7 @@ status action_ready(session *s, ent *e, def_id action, eff_id via, item_id item_
     return action_cost(s, e, action, a, item_, false);
 }
 
-bool action_available(session *s, ent *e, def_id action, eff_id via, item_id item_)
-{
-    return action_ready(s, e, action, via, item_) == DND_OK;
-}
+bool action_available(session *s, ent *e, const action_src *src) { return action_ready(s, e, src) == DND_OK; }
 
 // --- numbers -----------------------------------------------------------------------------------------------------
 static rctx use_context(session *s, use_ctx *u)
@@ -210,6 +222,7 @@ static rctx use_context(session *s, use_ctx *u)
     c.eff = u->via;
     c.zone = u->via_zone;
     c.item = u->item;
+    c.object = u->object;
     c.use = u;
     return c;
 }
@@ -235,6 +248,8 @@ static status compute_numbers(session *s, use_ctx *u)
     rctx c = use_context(s, u);
     if (num_present(u->act->dc))
         TRY(num_eval(&c, u->act->dc, &u->dc));
+    if (num_present(u->act->to_hit))
+        TRY(num_eval(&c, u->act->to_hit, &u->atk));
     TRY(num_eval(&c, u->act->range, &u->range));
     if (u->act->form != ATKF_NONE) // how far the attack can possibly go; disadvantage is judged later
         u->range = imax(u->act->form & ATKF_MELEE ? stat_value(s, e, ST_REACH, 0, u->act->reach, nullptr, nullptr) : 0,
@@ -261,7 +276,8 @@ static status compute_numbers(session *s, use_ctx *u)
 // --- targeting -------------------------------------------------------------------------------------------------------
 static bool relation_ok(session *s, const use_ctx *u, ent *a, ent *t, enum relation rel)
 {
-    (void)u;
+    if (u->act->tgt.not_self && a->h.id == t->h.id)
+        return false;
     switch (rel) {
     case REL_ALLY: return is_ally(s, a, t);
     case REL_ENEMY: return is_enemy(s, a, t);
@@ -568,13 +584,20 @@ static status pay_usage(session *s, use_ctx *u)
     ent *e = E(s, u->actor);
     const action_def *a = u->act;
     const def_id key = usage_key(a, u->action);
-    if (a->per == PER_TURN) {
+    const item_id counter = usage_item(s, u->action, u->item);
+    const ent_id holder = u->object != 0 ? u->object : u->actor;
+    if (a->per == PER_COOLDOWN) {
+        rctx c = use_context(s, u);
+        i32 seconds = 0;
+        TRY(num_eval(&c, a->uses, &seconds));
+        TRY(cool_down(s, holder, counter, key, seconds));
+    } else if (a->per == PER_TURN) {
         const i32 stamp = (i32)(s->w.hdr->turn_no & 0x7FFF);
-        TRY(uses_add(s, u->actor, 0, key, stamp - uses_spent(s, u->actor, 0, key)));
+        TRY(uses_add(s, holder, counter, key, stamp - uses_spent(s, holder, counter, key)));
     } else if (a->per != PER_NONE) {
-        TRY(uses_add(s, u->actor, 0, key, 1));
-        EMIT(s, RESOURCE, resource, 0, .who = u->actor, .resource = key,
-             .used = uses_spent(s, u->actor, 0, key), .maximum = action_uses_max(s, e, u->action, u->via));
+        TRY(uses_add(s, holder, counter, key, 1));
+        EMIT(s, RESOURCE, resource, 0, .who = holder, .resource = key,
+             .used = uses_spent(s, holder, counter, key), .maximum = action_uses_max(s, e, u->action, u->via));
     }
     if (a->resource != 0) {
         rctx c = use_context(s, u);
@@ -691,7 +714,9 @@ status perform(session *s, use_ctx *u, const dnd_command *cmd)
         TRY(emit_use(s, u));
         bool countered = false;
         TRY(announce(s, u, EV_CAST, &countered));
-        if (countered || u->cancelled) { // the slot isn't expended, the action is
+        if (countered || u->cancelled) { // the slot isn't expended (as a rule), the action is
+            if (u->wasted && !u->free)
+                TRY(take_slot(s, u));
             EMIT(s, SPELL_FAILED, spell_failed, 0, .who = u->actor, .spell = u->spell, .reason = "countered");
             return DND_OK;
         }
@@ -722,6 +747,27 @@ status perform(session *s, use_ctx *u, const dnd_command *cmd)
     TRY(finish_item(s, u));
     u->finished = true;
     return announce(s, u, u->spell != 0 ? EV_CASTED : EV_USED, nullptr);
+}
+
+// A spell turned back on somebody (Ring of Spell Turning): same numbers, nobody casts or sustains it.
+status bounce_spell(session *s, const use_ctx *spell, ent_id by, ent_id onto)
+{
+    if (spell == nullptr || spell->spell == 0 || E(s, by) == nullptr || E(s, onto) == nullptr)
+        return DND_OK;
+    use_ctx u = *spell;
+    u.actor = by;
+    u.n = 1;
+    u.targets[0] = onto;
+    u.protected_mask = 0;
+    u.heightened = u.glancing = u.courier = 0;
+    u.via = u.via_zone = 0;
+    u.cast = 0;
+    u.trigger = nullptr;
+    u.attack = nullptr;
+    u.concentration = false;
+    u.mark = s->w.hdr->births;
+    note(s, by, "spell_turned_back", spell->spell, 0);
+    return resolve(s, &u);
 }
 
 // Later uses of an ongoing spell keep its numbers, and what they create lasts no longer than it does.
@@ -766,6 +812,12 @@ status use_action(session *s, ent_id actor, def_id action, const dnd_command *cm
         for (u32 i = 0; i < n; i++)
             if (all[i].action == action && all[i].item == cmd->item)
                 src = all[i];
+    } else if (cmd != nullptr && src.object != 0 && cmd->target != 0) { // or a specific object
+        action_src all[128];
+        const u32 n = list_actions(s, e, all, countof(all));
+        for (u32 i = 0; i < n; i++)
+            if (all[i].action == action && all[i].object == cmd->target)
+                src = all[i];
     }
     if (src.action == 0)
         return refuse(s, DND_E_REQUIREMENT, "action_not_available", action, actor, 0);
@@ -774,9 +826,9 @@ status use_action(session *s, ent_id actor, def_id action, const dnd_command *cm
         return refuse(s, DND_E_ARG, "use_the_individual_attacks", action, actor, 0);
     if (a->triggers.n > 0 && (cmd == nullptr || cmd->c == 0))
         return refuse(s, DND_E_REQUIREMENT, "needs_its_trigger", action, actor, 0);
-    TRY(action_ready(s, e, action, src.via, src.item));
+    TRY(action_ready(s, e, &src));
     use_ctx u = {.actor = actor, .action = action, .act = a, .via = src.via, .item = src.item,
-                 .via_zone = src.zone, .ability = a->cast_ability, .cost = a->cost,
+                 .via_zone = src.zone, .object = src.object, .ability = a->cast_ability, .cost = a->cost,
                  .from_item = src.item != 0 && src.via == 0};
     inherit_numbers(s, e, &u);
     return perform(s, &u, cmd);

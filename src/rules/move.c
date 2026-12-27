@@ -18,7 +18,7 @@ typedef struct zone_edge {
 } zone_edge;
 typedef struct walker {
     i32 n;
-    bool ghost, water_walk, fast_climb, sure_footed, crawls, ice_walk;
+    bool ghost, water_walk, fast_climb, sure_footed, crawls, ice_walk, earth_glide;
     bool swims, climbs;
     i32 drag;     // extra feet per step for a creature held in a grapple
     obstacle *obst;
@@ -58,6 +58,7 @@ static status walker_open(session *s, ent *e, walker *w)
         .sure_footed = has_flag(s, e, FL_IGNORE_DIFFICULT) || has_flag(s, e, FL_FREE_MOVE),
         .crawls = has_flag(s, e, FL_CRAWL),
         .ice_walk = has_tagged_effect(s, e, "ice_walk"),
+        .earth_glide = has_tagged_effect(s, e, "earth_glide"),
         .swims = speed_of(s, e, MM_SWIM) > 0,
         .climbs = speed_of(s, e, MM_CLIMB) > 0,
         .drag = grapple_drag(s, e),
@@ -100,7 +101,7 @@ static bool footprint_clear(session *s, const walker *w, point to, bool *difficu
         for (i32 x = 0; x < w->n; x++) {
             const point q = {.x = (i16)(to.x + x), .y = (i16)(to.y + y), .z = to.z, .map = to.map};
             const terrain_def *t = terrain_at(s, q);
-            if (t == nullptr || (t->blocks_move && !w->ghost) || q.z < height_at(s, q))
+            if (t == nullptr || (t->blocks_move && !w->ghost && !(t->earth && w->earth_glide)) || q.z < height_at(s, q))
                 return false;
             for (u32 i = 0; i < w->n_edges; i++) {
                 const zone_edge *z = &w->edges[i];
@@ -153,7 +154,7 @@ static step_info step_cost(session *s, const walker *w, point from, point to, bo
     } else if (liquid && !w->water_walk && !w->swims) {
         difficult = true; // shin- to waist-deep
     }
-    if (!flying && (t->difficult || t->ice) && !(t->ice && w->ice_walk))
+    if (!flying && (t->difficult || t->ice) && !(t->ice && w->ice_walk) && !(t->earth && w->earth_glide))
         difficult = true;
     if (t->blocks_move) // walking through walls
         difficult = true;
@@ -429,6 +430,16 @@ status push_entity(session *s, ent_id who, point from, i32 feet, bool toward)
         return DND_OK;
     TRY(keep_saddle(s, who));
     e = E(s, who);
+    if (has_tagged_effect(s, e, "stands_firm") && !e->turn.reaction_used && !has_flag(s, e, FL_NO_REACTION) &&
+        !has_flag(s, e, FL_CANT_ACT) && !e->flying) { // Dwarven Plate
+        bool firm = false;
+        TRY(ask_confirm(s, who, "stand_firm", 0, 0, &firm));
+        e = E(s, who);
+        if (firm) {
+            e->turn.reaction_used = e->in_combat;
+            feet -= 10;
+        }
+    }
     const point start = e->pos;
     for (i32 i = 0; i < feet / STEP; i++) {
         e = E(s, who);

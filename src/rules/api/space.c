@@ -345,9 +345,29 @@ FN(end_zone) { return zone_remove(c->s, (zone_id)a[0]); }
 FN(move_zone) { return zone_move(c->s, (zone_id)a[0], point_unpack(a[1])); }
 FN(my_zone) // a zone of this kind created by the actor
 {
+    i64 nth = a[1];
     FOR_ROWS(&c->s->w, TB_ZONE, zone, z)
-        if (z->def == (def_id)a[0] && z->source == dealer_of(c))
+        if (z->def == (def_id)a[0] && z->source == dealer_of(c) && nth-- == 1)
             *ret = z->h.id;
+    return DND_OK;
+}
+FN(nearest_zone)
+{
+    const ent *e = who(c, c->self);
+    i32 best = (i32)a[1];
+    FOR_ROWS(&c->s->w, TB_ZONE, zone, z)
+        if (e != nullptr && z->def == (def_id)a[0] && z->pos.map == e->pos.map &&
+            distance_point(c->s, who(c, c->self), z->pos) <= best) {
+            best = distance_point(c->s, who(c, c->self), z->pos);
+            *ret = z->h.id;
+        }
+    return DND_OK;
+}
+FN(take_over)
+{
+    zone *z = zone_get(&c->s->w, (zone_id)a[0]);
+    if (z != nullptr)
+        z->source = (ent_id)a[1];
     return DND_OK;
 }
 FN(drift_zone) // moves a zone away from its creator (Cloudkill)
@@ -363,6 +383,22 @@ FN(drift_zone) // moves a zone away from its creator (Cloudkill)
     p.x = (i16)(p.x + dx * a[1] / 5);
     p.y = (i16)(p.y + dy * a[1] / 5);
     return map_cell(&c->s->w, p.map, p.x, p.y) != nullptr ? zone_move(c->s, (zone_id)a[0], p) : DND_OK;
+}
+FN(pull_zone) // step by step toward a point
+{
+    const point to = point_unpack(a[1]);
+    for (i64 left = a[2]; left > 0; left -= 5) {
+        const zone *z = zone_get(&c->s->w, (zone_id)a[0]);
+        if (z == nullptr || z->pos.map != to.map)
+            return DND_OK;
+        point p = z->pos;
+        p.x = (i16)(p.x + isign(to.x - p.x));
+        p.y = (i16)(p.y + isign(to.y - p.y));
+        if (p.x == z->pos.x && p.y == z->pos.y)
+            return DND_OK;
+        TRY(zone_move(c->s, (zone_id)a[0], p));
+    }
+    return DND_OK;
 }
 FN(shift_zone)
 {
@@ -547,6 +583,16 @@ FN(set_team)
     return DND_OK;
 }
 
+FN(restore_team)
+{
+    ent *e = who(c, a[0]);
+    if (e != nullptr)
+        e->team = (u16)a[1];
+    if (e != nullptr)
+        e->controller = 0;
+    return DND_OK;
+}
+
 // --- table -------------------------------------------------------------------------------------
 static const builtin TABLE[] = {
     // movement
@@ -581,7 +627,10 @@ static const builtin TABLE[] = {
      "Creates a zone at the chosen point or attached to a creature."},
     {"end_zone", 0, "z:zone", end_zone, "Removes a zone."},
     {"move_zone", 0, "z:zone, to:point", move_zone, "Moves a zone."},
-    {"my_zone", 0, "z:zonedef -> zone", my_zone, "The actor's zone of this kind."},
+    {"my_zone", 0, "z:zonedef, nth:int=1 -> zone", my_zone, "A zone of this kind created by the actor."},
+    {"nearest_zone", 0, "z:zonedef, feet:int -> zone", nearest_zone, "The closest zone of a kind, whoever made it."},
+    {"take_over", 0, "z:zone, t:ent", take_over, "The zone belongs to another creature, which may use its actions."},
+    {"pull_zone", 0, "z:zone, to:point, feet:int", pull_zone, "Moves a zone toward a point."},
     {"drift_zone", 0, "z:zone, feet:int", drift_zone, "Moves a zone away from its creator."},
     {"set_zone_size", 0, "z:zone, feet:int", set_zone_size, "Resizes a zone."},
     {"shift_zone", 0, "z:zone, feet:int, dir:int", shift_zone, "Moves a zone in a compass direction."},
@@ -603,6 +652,8 @@ static const builtin TABLE[] = {
     {"duplicate", 0, "t:ent -> ent", duplicate, "A copy of a creature under the actor's control."},
     {"set_creature_type", 0, "t:ent, type:ctype", set_creature_type, "Changes a creature's type."},
     {"reincarnate_as", 0, "t:ent, s:species", reincarnate_as, "Replaces a character's species and its traits."},
-    {"set_side", 0, "t:ent, like:ent -> int", set_team, "Joins another creature's side; `none` turns it against everyone."},
+    {"set_side", 0, "t:ent, like:ent -> int", set_team,
+     "Joins another creature's side; `none` turns it against everyone. Returns the side it was on."},
+    {"restore_side", 0, "t:ent, side:int", restore_team, "Back to a side returned by set_side()."},
 };
 const builtin_table API_SPACE = {TABLE, countof(TABLE)};

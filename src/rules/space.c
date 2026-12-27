@@ -579,7 +579,7 @@ bool can_see(session *s, ent *a, ent *b)
         distance_ft(s, a, b) > sense_range(s, a, ST_TRUESIGHT))
         return has_flag(s, a, FL_ETHEREAL); // the Ethereal Plane looks onto the Material one
     const i32 d = distance_ft(s, a, b);
-    if (!in_sight_line(s, a, b))
+    if (d > sense_range(s, a, ST_XRAY) && !in_sight_line(s, a, b))
         return false;
     if (d <= sense_range(s, a, ST_BLINDSIGHT))
         return true;
@@ -599,7 +599,7 @@ bool can_see_point(session *s, ent *a, point p)
     if (a->pos.map != p.map || p.map == MAP_ELSEWHERE || has_flag(s, a, FL_UNAWARE))
         return false;
     const i32 d = distance_point(s, a, p);
-    if (!line_clear(s, a->pos, p, true))
+    if (d > sense_range(s, a, ST_XRAY) && !line_clear(s, a->pos, p, true))
         return false;
     return d <= sense_range(s, a, ST_BLINDSIGHT) || sees_cell(s, a, p, d);
 }
@@ -632,14 +632,14 @@ bool can_stand(session *s, ent *e, point p, bool ignore_creatures)
     if (p.map == 0 || p.map == MAP_ELSEWHERE)
         return true;
     const i32 n = space_of(s, e);
-    const bool ghost = has_flag(s, e, FL_INCORPOREAL);
+    const bool ghost = has_flag(s, e, FL_INCORPOREAL), glides = has_tagged_effect(s, e, "earth_glide");
     for (i32 y = 0; y < n; y++)
         for (i32 x = 0; x < n; x++) {
             const cell *c = map_cell(&s->w, p.map, p.x + x, p.y + y);
             if (c == nullptr)
                 return false;
             const terrain_def *t = DB_GET(s->db, terrain, s->db->enum_def[K_TERRAIN][c->terrain]);
-            if ((t->blocks_move && !ghost) || p.z < c->height)
+            if ((t->blocks_move && !ghost && !(t->earth && glides)) || p.z < c->height)
                 return false;
             const point q = {.x = (i16)(p.x + x), .y = (i16)(p.y + y), .z = p.z, .map = p.map};
             FOR_ROWS(&s->w, TB_ZONE, zone, z) {

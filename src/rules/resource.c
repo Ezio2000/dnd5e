@@ -1,14 +1,41 @@
 // Limited uses: class resources, per-rest abilities, recharge, item charges; and spell slots.
 #include "engine/session.h"
 
+// Uses of what an item can do are counted on the item, everything else on the creature.
+static u32 *use_list(session *s, ent_id owner, item_id thing)
+{
+    if (thing != 0) {
+        item *i = item_get(&s->w, thing);
+        return i != nullptr ? &i->use_first : nullptr;
+    }
+    ent *e = E(s, owner);
+    return e != nullptr ? &e->use_first : nullptr;
+}
+
+item_id usage_item(session *s, def_id action, item_id thing)
+{
+    const item *i = item_get(&s->w, thing);
+    for (def_id d = db_def(s->db, action)->parent; i != nullptr && d != 0; d = db_def(s->db, d)->parent)
+        if (d == i->def)
+            return thing;
+    return 0;
+}
+
+void free_uses(session *s, u32 first)
+{
+    while (first != 0) {
+        const use_count *u = row_at(&s->w, TB_USE, first);
+        first = u->next;
+        row_free(&s->w, TB_USE, u->h.id);
+    }
+}
+
 static use_count *find_use(session *s, ent_id owner, item_id item, def_id key)
 {
-    const ent *e = E(s, owner);
-    if (e == nullptr)
-        return nullptr;
-    for (u32 row = e->use_first; row != 0;) {
+    const u32 *list = use_list(s, owner, item);
+    for (u32 row = list != nullptr ? *list : 0; row != 0;) {
         use_count *u = row_at(&s->w, TB_USE, row);
-        if (u->key == key && u->item == item)
+        if (u->key == key)
             return u;
         row = u->next;
     }
@@ -21,25 +48,46 @@ i32 uses_spent(session *s, ent_id owner, item_id item, def_id key)
     return u != nullptr ? u->used : 0;
 }
 
+static status open_use(session *s, ent_id owner, item_id item, def_id key, use_count **out)
+{
+    *out = find_use(s, owner, item, key);
+    if (*out != nullptr || use_list(s, owner, item) == nullptr)
+        return DND_OK;
+    use_count *u = new_row(s, TB_USE);
+    if (u == nullptr)
+        return DND_E_CAPACITY;
+    u32 *list = use_list(s, owner, item);
+    u->owner = item != 0 ? 0 : owner;
+    u->item = item;
+    u->key = key;
+    u->next = *list;
+    *list = id_index(u->h.id);
+    *out = u;
+    return DND_OK;
+}
+
 status uses_add(session *s, ent_id owner, item_id item, def_id key, i32 delta)
 {
     use_count *u = find_use(s, owner, item, key);
-    if (u == nullptr) {
-        if (delta <= 0)
-            return DND_OK;
-        ent *e = E(s, owner);
-        if (e == nullptr)
-            return DND_OK;
-        u = new_row(s, TB_USE);
-        if (u == nullptr)
-            return DND_E_CAPACITY;
-        u->owner = owner;
-        u->item = item;
-        u->key = key;
-        u->next = e->use_first;
-        e->use_first = id_index(u->h.id);
-    }
-    u->used = (i16)imax(u->used + delta, 0);
+    if (u == nullptr && delta > 0)
+        TRY(open_use(s, owner, item, key, &u));
+    if (u != nullptr)
+        u->used = (i16)imax(u->used + delta, 0);
+    return DND_OK;
+}
+
+i64 ready_at(session *s, ent_id owner, item_id item, def_id key)
+{
+    const use_count *u = find_use(s, owner, item, key);
+    return u != nullptr ? u->ready : 0;
+}
+
+status cool_down(session *s, ent_id owner, item_id item, def_id key, i64 seconds)
+{
+    use_count *u = nullptr;
+    TRY(open_use(s, owner, item, key, &u));
+    if (u != nullptr)
+        u->ready = s->w.hdr->time + seconds;
     return DND_OK;
 }
 
@@ -94,6 +142,11 @@ static i32 regained(session *s, ent *e, const use_count *u, enum usage_per rest)
     enum usage_per per = PER_LONG;
     if (d->kind == K_ACTION) {
         per = ((const action_def *)d->data)->per;
+    } else if (d->kind == K_SPELL && u->item != 0) {
+        const item_def *k = db_item(s->db, item_get(&s->w, u->item)->def);
+        for (u32 i = 0; i < k->casts.n; i++)
+            if (k->casts.p[i].spell == u->key && k->casts.p[i].per != PER_NONE)
+                per = (enum usage_per)k->casts.p[i].per;
     } else if (d->kind == K_SPELL) { // free castings granted by features
         effect *f;
         def_id def;
@@ -114,19 +167,35 @@ static i32 regained(session *s, ent *e, const use_count *u, enum usage_per rest)
     }
 }
 
-status recharge_uses(session *s, ent *e, enum usage_per rest)
+static status renew(session *s, ent *e, u32 first, enum usage_per rest)
 {
-    for (u32 row = e->use_first; row != 0;) {
+    for (u32 row = first; row != 0;) {
         use_count *u = row_at(&s->w, TB_USE, row);
         row = u->next;
-        if (u->used == 0 || u->item != 0)
+        if (u->used == 0)
             continue;
         const i32 n = imin(regained(s, e, u, rest), u->used);
         if (n <= 0)
             continue;
         u->used = (i16)(u->used - n);
-        EMIT(s, RESOURCE, resource, 0, .who = e->h.id, .resource = u->key, .used = u->used,
+        EMIT(s, RESOURCE, resource, 0, .who = e != nullptr ? e->h.id : 0, .resource = u->key, .used = u->used,
              .maximum = db_def(s->db, u->key)->kind == K_RESOURCE ? resource_max(s, e, u->key) : 0);
+    }
+    return DND_OK;
+}
+
+status recharge_item(session *s, const item *i, enum usage_per when)
+{
+    return renew(s, E(s, i->owner), i->use_first, when);
+}
+
+status recharge_uses(session *s, ent *e, enum usage_per rest)
+{
+    TRY(renew(s, e, e->use_first, rest));
+    for (item_id id = rest != PER_DAWN ? e->item_first : 0; id != 0;) { // at dawn all items renew by themselves
+        const item *i = item_get(&s->w, id);
+        id = i->next;
+        TRY(recharge_item(s, i, rest));
     }
     return DND_OK;
 }

@@ -35,6 +35,7 @@ typedef struct use_ctx {
     item_id item;
     eff_id via;        // effect that grants the action
     zone_id via_zone;
+    ent_id object;     // object that offers the action
     def_id cls;        // class (or feature) through which the spell is cast
     u8 slot;           // level the spell is cast at
     u8 slot_spent;     // slot level expended, 0 = none
@@ -45,9 +46,11 @@ typedef struct use_ctx {
     bool subtle;        // only costly materials are needed
     bool no_material;
     bool cancelled;
+    bool wasted;        // countered, but what it cost is lost all the same
     bool concentration;
     bool readied;
     bool from_item;
+    bool self_only;
     enum cost_kind cost;
     u8 ability;        // ability used for DC, attack and modifier
     i32 dc, atk, mod;
@@ -91,7 +94,9 @@ typedef struct test_ctx {
     bool no_adv, no_dis;    // sources don't count
     bool auto_fail, auto_succeed;
     bool magic, spell, concentration, sight, hearing, social, proficient;
+    def_id task;            // tag telling what a check is about: climb, swim, break_down, ...
     bool quiet;             // no event
+    bool dry;               // only looking: bonus dice are listed, not rolled
     def_id cause;
     u64 against;            // conditions this save avoids or ends
     i32 bonus;              // running total of modifiers
@@ -147,6 +152,8 @@ struct atk_ctx {
     bool melee;
     bool weapon, spell, unarmed, extra_light, opportunity, thrown, two_hands;
     item_id item;
+    item_id ammo;       // piece of ammunition used
+    def_id ammo_def;
     def_id item_def;    // weapon definition (mundane base), 0 for others
     def_id action;      // stat block attack
     u32 wprops;
@@ -181,6 +188,7 @@ typedef struct rctx {
     eff_id eff;
     zone_id zone;
     item_id item;
+    ent_id object; // see action_src
     use_ctx *use;
     test_ctx *test;
     atk_ctx *atk;
@@ -346,7 +354,7 @@ void mark_dirty(session *s, ent *e);
 [[nodiscard]] i32 save_bonus(session *s, ent *e, u32 ability, test_ctx *t);
 [[nodiscard]] i32 check_bonus(session *s, ent *e, u32 ability, u32 skill, def_id tool, test_ctx *t);
 [[nodiscard]] i32 passive_score(session *s, ent *e, u32 skill);
-[[nodiscard]] u64 damage_mask(session *s, ent *e, stat_id which);
+[[nodiscard]] u64 damage_mask(session *s, ent *e, stat_id which, const rctx *how); // how: damage in flight or null
 [[nodiscard]] i32 spell_dc_of(session *s, ent *e, u32 ability);
 [[nodiscard]] i32 spell_attack_of(session *s, ent *e, u32 ability);
 [[nodiscard]] u32 spell_ability_of(session *s, ent *e, def_id cls);
@@ -355,7 +363,7 @@ void mark_dirty(session *s, ent *e);
 [[nodiscard]] i32 carried_weight(session *s, ent *e); // hundredths of a pound
 [[nodiscard]] bool weapon_proficient(session *s, ent *e, def_id weapon, u32 wprops);
 [[nodiscard]] bool item_proficient(session *s, ent *e, def_id item);
-[[nodiscard]] bool mod_applies(session *s, const effect *f, const modifier *m, rctx *c);
+[[nodiscard]] bool mod_applies(session *s, const effect *f, const modifier *m, const rctx *c);
 [[nodiscard]] i32 xp_for_level(i32 level);
 
 // Visits the effects of a creature that are currently in force, conditions included.
@@ -428,10 +436,12 @@ typedef struct save_req {
     i32 adv;           // > 0 Advantage, < 0 Disadvantage
 } save_req;
 [[nodiscard]] status saving_throw(session *s, const save_req *r, bool *ok, i32 *margin);
+// `tool` may also be the tag of the task at hand (climb, swim, ...).
 [[nodiscard]] status ability_check(session *s, ent_id who, u32 ability, u32 skill, def_id tool,
                                    i32 dc, ent_id opponent, def_id cause, i32 adv, bool *ok,
                                    i32 *total);
 [[nodiscard]] status reroll_d20(session *s, test_ctx *t, bool advantage);
+[[nodiscard]] status preview_test(session *s, test_ctx *t); // bonus, terms and Advantage, but no roll
 
 // --- damage and healing --------------------------------------------------------------------------
 void dmg_add(dmg_ctx *d, dice_t dice, u32 type, def_id from);
@@ -533,21 +543,23 @@ typedef struct zone_args {
 // --- actions and combat ----------------------------------------------------------------------------
 [[nodiscard]] status perform(session *s, use_ctx *u, const dnd_command *cmd); // target, pay, resolve
 [[nodiscard]] status declare_use(session *s, use_ctx *u); // numbers, then features that modify the use
+[[nodiscard]] status bounce_spell(session *s, const use_ctx *spell, ent_id by, ent_id onto);
 void inherit_numbers(session *s, const ent *e, use_ctx *u); // from the effect or zone behind the action
 [[nodiscard]] i32 action_uses_max(session *s, ent *e, def_id action, eff_id via);
 [[nodiscard]] status use_action(session *s, ent_id actor, def_id action, const dnd_command *cmd);
 [[nodiscard]] status cast_spell(session *s, ent_id actor, def_id spell, const dnd_command *cmd);
 [[nodiscard]] status cast_free(session *s, use_ctx *parent, ent_id actor, def_id spell, i32 level,
                                const ent_id *targets, u32 n, point at, bool has_point, rctx *trigger);
-[[nodiscard]] status action_ready(session *s, ent *e, def_id action, eff_id via, item_id item);
-[[nodiscard]] bool action_available(session *s, ent *e, def_id action, eff_id via, item_id item);
 [[nodiscard]] status offer_reactions(session *s, event_id ev, u32 role, ent_id who, rctx *trigger);
 typedef struct action_src {
     def_id action;
     eff_id via;
     item_id item;
     zone_id zone;
+    ent_id object;      // objects lend their actions to whoever is next to them
 } action_src;
+[[nodiscard]] status action_ready(session *s, ent *e, const action_src *src); // why not?
+[[nodiscard]] bool action_available(session *s, ent *e, const action_src *src);
 [[nodiscard]] u32 list_actions(session *s, ent *e, action_src *out, u32 cap);
 [[nodiscard]] action_src find_action(session *s, ent *e, def_id action);
 [[nodiscard]] u32 list_spells(session *s, ent *e, def_id *out, u32 cap); // castable right now or later
@@ -558,8 +570,11 @@ typedef struct action_src {
 typedef struct attack_req {
     ent_id attacker, target;
     item_id item;       // weapon; 0 = unarmed strike or `action`
+    item_id ammo;       // 0 = ordinary ammunition first
     def_id action;      // stat block attack
     bool opportunity, thrown, two_hands, extra_light, as_reaction;
+    bool flying;        // the weapon strikes on its own, next to the target
+    bool hurled;        // thrown even if it lacks the Thrown property (20/60 feet)
     bool no_ability_mod;
     u32 mastery_off;
     use_ctx *use;       // spell attacks
@@ -577,6 +592,7 @@ typedef struct attack_req {
 [[nodiscard]] i32 attacks_per_action(session *s, ent *e);
 [[nodiscard]] i32 reach_of(session *s, ent *e); // longest melee reach for opportunity attacks
 
+[[nodiscard]] test_ctx initiative_test(session *s, ent *e); // before modifiers from effects
 [[nodiscard]] status start_combat(session *s, const dnd_command *c);
 [[nodiscard]] status end_combat(session *s);
 [[nodiscard]] status join_combat(session *s, ent_id who);
@@ -617,6 +633,8 @@ typedef struct spell_access {
     def_id ms_action;
 } spell_access;
 [[nodiscard]] spell_access find_spell(session *s, ent *e, def_id spell);
+[[nodiscard]] i32 stored_levels(session *s, item_id box); // of the spells kept in an item
+[[nodiscard]] status store_spell(session *s, item_id box, ent_id by, i32 most, bool *ok);
 [[nodiscard]] bool grant_active(session *s, ent *e, const effect *f, const spell_grant *g); // `grant_spell`
 [[nodiscard]] bool on_class_list(session *s, def_id spell, def_id cls); // cls 0 = any
 // The same for a creature whose features open further lists to one of its classes.
@@ -633,6 +651,10 @@ typedef struct spell_access {
 // --- resources ---------------------------------------------------------------------------------------
 [[nodiscard]] i32 uses_spent(session *s, ent_id owner, item_id item, def_id key);
 [[nodiscard]] status uses_add(session *s, ent_id owner, item_id item, def_id key, i32 delta);
+[[nodiscard]] item_id usage_item(session *s, def_id action, item_id thing); // `thing` if it counts the uses itself
+[[nodiscard]] i64 ready_at(session *s, ent_id owner, item_id item, def_id key); // end of a cooldown
+[[nodiscard]] status cool_down(session *s, ent_id owner, item_id item, def_id key, i64 seconds);
+void free_uses(session *s, u32 first);
 [[nodiscard]] i32 resource_max(session *s, ent *e, def_id res);
 [[nodiscard]] i32 resource_left(session *s, ent *e, def_id res);
 [[nodiscard]] status resource_change(session *s, ent *e, def_id res, i32 delta);
@@ -648,6 +670,7 @@ typedef struct spell_access {
 [[nodiscard]] status item_command(session *s, const dnd_command *c);
 [[nodiscard]] item_id equipped(session *s, const ent *e, enum item_slot slot);
 [[nodiscard]] item_id find_item(session *s, const ent *e, def_id def);
+[[nodiscard]] bool shield_hovers(session *s, ent *e); // the Shield on the arm needs no hand
 [[nodiscard]] const item_def *weapon_of(session *s, const item *i, def_id *def); // mundane base
 [[nodiscard]] bool item_works(session *s, const item *i); // equipped and attuned as needed
 [[nodiscard]] i32 item_bonus(session *s, const item *i);
@@ -658,6 +681,8 @@ typedef struct spell_access {
 [[nodiscard]] status drop_item(session *s, item_id id, point at, i32 qty);
 [[nodiscard]] status burn_items(session *s, i64 seconds);
 [[nodiscard]] status recharge_items(session *s, enum usage_per when);
+[[nodiscard]] status recharge_item(session *s, const item *i, enum usage_per when); // limited uses of one
+[[nodiscard]] status turn_into(session *s, item_id id, def_id def, i32 n, item_id *out);
 [[nodiscard]] status take_up_item(session *s, ent_id who, item_id id); // from the ground, wherever it lies
 [[nodiscard]] status attune_now(session *s, ent_id who, item_id id);
 [[nodiscard]] status identify_now(session *s, ent_id who, item_id id);

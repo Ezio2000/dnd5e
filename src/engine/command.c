@@ -305,7 +305,7 @@ static status check_command(session *s, const dnd_command *c)
     test_ctx t = {.kind = TEST_CHECK, .roller = c->actor, .opponent = c->target, .ability = (u8)a,
                   .skill = (u8)sk, .tool = tool, .dc = c->a, .cause = c->def, .adv = imax(c->b, 0),
                   .dis = imax(-c->b, 0), .social = c->target != 0 && a == 5, .sight = (c->c & 1) != 0,
-                  .hearing = (c->c & 2) != 0};
+                  .hearing = (c->c & 2) != 0, .task = db_def(s->db, (def_id)c->d)->kind == K_TAG ? (def_id)c->d : 0};
     // Seeing something in a Lightly Obscured place is hard, in a Heavily Obscured one impossible.
     if (t.sight && c->has_point) {
         const point p = to_point(s, c->point, c->actor);
@@ -502,6 +502,7 @@ status execute(session *s, const dnd_command *c)
     case DND_CMD_GIVE_ITEM:
     case DND_CMD_TRANSFER:
     case DND_CMD_PICK_UP:
+    case DND_CMD_STOW:
     case DND_CMD_EQUIP:
     case DND_CMD_UNEQUIP:
     case DND_CMD_ATTUNE:

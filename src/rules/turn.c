@@ -145,20 +145,25 @@ status pay_cost(session *s, ent *e, enum cost_kind k, i32 n, bool magic, u32 fla
 }
 
 // --- Initiative --------------------------------------------------------------------------------------------------
-static status roll_initiative(session *s, ent *e, i32 *out)
+test_ctx initiative_test(session *s, ent *e)
 {
-    const ent_id who = e->h.id;
-    test_ctx t = {.kind = TEST_INIT, .roller = who, .ability = 1, .skill = NO_INDEX, .quiet = true};
-    const monster_def *m = e->monster != 0 ? db_monster(s->db, e->monster) : nullptr;
-    if (m != nullptr)
-        test_term(&t, e->monster, nullptr, m->init_bonus, 0, 0);
+    test_ctx t = {.kind = TEST_INIT, .roller = e->h.id, .ability = 1, .skill = NO_INDEX, .quiet = true};
+    if (e->monster != 0)
+        test_term(&t, e->monster, nullptr, db_monster(s->db, e->monster)->init_bonus, 0, 0);
     else
         test_term(&t, s->db->enum_def[K_ABILITY][1], nullptr, ability_mod(s, e, 1), 0, 0);
     if (e->surprised)
         t.dis++;
+    return t;
+}
+
+static status roll_initiative(session *s, ent *e, i32 *out)
+{
+    test_ctx t = initiative_test(s, e);
+    const monster_def *m = e->monster != 0 ? db_monster(s->db, e->monster) : nullptr;
     if (option(s, "initiative_scores") != 0) { // fixed scores instead of rolling
-        t.d20 = 10;
-        *out = 10 + t.bonus + (m != nullptr ? m->init_score_bonus : 0) - (e->surprised ? 5 : 0);
+        TRY(preview_test(s, &t));
+        *out = 10 + t.bonus + (m != nullptr ? m->init_score_bonus : 0) + 5 * test_edge(&t);
         return DND_OK;
     }
     TRY(run_test(s, &t, nullptr, nullptr));
@@ -350,7 +355,7 @@ static status legendary_actions(session *s, ent_id after)
         u32 n = 0;
         for (u32 i = 0; i < m->actions.n && n < countof(opts) - 1; i++) {
             const def_id id = m->actions.p[i];
-            if (db_action(s->db, id)->cost == COST_LEGENDARY && action_available(s, e, id, 0, 0))
+            if (db_action(s->db, id)->cost == COST_LEGENDARY && action_available(s, e, &(action_src){.action = id}))
                 opts[n++] = (dnd_option){.label = db_id(s->db, id), .def = id,
                                          .value = db_action(s->db, id)->cost_n};
         }

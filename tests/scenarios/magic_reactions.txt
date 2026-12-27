@@ -1,0 +1,107 @@
+# Magic items that respond to attacks, falls and failed saves.
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"druid","name":"Hero","level":5,"at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","background":"criminal","ability_method":"manual","abilities.str":10,"abilities.dex":14,"abilities.con":14,"abilities.int":10,"abilities.wis":12,"abilities.cha":14,"increase_by_two":"con","increase_by_one":"dex","class_equipment":"b","background_equipment":"b"}}
+{"op":"set","target":"$hero","property":"hp","value":43}
+@friend {"op":"spawn","monster":"commoner","at":[5,6,0,1],"team":1,"name":"Friend"}
+@archer {"op":"spawn","monster":"scout","at":[12,5,0,1],"team":2,"name":"Archer"}
+# --- Arrow-Catching Shield: +2 AC against ranged attacks, and a Reaction to take an arrow meant for a neighbor
+@catcher {"op":"give_item","target":"$hero","item":"arrow_catching_shield"}
+{"op":"attune","actor":"$hero","item":"$catcher","now":1}
+{"op":"equip","actor":"$hero","item":"$catcher"}
+dice 15 3
+{"op":"use","actor":"$archer","action":"scout.longbow","target":"$friend","force":1}
+= {"status":"pending","decision":{"prompt":"react","entity":"$hero"}}
+{"op":"answer","value":"arrow_catching_shield.intercept"}
++ attack {"target":"$hero"}
+{"op":"end_attunement","actor":"$hero","item":"$catcher"}
+{"op":"unequip","actor":"$hero","item":"$catcher"}
+# --- Gloves of Missile Snaring: 1d10 + Dexterity modifier less damage
+@gloves {"op":"give_item","target":"$hero","item":"gloves_of_missile_snaring"}
+{"op":"attune","actor":"$hero","item":"$gloves","now":1}
+{"op":"equip","actor":"$hero","item":"$gloves"}
+dice 18 8 5
+{"op":"use","actor":"$archer","action":"scout.longbow","target":"$hero","force":1}
+= {"status":"pending","decision":{"prompt":"react"}}
+{"op":"answer","value":"gloves_of_missile_snaring.snare"}
++ damage {"target":"$hero","rolled":10,"amount":3}
+{"op":"end_attunement","actor":"$hero","item":"$gloves"}
+# --- Cube of Force: one face is a Shield spell
+@cube {"op":"give_item","target":"$hero","item":"cube_of_force"}
+{"op":"attune","actor":"$hero","item":"$cube","now":1}
+dice 12
+{"op":"use","actor":"$archer","action":"scout.longbow","target":"$hero","force":1}
+= {"status":"pending","decision":{"prompt":"react"}}
+{"op":"answer","value":"cube_of_force.shield_face"}
++ item_charges {"charges":9}
++ attack {"hit":false}
+{"op":"end_attunement","actor":"$hero","item":"$cube"}
+{"op":"advance_time","seconds":60}
+# --- Quarterstaff of the Acrobat: +5 AC against one attack between two rests
+@staff {"op":"give_item","target":"$hero","item":"quarterstaff_of_the_acrobat"}
+{"op":"attune","actor":"$hero","item":"$staff","now":1}
+{"op":"equip","actor":"$hero","item":"$staff","slot":"main_hand"}
+dice 12
+{"op":"use","actor":"$archer","action":"scout.longbow","target":"$hero","force":1}
+= {"status":"pending","decision":{"prompt":"react"}}
+{"op":"answer","value":"quarterstaff_of_the_acrobat.deflect"}
++ attack {"hit":false}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"ac":12}}
+{"op":"end_attunement","actor":"$hero","item":"$staff"}
+{"op":"unequip","actor":"$hero","item":"$staff"}
+# --- Shield of the Cavalier: a field in which nothing from outside can hurt anybody
+@cavalier {"op":"give_item","target":"$hero","item":"shield_of_the_cavalier"}
+{"op":"attune","actor":"$hero","item":"$cavalier","now":1}
+{"op":"equip","actor":"$hero","item":"$cavalier"}
+{"op":"use","actor":"$archer","action":"scout.longbow","target":"$hero","force":1}
+= {"status":"pending","decision":{"prompt":"react"}}
+{"op":"answer","value":"shield_of_the_cavalier.protective_field"}
++ zone_added {"zone_type":"protective_field"}
+- attack {}
+{"op":"use","actor":"$archer","action":"scout.longbow","target":"$hero","force":1}
+- damage {}
+{"op":"end_concentration","actor":"$hero"}
++ zone_removed {}
+{"op":"end_attunement","actor":"$hero","item":"$cavalier"}
+{"op":"unequip","actor":"$hero","item":"$cavalier"}
+{"op":"remove","target":"$archer"}
+# --- Scarab of Protection: a failed save against an Undead's power succeeds after all
+@scarab {"op":"give_item","target":"$hero","item":"scarab_of_protection"}
+{"op":"attune","actor":"$hero","item":"$scarab","now":1}
+@ghost {"op":"spawn","monster":"ghost","at":[6,5,0,1],"team":2,"name":"Ghost"}
+dice 2
+{"op":"use","actor":"$ghost","action":"ghost.possession","target":"$hero","force":1}
+= {"status":"pending","decision":{"prompt":"react"}}
+{"op":"answer","value":"scarab_of_protection.preserve"}
++ item_charges {"charges":11}
+- effect_gained {"effect":"possessed"}
+{"op":"end_attunement","actor":"$hero","item":"$scarab"}
+{"op":"remove","target":"$ghost"}
+# --- Ring of Elemental Command (Air): Feather Fall costs no charge
+@ring {"op":"give_item","target":"$hero","item":"ring_of_elemental_command_air"}
+{"op":"attune","actor":"$hero","item":"$ring","now":1}
+{"op":"equip","actor":"$hero","item":"$ring"}
+{"op":"terrain","map":1,"terrain":"floor","height":8,"cells":[[20,6]]}
+{"op":"place","actor":"$hero","at":[20,6,8,1]}
+{"op":"push","target":"$hero","at":[19,6],"feet":5}
+= {"status":"pending","decision":{"prompt":"react"}}
+{"op":"answer","value":"ring_of_elemental_command_air.soften_fall"}
+- damage {}
+- item_charges {}
+{"op":"place","actor":"$hero","at":[5,5,0,1]}
+{"op":"end_attunement","actor":"$hero","item":"$ring"}
+# --- Staff of Thunder and Lightning: both powers at once as a Bonus Action after a hit
+@ogre {"op":"spawn","monster":"ogre","at":[6,5,0,1],"team":2,"name":"Ogre"}
+@storm {"op":"give_item","target":"$hero","item":"staff_of_thunder_and_lightning"}
+{"op":"attune","actor":"$hero","item":"$storm","now":1}
+{"op":"equip","actor":"$hero","item":"$storm","slot":"main_hand"}
+dice 15 3 3 4 2
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$storm"}
+= {"status":"pending","decision":{"prompt":"lightning"}}
+{"op":"answer","value":0}
+= {"status":"pending","decision":{"prompt":"thunder"}}
+{"op":"answer","value":0}
+= {"status":"pending","decision":{"prompt":"react"}}
+{"op":"answer","value":"staff_of_thunder_and_lightning.thunder_and_lightning"}
++ damage {"target":"$ogre","damage_type":"lightning","amount":7}
++ condition {"who":"$ogre","condition":"stunned","active":true}

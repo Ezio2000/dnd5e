@@ -108,6 +108,24 @@ static bool must_not_harm(session *s, ent *e, ent_id target)
     return false;
 }
 
+// The wanted piece, else an ordinary one, else whatever magic ammunition fits.
+static const item *pick_ammo(session *s, const ent *e, def_id kind, item_id wanted)
+{
+    const item *magic = nullptr, *plain = nullptr;
+    for (item_id id = e->item_first; id != 0;) {
+        const item *i = item_get(&s->w, id);
+        const bool fits = i->def == kind || i->base == kind;
+        if (fits && id == wanted)
+            return i;
+        if (fits && plain == nullptr && i->def == kind)
+            plain = i;
+        if (fits && magic == nullptr)
+            magic = i;
+        id = i->next;
+    }
+    return plain != nullptr ? plain : magic;
+}
+
 static status setup_weapon(session *s, const attack_req *r, ent *e, ent *t, atk_ctx *a)
 {
     const dnd_content *db = s->db;
@@ -119,17 +137,23 @@ static status setup_weapon(session *s, const attack_req *r, ent *e, ent *t, atk_
     if (d != nullptr) {
         a->item = r->item;
         a->weapon = true;
-        a->wprops = d->wprops;
+        const item_def *own = db_item(db, w->def); // a magic weapon may add properties to its base
+        const u32 props = d->wprops | own->wprops;
+        a->wprops = props;
         a->mastery = d->mastery != 0 ? (u8)(d->mastery - 1) : NO_INDEX;
-        const i32 reach = 5 + ((d->wprops & WP_REACH) ? 5 : 0);
+        const i32 reach = 5 + ((props & WP_REACH) ? 5 : 0);
         a->reach = stat_value(s, e, ST_REACH, 0, reach, nullptr, nullptr);
-        a->range = d->range;
-        a->range_long = d->range_long;
-        const bool can_throw = (d->wprops & WP_THROWN) != 0;
-        a->thrown = can_throw && (r->thrown || distance_ft(s, e, t) > a->reach);
-        a->melee = (d->wprops & WP_MELEE) && !a->thrown;
+        a->range = own->range > 0 ? own->range : d->range;
+        a->range_long = own->range > 0 ? own->range_long : d->range_long;
+        const bool can_throw = (props & WP_THROWN) != 0 || r->hurled;
+        if (r->hurled && a->range == 0) {
+            a->range = 20;
+            a->range_long = 60;
+        }
+        a->thrown = can_throw && !r->flying && (r->thrown || r->hurled || distance_ft(s, e, t) > a->reach);
+        a->melee = (props & WP_MELEE) && !a->thrown;
         dice = d->damage;
-        if (!(d->wprops & (WP_MELEE | WP_RANGED))) { // improvised weapon
+        if (!(props & (WP_MELEE | WP_RANGED))) { // improvised weapon
             a->wprops |= WP_IMPROVISED | WP_MELEE;
             dice = dice_with_type(dice_make(1, 4, 0), db_index(db, db->wk.bludgeoning));
             a->melee = !r->thrown && distance_ft(s, e, t) <= a->reach;
@@ -139,13 +163,13 @@ static status setup_weapon(session *s, const attack_req *r, ent *e, ent *t, atk_
         }
         const bool mounted = e->mount != 0;
         a->two_hands = (d->wprops & WP_TWO_HANDED) || ((d->wprops & WP_TWO_HANDED_UNMOUNTED) && !mounted);
-        if ((d->wprops & WP_VERSATILE) && a->melee && !a->two_hands &&
-            (r->two_hands || w->slot == SLOT_BOTH) && equipped(s, e, SLOT_OFF) == 0) {
+        if ((props & WP_VERSATILE) && a->melee && !a->two_hands &&
+            (r->two_hands || w->slot == SLOT_BOTH) && (equipped(s, e, SLOT_OFF) == 0 || shield_hovers(s, e))) {
             a->two_hands = true;
             dice = dice_with_type(d->versatile, dice_type(d->damage));
         }
         abilities = bit64(a->melee || a->thrown ? 0 : 1);
-        if (d->wprops & WP_FINESSE)
+        if (props & WP_FINESSE)
             abilities |= bit64(0) | bit64(1);
         bonus = item_bonus(s, w);
         if ((d->wprops & WP_LOADING) && e->turn.loaded_shot && !has_flag(s, e, FL_IGNORE_LOADING) &&
@@ -153,11 +177,14 @@ static status setup_weapon(session *s, const attack_req *r, ent *e, ent *t, atk_
             return refuse(s, DND_E_AMMO, "weapon_needs_loading", a->item_def, r->attacker, 0);
         if (e->monster == 0 && (d->wprops & WP_HEAVY) && ability_score(s, e, a->melee ? 0 : 1) < 13)
             a->test.dis++;
-        if ((d->wprops & WP_AMMUNITION) && !a->melee && e->monster == 0) {
-            const item_id ammo = find_item(s, e, d->ammo);
-            if (ammo == 0)
+        if ((d->wprops & WP_AMMUNITION) && !a->melee && e->monster == 0 &&
+            !db_has_tag(db, w->def, str_find(&db->strings, SV("makes_ammunition")))) {
+            const item *ammo = pick_ammo(s, e, d->ammo, r->ammo);
+            if (ammo == nullptr)
                 return refuse(s, DND_E_AMMO, "no_ammunition", d->ammo, r->attacker, 0);
-            bonus += item_bonus(s, item_get(&s->w, ammo));
+            a->ammo = ammo->h.id;
+            a->ammo_def = ammo->def;
+            bonus += item_bonus(s, ammo);
         }
     } else { // Unarmed Strike
         a->unarmed = a->melee = true;
@@ -190,7 +217,8 @@ static status setup_weapon(session *s, const attack_req *r, ent *e, ent *t, atk_
                 db->enum_def[K_ABILITY][a->ability]);
     if (bonus != 0)
         dmg_add(&a->dmg, dice_make(0, 0, bonus), a->dmg_type, w != nullptr ? w->def : 0);
-    a->dmg.magic = w != nullptr && (bonus > 0 || db_item(db, w->def)->rarity != RARITY_NONE);
+    a->dmg.magic = w != nullptr && (bonus > 0 || db_item(db, w->def)->rarity != RARITY_NONE ||
+                                    (a->ammo_def != 0 && db_item(db, a->ammo_def)->rarity != RARITY_NONE));
     return DND_OK;
 }
 
@@ -336,8 +364,8 @@ status attack_prepare(session *s, const attack_req *r, atk_ctx *a)
         return refuse(s, DND_E_BLOCKED, "sealed_off", 0, r->target, 0);
     // A familiar that delivers the spell is where it comes from. What strikes in melee far from the
     // caster is a conjured blade or hand next to the target, which the spell's own range has allowed.
-    const bool conjured = r->use != nullptr && r->spell_melee &&
-                          (r->use->range > 5 || r->use->range == RANGE_UNLIMITED);
+    const bool conjured = r->flying || (r->use != nullptr && r->spell_melee &&
+                                        (r->use->range > 5 || r->use->range == RANGE_UNLIMITED));
     ent *from = r->use != nullptr && r->use->courier != 0 ? E(s, r->use->courier) : e;
     a->distance = conjured ? 5 : distance_ft(s, from != nullptr ? from : e, t);
     if (r->use != nullptr && r->item == 0 && r->action == 0)
@@ -466,6 +494,13 @@ status attack_finish(session *s, atk_ctx *a)
         c.item = a->item;
         TRY(run_def_hooks(s, m->effect, hook_id(EV_ATTACK_DONE, 0), &c));
     }
+    if (a->ammo_def != 0 && db_item(s->db, a->ammo_def)->effect != 0) { // what magic ammunition does on its own
+        rctx c = ctx_for_entity(s, a->attacker);
+        c.atk = a;
+        c.test = &a->test;
+        c.dmg = &a->dmg;
+        TRY(run_def_hooks(s, db_item(s->db, a->ammo_def)->effect, hook_id(EV_ATTACK_DONE, 0), &c));
+    }
     fire_args all = {.role = {a->attacker, a->target}, .ctx = {.s = s, .atk = a, .test = &a->test,
                                                                .dmg = &a->dmg, .use = a->use},
                      .observers = true, .reactions = true};
@@ -481,16 +516,13 @@ static status spend_ammunition(session *s, atk_ctx *a)
     const item_def *d = db_item(s->db, a->item_def);
     if ((d->wprops & WP_LOADING) && !a->melee)
         e->turn.loaded_shot = true;
-    if (a->thrown) { // the weapon lands next to its target
+    if (a->thrown) { // the weapon lands next to its target, or flies back to the thrower's hand
         const ent *t = E(s, a->target);
+        if (db_has_tag(s->db, w->def, str_find(&s->db->strings, SV("returning"))))
+            return DND_OK;
         return drop_item(s, a->item, t != nullptr ? t->pos : e->pos, 1);
     }
-    if ((d->wprops & WP_AMMUNITION) && !a->melee && e->monster == 0) {
-        const item_id ammo = find_item(s, e, d->ammo);
-        if (ammo != 0)
-            return take_item(s, ammo, 1);
-    }
-    return DND_OK;
+    return a->ammo != 0 ? take_item(s, a->ammo, 1) : DND_OK;
 }
 
 status attack_resolve(session *s, atk_ctx *a)
@@ -597,7 +629,7 @@ status attack_command(session *s, const dnd_command *c)
         return refuse(s, DND_E_NOT_FOUND, "no_such_creature", 0, c->actor, 0);
     if (c->def != 0)
         return use_action(s, c->actor, c->def, c);
-    attack_req r = {.attacker = c->actor, .target = c->target, .item = c->item,
+    attack_req r = {.attacker = c->actor, .target = c->target, .item = c->item, .ammo = (item_id)c->b,
                     .two_hands = (c->a & 1) != 0, .thrown = (c->a & 2) != 0, .extra_light = (c->a & 4) != 0};
     if (r.item != 0) {
         const item *w = item_get(&s->w, r.item);
@@ -641,7 +673,7 @@ status opportunity_attack(session *s, ent_id attacker, ent_id target, bool *made
             const def_id id = m->actions.p[i];
             const action_def *a = db_action(s->db, id);
             if (melee_action(a) && a->reach >= dist && a->cost == COST_ATTACK &&
-                (a->per == PER_NONE || action_available(s, e, id, 0, 0))) {
+                (a->per == PER_NONE || action_available(s, e, &(action_src){.action = id}))) {
                 reqs[n] = (attack_req){.attacker = attacker, .target = target, .action = id,
                                        .opportunity = true, .as_reaction = true};
                 opts[n++] = (dnd_option){.label = db_id(s->db, id), .def = id};

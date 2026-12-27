@@ -55,11 +55,54 @@ FN(break_curses)
     }
     return DND_OK;
 }
+FN(put_down)
+{
+    const item *i = item_get(&c->s->w, (item_id)a[0]);
+    return i != nullptr && i->owner != 0 ? drop_item(c->s, (item_id)a[0], point_unpack(a[1]), i->qty) : DND_OK;
+}
+FN(hand_over)
+{
+    session *s = c->s;
+    const item *i = item_get(&s->w, (item_id)a[0]);
+    const ent *t = who(c, a[1]);
+    if (i == nullptr || t == nullptr || i->owner == t->h.id)
+        return DND_OK;
+    if (i->owner != 0)
+        TRY(drop_item(s, (item_id)a[0], t->pos, i->qty));
+    return take_up_item(s, (ent_id)a[1], (item_id)a[0]);
+}
+FN(turn_into_)
+{
+    item_id id = 0;
+    TRY(turn_into(c->s, (item_id)a[0], (def_id)a[1], (i32)a[2], &id));
+    *ret = id;
+    return DND_OK;
+}
+FN(turn_mundane)
+{
+    const item *i = item_get(&c->s->w, (item_id)a[0]);
+    if (i == nullptr)
+        return DND_OK;
+    note(c->s, i->owner, "loses_its_magic", i->def, 0);
+    return i->base != 0 ? turn_into(c->s, i->h.id, i->base, i->qty, nullptr) : take_item(c->s, i->h.id, i->qty);
+}
+FN(reshape)
+{
+    item *i = item_get(&c->s->w, (item_id)a[0]);
+    if (i != nullptr && i->base != 0)
+        i->base = (def_id)a[1];
+    ent *e = i != nullptr ? E(c->s, i->owner) : nullptr;
+    if (e != nullptr)
+        mark_dirty(c->s, e);
+    return DND_OK;
+}
 FN(gain_charges)
 {
     item *i = item_get(&c->s->w, (item_id)a[0]);
-    if (i != nullptr)
-        i->charges = (i16)i64_min(i->charges + a[1], db_item(c->s->db, i->def)->charges);
+    if (i == nullptr || a[1] <= 0)
+        return DND_OK;
+    i->charges = (i16)i64_min(i->charges + a[1], db_item(c->s->db, i->def)->charges);
+    EMIT(c->s, ITEM_CHARGES, item_charges, i->def, .who = i->owner, .charged = i->h.id, .charges = i->charges);
     return DND_OK;
 }
 FN(use_charges)
@@ -71,6 +114,26 @@ FN(use_charges)
     return spend_charges(c->s, (item_id)a[0], (i32)a[1]);
 }
 // Acid and rust eat nonmagical gear: -1 at a time, until it falls apart.
+FN(lose_belongings) // everything magical, or money and everything that isn't
+{
+    session *s = c->s;
+    const ent_id t = (ent_id)a[0];
+    for (bool again = true; again;) {
+        again = false;
+        const ent *e = who(c, t);
+        for (item_id id = e != nullptr ? e->item_first : 0; id != 0 && !again;) {
+            const item *i = item_get(&s->w, id);
+            if ((db_item(s->db, i->def)->rarity != RARITY_NONE) == (a[1] != 0)) {
+                TRY(take_item(s, id, i->qty));
+                again = true;
+                break;
+            }
+            id = i->next;
+        }
+    }
+    const ent *e = who(c, t);
+    return e != nullptr && a[1] == 0 ? change_money(s, t, -e->money) : DND_OK;
+}
 FN(corrode_armor)
 {
     session *s = c->s;
@@ -121,6 +184,10 @@ FN(narrate)
          .text = db_str(c->s->db, (str_id)a[0]));
     return DND_OK;
 }
+FN(refuse_)
+{
+    return refuse(c->s, DND_E_REQUIREMENT, db_str(c->s->db, (str_id)a[0]), cause_of(c), actor_of(c), 0);
+}
 FN(note_)
 {
     note(c->s, a[2] != 0 ? (ent_id)a[2] : c->self, db_str(c->s->db, (str_id)a[0]), cause_of(c), (i32)a[1]);
@@ -128,7 +195,7 @@ FN(note_)
 }
 FN(roll_on)
 {
-    i32 r = 0;
+    i32 r = (i32)a[1];
     TRY(roll_table(c->s, actor_of(c), (def_id)a[0], c, &r, nullptr));
     *ret = r;
     return DND_OK;
@@ -170,7 +237,8 @@ FN(raise_ability)
 {
     ent *e = who(c, a[0]);
     if (e != nullptr && (u32)a[1] < MAX_ABILITIES) {
-        e->ability[a[1]] = (u8)iclamp(e->ability[a[1]] + (i32)a[2], 1, (i32)a[3]);
+        const i32 was = e->ability[a[1]]; // the limit never lowers a higher score
+        e->ability[a[1]] = (u8)iclamp(was + (i32)a[2], 1, imax((i32)a[3], was));
         mark_dirty(c->s, e);
     }
     return DND_OK;
@@ -212,11 +280,20 @@ static const builtin TABLE[] = {
     {"corrode_armor", 0, "t:ent", corrode_armor, "Worn nonmagical armor loses 1 AC; at AC 10 it is destroyed."},
     {"corrode_weapon", 0, "i:item", corrode_weapon, "A nonmagical weapon takes -1 to attack rolls; at -5 it is destroyed."},
     {"retrieve", 0, "i:item", retrieve, "An item lying anywhere comes to the actor."},
+    {"put_down", 0, "i:item, at:point", put_down, "The item leaves its owner and lies there."},
+    {"lose_belongings", 0, "t:ent, magic:bool", lose_belongings,
+     "All magic items of a creature vanish, or else its money and everything nonmagical."},
+    {"hand_over", 0, "i:item, t:ent", hand_over, "The item changes hands."},
+    {"turn_into", 0, "i:item, d:itemdef, n:int=1 -> item", turn_into_,
+     "Some items of a stack become others; a generic magic item takes the old item as its base."},
+    {"turn_mundane", 0, "i:item", turn_mundane, "A magic item loses its magic: what is left is its base, if any."},
+    {"reshape", 0, "i:item, d:itemdef", reshape, "A generic magic weapon takes the form of another base weapon."},
     {"pay", 0, "t:ent, cp:int -> bool", pay, "Spends money; false if too poor."},
     // miscellaneous
     {"narrate", 0, "text:str", narrate, "Tells the game master about an effect to adjudicate."},
     {"note", 0, "key:str, value:int=0, of:ent=0", note_, "Informs the frontend."},
-    {"roll_on", 0, "t:table -> int", roll_on, "Rolls on a random table."},
+    {"refuse", 0, "why:str", refuse_, "It can't be done after all: the command leaves no trace."},
+    {"roll_on", 0, "t:table, result:int=0 -> int", roll_on, "Rolls on a random table, or looks up a result rolled before."},
     {"spend_hit_die", 0, "t:ent -> int", spend_hit_die, "Expends a Hit Die and returns the roll."},
     {"regain_hit_dice", 0, "t:ent, n:int", regain_hit_dice, "Restores expended Hit Dice."},
     {"raise_ability", 0, "t:ent, a:ability, n:int, cap:int=20", raise_ability, "Permanently changes an ability score."},

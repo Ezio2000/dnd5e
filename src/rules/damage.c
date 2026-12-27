@@ -150,7 +150,8 @@ status dmg_apply(session *s, dmg_ctx *d, ent_id target, i32 num_, i32 den_, use_
         rolled[d->t[i].type] += d->t[i].value;
         types |= bit64(d->t[i].type);
     }
-    const u64 immune = damage_mask(s, e, ST_IMMUNE);
+    const rctx how = {.s = s, .dmg = d, .atk = d->atk, .use = use};
+    const u64 immune = damage_mask(s, e, ST_IMMUNE, &how);
     d->amount = 0;
     ent *smasher = e->kind == ENT_OBJECT ? E(s, d->dealer) : nullptr;
     if (smasher != nullptr && has_flag(s, smasher, FL_SIEGE))
@@ -174,11 +175,11 @@ status dmg_apply(session *s, dmg_ctx *d, ent_id target, i32 num_, i32 den_, use_
     if (e == nullptr || e->dead)
         return DND_OK;
     i32 reduce = d->reduction;
-    u64 resist = damage_mask(s, e, ST_RESIST);
-    const u64 weak = damage_mask(s, e, ST_VULNERABLE);
+    u64 resist = damage_mask(s, e, ST_RESIST, &how);
+    const u64 weak = damage_mask(s, e, ST_VULNERABLE, &how);
     ent *dealer = E(s, d->dealer);
     if (resist != 0 && dealer != nullptr)
-        resist &= ~damage_mask(s, dealer, ST_IGNORE_RESIST);
+        resist &= ~damage_mask(s, dealer, ST_IGNORE_RESIST, &how);
     i32 total = 0;
     FOR_BITS(t, types) {
         i32 v = d->negated ? 0 : d->by_type[t];

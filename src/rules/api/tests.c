@@ -44,7 +44,7 @@ FN(save_margin)
 FN(check)
 {
     bool ok = false;
-    TRY(ability_check(c->s, (ent_id)a[0], NO_INDEX, (u32)a[1], 0, (i32)a[2], (ent_id)a[4], cause_of(c),
+    TRY(ability_check(c->s, (ent_id)a[0], NO_INDEX, (u32)a[1], (def_id)a[5], (i32)a[2], (ent_id)a[4], cause_of(c),
                       (i32)a[3], &ok, nullptr));
     *ret = ok;
     return DND_OK;
@@ -163,6 +163,8 @@ FN(strike)
     attack_req r = strike_with(s, e, a[1], a[2]);
     r.adv = (i32)a[3];
     r.no_ability_mod = a[4] != 0;
+    r.flying = a[5] != 0;
+    r.hurled = a[6] != 0;
     atk_ctx *k = arena_new(&s->tmp, atk_ctx);
     if (k == nullptr)
         return DND_E_NOMEM;
@@ -407,7 +409,7 @@ FN(revive)
 {
     session *s = c->s;
     ent *e = who(c, a[0]);
-    if (e == nullptr || !e->dead || (e->no_body && a[2] != 0))
+    if (e == nullptr || !e->dead || (e->no_body && a[2] != 0) || has_tagged_effect(s, e, "beyond_revival"))
         return DND_OK;
     if (e->no_body) { // a new body appears next to the caster
         const ent *by = who(c, dealer_of(c));
@@ -497,6 +499,21 @@ FN(fail)
 }
 FN(crit) { c->atk->crit = c->atk->hit = true; return DND_OK; }
 FN(cancel_crit) { c->atk->crit = false; return DND_OK; }
+FN(ignore_cover)
+{
+    if (c->atk != nullptr && c->atk->cover <= (u32)a[0])
+        c->atk->cover = 0;
+    return DND_OK;
+}
+FN(ignore_long_range)
+{
+    atk_ctx *k = c->atk;
+    const ent *e = k != nullptr ? who(c, k->attacker) : nullptr;
+    if (e != nullptr && !k->melee && k->distance > k->range && k->range_long > k->range &&
+        !has_flag(c->s, who(c, k->attacker), FL_LONG_RANGED) && k->test.dis > 0)
+        k->test.dis--;
+    return DND_OK;
+}
 FN(redo_attack) // rolls a missed attack again (Seeking Spell)
 {
     TRY(reroll_d20(c->s, c->test, false));
@@ -618,6 +635,9 @@ FN(cancel)
 {
     if (c->cancel != nullptr)
         *c->cancel = true;
+    use_ctx *u = c->use != nullptr && c->use->trigger != nullptr ? c->use->trigger->use : c->use;
+    if (u != nullptr)
+        u->wasted = a[0] != 0;
     return DND_OK;
 }
 FN(set_healing) { c->heal->amount = (i32)a[0]; return DND_OK; }
@@ -629,7 +649,8 @@ static const builtin TABLE[] = {
      "Saving throw; true on success. DC defaults to the spell's or ability's; adv 1 = Advantage, -1 = Disadvantage."},
     {"save_margin", 0, "t:ent, a:ability, dc:int=-1 -> int", save_margin, "Saving throw; total minus DC."},
     {"against", CX_TEST, "condition:effect -> bool", against, "The save avoids or ends this condition."},
-    {"check", 0, "t:ent, s:skill, dc:int, adv:int=0, against:ent=0 -> bool", check, "Skill check."},
+    {"check", 0, "t:ent, s:skill, dc:int, adv:int=0, against:ent=0, task:tag=0 -> bool", check,
+     "Skill check; the task (climb, swim, ...) matters to some features."},
     {"check_total", 0, "t:ent, s:skill, adv:int=0 -> int", check_total, "Skill check without a DC."},
     {"ability_check", 0, "t:ent, a:ability, dc:int, adv:int=0 -> bool", ability_check_, "Plain ability check."},
     {"tool_check", 0, "t:ent, tool:itemdef, dc:int -> bool", tool_check, "Ability check with a tool."},
@@ -639,7 +660,10 @@ static const builtin TABLE[] = {
     {"spell_attack", CX_USE, "t:ent, melee:bool=0, adv:int=0 -> bool", spell_attack, "Spell attack roll; damage() on the target then belongs to it."},
     {"was_crit", CX_USE, "-> bool", was_crit, "The latest spell attack was a Critical Hit."},
     {"rolled_doubles", CX_USE, "-> bool", rolled_doubles, "The latest damage roll showed a number more than once."},
-    {"strike", 0, "who:ent, t:ent, with:item=0, adv:int=0, no_mod:bool=0 -> bool", strike, "A full weapon attack outside the Attack action."},
+    {"strike", 0, "who:ent, t:ent, with:item=0, adv:int=0, no_mod:bool=0, flying:bool=0, hurled:bool=0 -> bool",
+     strike,
+     "A full weapon attack outside the Attack action; a flying weapon strikes on its own at any distance, a "
+     "hurled one is thrown even if it isn't made for that."},
     {"can_strike", 0, "who:ent, t:ent, with:item=0 -> bool", can_strike, "Whether strike() could be made: in range, not behind Total Cover..."},
     {"unarmed_strike", 0, "who:ent, t:ent -> bool", unarmed_strike, "A full Unarmed Strike."},
     {"perform", 0, "a:action, t:ent=0 -> bool", perform_action,
@@ -679,6 +703,9 @@ static const builtin TABLE[] = {
     {"fail", CX_TEST, "", fail, "The test fails."},
     {"crit", CX_ATK, "", crit, "This hit is a Critical Hit."},
     {"cancel_crit", CX_ATK, "", cancel_crit, "This hit is an ordinary hit."},
+    {"ignore_cover", CX_ATK, "most:int=2", ignore_cover,
+     "In attack_declared: Half Cover (1) or up to Three-Quarters Cover (2) doesn't protect the target."},
+    {"ignore_long_range", CX_ATK, "", ignore_long_range, "In attack_declared: no Disadvantage due to long range."},
     {"redirect_attack", CX_ATK, "t:ent", redirect_attack, "The attack just declared is made against another creature."},
     {"redo_attack", CX_ATK | CX_TEST, "-> bool", redo_attack, "Rerolls a missed attack; true if it now hits."},
     {"add_damage", CX_ATK, "d:dmg", add_damage, "Extra damage of this attack; untyped = the weapon's type."},
@@ -694,7 +721,9 @@ static const builtin TABLE[] = {
     {"taken_type", CX_DMG, "t:damage -> int", taken_type, "Amount of one damage type after Resistance and other reductions."},
     {"has_type", CX_DMG, "t:damage -> bool", has_type, "Includes a damage type."},
     {"survive", CX_DMG, "hp:int=1", survive, "Instead of dropping to 0, the creature has this many Hit Points."},
-    {"cancel", 0, "", cancel, "Prevents the event: the spell is countered, the effect isn't applied, the fall is safe."},
+    {"cancel", 0, "wasted:bool=0", cancel,
+     "Prevents the event: the spell is countered, the effect isn't applied, the fall is safe. A countered "
+     "spell doesn't expend its slot unless what it cost is wasted."},
     {"set_healing", CX_HEAL, "n:int", set_healing, "Changes the Hit Points about to be restored."},
 };
 const builtin_table API_TESTS = {TABLE, countof(TABLE)};

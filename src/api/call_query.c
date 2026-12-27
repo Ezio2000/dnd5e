@@ -1,25 +1,9 @@
 // JSON queries: everything a frontend needs to draw maps, sheets, menus and tooltips.
 #include "api/call.h"
 
-static const char *const SIZES[] = {"tiny", "small", "medium", "large", "huge", "gargantuan"};
-static const char *const MODES[] = {
-#define X(n, s) s,
-    MOVE_MODE_LIST(X)
-#undef X
-};
-static const char *const SLOT_NAMES[] = {
-#define X(n, s) s,
-    SLOT_LIST(X)
-#undef X
-};
-static const char *const COSTS[] = {"action", "bonus", "reaction", "free", "attack",
-                                    "legendary", "movement", "time", "lair"};
-static const char *const RARITIES[] = {"none", "common", "uncommon", "rare", "very_rare",
-                                       "legendary", "artifact"};
-
 static dnd_point pub(point p) { return (dnd_point){p.x, p.y, p.z, p.map, p.corner}; }
 
-static void ids_of_mask(jw *w, const session *s, const char *key, const def_id *table, u64 mask)
+void ids_of_mask(jw *w, const session *s, const char *key, const def_id *table, u64 mask)
 {
     if (mask == 0)
         return;
@@ -162,15 +146,22 @@ static void write_items(jw *w, session *s, const ent *e)
         JW_INT(w, "quantity", i->qty);
         if (i->slot != SLOT_NONE)
             JW_STR(w, "slot", SLOT_NAMES[i->slot]);
+        if (i->container != 0)
+            JW_INT(w, "container", i->container);
         if (d->attune)
             JW_BOOL(w, "attuned", i->attuned);
         if (!i->identified)
             JW_BOOL(w, "unidentified", true);
-        if (d->charges > 0)
+        if (d->charges > 0) {
             JW_INT(w, "charges", i->charges);
+            if (d->charges_dice == 0)
+                JW_INT(w, "charges_maximum", d->charges);
+        }
         if (i->lit)
             JW_BOOL(w, "lit", true);
         write_def(w, s, "spell", i->spell);
+        if (i->spell != 0)
+            JW_INT(w, "spell_level", i->spell_level);
         jw_close(w, '}');
     }
     jw_close(w, ']');
@@ -281,6 +272,74 @@ static void write_magic(jw *w, session *s, ent *e)
     jw_close(w, ']');
 }
 
+// The numbers a player rolls with, including whatever effects add to them.
+static status write_test(jw *w, session *s, test_ctx *t, const char *bonus, const char *edge, const char *dice)
+{
+    TRY(preview_test(s, t));
+    JW_INT(w, bonus, t->bonus);
+    if (test_edge(t) != 0)
+        JW_INT(w, edge, test_edge(t));
+    u32 n = 0;
+    for (u32 i = 0; i < t->n_terms; i++)
+        n += t->terms[i].dice != 0;
+    if (n == 0)
+        return DND_OK;
+    jw_key(w, dice); // Bless and the like
+    jw_open(w, '[');
+    for (u32 i = 0; i < t->n_terms; i++) {
+        if (t->terms[i].dice == 0)
+            continue;
+        jw_open(w, '{');
+        write_def(w, s, "from", t->terms[i].def);
+        JW_INT(w, "dice", t->terms[i].dice);
+        JW_INT(w, "sides", t->terms[i].sides);
+        jw_close(w, '}');
+    }
+    jw_close(w, ']');
+    return DND_OK;
+}
+
+static status write_tests(jw *w, session *s, ent *e)
+{
+    const dnd_content *db = s->db;
+    jw_key(w, "abilities");
+    jw_open(w, '{');
+    for (u32 a = 0; a < db->by_kind[K_ABILITY].len; a++) {
+        test_ctx t = {.kind = TEST_SAVE, .roller = e->h.id, .ability = (u8)a, .skill = NO_INDEX};
+        (void)save_bonus(s, e, a, &t);
+        jw_key(w, db_id(db, db->enum_def[K_ABILITY][a]));
+        jw_open(w, '{');
+        JW_INT(w, "score", ability_score(s, e, a));
+        JW_INT(w, "modifier", ability_mod(s, e, a));
+        TRY(write_test(w, s, &t, "save", "save_advantage", "save_dice"));
+        jw_close(w, '}');
+    }
+    jw_close(w, '}');
+    jw_key(w, "skills");
+    jw_open(w, '{');
+    for (u32 k = 0; k < db->by_kind[K_SKILL].len; k++) {
+        const def_id d = db->enum_def[K_SKILL][k];
+        const u8 ability = DB_GET(db, skill, d)->ability;
+        test_ctx t = {.kind = TEST_CHECK, .roller = e->h.id, .ability = ability, .skill = (u8)k};
+        (void)check_bonus(s, e, ability, k, 0, &t);
+        jw_key(w, db_id(db, d));
+        jw_open(w, '{');
+        TRY(write_test(w, s, &t, "bonus", "advantage", "dice"));
+        if (e->d.skill_prof & bit64(k))
+            JW_BOOL(w, "proficient", true);
+        if (e->d.skill_expert & bit64(k))
+            JW_BOOL(w, "expertise", true);
+        jw_close(w, '}');
+    }
+    jw_close(w, '}');
+    jw_key(w, "initiative");
+    jw_open(w, '{');
+    test_ctx t = initiative_test(s, e);
+    TRY(write_test(w, s, &t, "bonus", "advantage", "dice"));
+    jw_close(w, '}');
+    return DND_OK;
+}
+
 static status query_sheet(session *s, ent *e, jw *w)
 {
     const dnd_content *db = s->db;
@@ -321,31 +380,7 @@ static status query_sheet(session *s, ent *e, jw *w)
         jw_close(w, '}');
     }
     jw_close(w, ']');
-    jw_key(w, "abilities");
-    jw_open(w, '{');
-    for (u32 a = 0; a < db->by_kind[K_ABILITY].len; a++) {
-        jw_key(w, db_id(db, db->enum_def[K_ABILITY][a]));
-        jw_open(w, '{');
-        JW_INT(w, "score", ability_score(s, e, a));
-        JW_INT(w, "modifier", ability_mod(s, e, a));
-        JW_INT(w, "save", save_bonus(s, e, a, nullptr));
-        jw_close(w, '}');
-    }
-    jw_close(w, '}');
-    jw_key(w, "skills");
-    jw_open(w, '{');
-    for (u32 k = 0; k < db->by_kind[K_SKILL].len; k++) {
-        const def_id d = db->enum_def[K_SKILL][k];
-        jw_key(w, db_id(db, d));
-        jw_open(w, '{');
-        JW_INT(w, "bonus", check_bonus(s, e, DB_GET(db, skill, d)->ability, k, 0, nullptr));
-        if (e->d.skill_prof & bit64(k))
-            JW_BOOL(w, "proficient", true);
-        if (e->d.skill_expert & bit64(k))
-            JW_BOOL(w, "expertise", true);
-        jw_close(w, '}');
-    }
-    jw_close(w, '}');
+    TRY(write_tests(w, s, e));
     JW_INT(w, "passive_perception", passive_score(s, e, db_index(db, db->wk.perception)));
     jw_key(w, "speeds");
     jw_open(w, '{');
@@ -369,9 +404,9 @@ static status query_sheet(session *s, ent *e, jw *w)
     }
     jw_close(w, '}');
     ids_of_mask(w, s, "languages", db->enum_def[K_LANGUAGE], e->d.languages);
-    ids_of_mask(w, s, "resistances", db->enum_def[K_DAMAGE], damage_mask(s, e, ST_RESIST));
-    ids_of_mask(w, s, "immunities", db->enum_def[K_DAMAGE], damage_mask(s, e, ST_IMMUNE));
-    ids_of_mask(w, s, "vulnerabilities", db->enum_def[K_DAMAGE], damage_mask(s, e, ST_VULNERABLE));
+    ids_of_mask(w, s, "resistances", db->enum_def[K_DAMAGE], damage_mask(s, e, ST_RESIST, nullptr));
+    ids_of_mask(w, s, "immunities", db->enum_def[K_DAMAGE], damage_mask(s, e, ST_IMMUNE, nullptr));
+    ids_of_mask(w, s, "vulnerabilities", db->enum_def[K_DAMAGE], damage_mask(s, e, ST_VULNERABLE, nullptr));
     if (e->kind == ENT_CREATURE)
         ids_of_mask(w, s, "condition_immunities", db->conditions, e->d.cond_immune);
     jw_key(w, "resources");
@@ -398,21 +433,39 @@ static status query_sheet(session *s, ent *e, jw *w)
 }
 
 // --- what can this creature do? --------------------------------------------------------------------------------------
-static void write_target_spec(jw *w, const action_def *a)
+// Spells that items at hand cast: scrolls, wands, stored spells.
+static void write_item_spells(jw *w, session *s, ent *e)
 {
-    static const char *const kinds[] = {"none", "self", "creature", "object", "creature_or_object",
-                                        "point", "area", "corpse", "item", "cells"};
-    static const char *const shapes[] = {AREA_NAMES};
-    JW_STR(w, "target", kinds[a->tgt.kind]);
-    if (a->range.code.at == 0 && a->range.k != 0 && a->range.k != RANGE_UNLIMITED)
-        JW_INT(w, "range", a->range.k == RANGE_TOUCH ? 5 : a->range.k);
-    if (a->tgt.area.shape != AREA_NONE) {
-        JW_STR(w, "area", shapes[a->tgt.area.shape]);
-        if (a->tgt.area.size.code.at == 0)
-            JW_INT(w, "size", a->tgt.area.size.k);
-        if (a->tgt.area.width.k > 0)
-            JW_INT(w, "width", a->tgt.area.width.k);
+    jw_key(w, "item_spells");
+    jw_open(w, '[');
+    for (item_id id = e->item_first; id != 0;) {
+        const item *i = item_get(&s->w, id);
+        const item_def *d = db_item(s->db, i->def);
+        id = i->next;
+        if (i->spell != 0) {
+            jw_open(w, '{');
+            JW_INT(w, "item", i->h.id);
+            write_def(w, s, "spell", i->spell);
+            JW_INT(w, "level", i->spell_level);
+            jw_close(w, '}');
+        }
+        for (u32 k = 0; k < d->casts.n && item_works(s, i); k++) {
+            const item_cast *q = &d->casts.p[k];
+            const i32 base = imax(q->level, db_spell(s->db, q->spell)->level);
+            jw_open(w, '{');
+            JW_INT(w, "item", i->h.id);
+            write_def(w, s, "spell", q->spell);
+            JW_INT(w, "level", base);
+            if (q->max_level > base)
+                JW_INT(w, "level_maximum", q->max_level);
+            if (q->charges > 0)
+                JW_INT(w, "charges", q->charges);
+            if (q->per != PER_NONE)
+                JW_INT(w, "uses_left", imax(q->uses - uses_spent(s, 0, i->h.id, q->spell), 0));
+            jw_close(w, '}');
+        }
     }
+    jw_close(w, ']');
 }
 
 static status query_actions(session *s, ent *e, jw *w)
@@ -433,21 +486,29 @@ static status query_actions(session *s, ent *e, jw *w)
             JW_BOOL(w, "triggered", true);
         if (src[i].item != 0)
             JW_INT(w, "item", src[i].item);
-        const status st = action_ready(s, e, src[i].action, src[i].via, src[i].item);
+        if (src[i].object != 0)
+            JW_INT(w, "object", src[i].object);
+        const status st = action_ready(s, e, &src[i]);
         JW_BOOL(w, "available", st == DND_OK && a->triggers.n == 0);
         if (st != DND_OK)
             JW_STR(w, "reason", s->err_key);
-        if (a->per != PER_NONE && a->per != PER_TURN) {
+        const def_id key = a->shared_use != 0 ? a->shared_use : src[i].action;
+        const item_id counter = usage_item(s, src[i].action, src[i].item);
+        const ent_id holder = src[i].object != 0 ? src[i].object : e->h.id;
+        if (a->per == PER_COOLDOWN) {
+            const i64 wait = ready_at(s, holder, counter, key) - s->w.hdr->time;
+            if (wait > 0)
+                JW_INT(w, "ready_in", wait);
+        } else if (a->per != PER_NONE && a->per != PER_TURN) {
             const i32 max = action_uses_max(s, e, src[i].action, src[i].via);
-            JW_INT(w, "uses_left", imax(max - uses_spent(s, e->h.id, 0, a->shared_use != 0 ? a->shared_use
-                                                                                             : src[i].action),
-                                        0));
+            JW_INT(w, "uses_left", imax(max - uses_spent(s, holder, counter, key), 0));
             JW_INT(w, "uses_maximum", max);
         }
         write_target_spec(w, a);
         jw_close(w, '}');
     }
     jw_close(w, ']');
+    write_item_spells(w, s, e);
     def_id spells[256];
     const u32 k = list_spells(s, e, spells, countof(spells));
     jw_key(w, "spells");
@@ -652,130 +713,6 @@ static status query_map(session *s, const json *req, jw *w)
     return DND_OK;
 }
 
-// --- content ------------------------------------------------------------------------------------------------------------------
-static def_kind kind_param(const json *req)
-{
-    const sv k = json_str(req, "kind");
-    for (u32 i = 1; i < K_COUNT; i++)
-        if (sv_is(k, kind_keyword((def_kind)i)))
-            return (def_kind)i;
-    return K_NONE;
-}
-
-static void write_spell_def(jw *w, session *s, const spell_def *d)
-{
-    JW_INT(w, "level", d->level);
-    write_def(w, s, "school", s->db->enum_def[K_SCHOOL][d->school]);
-    JW_STR(w, "cost", COSTS[d->act.cost]);
-    if (d->act.minutes > 0)
-        JW_INT(w, "minutes", d->act.minutes);
-    if (d->ritual)
-        JW_BOOL(w, "ritual", true);
-    JW_BOOL(w, "verbal", (d->components & COMP_V) != 0);
-    JW_BOOL(w, "somatic", (d->components & COMP_S) != 0);
-    if (d->components & COMP_M) {
-        JW_STR(w, "material", db_str(s->db, d->material));
-        if (d->material_cp > 0)
-            JW_INT(w, "material_cp", d->material_cp);
-    }
-    JW_BOOL(w, "concentration", d->dur.concentration);
-    if (d->dur.kind == DUR_TIME)
-        JW_INT(w, "seconds", d->dur.seconds);
-    write_target_spec(w, &d->act);
-    jw_key(w, "classes");
-    jw_open(w, '[');
-    for (u32 i = 0; i < d->classes.n; i++)
-        jw_cstr(w, db_id(s->db, d->classes.p[i]));
-    jw_close(w, ']');
-}
-
-static void write_monster_def(jw *w, session *s, const monster_def *d)
-{
-    static const char *const abil[] = {"str", "dex", "con", "int", "wis", "cha"};
-    JW_STR(w, "size", SIZES[d->size]);
-    write_def(w, s, "type", s->db->enum_def[K_CTYPE][d->ctype]);
-    JW_STR(w, "alignment", db_str(s->db, d->alignment));
-    JW_INT(w, "ac", d->ac.k);
-    JW_INT(w, "hp", d->hp_avg);
-    JW_INT(w, "cr_eighths", d->cr8);
-    JW_INT(w, "xp", d->xp);
-    for (u32 i = 0; i < 6; i++)
-        JW_INT(w, abil[i], d->ability[i]);
-    jw_key(w, "actions");
-    jw_open(w, '[');
-    for (u32 i = 0; i < d->actions.n; i++)
-        jw_cstr(w, db_id(s->db, d->actions.p[i]));
-    jw_close(w, ']');
-    jw_key(w, "traits");
-    jw_open(w, '[');
-    for (u32 i = 0; i < d->traits.n; i++)
-        jw_cstr(w, db_id(s->db, d->traits.p[i].def));
-    jw_close(w, ']');
-}
-
-static void write_item_def(jw *w, session *s, const item_def *d)
-{
-    JW_INT(w, "cost_cp", d->cost_cp);
-    JW_INT(w, "weight_hundredths_lb", d->weight);
-    if (d->rarity != RARITY_NONE)
-        JW_STR(w, "rarity", RARITIES[d->rarity]);
-    if (d->attune) {
-        JW_BOOL(w, "attunement", true);
-        if (d->attune_text != 0)
-            JW_STR(w, "attunement_by", db_str(s->db, d->attune_text));
-    }
-    if (d->damage != 0) {
-        JW_INT(w, "dice", dice_n(d->damage));
-        JW_INT(w, "sides", dice_sides(d->damage));
-        write_def(w, s, "damage_type", s->db->enum_def[K_DAMAGE][dice_type(d->damage) & 63]);
-    }
-    if (d->armor != ARMOR_NONE)
-        JW_INT(w, "armor_class", d->ac);
-    if (d->charges > 0)
-        JW_INT(w, "charges", d->charges);
-}
-
-static status query_def(session *s, const json *req, jw *w)
-{
-    const def_kind k = kind_param(req);
-    const def_id d = k != K_NONE ? db_lookup(s->db, k, str_find(&s->db->strings, json_str(req, "id"))) : 0;
-    if (d == 0)
-        return refuse(s, DND_E_NOT_FOUND, "unknown_definition", 0, 0, 0);
-    const defn *q = db_def(s->db, d);
-    JW_STR(w, "id", db_id(s->db, d));
-    JW_STR(w, "kind", kind_keyword(k));
-    JW_STR(w, "name", db_name(s->db, d));
-    if (q->text != 0)
-        JW_STR(w, "text", db_str(s->db, q->text));
-    if (q->flags & DEFF_NARRATIVE)
-        JW_BOOL(w, "narrative", true);
-    if (k == K_SPELL)
-        write_spell_def(w, s, q->data);
-    else if (k == K_MONSTER)
-        write_monster_def(w, s, q->data);
-    else if (k == K_ITEM)
-        write_item_def(w, s, q->data);
-    return DND_OK;
-}
-
-static status query_list(session *s, const json *req, jw *w)
-{
-    const def_kind k = kind_param(req);
-    if (k == K_NONE)
-        return refuse(s, DND_E_ARG, "unknown_kind", 0, 0, 0);
-    jw_key(w, "definitions");
-    jw_open(w, '[');
-    for (u32 i = 0; i < s->db->by_kind[k].len; i++) {
-        const def_id d = s->db->by_kind[k].data[i];
-        jw_open(w, '{');
-        JW_STR(w, "id", db_id(s->db, d));
-        JW_STR(w, "name", db_name(s->db, d));
-        jw_close(w, '}');
-    }
-    jw_close(w, ']');
-    return DND_OK;
-}
-
 // --- encounters -----------------------------------------------------------------------------------------------------------------
 static status query_encounter(session *s, const json *req, jw *w)
 {
@@ -868,9 +805,9 @@ status run_query(session *s, const json *req, sv op, jw *w)
     if (sv_is(op, "map_info"))
         return query_map(s, req, w);
     if (sv_is(op, "definition"))
-        return query_def(s, req, w);
+        return query_definition(s, req, w);
     if (sv_is(op, "definitions"))
-        return query_list(s, req, w);
+        return query_definitions(s, req, w);
     if (sv_is(op, "encounter"))
         return query_encounter(s, req, w);
     if (sv_is(op, "save_game"))

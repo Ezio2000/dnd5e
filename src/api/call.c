@@ -19,13 +19,13 @@ static const struct {
     {DND_CMD_SPAWN, "level", FC}, {DND_CMD_CREATE_CHARACTER, "level", FC},
     {DND_CMD_SET, "property", FTEXT}, {DND_CMD_SET, "value", FA},
     {DND_CMD_OPTION, "option", FTEXT}, {DND_CMD_OPTION, "value", FA},
-    {DND_CMD_MOVE, "jump", FB}, {DND_CMD_CAST, "level", FA}, {DND_CMD_CAST, "ritual", FB},
+    {DND_CMD_ATTACK, "ammunition", FB}, {DND_CMD_MOVE, "jump", FB}, {DND_CMD_CAST, "level", FA}, {DND_CMD_CAST, "ritual", FB},
     {DND_CMD_CAST, "force", FC}, {DND_CMD_USE, "force", FC},
     {DND_CMD_READY, "level", FA}, {DND_CMD_READY, "when", FB}, {DND_CMD_READY, "range", FC},
     {DND_CMD_READY, "trigger", FTEXT},
     {DND_CMD_DISMISS, "effect_id", FITEM}, {DND_CMD_DISMISS, "zone_id", FITEM},
     {DND_CMD_GIVE_ITEM, "quantity", FA}, {DND_CMD_GIVE_ITEM, "unidentified", FC},
-    {DND_CMD_TRANSFER, "quantity", FA}, {DND_CMD_ATTUNE, "now", FA}, {DND_CMD_IDENTIFY, "now", FA},
+    {DND_CMD_TRANSFER, "quantity", FA}, {DND_CMD_STOW, "container", FA}, {DND_CMD_STOW, "quantity", FB}, {DND_CMD_ATTUNE, "now", FA}, {DND_CMD_IDENTIFY, "now", FA},
     {DND_CMD_LIGHT_ITEM, "on", FA}, {DND_CMD_BUY, "quantity", FA}, {DND_CMD_SELL, "quantity", FA},
     {DND_CMD_CRAFT, "keep_time", FC}, {DND_CMD_SCRIBE, "keep_time", FC},
     {DND_CMD_LONG_REST, "review", FB}, {DND_CMD_ADVANCE_TIME, "seconds", FA},
@@ -284,6 +284,18 @@ static status build_command(session *s, const json *req, u32 cmd, dnd_command *c
             } else {
                 return bad(s, "number", "expected_number");
             }
+            done = true;
+        }
+        if (cmd == DND_CMD_CHECK && (sv_is(k, "task") || sv_is(k, "ability") || sv_is(k, "tool"))) {
+            dnd_def what = 0; // {"skill": "intimidation", "ability": "str"}, {"skill": "athletics", "task": "climb"}
+            if (!def_param(s, v, sv_is(k, "task") ? K_TAG : sv_is(k, "tool") ? K_ITEM : K_ABILITY, &what))
+                return bad(s, "def", "unknown_definition");
+            if (sv_is(k, "task"))
+                c->d = (i32)what;
+            else if (sv_is(k, "tool"))
+                c->def = what;
+            else
+                c->def2 = what;
             done = true;
         }
         for (u32 d = 1; d < K_COUNT && !done; d++)

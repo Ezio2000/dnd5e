@@ -41,9 +41,13 @@ static void once_mark(session *s, effect *f, const hook *h, u32 index)
 void renew_hooks(session *s, effect *f, enum usage_per rest)
 {
     const effect_def *d = db_effect(s->db, f->def);
-    for (u32 i = 0; i < d->hooks.n; i++)
-        if (d->hooks.p[i].once == PER_SHORT || (rest == PER_LONG && d->hooks.p[i].once != PER_EVER))
+    for (u32 i = 0; i < d->hooks.n; i++) {
+        const enum usage_per once = d->hooks.p[i].once;
+        if (rest == PER_DAWN    ? once == PER_DAWN
+            : rest == PER_LONG ? once != PER_EVER && once != PER_DAWN
+                                : once == PER_SHORT)
             f->once_rest_mask &= ~(1u << (i & 31));
+    }
 }
 
 // What a hook can't do doesn't happen; the event it reacts to goes on.
@@ -283,7 +287,7 @@ status offer_reactions(session *s, event_id ev, u32 role, ent_id who, rctx *trig
             for (u32 k = 0; k < n_used; k++)
                 again |= used[k] == all[i].action;
             if (again || !trigger_matches(s, who, a, hid, all[i].via, all[i].item, trigger) ||
-                !action_available(s, e, all[i].action, all[i].via, all[i].item))
+                !action_available(s, e, &all[i]))
                 continue;
             opts[n] = (dnd_option){.label = db_id(s->db, all[i].action), .def = all[i].action};
             src[n++] = all[i];

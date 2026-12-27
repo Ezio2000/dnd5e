@@ -76,6 +76,69 @@ FN(score)
     *ret = e != nullptr ? ability_score(c->s, e, (u32)a[0]) : 0;
     return DND_OK;
 }
+FN(base_score)
+{
+    const ent *e = who(c, a[1] != 0 ? a[1] : c->self);
+    *ret = e == nullptr || a[0] >= MAX_ABILITIES ? 0
+           : e->form != 0                        ? db_monster(c->s->db, e->form)->ability[a[0]]
+                                                 : e->ability[a[0]];
+    return DND_OK;
+}
+FN(trained_with) // every Martial weapon, all Medium armor, ...
+{
+    static const char *const armors[] = {"", "light_armor", "medium_armor", "heavy_armor", "shields"};
+    ent *e = who(c, a[0]);
+    const sv what = sv_from(db_str(c->s->db, (str_id)a[1]));
+    if (e == nullptr)
+        return DND_OK;
+    derive(c->s, e);
+    for (u32 i = 1; i < countof(armors); i++)
+        if (sv_is(what, armors[i])) {
+            *ret = e->monster != 0 || (e->d.armor_prof & (1u << i));
+            return DND_OK;
+        }
+    const u32 kind = sv_is(what, "simple") ? WP_SIMPLE : WP_MARTIAL;
+    *ret = weapon_proficient(c->s, e, 0, kind | WP_MELEE) && weapon_proficient(c->s, e, 0, kind | WP_RANGED);
+    return DND_OK;
+}
+FN(hands_free)
+{
+    ent *e = who(c, a[0] != 0 ? a[0] : c->self);
+    *ret = e != nullptr ? free_hands(c->s, e) : 0;
+    return DND_OK;
+}
+FN(hit_die_of) // the largest
+{
+    const ent *e = who(c, a[0] != 0 ? a[0] : c->self);
+    if (e != nullptr && e->monster != 0)
+        *ret = dice_sides(db_monster(c->s->db, e->monster)->hp);
+    for (u32 i = 0; e != nullptr && i < e->n_cls; i++)
+        *ret = i64_max(*ret, DB_GET(c->s->db, class, e->cls[i].cls)->hit_die);
+    return DND_OK;
+}
+FN(immune_to)
+{
+    ent *e = who(c, a[0]);
+    *ret = e != nullptr && (damage_mask(c->s, e, ST_IMMUNE, nullptr) & bit64((u64)a[1] & 63)) != 0;
+    return DND_OK;
+}
+FN(is_species)
+{
+    const ent *e = who(c, a[0]);
+    *ret = e != nullptr && e->species == (def_id)a[1];
+    return DND_OK;
+}
+FN(wears)
+{
+    const ent *e = who(c, a[0]);
+    for (item_id id = e != nullptr ? e->item_first : 0; id != 0;) {
+        const item *i = item_get(&c->s->w, id);
+        *ret |= i->def == (def_id)a[1] && (i->slot != SLOT_NONE || db_item(c->s->db, i->def)->slot == SLOT_CARRIED) &&
+                item_works(c->s, i);
+        id = i->next;
+    }
+    return DND_OK;
+}
 FN(has)
 {
     ent *e = who(c, a[0]);
@@ -330,6 +393,26 @@ static status around(rctx *c, i64 center, i64 feet, u32 kind, i64 *ret)
     return give_ids(c, ids, n, ret);
 }
 FN(creatures_near) { return around(c, a[0], a[1], 0, ret); }
+FN(objects_near)
+{
+    ent *e = who(c, a[0]);
+    i64 all[MAX_TARGETS];
+    u32 n = 0;
+    FOR_ROWS(&c->s->w, TB_ENT, ent, o)
+        if (e != nullptr && o->kind == ENT_OBJECT && !o->dead && o->h.id != e->h.id && n < countof(all) &&
+            distance_ft(c->s, e, o) <= a[1])
+            all[n++] = o->h.id;
+    return list_new(c->s, all, n, ret);
+}
+FN(creatures_with) // wherever they are
+{
+    i64 all[MAX_TARGETS];
+    u32 n = 0;
+    FOR_ROWS(&c->s->w, TB_ENT, ent, e)
+        if (!e->dead && n < countof(all) && eff_find(c->s, e, (def_id)a[0], (ent_id)a[1]) != 0)
+            all[n++] = e->h.id;
+    return list_new(c->s, all, n, ret);
+}
 FN(both)
 {
     const i64 *x, *y;
@@ -563,6 +646,14 @@ static const builtin TABLE[] = {
     // questions
     {"mod", 0, "a:ability, of:ent=0 -> int", mod, "Ability modifier (of self by default)."},
     {"score", 0, "a:ability, of:ent=0 -> int", score, "Ability score."},
+    {"trained_with", 0, "t:ent, what:str -> bool", trained_with,
+     "Proficiency with all weapons or armor of a kind: simple, martial, light_armor, medium_armor, heavy_armor, shields."},
+    {"hands_free", 0, "t:ent=0 -> int", hands_free, "Number of hands that hold nothing."},
+    {"hit_die", 0, "t:ent=0 -> int", hit_die_of, "Sides of a creature's (largest) Hit Die."},
+    {"immune_to", 0, "t:ent, d:damage -> bool", immune_to, "Has Immunity to a type of damage."},
+    {"is_species", 0, "t:ent, s:species -> bool", is_species, "Belongs to a species of player characters."},
+    {"base_score", 0, "a:ability, of:ent=0 -> int", base_score, "Ability score before items, spells and other effects."},
+    {"wears", 0, "t:ent, d:itemdef -> bool", wears, "Has such an item equipped (and attuned, where needed)."},
     {"has", 0, "t:ent, what:effect, from:ent=0 -> bool", has, "Has a condition or effect, optionally from one source."},
     {"effect_on", 0, "t:ent, what:effect, from:ent=0 -> eff", effect_on, "The effect instance, or none."},
     {"tagged", 0, "t:ent, tag:str -> bool", tagged, "Has any effect with this tag."},
@@ -594,6 +685,9 @@ static const builtin TABLE[] = {
     {"can_hear", 0, "a:ent, b:ent -> bool", hears, "Whether the first creature can hear the second."},
     {"is_ally", 0, "a:ent, b:ent -> bool", ally, "Same side (a creature is its own ally)."},
     {"is_enemy", 0, "a:ent, b:ent -> bool", enemy, "Opposing sides."},
+    {"creatures_with", 0, "e:effect, from:ent=0 -> ents", creatures_with,
+     "Everybody under an effect (of one source), even on other maps and planes."},
+    {"objects_near", 0, "t:ent, feet:int -> ents", objects_near, "Objects within some distance."},
     {"creatures_near", 0, "t:ent, feet:int -> ents", creatures_near, "Other creatures within a distance."},
     {"both", 0, "a:ents, b:ents -> ents", both, "Two lists joined, without duplicates."},
     {"summons_of", 0, "t:ent -> ents", summons_of, "Creatures it has summoned."},

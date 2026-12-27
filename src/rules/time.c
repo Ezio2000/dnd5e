@@ -4,6 +4,8 @@
 constexpr i64 HOUR = 3'600;
 constexpr i64 DAY = 86'400;
 constexpr i64 DAWN = 6 * HOUR;
+constexpr i64 DUSK = 18 * HOUR;
+constexpr i64 TEN_MINUTES = 600;
 
 // --- daily needs ---------------------------------------------------------------------------------------------
 i32 food_needed(session *s, ent *e) // as many tenths of a gallon of water
@@ -88,6 +90,15 @@ status breathe(session *s, ent_id who, i64 seconds)
 }
 
 // --- the clock --------------------------------------------------------------------------------------------------
+static bool somebody_counts_minutes(session *s)
+{
+    const u32 hook = hook_id(EV_TEN_MINUTES, 0);
+    FOR_ROWS(&s->w, TB_EFFECT, effect, f)
+        if (db_effect(s->db, f->def)->hook_mask[hook / 64] & bit64(hook % 64))
+            return true;
+    return false;
+}
+
 static status each_creature(session *s, event_id ev)
 {
     FOR_ROWS(&s->w, TB_ENT, ent, e)
@@ -124,7 +135,8 @@ status pass_time(session *s, i64 seconds)
         FOR_ROWS(&s->w, TB_ENT, ent, e)
             dying |= e->pc && !e->dead && e->hp <= 0 && !e->stable;
         // Advance to the next moment at which something can happen.
-        i64 step = i64_min(left, HOUR - h->time % HOUR);
+        const i64 beat = somebody_counts_minutes(s) ? TEN_MINUTES : HOUR;
+        i64 step = i64_min(left, beat - h->time % beat);
         FOR_ROWS(&s->w, TB_EFFECT, effect, f)
             if (f->expires > h->time)
                 step = i64_min(step, f->expires - h->time);
@@ -138,17 +150,23 @@ status pass_time(session *s, i64 seconds)
         TRY(dying_and_stable(s, &dying));
         FOR_ROWS(&s->w, TB_ENT, ent, b)
             TRY(breathe(s, b->h.id, step));
+        if (beat == TEN_MINUTES && h->time % TEN_MINUTES == 0)
+            TRY(each_creature(s, EV_TEN_MINUTES));
         if (h->time % HOUR != 0)
             continue;
         TRY(each_creature(s, EV_HOUR));
         if (h->time % DAY == DAWN) {
             TRY(each_creature(s, EV_DAWN));
+            FOR_ROWS(&s->w, TB_EFFECT, effect, f)
+                renew_hooks(s, f, PER_DAWN);
             FOR_ROWS(&s->w, TB_ENT, ent, e) {
                 TRY(recharge_uses(s, e, PER_DAWN));
                 TRY(eff_expire_until(s, e->h.id, UNTIL_DAWN));
             }
             TRY(recharge_items(s, PER_DAWN));
         }
+        if (h->time % DAY == DUSK)
+            TRY(recharge_items(s, PER_DUSK));
         if (h->time % DAY == 0) {
             TRY(each_creature(s, EV_DAY));
             FOR_ROWS(&s->w, TB_ENT, ent, e)
@@ -213,8 +231,9 @@ static status spend_hit_dice(session *s, ent_id who)
         TRY(ask_confirm(s, who, "spend_hit_die", 0, 0, &yes));
         if (!yes)
             return DND_OK;
-        i32 r = 0;
-        TRY(roll_die(s, who, "hit_die", die, &r));
+        i32 r = die;
+        if (!has_tagged_effect(s, e, "maximizes_hit_dice")) // Potion of Vitality
+            TRY(roll_die(s, who, "hit_die", die, &r));
         e = E(s, who);
         if (e->monster != 0)
             e->monster_hd_used++;
@@ -545,8 +564,9 @@ status craft(session *s, const dnd_command *c)
 status roll_table(session *s, ent_id who, def_id table, rctx *ctx, i32 *result, const table_row **row)
 {
     const table_def *t = DB_GET(s->db, table, table);
-    i32 r = 0;
-    TRY(roll_dice(s, who, "table", t->dice, &r));
+    i32 r = result != nullptr ? *result : 0; // a result known beforehand
+    if (r == 0)
+        TRY(roll_dice(s, who, "table", t->dice, &r));
     const table_row *hit = nullptr;
     for (u32 i = 0; i < t->rows.n; i++)
         if (r >= t->rows.p[i].lo && r <= t->rows.p[i].hi)

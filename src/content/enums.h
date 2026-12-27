@@ -113,6 +113,7 @@ enum sel_kind : u8 { SEL_NONE, SEL_ABILITY, SEL_CHECK, SEL_DAMAGE, SEL_CONDITION
     X(BLINDSIGHT, "blindsight", SEL_NONE)                                                          \
     X(TREMORSENSE, "tremorsense", SEL_NONE)                                                        \
     X(TRUESIGHT, "truesight", SEL_NONE)                                                            \
+    X(XRAY, "xray", SEL_NONE)              /* solid things within this range are transparent */    \
     X(TELEPATHY, "telepathy", SEL_NONE)                                                            \
     X(SIZE, "size", SEL_NONE)                                                                      \
     X(CARRY, "carry", SEL_NONE)                                                                    \
@@ -233,7 +234,8 @@ typedef enum mod_op mod_op;
     X(REVEALED, "revealed_to_source")     /* can't hide or be unseen from the effect's source */   \
     X(SEALED, "sealed")                   /* nothing passes in or out: Resilient Sphere */         \
     X(NO_SHAPECHANGE, "no_shapechange")                                                            \
-    X(INSIDE, "inside_source")            /* swallowed: Total Cover from everything outside */
+    X(INSIDE, "inside_source")            /* swallowed: Total Cover from everything outside */     \
+    X(SHIELD_HOVERS, "shield_hovers")     /* the Shield takes up no hand */
 
 enum flag_id : u8 {
 #define X(n, s) FL_##n,
@@ -301,7 +303,7 @@ enum cost_kind : u8 {
 };
 
 enum usage_per : u8 { PER_NONE, PER_TURN, PER_ROUND, PER_SHORT, PER_LONG, PER_DAWN, PER_RECHARGE,
-                      PER_COMBAT, PER_EVER };
+                      PER_COMBAT, PER_EVER, PER_DUSK, PER_COOLDOWN };
 
 // --- casting progressions ----------------------------------------------------------------------
 enum caster_kind : u8 { CASTER_NONE, CASTER_FULL, CASTER_HALF, CASTER_PACT, CASTER_THIRD };
@@ -341,6 +343,7 @@ enum item_cat : u8 {
     X(BELT, "belt")                                                                                \
     X(FEET, "feet")                                                                                \
     X(RING, "ring")                                                                                \
+    X(ORBIT, "orbit")          /* circles its owner's head: up to three Ioun Stones */             \
     X(CARRIED, "carried")
 
 enum item_slot : u8 {

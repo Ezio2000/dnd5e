@@ -422,7 +422,7 @@ spell haste "Haste" {
     advantage save.dex
     on begin when my_turn { extra_action(self, 2) }
     on turn_start { extra_action(self, 2) }
-    on end { apply(self, lethargic, until: end_of(self), free: true) }
+    on end when !tagged(self, "no_lethargy") { apply(self, lethargic, until: end_of(self), free: true) }
   }
   effect lethargic "Lethargy" { conditions [incapacitated]; flag speed_zero }
 }
@@ -888,6 +888,9 @@ spell lesser_restoration "Lesser Restoration" {
       "deafened" when has(target, deafened) { remove(target, deafened) }
       "paralyzed" when has(target, paralyzed) { remove(target, paralyzed) }
       "poisoned" when has(target, poisoned) { remove(target, poisoned) }
+      "sneezing" when tagged(target, "ended_by_lesser_restoration") {
+        remove_tagged(target, "ended_by_lesser_restoration")
+      }
       "none" { }
     }
   }

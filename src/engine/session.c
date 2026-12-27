@@ -381,6 +381,8 @@ static bool from_preset(session *s, const dnd_decision *d, i64 *out, u32 cap, u3
             continue;
         if (parse_answer(s, d, c->presets[i].value, out, cap, n) && answer_fits(s, d, out, *n))
             return true;
+        // The question will be asked; tell why the prepared answer didn't do (too few picks, wrong level, ...).
+        EMIT(s, PRESET_IGNORED, preset_ignored, 0, .who = d->entity, .prompt = session_text(s, sv_from(d->prompt)));
     }
     return false;
 }
@@ -391,6 +393,8 @@ status ask(session *s, const dnd_decision *q, i64 *answers, u32 cap, u32 *n)
     const ent *e = E(s, d.entity);
     d.controller = e != nullptr ? e->controller : 0;
     const u32 no = s->decision_no++;
+    // Looked up on every run: replays must produce the same events.
+    const bool prepared = from_preset(s, &d, answers, cap, n);
     if (no < s->answer_end.len) { // already decided during an earlier run
         const u32 from = no == 0 ? 0 : s->answer_end.data[no - 1], to = s->answer_end.data[no];
         *n = umin(to - from, cap);
@@ -398,7 +402,7 @@ status ask(session *s, const dnd_decision *q, i64 *answers, u32 cap, u32 *n)
         return DND_OK;
     }
     d.serial = no + 1;
-    if (from_preset(s, &d, answers, cap, n))
+    if (prepared)
         return record_answer(s, answers, *n);
     if (s->decide != nullptr) {
         u32 got = 0;

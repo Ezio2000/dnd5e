@@ -72,7 +72,7 @@ constexpr u32 EV_ROLES = 3;
     X(ATTACK_ROLLED, "attack_rolled", CX_TEST | CX_ATK, "attacker", "target", "observer")          \
     X(ATTACK_HIT, "attack_hit", CX_TEST | CX_ATK, "attacker", "target", "observer")                \
     X(ATTACK_MISS, "attack_miss", CX_TEST | CX_ATK, "attacker", "target", "observer")              \
-    X(ATTACK_DONE, "attack_done", CX_TEST | CX_ATK, "attacker", "target", "observer")              \
+    X(ATTACK_DONE, "attack_done", CX_TEST | CX_ATK | CX_DMG, "attacker", "target", "observer")              \
     X(SAVE_ROLL, "save_roll", CX_TEST, "roller", "source", "observer")                             \
     X(SAVE_ROLLED, "save_rolled", CX_TEST, "roller", "source", "observer")                         \
     X(CHECK_ROLL, "check_roll", CX_TEST, "roller", "opponent", "observer")                         \
@@ -107,6 +107,7 @@ constexpr u32 EV_ROLES = 3;
     X(STEP_IN, "step_inside", CX_WHO, "zone", "", "")                                              \
     X(SHORT_REST, "short_rest", 0, "self", "", "")                                                 \
     X(LONG_REST, "long_rest", 0, "self", "", "")                                                   \
+    X(TEN_MINUTES, "ten_minutes", 0, "self", "", "")                                               \
     X(HOUR, "hour", 0, "self", "", "")                                                             \
     X(DAWN, "dawn", 0, "self", "", "")                                                             \
     X(DAY, "day", 0, "self", "", "")
@@ -132,6 +133,7 @@ constexpr u32 HOOK_WORDS = (HOOK_COUNT + 63) / 64;
     X(EFFECT, "effect", VT_EFF, CX_EFF, 0)                                                         \
     X(ZONE_SELF, "zone", VT_ZONEI, CX_ZONE, 0)                                                     \
     X(ITEM, "item", VT_ITEM, 0, 0)                                                                 \
+    X(THING, "thing", VT_ENT, 0, 0)                                                                \
     X(SLOT, "slot", VT_INT, 0, 0)                                                                  \
     X(UP, "up", VT_INT, 0, 0)                                                                      \
     X(TIER, "tier", VT_INT, 0, 0)                                                                  \
@@ -151,9 +153,10 @@ constexpr u32 HOOK_WORDS = (HOOK_COUNT + 63) / 64;
     X(POINT, "point", VT_POINT, 0, 0)                                                              \
     X(SPELL, "spell", VT_DEF + K_SPELL, 0, 0)                                                      \
     X(ACTION, "action", VT_DEF + K_ACTION, CX_USE, 0)                                              \
-    X(CAST_BY, "cast_by", VT_ENT, CX_USE, 0)                                                       \
+    X(CAST_BY, "cast_by", VT_ENT, 0, 0)                                                            \
     X(CAST_SPELL, "cast_spell", VT_DEF + K_SPELL, 0, 0)                                            \
-    X(CAST_SLOT, "cast_slot", VT_INT, CX_USE, 0)                                                   \
+    X(CAST_SLOT, "cast_slot", VT_INT, 0, 0)                                                        \
+    X(ALONE_TARGETED, "targets_only_me", VT_BOOL, 0, 0)                                            \
     X(SLOT_EXPENDED, "slot_expended", VT_INT, CX_USE, 0)                                           \
     X(WITH_ACTION, "with_action", VT_BOOL, CX_USE, 0)                                              \
     X(WITH_BONUS, "with_bonus_action", VT_BOOL, CX_USE, 0)                                         \
@@ -180,6 +183,7 @@ constexpr u32 HOOK_WORDS = (HOOK_COUNT + 63) / 64;
     X(VS_CONCENTRATION, "vs_concentration", VT_BOOL, CX_TEST, 0)                                   \
     X(RELIES_ON_SIGHT, "relies_on_sight", VT_BOOL, CX_TEST, 0)                                     \
     X(SOCIAL, "social", VT_BOOL, CX_TEST, 0)                                                       \
+    X(TASK, "task", VT_DEF + K_TAG, CX_TEST, 0)                                                         \
     X(PROFICIENT, "proficient", VT_BOOL, CX_TEST, 0)                                               \
     X(ATTACKER, "attacker", VT_ENT, CX_ATK, 0)                                                     \
     X(WEAPON, "weapon", VT_ITEM, CX_ATK, 0)                                                        \
@@ -268,11 +272,15 @@ enum field_id : u8 {
     X(E_IN_COMBAT, "in_combat", VT_ENT, VT_BOOL)                                                   \
     X(E_CR8, "cr8", VT_ENT, VT_INT)                                                                \
     X(E_WEIGHT, "weight", VT_ENT, VT_INT)                                                          \
+    X(E_LOAD, "load", VT_ENT, VT_INT)                                                              \
+    X(E_STAT_BLOCK, "stat_block", VT_ENT, VT_DEF + K_MONSTER)                                      \
+    X(E_MOUNT, "mount", VT_ENT, VT_ENT)                                                            \
     X(I_BONUS, "bonus", VT_ITEM, VT_INT)                                                           \
     X(I_CHARGES, "charges", VT_ITEM, VT_INT)                                                       \
     X(I_DEF, "def", VT_ITEM, VT_DEF + K_ITEM)                                                      \
     X(I_MAGIC, "is_magic", VT_ITEM, VT_BOOL)                                                       \
     X(I_HOLDER, "holder", VT_ITEM, VT_ENT)                                                         \
+    X(I_EQUIPPED, "equipped", VT_ITEM, VT_BOOL)                                                    \
     X(F_SOURCE, "source", VT_EFF, VT_ENT)                                                          \
     X(F_TARGET, "target", VT_EFF, VT_ENT)                                                          \
     X(F_DEF, "def", VT_EFF, VT_DEF + K_EFFECT)                                                     \

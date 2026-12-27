@@ -111,6 +111,7 @@ status remove_entity(session *s, ent_id who)
     e->eff_first = e->eff_last = 0;
     for (item_id id = e->item_first; id != 0;) {
         const item_id next = item_get(&s->w, id)->next;
+        free_uses(s, item_get(&s->w, id)->use_first);
         row_free(&s->w, TB_ITEM, id);
         id = next;
     }

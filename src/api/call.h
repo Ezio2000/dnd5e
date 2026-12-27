@@ -6,5 +6,16 @@
 
 void write_def(jw *w, const session *s, const char *key, def_id d); // omitted when 0
 void write_point(jw *w, const char *key, dnd_point p);
+void ids_of_mask(jw *w, const session *s, const char *key, const def_id *table, u64 mask);
+void write_target_spec(jw *w, const action_def *a);
+
+extern const char *const SIZES[];
+extern const char *const MODES[];
+extern const char *const SLOT_NAMES[];
+extern const char *const COSTS[];
+extern const char *const RARITIES[];
+
 // Handles the read-only operations; members are added to the open response object.
 [[nodiscard]] status run_query(session *s, const json *req, sv op, jw *w);
+[[nodiscard]] status query_definition(session *s, const json *req, jw *w);  // one definition in full
+[[nodiscard]] status query_definitions(session *s, const json *req, jw *w); // all of a kind
