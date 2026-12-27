@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  gcc:
+    name: GCC 15, ${{ matrix.preset }}, ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, preset: release }
+          - { runner: ubuntu-24.04, preset: asan }
+          - { runner: ubuntu-24.04-arm, preset: release }
+    runs-on: ${{ matrix.runner }}
+    container: gcc:15
+    env:
+      CC: gcc
+      CXX: g++
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install CMake and Ninja
+        run: apt-get update && apt-get install -y --no-install-recommends cmake ninja-build
+      - name: Build
+        run: cmake --preset ${{ matrix.preset }} -DDND_WERROR=ON && cmake --build --preset ${{ matrix.preset }}
+      - name: Test
+        run: ctest --preset ${{ matrix.preset }} -j 4
+
+  clang-wasm:
+    name: Clang 21, WebAssembly, JavaScript
+    runs-on: ubuntu-24.04
+    env:
+      CC: clang-21
+      CXX: clang++-21
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Clang 21 and Ninja
+        run: |
+          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc > /dev/null
+          echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-21 main" | sudo tee /etc/apt/sources.list.d/llvm.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-21 lld-21 llvm-21 ninja-build
+      - name: Build native and WebAssembly
+        run: |
+          cmake --preset release -DDND_WERROR=ON && cmake --build --preset release
+          cmake --preset wasm -DDND_WERROR=ON && cmake --build --preset wasm
+      - name: Test the native build
+        run: ctest --preset release -j 4
+      - name: Test the JavaScript binding
+        run: node --test
+        working-directory: bindings/js
+      - name: Native and WebAssembly agree byte for byte
+        run: |
+          mkdir -p build/transcripts
+          for file in tests/scenarios/*.txt; do
+            build/release/tests/scenario --transcript "build/transcripts/$(basename "$file")" "$file"
+          done
+          node tests/wasm_replay.mjs build/transcripts/*.txt
+          node tests/json_soak.mjs --games 40 --seed "$GITHUB_RUN_NUMBER" --steps 250 --native build/release/dnd5e-cli
+      - name: Generated files and documentation are up to date
+        run: |
+          node bindings/js/scripts/generate-types.mjs --check
+          build/release/grimdoc | diff docs/language-reference.md -
+          node tests/docs_check.mjs
+      - name: Type declarations
+        run: |
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/ts" typescript@7.1.2
+          "$RUNNER_TEMP/ts/node_modules/.bin/tsc" -p bindings/js/typecheck
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dnd5e-wasm
+          path: bindings/js/dnd5e.wasm

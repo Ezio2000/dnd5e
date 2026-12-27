@@ -192,6 +192,8 @@ export interface Sheet extends EntitySummary {
   level: number;
   proficiency_bonus: number;
   xp: number;
+  /** Characters only; beyond level 20 a bonus feat is due. */
+  xp_for_next_level?: number;
   money_cp: number;
   inspired: boolean;
   exhaustion?: number;
@@ -228,6 +230,8 @@ export interface Sheet extends EntitySummary {
   effects: Array<{
     id: EffectId; effect: DefinitionId; name: string; origin?: DefinitionId; source?: EntityId; stacks?: number;
     seconds_left?: number;
+    /** Another casting of the same spell is more potent or more recent; this one waits. */
+    outdone?: true;
   }>;
   items: ItemSummary[];
   carried_lb: number;
