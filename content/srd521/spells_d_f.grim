@@ -1,0 +1,1088 @@
+// SRD 5.2.1 spells, D to F.
+
+spell dancing_lights "Dancing Lights" {
+  school illusion; classes [bard sorcerer wizard]
+  components V S M "a bit of phosphorus"
+  range 120
+  duration concentration 1 minute
+  target point
+  use { create_zone(lights) }
+  zone lights "Dancing Lights" {
+    area sphere 5
+    light 0 10
+    bonus_action move_lights "Move the Dancing Lights" {
+      target point
+      range 120
+      use { if feet_between(zone.point, point) <= 60 { move_zone(zone, point) } }
+    }
+  }
+}
+
+spell darkness "Darkness" {
+  level 2; school evocation; classes [sorcerer warlock wizard]
+  components V M "bat fur and a piece of coal"
+  range 60
+  duration concentration 10 minutes
+  target point
+  use { create_zone(dark) }
+  zone dark "Darkness" {
+    area sphere 15
+    darkness
+    on begin { dispel_light(zone, 2) }
+  }
+}
+
+spell darkvision "Darkvision" {
+  level 2; school transmutation; classes [druid ranger sorcerer wizard]
+  components V S M "a dried carrot"
+  range touch
+  duration 8 hours
+  target creature willing
+  use { apply(target, dark_eyes) }
+  effect dark_eyes "Darkvision" { sense darkvision 150 }
+}
+
+spell daylight "Daylight" {
+  level 3; school evocation; classes [cleric druid paladin ranger sorcerer]
+  components V S
+  range 60
+  duration 1 hour
+  target point
+  use { create_zone(sun) }
+  zone sun "Daylight" {
+    tags [sunlight]
+    area sphere 60
+    light 60 60
+    on begin { dispel_darkness(zone, 3) }
+  }
+}
+
+spell death_ward "Death Ward" {
+  level 4; school abjuration; classes [cleric paladin]
+  components V S
+  range touch
+  duration 8 hours
+  target creature
+  use { apply(target, warded) }
+  effect warded "Death Ward" {
+    tags [death_ward] // also stops effects that kill outright, see kill()
+    on zero_hp { survive(); end }
+  }
+}
+
+spell delayed_blast_fireball "Delayed Blast Fireball" {
+  level 7; school evocation; classes [sorcerer wizard]
+  components V S M "a ball of bat guano and sulfur"
+  range 150
+  duration concentration 1 minute
+  target point
+  use { create_zone(bead, at: point) }
+  zone bead "Delayed Blast Fireball" {
+    vars charge = 12 + up
+    area sphere 1
+    light 5 5
+    on turn_end as source { charge += 1 }
+    on enter { if !save(who, dex) { end_spell() } }
+    on end { save_half(creatures_at(zone.point, 20), dex, (charge)d6 fire) }
+  }
+}
+
+spell demiplane "Demiplane" {
+  level 8; school conjuration; classes [sorcerer warlock wizard]
+  components S
+  range 60
+  duration 1 hour
+  target point seen
+  narrative "A shadowy Medium door leads to a demiplane, an empty room 30 feet in each dimension."
+}
+
+spell detect_evil_and_good "Detect Evil and Good" {
+  level 1; school divination; classes [cleric paladin]
+  components V S
+  duration concentration 10 minutes
+  target self
+  use { apply(self, sensing_outsiders) }
+  effect sensing_outsiders "Detect Evil and Good" {
+    on begin|turn_start {
+      each t in creatures_near(self, 30) where it.type in [aberration celestial elemental fey fiend undead] {
+        note("creature_sensed", distance(self, t), t)
+      }
+    }
+  }
+}
+
+spell detect_magic "Detect Magic" {
+  level 1; school divination; classes [bard cleric druid paladin ranger sorcerer warlock wizard]; ritual
+  components V S
+  duration concentration 10 minutes
+  target self
+  use { apply(self, sensing_magic) }
+  effect sensing_magic "Detect Magic" {
+    on begin|turn_start { each t in creatures_near(self, 30) where bears_magic(it) { note("magic_sensed", distance(self, t), t) } }
+    action see_auras "Detect Magic: See Auras" {
+      magic
+      use { each t in creatures_near(self, 30) where can_see(self, it) && bears_magic(it) { note("magical_aura", 0, t) } }
+    }
+  }
+}
+
+spell detect_poison_and_disease "Detect Poison and Disease" {
+  level 1; school divination; classes [cleric druid paladin ranger]; ritual
+  components V S M "a yew leaf"
+  duration concentration 10 minutes
+  target self
+  use { apply(self, sensing_poison) }
+  effect sensing_poison "Detect Poison and Disease" {
+    text "You sense poisons, poisonous or venomous creatures and magical contagions within 30 feet."
+    on begin|turn_start { each t in creatures_near(self, 30) where has(it, poisoned) { note("poison_sensed", distance(self, t), t) } }
+  }
+}
+
+spell detect_thoughts "Detect Thoughts" {
+  level 2; school divination; classes [bard sorcerer wizard]
+  components V S M "1 Copper Piece"
+  duration concentration 1 minute
+  target self
+  use { apply(self, reading_minds) }
+  effect reading_minds "Detect Thoughts" (subject) {
+    action sense_thoughts "Detect Thoughts: Sense" {
+      magic
+      use { each t in creatures_near(self, 30) where it.int > 3 { note("mind_sensed", distance(self, t), t) } }
+    }
+    action read_thoughts "Detect Thoughts: Read" {
+      magic
+      target creature other seen
+      range 30
+      use {
+        if subject == target {
+          if save(target, wis) { end_spell() } else { note("deep_thoughts_revealed", 0, target) }
+        } else { subject = target; note("surface_thoughts_revealed", 0, target) }
+      }
+    }
+  }
+}
+
+spell dimension_door "Dimension Door" {
+  level 4; school conjuration; classes [bard sorcerer warlock wizard]
+  components V
+  range 500
+  target point
+  use {
+    if occupied(point) { damage(self, 4d6 force) }
+    else {
+      let friend = pick(allies_near(self, 5), 1, "bring_along", optional: true)
+      teleport(self, point)
+      each f in friend { teleport_near(f, self) }
+    }
+  }
+}
+
+spell disguise_self "Disguise Self" {
+  level 1; school illusion; classes [bard sorcerer wizard]
+  components V S
+  duration 1 hour
+  target self
+  use { apply(self, disguised) }
+  effect disguised "Disguise Self" {
+    text "Seeing through the disguise takes the Study action and an Intelligence (Investigation) check against the spell save DC."
+  }
+}
+
+spell disintegrate "Disintegrate" {
+  level 6; school transmutation; classes [sorcerer wizard]
+  components V S M "a lodestone and dust"
+  range 60
+  target any seen
+  use {
+    if target.is_object {
+      if target.size <= large { destroy(target) } else { damage(target, (10 + 3 * up)d6 + 40 force) }
+    } else if !save(target, dex) {
+      damage(target, (10 + 3 * up)d6 + 40 force)
+      if target.hp == 0 { destroy(target) }
+    }
+  }
+}
+
+spell dispel_evil_and_good "Dispel Evil and Good" {
+  level 5; school abjuration; classes [cleric paladin]
+  components V S M "powdered silver and iron"
+  duration concentration 1 minute
+  target self
+  use { apply(self, forbidding) }
+  effect forbidding "Dispel Evil and Good" {
+    disadvantage attack as target when attacker.type in [celestial elemental fey fiend undead]
+    action break_enchantment "Break Enchantment" {
+      magic
+      target creature
+      range touch
+      use {
+        remove_by_type(target, charmed, [creature_type@celestial, creature_type@elemental, creature_type@fey, creature_type@fiend, creature_type@undead])
+        remove_by_type(target, frightened, [creature_type@celestial, creature_type@elemental, creature_type@fey, creature_type@fiend, creature_type@undead])
+        end_spell()
+      }
+    }
+    action dismissal "Dismissal" {
+      magic
+      target creature seen where it.type in [celestial elemental fey fiend undead]
+      range 5
+      use { if !save(target, cha) { send_away(target) }; end_spell() }
+    }
+  }
+}
+
+spell dispel_magic "Dispel Magic" {
+  level 3; school abjuration; classes [bard cleric druid paladin ranger sorcerer warlock wizard]
+  components V S
+  range 120
+  target any or_point with_self
+  use {
+    if count(targets) > 0 { dispel(target, slot) }
+    else { dispel_at(point, slot) }
+  }
+}
+
+spell dissonant_whispers "Dissonant Whispers" {
+  level 1; school enchantment; classes [bard]
+  components V
+  range 60
+  target creature seen
+  use {
+    each t in save_half(target, wis, (3 + up)d6 psychic) {
+      if !acted(t, 2) { lose_reaction(t); flee(t, self) }
+    }
+  }
+}
+
+spell divination "Divination" {
+  level 4; school divination; classes [cleric druid wizard]; ritual
+  components V S M "incense worth 25+ GP" cost 25 gp consumed
+  target none
+  use { divination_answer("divination") }
+  narrative "One question about a goal, event or activity within 7 days; the answer may be cryptic."
+}
+
+spell divine_favor "Divine Favor" {
+  level 1; school transmutation; classes [paladin]
+  cost bonus
+  components V S
+  duration 1 minute
+  target self
+  use { apply(self, favored) }
+  effect favored "Divine Favor" { bonus damage 1d4 radiant when is_attack && hit && with_weapon }
+}
+
+spell divine_smite "Divine Smite" {
+  level 1; school evocation; classes [paladin]
+  cost bonus
+  components V
+  trigger attack_hit when unarmed || weapon_is(weapon, "melee")
+  target none
+  use { add_damage((2 + up + (target.type in [fiend undead] ? 1 : 0))d8 radiant) }
+}
+
+spell divine_word "Divine Word" {
+  level 7; school evocation; classes [cleric]
+  cost bonus
+  components V
+  range 30
+  area emanation 30 chosen
+  use {
+    each t in targets {
+      if !save(t, cha) {
+        let left = t.hp
+        if left <= 20 { kill(t) }
+        else if left <= 30 { apply(t, dazzled, dur: 1 hour) }
+        else if left <= 40 { apply(t, blinded_and_deafened, dur: 10 minutes) }
+        else if left <= 50 { apply(t, deafened, dur: 1 minute) }
+        if !t.dead && t.type in [celestial elemental fey fiend] { send_away(t) }
+      }
+    }
+  }
+  effect dazzled "Divine Word" { conditions [blinded deafened stunned] }
+  effect blinded_and_deafened "Divine Word" { conditions [blinded deafened] }
+}
+
+spell dominate_beast "Dominate Beast" {
+  level 4; school enchantment; classes [druid ranger sorcerer]
+  components V S
+  range 60
+  duration concentration 1 minute
+  target creature seen where it.type == beast
+  duration_by_slot slot >= 7 ? 8 hours : slot == 6 ? 1 hour : slot == 5 ? 10 minutes : 1 minute
+  use { if !save(target, wis, adv: in_combat && is_enemy(self, target)) { apply(target, dominated) } }
+}
+
+effect dominated "Dominated" {
+  conditions [charmed]
+  flag controlled
+  save_ends wis damaged
+}
+
+spell dominate_monster "Dominate Monster" {
+  level 8; school enchantment; classes [bard sorcerer warlock wizard]
+  components V S
+  range 60
+  duration concentration 1 hour
+  target creature seen
+  duration_by_slot slot >= 9 ? 8 hours : 1 hour
+  use { if !save(target, wis, adv: in_combat && is_enemy(self, target)) { apply(target, dominated) } }
+}
+
+spell dominate_person "Dominate Person" {
+  level 5; school enchantment; classes [bard sorcerer wizard]
+  components V S
+  range 60
+  duration concentration 1 minute
+  target creature seen where it.type == humanoid
+  duration_by_slot slot >= 8 ? 8 hours : slot == 7 ? 1 hour : slot == 6 ? 10 minutes : 1 minute
+  use { if !save(target, wis, adv: in_combat && is_enemy(self, target)) { apply(target, dominated) } }
+}
+
+spell dragons_breath "Dragon's Breath" {
+  level 2; school transmutation; classes [sorcerer wizard]
+  cost bonus
+  components V S M "a hot pepper"
+  range touch
+  duration concentration 1 minute
+  target creature willing
+  use { apply(target, breathing, var: pick_damage([acid cold fire lightning poison])) }
+  effect breathing "Dragon's Breath" (kind) {
+    action exhale "Dragon's Breath" {
+      magic
+      area cone 15
+      use { save_half(targets, dex, typed((3 + up)d6, kind)) }
+    }
+  }
+}
+
+spell dream "Dream" {
+  level 5; school illusion; classes [bard warlock wizard]
+  time 1 minute
+  components V S M "a handful of sand"
+  duration 8 hours
+  target creature
+  range unlimited
+  use {
+    choose "dream" {
+      "converse" { note("dream_messenger", 0, target) }
+      "terrify" { if !save(target, wis) { apply(target, nightmare) } }
+    }
+  }
+  effect nightmare "Nightmare" {
+    tags [restless] // no benefit from the rest
+    on long_rest { damage(self, 3d6 psychic); end }
+  }
+}
+
+spell druidcraft "Druidcraft" {
+  school transmutation; classes [druid]
+  components V S
+  range 30
+  target point
+  narrative "Predict the weather, make a plant bloom, create a harmless sensory effect, or light or snuff out a small flame."
+}
+
+spell earthquake "Earthquake" {
+  level 8; school transmutation; classes [cleric druid sorcerer]
+  components V S M "a fractured rock"
+  range 500
+  duration concentration 1 minute
+  target point ground seen
+  use { create_zone(tremor) }
+  zone tremor "Earthquake" {
+    area cylinder 100 5
+    difficult
+    narrative "Fissures 1d10 x 10 feet deep may open at the end of the first turn, and structures take 50 Bludgeoning damage now and at the end of each of the caster's turns."
+    on appear { shake(who) }
+    on turn_end as source { each t in creatures_in(zone) { shake(t) } }
+  }
+}
+
+fn shake(t: ent) {
+  if t.is_object { damage(t, 50 bludgeoning) }
+  else if !t.flying && !save(t, dex) { apply(t, prone, free: true); end_concentration(t) }
+}
+
+spell eldritch_blast "Eldritch Blast" {
+  school evocation; classes [warlock]
+  components V S
+  range 120
+  target any count tier repeat
+  use { each t in targets { if spell_attack(t) { damage(t, 1d10 force) } } }
+}
+
+spell elementalism "Elementalism" {
+  school transmutation; classes [druid sorcerer wizard]
+  components V S
+  range 30
+  target point
+  narrative "A small breeze, dust, embers or mist, or a crude shape sculpted from an element."
+}
+
+spell enhance_ability "Enhance Ability" {
+  level 2; school transmutation; classes [bard cleric druid ranger sorcerer wizard]
+  components V S M "fur or a feather"
+  range touch
+  duration concentration 1 hour
+  target creature count 1 + up
+  use { each t in targets { apply(t, enhanced, var: pick_ability([str dex int wis cha])) } }
+  effect enhanced "Enhance Ability" (which) { advantage check when ability == which }
+}
+
+spell enlarge_reduce "Enlarge/Reduce" {
+  level 2; school transmutation; classes [bard druid sorcerer wizard]
+  components V S M "a pinch of powdered iron"
+  range 30
+  duration concentration 1 minute
+  target any seen with_self
+  use {
+    if is_ally(self, target) || target.is_object || !save(target, con) {
+      choose "enlarge_reduce" { "enlarge" { apply(target, enlarged) } "reduce" { apply(target, reduced) } }
+    }
+  }
+  effect enlarged "Enlarged" {
+    bonus size 1
+    advantage check.str
+    advantage save.str
+    bonus damage 1d4 when is_attack && hit && (with_weapon || unarmed)
+  }
+  effect reduced "Reduced" {
+    bonus size -1
+    disadvantage check.str
+    disadvantage save.str
+    bonus damage -1d4 when is_attack && hit && (with_weapon || unarmed)
+  }
+}
+
+spell ensnaring_strike "Ensnaring Strike" {
+  level 1; school conjuration; classes [ranger]
+  cost bonus
+  components V
+  duration concentration 1 minute
+  trigger attack_hit when with_weapon && !target.is_object
+  target creature
+  range unlimited
+  use { if !save(target, str, adv: target.size >= large) { apply(target, snared) } }
+  effect snared "Ensnared" {
+    tags [escapable]
+    conditions [restrained]
+    on turn_start { damage(self, (1 + up)d6 piercing) }
+    action tear_free "Tear Free of the Vines" { use { if check(self, athletics, effect.dc) { remove(self, snared) } } }
+  }
+}
+
+spell entangle "Entangle" {
+  level 1; school conjuration; classes [druid ranger]
+  components V S
+  range 90
+  duration concentration 1 minute
+  target point ground
+  use { create_zone(vines) }
+  zone vines "Entangle" {
+    area cube 20
+    difficult
+    on appear when who != self { if !save(who, str) { apply(who, rooted) } }
+  }
+  effect rooted "Entangled" {
+    conditions [restrained]
+    action tear_free "Tear Free of the Plants" { use { if check(self, athletics, effect.dc) { remove(self, rooted) } } }
+  }
+}
+
+spell enthrall "Enthrall" {
+  level 2; school enchantment; classes [bard warlock]
+  components V S
+  range 60
+  duration concentration 1 minute
+  target creature any_number seen other
+  use {
+    each t in targets {
+      if !(in_combat && t.in_combat && is_enemy(self, t)) && !save(t, wis) { apply(t, distracted) }
+    }
+  }
+  effect distracted "Enthralled" {
+    bonus check.perception -10
+    bonus passive.perception -10
+  }
+}
+
+spell etherealness "Etherealness" {
+  level 7; school conjuration; classes [bard cleric sorcerer warlock wizard]
+  components V S
+  target creature count up == 0 ? 1 : 3 * up willing with_self
+  range 10
+  duration 8 hours
+  use { each t in targets { apply(t, border_ethereal) } }
+  effect border_ethereal "Border Ethereal" {
+    flags [ethereal incorporeal hover]
+    floor speed.fly self.speed
+    free_action return "Return from the Ethereal Plane" { use { remove(self, border_ethereal) } }
+  }
+}
+
+spell expeditious_retreat "Expeditious Retreat" {
+  level 1; school transmutation; classes [sorcerer warlock wizard]
+  cost bonus
+  components V S
+  duration concentration 10 minutes
+  target self
+  use { perform(dash); apply(self, swift) }
+  effect swift "Expeditious Retreat" { bonus_action dash_again "Expeditious Retreat: Dash" { use { perform(dash) } } }
+}
+
+spell eyebite "Eyebite" {
+  level 6; school necromancy; classes [bard sorcerer warlock wizard]
+  components V S
+  duration concentration 1 minute
+  target creature seen other
+  range 60
+  use { apply(self, inky_eyes); gaze(target) }
+  effect inky_eyes "Eyebite" {
+    action gaze_again "Eyebite" {
+      magic
+      target creature seen other where !has(it, resisted, self)
+      range 60
+      use { gaze(target) }
+    }
+  }
+  effect asleep "Asleep" {
+    tags [magical_sleep shaken_awake]
+    conditions [unconscious]
+    on damaged { end }
+  }
+  effect panicked "Panicked" {
+    conditions [frightened]
+    on turn_start { perform(dash); lose_action(self); flee(self, source) }
+    on turn_end when distance(self, source) >= 60 && !can_see(source, self) { end }
+  }
+  effect sickened "Sickened" { conditions [poisoned] }
+  effect resisted "Resisted Eyebite" { secret }
+}
+
+fn gaze(t: ent) {
+  if save(t, wis) { apply(t, eyebite.resisted) }
+  else {
+    choose "eyebite" {
+      "asleep" { apply(t, eyebite.asleep) }
+      "panicked" { apply(t, eyebite.panicked) }
+      "sickened" { apply(t, eyebite.sickened) }
+    }
+  }
+}
+// Anybody within reach can wake a sleeper.
+action shake_awake "Shake a Creature Awake" {
+  universal
+  target creature other where tagged(it, "shaken_awake")
+  range touch
+  use { end_effect(effect_tagged(target, "shaken_awake")) }
+}
+
+spell fabricate "Fabricate" {
+  level 4; school transmutation; classes [wizard]
+  time 10 minutes
+  components V S
+  range 120
+  target point seen
+  narrative "Raw materials in sight become a finished product of the same material, Large or smaller (Medium for minerals). Weapons, armor and other skilled work need proficiency with the proper tools."
+}
+
+spell faerie_fire "Faerie Fire" {
+  level 1; school evocation; classes [bard druid]
+  components V
+  range 60
+  duration concentration 1 minute
+  area cube 20
+  use { each t in targets { if t.is_object || !save(t, dex) { apply(t, outlined) } } }
+  effect outlined "Faerie Fire" {
+    light 0 10
+    immune_condition invisible
+    advantage attack as target when can_see(attacker, self)
+  }
+}
+
+spell faithful_hound "Faithful Hound" {
+  level 4; school conjuration; classes [wizard]
+  components V S M "a silver whistle"
+  range 30
+  duration 8 hours
+  target point seen
+  use { create_zone(hound) }
+  zone hound "Faithful Hound" {
+    area sphere 30
+    affects enemies
+    on enter when who.size >= small { note("hound_barks", 0, who) }
+    on turn_start as source {
+      if distance_to(self, zone.point) > 300 { end_spell() }
+      else {
+        let near = creatures_at(zone.point, 5) where is_enemy(self, it)
+        if count(near) > 0 { save_negates(pick_one(near, "hound_bites"), dex, 4d8 force) }
+      }
+    }
+    action move_hound "Move the Faithful Hound" {
+      magic
+      target point
+      range unlimited
+      use { if feet_between(zone.point, point) <= 30 { move_zone(zone, point) } }
+    }
+  }
+}
+
+spell false_life "False Life" {
+  level 1; school necromancy; classes [sorcerer wizard]
+  components V S M "a drop of alcohol"
+  target self
+  use {
+    if tagged(self, "maximum_false_life") && slot_expended == 0 { temp_hp(self, 12 + 5 * up) }
+    else { temp_hp(self, 2d4 + 4 + 5 * up) }
+  }
+}
+
+spell fear "Fear" {
+  level 3; school illusion; classes [bard sorcerer warlock wizard]
+  components V S M "a white feather"
+  duration concentration 1 minute
+  area cone 30
+  use { each t in targets { if !save(t, wis) { drop_held(t); apply(t, terrified) } } }
+  effect terrified "Terrified" {
+    conditions [frightened]
+    on turn_start { perform(dash); lose_action(self); flee(self, source) }
+    on turn_end when !line_of_sight(self, source) { if save(self, wis) { end } }
+  }
+}
+
+spell feather_fall "Feather Fall" {
+  level 1; school transmutation; classes [bard sorcerer wizard]
+  cost reaction
+  components V M "a small feather or piece of down"
+  range 60
+  duration 1 minute
+  trigger fall | fall as observer when distance(self, mover) <= 60 && can_see(self, mover)
+  target creature
+  use { cancel(); apply(target, drifting) }
+  effect drifting "Feather Fall" { on fall { cancel(); end } }
+}
+
+spell find_familiar "Find Familiar" {
+  level 1; school conjuration; classes [wizard]; ritual
+  time 1 hour
+  components V S M "burning incense worth 10+ GP" cost 10 gp consumed
+  target point
+  range 10
+  use {
+    each old in summons_of(self) where tagged(it, "familiar") { dismiss(old) }
+    let kind: monster = none
+    if tagged(self, "special_familiars") {
+      choose "familiar" {
+        "beast" { }
+        "imp" { kind = imp }
+        "pseudodragon" { kind = pseudodragon }
+        "quasit" { kind = quasit }
+        "skeleton" { kind = skeleton }
+        "sphinx_of_wonder" { kind = sphinx_of_wonder }
+        "sprite" { kind = sprite }
+        "venomous_snake" { kind = venomous_snake }
+      }
+    }
+    if kind == none { kind = pick_monster(beast, 0) }
+    let f = summon(kind)
+    set_creature_type(f, pick_creature_type([celestial fey fiend]))
+    apply(f, bond, free: true)
+    apply(self, master, free: true, var: f)
+    if tagged(self, "invests_familiar") {
+      choose "familiar_gift" {
+        "fly" { apply(f, investment_of_the_chain_master.chain_bond, free: true) }
+        "swim" { apply(f, investment_of_the_chain_master.chain_bond, free: true, var: 1) }
+      }
+    }
+  }
+  effect bond "Familiar" {
+    duration dispelled
+    tags [familiar delivers_touch]
+    flag cant_attack
+    on death { dismiss(self) }
+  }
+  effect master "Familiar's Master" (pet) {
+    duration dispelled
+    bonus_action share_senses "See through the Familiar's Eyes" {
+      requires distance(self, pet) <= 100 "familiar_too_far"
+      use { note("sharing_familiar_senses", 0, pet) }
+    }
+    action send_away_pet "Dismiss the Familiar to a Pocket Dimension" {
+      magic
+      requires pet != none && !away(pet) "familiar_is_away"
+      use { vanish(pet) }
+    }
+    action call_back_pet "Recall the Familiar" {
+      magic
+      requires pet != none && away(pet) "familiar_is_here"
+      target point
+      range 30
+      use { place(pet, point) }
+    }
+    on death { dismiss(pet) }
+  }
+}
+
+spell find_steed "Find Steed" {
+  level 2; school conjuration; classes [paladin]
+  components V S
+  range 30
+  target point
+  use {
+    each old in summons_of(self) where tagged(it, "steed") { dismiss(old) }
+    let kind: monster = celestial_steed
+    choose "steed_type" { "celestial" { } "fey" { kind = fey_steed } "fiend" { kind = fiendish_steed } }
+    let m = summon(kind)
+    apply(m, bond, free: true)
+    if slot >= 4 { apply(m, winged, free: true) }
+  }
+  effect bond "Otherworldly Steed" {
+    duration dispelled
+    tags [steed]
+    on death { dismiss(self) }
+    on death as observer when target == source { dismiss(self) }
+  }
+  effect winged "Winged Steed" { duration dispelled; floor speed.fly 60 }
+}
+
+monster otherworldly_steed "Otherworldly Steed" {
+  size large; type celestial; alignment "Neutral"
+  ac 10 + slot; hp 5 + 10 * slot; speed 60
+  abilities 18 12 14 6 12 8
+  senses passive 11
+  languages note "Telepathy 1 mile (works only with you)"
+  pb 2
+  trait life_bond "Life Bond" {
+    on healed as observer when target == self.summoner && healing_slot > 0 && distance(self, target) <= 5 {
+      heal(self, amount)
+    }
+  }
+}
+monster celestial_steed "Celestial Steed" extends otherworldly_steed {
+  type celestial
+  attack slam "Otherworldly Slam" { melee reach 5; hit 1d8 + slot radiant }
+  bonus_action healing_touch "Healing Touch" {
+    uses 1 per long
+    target creature
+    range 5
+    use { heal(target, 2d8 + slot) }
+  }
+}
+monster fey_steed "Fey Steed" extends otherworldly_steed {
+  type fey
+  attack slam "Otherworldly Slam" { melee reach 5; hit 1d8 + slot psychic }
+  bonus_action fey_step "Fey Step" {
+    uses 1 per long
+    target point seen
+    range 60
+    use { teleport(self, point) }
+  }
+}
+monster fiendish_steed "Fiendish Steed" extends otherworldly_steed {
+  type fiend
+  attack slam "Otherworldly Slam" { melee reach 5; hit 1d8 + slot necrotic }
+  bonus_action fell_glare "Fell Glare" {
+    uses 1 per long
+    target creature seen
+    range 60
+    use { if !save(target, wis) { apply(target, frightened, until: end_of(self.summoner)) } }
+  }
+}
+
+spell find_the_path "Find the Path" {
+  level 6; school divination; classes [bard cleric druid]
+  time 1 minute
+  components V S M "a set of divination tools—such as cards or runes—worth 100+ GP" cost 100 gp
+  duration concentration 1 day
+  target none
+  narrative "You know the distance, direction and most direct physical route to the familiar place you name."
+}
+
+spell find_traps "Find Traps" {
+  level 2; school divination; classes [cleric druid ranger]
+  components V S
+  target self
+  range 120
+  narrative "You sense whether traps are present within range and line of sight, and the general nature of their danger, but not where they are."
+}
+
+spell finger_of_death "Finger of Death" {
+  level 7; school necromancy; classes [sorcerer warlock wizard]
+  components V S
+  range 60
+  target creature seen
+  use {
+    save_half(target, con, 7d8 + 30 necrotic)
+    if target.dead && target.type == humanoid { apply(self, awaiting_zombie, free: true, dur: 1 minute, var: target) }
+  }
+  effect awaiting_zombie "Finger of Death" (corpse) {
+    on turn_start { raise_corpse(corpse, zombie); end }
+  }
+}
+
+spell fire_bolt "Fire Bolt" {
+  school evocation; classes [sorcerer wizard]
+  components V S
+  range 120
+  target any
+  use {
+    if spell_attack(target) {
+      damage(target, (tier)d10 fire)
+      if target.is_object { apply(target, burning) }
+    }
+  }
+}
+
+spell fire_shield "Fire Shield" {
+  level 4; school evocation; classes [druid sorcerer wizard]
+  components V S M "a bit of phosphorus or a firefly"
+  duration 10 minutes
+  target self
+  use {
+    choose "fire_shield" { "warm" { apply(self, warm_shield) } "chill" { apply(self, chill_shield) } }
+  }
+  effect warm_shield "Warm Shield" {
+    resist cold
+    light 10 10
+    on attack_done as target when hit && melee && distance(self, attacker) <= 5 { damage(attacker, 2d8 fire) }
+  }
+  effect chill_shield "Chill Shield" {
+    resist fire
+    light 10 10
+    on attack_done as target when hit && melee && distance(self, attacker) <= 5 { damage(attacker, 2d8 cold) }
+  }
+}
+
+spell fire_storm "Fire Storm" {
+  level 7; school evocation; classes [cleric druid sorcerer]
+  components V S
+  range 150
+  target point
+  use {
+    let burned = creatures_in_cube(point, 10)
+    for i in 2..10 {
+      if !confirm("another_cube") { break }
+      burned = both(burned, creatures_in_cube(pick_point(150), 10))
+    }
+    save_half(burned, dex, 7d10 fire)
+  }
+}
+
+spell fireball "Fireball" {
+  level 3; school evocation; classes [sorcerer wizard]
+  components V S M "a ball of bat guano and sulfur"
+  range 150
+  area sphere 20
+  use { save_half(targets, dex, (8 + up)d6 fire) }
+}
+
+spell flame_blade "Flame Blade" {
+  level 2; school evocation; classes [druid sorcerer]
+  cost bonus
+  components V S M "a sumac leaf"
+  duration concentration 10 minutes
+  target self
+  use { apply(self, blade) }
+  effect blade "Flame Blade" {
+    light 10 10
+    action slash "Flame Blade" {
+      magic
+      hand
+      target any
+      range touch
+      use { if spell_attack(target, melee: true) { damage(target, (3 + up)d6 + spell_mod fire) } }
+    }
+  }
+}
+
+spell flame_strike "Flame Strike" {
+  level 5; school evocation; classes [cleric]
+  components V S M "a pinch of sulfur"
+  range 60
+  area cylinder 10 40
+  use { save_half(targets, dex, [(5 + up)d6 fire, (5 + up)d6 radiant]) }
+}
+
+spell flaming_sphere "Flaming Sphere" {
+  level 2; school conjuration; classes [druid sorcerer wizard]
+  components V S M "a ball of wax"
+  range 60
+  duration concentration 1 minute
+  target point ground
+  use { create_zone(ball) }
+  zone ball "Flaming Sphere" {
+    area cube 15 // the sphere and the 5 feet around it
+    light 20 20
+    on end_inside { save_half(who, dex, (2 + up)d6 fire) }
+    bonus_action roll "Roll the Flaming Sphere" {
+      target point ground
+      range unlimited
+      use {
+        if feet_between(zone.point, point) <= 30 {
+          move_zone(zone, point)
+          save_half(creatures_in_cube(point, 5), dex, (2 + up)d6 fire)
+        }
+      }
+    }
+  }
+}
+
+spell flesh_to_stone "Flesh to Stone" {
+  level 6; school transmutation; classes [druid sorcerer wizard]
+  components V S M "a cockatrice feather"
+  range 60
+  duration concentration 1 minute
+  target creature seen
+  use {
+    if target.type == construct || save(target, con) { apply(target, stiffened, until: start_of(self)) }
+    else { apply(target, hardening) }
+  }
+  effect stiffened "Stiffened" { flag speed_zero }
+  effect hardening "Turning to Stone" {
+    vars resisted = 0, failed = 0, since = now
+    conditions [restrained]
+    on turn_end {
+      if save(self, con) { resisted += 1 } else { failed += 1 }
+      if resisted >= 3 { end }
+      else if failed >= 3 { apply(self, stone, var: since); end }
+    }
+  }
+  effect stone "Turned to Stone" (since) {
+    conditions [petrified]
+    on end when now - since >= 60 { apply(self, petrified, free: true) }
+  }
+}
+
+spell floating_disk "Floating Disk" {
+  level 1; school conjuration; classes [wizard]; ritual
+  components V S M "a drop of mercury"
+  range 30
+  duration 1 hour
+  target point seen
+  use { create_zone(disk) }
+  zone disk "Floating Disk" {
+    area sphere 1
+    narrative "The disk carries 500 pounds, follows you at 20 feet and can't cross an elevation change of 10 feet or more."
+  }
+}
+
+spell fly "Fly" {
+  level 3; school transmutation; classes [sorcerer warlock wizard]
+  components V S M "a feather"
+  range touch
+  duration concentration 10 minutes
+  target creature count 1 + up willing
+  use { each t in targets { apply(t, aloft) } }
+  effect aloft "Fly" { floor speed.fly 60; flag hover }
+}
+
+spell fog_cloud "Fog Cloud" {
+  level 1; school conjuration; classes [druid ranger sorcerer wizard]
+  components V S
+  range 120
+  duration concentration 1 hour
+  area sphere 20 + 20 * up
+  use { create_zone(fog, size: 20 + 20 * up) }
+  zone fog "Fog Cloud" {
+    tags [fog wind_disperses]
+    area sphere 20
+    obscured heavy
+  }
+}
+
+spell forbiddance "Forbiddance" {
+  level 6; school abjuration; classes [cleric]; ritual
+  time 10 minutes
+  duration 1 day
+  target point
+  range 200
+  components V S M "ruby dust" cost 1000 gp
+  use {
+    let z = create_zone(ward)
+    set_zone_var(z, 0, pick_damage([necrotic radiant]))
+    for i in 1..3 {
+      if i == 1 || confirm("ward_another_type") {
+        set_zone_var(z, i, pick_creature_type([aberration celestial elemental fey fiend undead]))
+      }
+    }
+  }
+  zone ward "Forbiddance" {
+    vars kind = none, first = -1, second = -1, third = -1
+    area cube 200
+    inside { flag no_teleport }
+    once_per_turn
+    on enter|end_inside when who.type == first || who.type == second || who.type == third {
+      damage(who, typed(5d10, kind))
+    }
+  }
+}
+
+spell forcecage "Forcecage" {
+  level 7; school evocation; classes [bard warlock wizard]
+  components V S M "ruby dust worth 1,500+ GP" cost 1500 gp consumed
+  range 100
+  duration concentration 1 hour
+  target point
+  use {
+    choose "forcecage" { "cage" { create_zone(cage) } "box" { create_zone(box) } }
+  }
+  zone cage "Forcecage (Cage)" {
+    tags [undispellable]
+    area cube 20
+    confines
+    on appear when who.size > huge { push(who, 20) }
+  }
+  zone box "Forcecage (Box)" {
+    tags [undispellable]
+    area cube 10
+    confines
+    blocks_line
+    on appear when who.size > large { push(who, 10) }
+  }
+}
+
+spell foresight "Foresight" {
+  level 9; school divination; classes [bard druid warlock wizard]
+  time 1 minute
+  components V S M "a hummingbird feather"
+  range touch
+  duration 8 hours
+  target creature willing
+  use {
+    each t in creatures_near(self, 1000000) where has(it, farsighted, self) { remove(t, farsighted) }
+    remove(self, farsighted)
+    apply(target, farsighted)
+  }
+  effect farsighted "Foresight" {
+    advantage d20
+    disadvantage attack as target when attacker != self
+  }
+}
+
+spell freedom_of_movement "Freedom of Movement" {
+  level 4; school abjuration; classes [bard cleric druid ranger]
+  components V S M "a leather strap"
+  range touch
+  duration 1 hour
+  target creature count 1 + up willing
+  use { each t in targets { apply(t, unbound) } }
+  effect unbound "Freedom of Movement" {
+    flags [ignore_difficult free_movement]
+    immune_condition [paralyzed restrained]
+    floor speed.swim self.speed
+    action slip_free "Slip Free" {
+      cost move 5
+      requires has(self, grappled) || tagged(self, "escapable") "nothing_to_escape"
+      use { remove(self, grappled); end_effect(effect_tagged(self, "escapable")) }
+    }
+  }
+}
+
+spell freezing_sphere "Freezing Sphere" {
+  level 6; school evocation; classes [sorcerer wizard]
+  components V S M "a miniature crystal sphere"
+  range 300
+  area sphere 60
+  use { save_half(targets, con, (10 + up)d6 cold) }
+  narrative "Water struck by the globe freezes for 1 minute. The caster may instead keep the globe and throw it (40 feet) within a minute."
+}
