@@ -58,12 +58,14 @@ spell magic_circle "Magic Circle" {
     area cylinder 10 20
     affects any when who.type == first || who.type == second || who.type == third
     blocks_move
+    bars_teleport save cha
   }
   zone inward "Magic Circle (Reversed)" {
     vars first = -1, second = -1, third = -1
     area cylinder 10 20
     affects any when who.type == first || who.type == second || who.type == third
     confines
+    bars_teleport save cha
     inside { disadvantage attack when !in_same_zone(self, target, zone) }
   }
   zone haven "Magic Circle (Protected Ground)" {
@@ -738,6 +740,7 @@ spell private_sanctum "Private Sanctum" {
   zone sanctum "Private Sanctum" {
     area cube 100
     blocks_sight
+    bars_teleport
     inside { flags [no_teleport no_divination] }
     text "Sound and vision don't pass the barrier, divination sensors can't appear inside, and nothing teleports or plane-shifts in or out."
   }
@@ -946,7 +949,7 @@ spell resilient_sphere "Resilient Sphere" {
     action roll_sphere "Roll the Sphere" {
       target point
       range unlimited
-      use { if distance_to(self, point) <= self.speed / 2 { leap_to(self, point) } }
+      use { if distance_to(self, point) <= self.speed / 2 { hurl_to(self, point) } }
     }
   }
 }
@@ -993,7 +996,6 @@ spell reverse_gravity "Reverse Gravity" {
   effect upended "Falling Upward" {
     flag hover
     on begin { lift(self, 100) }
-    on end { settle(self) }
   }
 }
 

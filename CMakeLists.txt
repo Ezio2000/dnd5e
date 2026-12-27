@@ -22,7 +22,7 @@ set(CMAKE_C_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 file(GLOB DND_CORE_SOURCES CONFIGURE_DEPENDS
-  src/base/*.c src/lang/*.c src/content/*.c src/world/*.c src/rules/*.c src/engine/*.c src/api/*.c)
+  src/base/*.c src/lang/*.c src/content/*.c src/world/*.c src/rules/*.c src/rules/api/*.c src/engine/*.c src/api/*.c)
 file(GLOB DND_CONTENT CONFIGURE_DEPENDS content/srd521/*.grim)
 
 add_library(dnd5e_objects OBJECT ${DND_CORE_SOURCES})

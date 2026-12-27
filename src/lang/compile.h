@@ -54,6 +54,7 @@ typedef struct cc {
     u32 loop_top;
     bool in_loop;
     vtype ret;     // function return type
+    bool is_fn;    // functions may use anything; what the caller's event lacks reads as zero
     // Effects this code applies, stored in front of it; saves refer to the ones that follow them,
     // which is how "saves to avoid the Charmed condition" are recognized.
     vec(u32) applied;
@@ -134,8 +135,13 @@ typedef struct builtin {
     builtin_fn fn;
     const char *doc;
 } builtin;
-extern const builtin BUILTINS[];
-extern const u32 BUILTIN_COUNT;
+typedef struct builtin_table {
+    const builtin *at;
+    u32 n;
+} builtin_table;
+constexpr u32 BUILTINS_PER_TABLE = 1'024;
+[[nodiscard]] const builtin *builtin_get(u32 id); // nullptr when there is none
+[[nodiscard]] u32 builtin_next(u32 id);            // iterates: start and end are UINT32_MAX
 
 // Compiles a definition's body on demand (content/schema.c).
 [[nodiscard]] status db_ensure(dnd_content *db, def_id id);

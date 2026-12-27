@@ -436,8 +436,7 @@ static void write_decision(jw *w, const session *s)
         DND_DECISION_LIST(X)
 #undef X
     };
-    static const char *const shapes[] = {"none", "sphere", "cube", "cone", "line",
-                                         "cylinder", "emanation", "wall"};
+    static const char *const shapes[] = {AREA_NAMES};
     const dnd_decision *d = dnd_pending(s);
     if (d == nullptr)
         return;

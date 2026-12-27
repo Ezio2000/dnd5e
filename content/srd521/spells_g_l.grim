@@ -63,7 +63,9 @@ spell gentle_repose "Gentle Repose" {
   target corpse
   use { apply(target, preserved) }
   effect preserved "Gentle Repose" {
-    tags [preserved] // can't become Undead; days don't count against the limits of raising magic
+    tags [preserved] // can't become Undead
+    on begin { preserve(self, true) }
+    on end { preserve(self, false) }
   }
 }
 
@@ -86,7 +88,6 @@ monster giant_insect_form "Giant Insect" {
   abilities 17 13 15 4 14 3
   senses darkvision 60 passive 12
   languages none
-  pb 2
   trait spider_climb "Spider Climb" { flag spider_climb }
 }
 monster giant_insect_centipede "Giant Centipede Spirit" extends giant_insect_form {
@@ -363,6 +364,7 @@ spell hallow "Hallow" {
     vars kind = -1
     area sphere 60
     affects any when who.type == kind
+    bars_teleport
     inside { flag no_teleport }
   }
   zone dread "Hallow: Fear" {
@@ -374,14 +376,14 @@ spell hallow "Hallow" {
   zone toughness "Hallow: Resistance" {
     vars kind = -1, element = 0
     area sphere 60
-    inside { resist by self.type == get_zone_var(zone, 0) ? get_zone_var(zone, 1) : -1 }
+    inside { resist by get_zone_var(zone, 1) when self.type == get_zone_var(zone, 0) }
   }
   zone hush "Hallow: Silence" { area sphere 60; silence }
   zone tongues "Hallow: Tongues" { vars kind = -1; area sphere 60; narrative "Creatures of the chosen type can communicate with any creature here." }
   zone frailty "Hallow: Vulnerability" {
     vars kind = -1, element = 0
     area sphere 60
-    inside { vulnerable by self.type == get_zone_var(zone, 0) ? get_zone_var(zone, 1) : -1 }
+    inside { vulnerable by get_zone_var(zone, 1) when self.type == get_zone_var(zone, 0) }
   }
 }
 

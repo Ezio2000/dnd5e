@@ -656,6 +656,48 @@ status level_up(session *s, ent_id who, def_id cls, bool ignore_xp)
     return review_choices(s, who, true, RENEW_LEVEL);
 }
 
+// A new body: the old species' traits are lost, those of the new one gained.
+status change_species(session *s, ent_id who, def_id species)
+{
+    ent *e = E(s, who);
+    if (e == nullptr || e->species == 0 || db_def(s->db, species)->kind != K_SPECIES)
+        return DND_OK;
+    const def_id old = e->species;
+    for (bool again = true; again;) {
+        again = false;
+        for (eff_id id = E(s, who)->eff_first; id != 0 && !again;) {
+            const effect *f = eff_get(&s->w, id);
+            const eff_id next = f->next;
+            if ((f->state & EFS_PERMANENT) && f->origin == old) {
+                for (u32 row = E(s, who)->choice_first; row != 0;) {
+                    const choice_rec *k = row_at(&s->w, TB_CHOICE, row);
+                    const u32 after = k->next;
+                    if (k->effect == f->def)
+                        forget_choice(s, E(s, who), row);
+                    row = after;
+                }
+                TRY(eff_remove(s, id));
+                again = true;
+            }
+            id = next;
+        }
+    }
+    e = E(s, who);
+    e->species = species;
+    const species_def *d = DB_GET(s->db, species, species);
+    e->ctype = d->ctype;
+    if (!(d->size_mask & (1u << e->size)))
+        e->size = (u8)lowest_bit(d->size_mask);
+    mark_dirty(s, e);
+    for (u32 i = 0; i < d->features.n; i++)
+        if (d->features.p[i].level <= e->level)
+            TRY(gain_feature(s, who, d->features.p[i].feature, species));
+    e = E(s, who);
+    e->hp = imin(e->hp, max_hp(s, e));
+    note(s, who, "reborn_as", species, 0);
+    return DND_OK;
+}
+
 status award_xp(session *s, const dnd_command *c)
 {
     const u32 n = c->target_count > 0 ? c->target_count : 1;

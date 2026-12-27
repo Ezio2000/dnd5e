@@ -75,10 +75,14 @@ static status cost_step(session *s, ent *e, enum cost_kind k, i32 n, bool magic,
                         def_id action, bool take)
 {
     const ent_id who = e->h.id;
-    if (!s->w.hdr->combat.active || !e->in_combat)
-        return DND_OK; // outside combat nobody counts actions
     if (k == COST_FREE)
         return DND_OK;
+    if (k == COST_ACTION && has_flag(s, e, FL_NO_ACTION))
+        return refuse(s, DND_E_NO_ACTION, "cannot_take_actions", 0, who, 0);
+    if (k == COST_BONUS && has_flag(s, e, FL_NO_BONUS))
+        return refuse(s, DND_E_NO_BONUS, "cannot_take_bonus_actions", 0, who, 0);
+    if (!s->w.hdr->combat.active || !e->in_combat)
+        return DND_OK; // outside combat nobody counts actions
     if (has_flag(s, e, FL_CANT_ACT) && !(flags & AF_NO_ACT_CHECK))
         return refuse(s, DND_E_INCAPACITATED, "incapacitated", 0, who, 0);
     const bool own = is_turn_of(s, who);
@@ -98,7 +102,7 @@ static status cost_step(session *s, ent *e, enum cost_kind k, i32 n, bool magic,
     case COST_BONUS:
         if (!own)
             return refuse(s, DND_E_NOT_TURN, "not_your_turn", 0, who, 0);
-        if (t->bonus_used || has_flag(s, e, FL_NO_BONUS))
+        if (t->bonus_used)
             return refuse(s, DND_E_NO_BONUS, "bonus_action_already_used", 0, who, 0);
         if ((has_flag(s, e, FL_LIMITED_ACTION) && t->action_used) ||
             (has_flag(s, e, FL_MOVE_OR_ACT) && (t->moved > 0 || t->action_used)))
@@ -341,6 +345,15 @@ static status legendary_actions(session *s, ent_id after)
 static status next_turn(session *s)
 {
     combat_state *c = &s->w.hdr->combat;
+    ent *now = E(s, current_turn(s));
+    if (now != nullptr) {
+        now->extra_turn = now->extra_turns > 0 && !now->dead;
+        if (now->extra_turn) { // several turns in a row
+            now->extra_turns--;
+            return begin_turn(s, now->h.id);
+        }
+        now->extra_turns = 0;
+    }
     for (u32 tries = 0; tries <= 2 * c->n && c->active; tries++) {
         c->current++;
         if (c->current >= c->n) {

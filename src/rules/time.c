@@ -6,14 +6,18 @@ constexpr i64 DAY = 86'400;
 constexpr i64 DAWN = 6 * HOUR;
 
 // --- daily needs ---------------------------------------------------------------------------------------------
+i32 food_needed(session *s, ent *e) // as many tenths of a gallon of water
+{
+    static const i16 need[] = {3, 10, 10, 40, 160, 640};
+    return need[size_of(s, e)];
+}
+
 static status end_of_day(session *s, ent_id who)
 {
-    static const i16 need_lb10[] = {3, 10, 10, 40, 160, 640};   // food, tenths of a pound
-    static const i16 need_gal10[] = {3, 10, 10, 40, 160, 640};  // water, tenths of a gallon
     ent *e = E(s, who);
     if (option(s, "survival") != 0 && e->pc && !e->dead && !has_tagged_effect(s, e, "fasts_safely")) {
-        const i32 z = size_of(s, e);
-        if (e->water_today * 2 < need_gal10[z])
+        const i32 need = food_needed(s, e);
+        if (e->water_today * 2 < need)
             TRY(add_exhaustion(s, who, 1, db_find(s->db, K_EFFECT, "dehydration")));
         e = E(s, who);
         if (e == nullptr || e->dead)
@@ -22,7 +26,7 @@ static status end_of_day(session *s, ent_id who)
         if (e->food_today == 0) {
             if (++e->hungry_days >= 5)
                 TRY(add_exhaustion(s, who, 1, hunger));
-        } else if (e->food_today * 2 < need_lb10[z]) {
+        } else if (e->food_today * 2 < need) {
             bool ok = false;
             TRY(saving_throw(s, &(save_req){.who = who, .ability = 2, .dc = 10, .cause = hunger}, &ok, nullptr));
             if (!ok)
@@ -183,6 +187,22 @@ static status finish_study(session *s, ent_id who)
     return bond != 0 && item_get(&s->w, bond) != nullptr ? attune_now(s, who, bond) : DND_OK;
 }
 
+status rest_benefits(session *s, ent_id who)
+{
+    TRY(spend_hit_dice(s, who));
+    ent *e = E(s, who);
+    if (e == nullptr)
+        return DND_OK;
+    e->pact_used = 0;
+    TRY(recharge_uses(s, e, PER_SHORT));
+    FOR_ROWS(&s->w, TB_EFFECT, effect, f)
+        if (f->owner == who)
+            renew_hooks(s, f, PER_SHORT);
+    TRY(eff_expire_until(s, who, UNTIL_SHORT_REST));
+    TRY(eff_remove_def(s, who, s->db->wk.knocked_out, nullptr));
+    return fire_simple(s, EV_SHORT_REST, who);
+}
+
 status short_rest(session *s, const dnd_command *c)
 {
     ent_id list[64];
@@ -195,16 +215,7 @@ status short_rest(session *s, const dnd_command *c)
         ent *e = E(s, list[i]);
         if (e == nullptr || e->dead)
             continue;
-        TRY(spend_hit_dice(s, list[i]));
-        e = E(s, list[i]);
-        e->pact_used = 0;
-        TRY(recharge_uses(s, e, PER_SHORT));
-        FOR_ROWS(&s->w, TB_EFFECT, effect, f)
-            if (f->owner == list[i])
-                renew_hooks(s, f, PER_SHORT);
-        TRY(eff_expire_until(s, list[i], UNTIL_SHORT_REST));
-        TRY(eff_remove_def(s, list[i], s->db->wk.knocked_out, nullptr));
-        TRY(fire_simple(s, EV_SHORT_REST, list[i]));
+        TRY(rest_benefits(s, list[i]));
         if (c->b != 0) // review picks that may change now
             TRY(review_choices(s, list[i], true, RENEW_REST));
         TRY(finish_study(s, list[i]));

@@ -161,6 +161,10 @@ constexpr u32 HOOK_WORDS = (HOOK_COUNT + 63) / 64;
     X(SPELL_SECONDS, "spell_seconds", VT_INT, CX_USE, 0)                                           \
     X(CHARGES_SPENT, "charges_spent", VT_INT, CX_USE, 0)                                           \
     X(IS_RITUAL, "is_ritual", VT_BOOL, CX_USE, 0)                                                  \
+    X(SPELL_ABILITY, "spell_ability", VT_DEF + K_ABILITY, 0, 0)                                    \
+    X(WITH_COMPONENTS, "with_components", VT_BOOL, CX_USE, 0)                                      \
+    X(WITH_GESTURES, "with_gestures", VT_BOOL, CX_USE, 0)                                          \
+    X(DEALS_DAMAGE, "deals_damage", VT_BOOL, CX_USE, 0)                                            \
     X(ROLLER, "roller", VT_ENT, CX_TEST, 0)                                                        \
     X(OPPONENT, "opponent", VT_ENT, CX_TEST, 0)                                                    \
     X(ABILITY, "ability", VT_DEF + K_ABILITY, CX_TEST, 0)                                          \
@@ -262,6 +266,7 @@ enum field_id : u8 {
     X(E_SPELL_DC, "spell_dc", VT_ENT, VT_INT)                                                      \
     X(E_SPELL_ATTACK, "spell_attack", VT_ENT, VT_INT)                                              \
     X(E_IN_COMBAT, "in_combat", VT_ENT, VT_BOOL)                                                   \
+    X(E_CR8, "cr8", VT_ENT, VT_INT)                                                                \
     X(E_WEIGHT, "weight", VT_ENT, VT_INT)                                                          \
     X(I_BONUS, "bonus", VT_ITEM, VT_INT)                                                           \
     X(I_CHARGES, "charges", VT_ITEM, VT_INT)                                                       \
@@ -278,6 +283,7 @@ enum field_id : u8 {
     X(F_STACKS, "stacks", VT_EFF, VT_INT)                                                          \
     X(Z_SOURCE, "source", VT_ZONEI, VT_ENT)                                                        \
     X(Z_POINT, "point", VT_ZONEI, VT_POINT)                                                        \
+    X(Z_HOST, "host", VT_ZONEI, VT_ENT)                                                            \
     X(Z_LEVEL, "level", VT_ZONEI, VT_INT)                                                          \
     X(S_LEVEL, "level", VT_DEF + K_SPELL, VT_INT)                                                  \
     X(S_SCHOOL, "school", VT_DEF + K_SPELL, VT_DEF + K_SCHOOL)                                     \

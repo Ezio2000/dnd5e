@@ -89,8 +89,7 @@ static void combat_summary(jw *w, session *s)
 
 static void zone_summary(jw *w, session *s, const zone *z)
 {
-    static const char *const shapes[] = {"none", "sphere", "cube", "cone", "line",
-                                         "cylinder", "emanation", "wall"};
+    static const char *const shapes[] = {AREA_NAMES};
     const area_inst a = zone_area(s, z);
     jw_open(w, '{');
     JW_INT(w, "id", z->h.id);
@@ -375,8 +374,7 @@ static void write_target_spec(jw *w, const action_def *a)
 {
     static const char *const kinds[] = {"none", "self", "creature", "object", "creature_or_object",
                                         "point", "area", "corpse", "item", "cells"};
-    static const char *const shapes[] = {"none", "sphere", "cube", "cone", "line",
-                                         "cylinder", "emanation", "wall"};
+    static const char *const shapes[] = {AREA_NAMES};
     JW_STR(w, "target", kinds[a->tgt.kind]);
     if (a->range.code.at == 0 && a->range.k != 0 && a->range.k != RANGE_UNLIMITED)
         JW_INT(w, "range", a->range.k == RANGE_TOUCH ? 5 : a->range.k);

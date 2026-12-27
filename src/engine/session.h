@@ -63,6 +63,8 @@ typedef struct use_ctx {
     u64 protected_mask; // targets (by position) shielded from the spell, e.g. Careful Spell
     ent_id heightened;  // target with Disadvantage on its save
     ent_id glancing;    // Potent Cantrip: avoided the spell, takes half damage and nothing else
+    ent_id courier;     // familiar that delivers a touch spell in the caster's place
+    bool doubles;       // the damage dice just rolled show some number twice (Chromatic Orb)
     u64 swap_mask;      // damage types replaced by `swap_to`
     u8 swap_to;
     bool declared;      // numbers are computed and `declare` listeners have had their say
@@ -408,6 +410,7 @@ typedef struct save_req {
     bool magic, spell;
     use_ctx *use;      // action or spell at work, if any
     u64 against;       // conditions at stake
+    i32 adv;           // > 0 Advantage, < 0 Disadvantage
 } save_req;
 [[nodiscard]] status saving_throw(session *s, const save_req *r, bool *ok, i32 *margin);
 [[nodiscard]] status ability_check(session *s, ent_id who, u32 ability, u32 skill, def_id tool,
@@ -427,6 +430,7 @@ void dmg_add(dmg_ctx *d, dice_t dice, u32 type, def_id from);
 [[nodiscard]] status give_temp_hp(session *s, ent_id who, i32 amount, def_id cause);
 [[nodiscard]] status kill_entity(session *s, ent_id who, ent_id killer, def_id cause);
 [[nodiscard]] status revive_entity(session *s, ent_id who, i32 hp);
+[[nodiscard]] status destroy_body(session *s, ent_id who, ent_id by, def_id cause); // nothing is left
 [[nodiscard]] status stabilize(session *s, ent_id who);
 [[nodiscard]] status death_save(session *s, ent_id who);
 [[nodiscard]] status lower_max_hp(session *s, ent_id who, i32 amount);
@@ -500,11 +504,20 @@ typedef struct zone_args {
 [[nodiscard]] bool zone_covers(session *s, const zone *z, ent *e);
 [[nodiscard]] area_inst zone_area(session *s, const zone *z);
 [[nodiscard]] bool zone_affects(session *s, zone *z, ent *e);
+[[nodiscard]] status zone_exempt(session *s, zone_id id, ent_id who); // spares one creature
+[[nodiscard]] status zone_turn(session *s, zone_id id, i32 dir_x, i32 dir_y);
+[[nodiscard]] bool line_crosses(session *s, const zone *z, point a, point b);
 [[nodiscard]] rctx ctx_for_zone(session *s, const zone *z);
+// Nothing the source does gets through: a sealed sphere, antimagic (for magic), or a ward against
+// spells of the given level (-1 = not a spell) cast from outside.
+[[nodiscard]] bool shielded_from(session *s, ent_id source, bool magic, i32 spell_level, ent *t);
+// Whether teleporting is possible; crossing some boundaries takes a saving throw.
+[[nodiscard]] status may_teleport(session *s, ent_id who, point to, bool *ok);
 
 // --- actions and combat ----------------------------------------------------------------------------
 [[nodiscard]] status perform(session *s, use_ctx *u, const dnd_command *cmd); // target, pay, resolve
 [[nodiscard]] status declare_use(session *s, use_ctx *u); // numbers, then features that modify the use
+void inherit_numbers(session *s, const ent *e, use_ctx *u); // from the effect or zone behind the action
 [[nodiscard]] i32 action_uses_max(session *s, ent *e, def_id action, eff_id via);
 [[nodiscard]] status use_action(session *s, ent_id actor, def_id action, const dnd_command *cmd);
 [[nodiscard]] status cast_spell(session *s, ent_id actor, def_id spell, const dnd_command *cmd);
@@ -626,6 +639,7 @@ typedef struct spell_access {
 [[nodiscard]] status drop_item(session *s, item_id id, point at, i32 qty);
 [[nodiscard]] status burn_items(session *s, i64 seconds);
 [[nodiscard]] status recharge_items(session *s, enum usage_per when);
+[[nodiscard]] status take_up_item(session *s, ent_id who, item_id id); // from the ground, wherever it lies
 [[nodiscard]] status attune_now(session *s, ent_id who, item_id id);
 [[nodiscard]] status identify_now(session *s, ent_id who, item_id id);
 
@@ -644,6 +658,8 @@ typedef struct spawn_args {
 [[nodiscard]] status spawn(session *s, const spawn_args *a, ent_id *out);
 [[nodiscard]] status remove_entity(session *s, ent_id who);
 [[nodiscard]] status assume_form(session *s, ent_id who, def_id monster, eff_id eff);
+[[nodiscard]] status clone_entity(session *s, ent_id of, ent_id maker, ent_id *out); // Simulacrum
+[[nodiscard]] status change_species(session *s, ent_id who, def_id species); // Reincarnate
 [[nodiscard]] status create_character(session *s, const dnd_command *c);
 [[nodiscard]] status level_up(session *s, ent_id who, def_id cls, bool ignore_xp);
 [[nodiscard]] status gain_feature(session *s, ent_id who, def_id feature, def_id origin);
@@ -660,6 +676,8 @@ typedef struct spawn_args {
 // --- time, rest, exploration ---------------------------------------------------------------------------
 [[nodiscard]] status pass_time(session *s, i64 seconds);
 [[nodiscard]] status short_rest(session *s, const dnd_command *c);
+[[nodiscard]] status rest_benefits(session *s, ent_id who); // those of a finished Short Rest
+[[nodiscard]] i32 food_needed(session *s, ent *e);          // tenths of a pound per day
 [[nodiscard]] status long_rest(session *s, const dnd_command *c);
 [[nodiscard]] status travel(session *s, const dnd_command *c);
 [[nodiscard]] status consume(session *s, const dnd_command *c);

@@ -34,6 +34,7 @@ status spawn(session *s, const spawn_args *a, ent_id *out)
     if (a->use != nullptr) {
         e->dc_fixed = (i16)a->use->dc;
         e->atk_fixed = (i16)a->use->atk;
+        e->mod_fixed = (i8)a->use->mod;
         const ent *boss = E(s, a->summoner);
         if (m->pb == 0 && boss != nullptr)
             e->pb_fixed = (i8)prof_bonus(s, E(s, a->summoner));
@@ -127,12 +128,80 @@ status remove_entity(session *s, ent_id who)
     return cast_release(s, cast);
 }
 
+// A copy with the original's statistics but without belongings, as a new creature next to its maker.
+status clone_entity(session *s, ent_id of, ent_id maker, ent_id *out)
+{
+    *out = 0;
+    const ent *o = E(s, of);
+    if (o == nullptr || E(s, maker) == nullptr)
+        return DND_OK;
+    NEW_ROW(s, TB_ENT, ent, e);
+    const row_hdr h = e->h;
+    const ent_id who = h.id;
+    *e = *o;
+    e->h = h;
+    const ent *m = E(s, maker);
+    e->team = m->team;
+    e->controller = m->controller;
+    e->summoner = maker;
+    e->summon_cast = e->concentration = 0;
+    e->form = e->form_eff = 0;
+    e->form_keep = 0;
+    e->mount = e->rider = 0;
+    e->pc = e->in_combat = e->inspired = false;
+    e->null_magic = e->extra_turns = 0;
+    e->eff_first = e->eff_last = e->item_first = 0;
+    e->attuning = e->studying = 0;
+    e->spell_first = e->use_first = e->choice_first = 0;
+    e->money = 0;
+    e->created = s->w.hdr->time;
+    e->pos.map = MAP_ELSEWHERE;
+    mark_dirty(s, e);
+    reset_turn(s, e);
+    // What the original learned or chose, oldest first so that the lists keep their order.
+    u32 rows[256], n = 0;
+    for (u32 row = o->choice_first; row != 0 && n < countof(rows); row = ((choice_rec *)row_at(&s->w, TB_CHOICE, row))->next)
+        rows[n++] = row;
+    while (n > 0) {
+        const choice_rec *k = row_at(&s->w, TB_CHOICE, rows[--n]);
+        TRY(record_choice(s, who, k->effect, k->key, k->kind, k->value));
+    }
+    for (u32 row = o->spell_first; row != 0 && n < countof(rows); row = ((known_spell *)row_at(&s->w, TB_KNOWN, row))->next)
+        rows[n++] = row;
+    while (n > 0) {
+        const known_spell *k = row_at(&s->w, TB_KNOWN, rows[--n]);
+        TRY(learn_spell(s, who, k->spell, k->cls, k->flags, k->ability, k->free_per));
+    }
+    for (eff_id id = o->eff_first; id != 0;) {
+        const effect *f = eff_get(&s->w, id);
+        id = f->next;
+        if (!(f->state & EFS_PERMANENT))
+            continue;
+        apply_args a = {.def = f->def, .source = who, .origin = f->origin, .state = EFS_PERMANENT, .stacks = f->stacks,
+                        .n_vars = EFFECT_VARS};
+        memcpy(a.vars, f->vars, sizeof a.vars);
+        TRY(eff_apply(s, who, &a, nullptr));
+    }
+    e = E(s, who);
+    e->pos = nearest_free(s, e, E(s, maker)->pos);
+    e->hp = max_hp(s, e);
+    *out = who;
+    EMIT(s, ENTITY_ADDED, entity_added, e->monster, .who = who, .name = session_text(s, sv_from(e->name)),
+         .at = {e->pos.x, e->pos.y, e->pos.z, e->pos.map, 0});
+    TRY(zones_after_move(s, who, (point){.map = MAP_ELSEWHERE}));
+    return join_combat(s, who);
+}
+
 // Adopts another stat block, or returns to the true form (monster = 0).
 status assume_form(session *s, ent_id who, def_id monster, eff_id eff)
 {
     ent *e = E(s, who);
     if (e == nullptr || (e->form == monster && e->form_eff == eff))
         return DND_OK;
+    if (monster != 0 && has_flag(s, e, FL_NO_SHAPECHANGE)) {
+        note(s, who, "cannot_change_shape", 0, 0);
+        return DND_OK;
+    }
     // A second transformation replaces the first.
     if (monster != 0 && e->form != 0 && e->form_eff != eff) {
         TRY(eff_remove(s, e->form_eff));

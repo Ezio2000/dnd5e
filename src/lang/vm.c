@@ -85,15 +85,20 @@ static def_id spell_in(rctx *c)
     return 0;
 }
 
+// Outside an action the numbers come from the effect or zone at work; traits of summoned creatures
+// use those of the spell that brought them.
 static i32 slot_in(rctx *c)
 {
     if (own_use(c))
         return c->use->slot;
     const effect *f = eff_get(&c->s->w, c->eff);
-    if (f != nullptr)
-        return f->level;
     const zone *z = zone_get(&c->s->w, c->zone);
-    return z != nullptr ? z->level : 0;
+    if (f != nullptr && !(f->state & EFS_PERMANENT))
+        return f->level;
+    if (f == nullptr && z != nullptr)
+        return z->level;
+    const ent *e = E(c->s, c->self);
+    return e != nullptr ? e->summon_level : 0;
 }
 
 i32 dc_in(rctx *c)
@@ -101,10 +106,27 @@ i32 dc_in(rctx *c)
     if (own_use(c))
         return c->use->dc;
     const effect *f = eff_get(&c->s->w, c->eff);
-    if (f != nullptr)
-        return f->dc;
     const zone *z = zone_get(&c->s->w, c->zone);
-    return z != nullptr ? z->dc : 0;
+    if (f != nullptr && f->dc != 0)
+        return f->dc;
+    if (f == nullptr && z != nullptr)
+        return z->dc;
+    const ent *e = E(c->s, c->self);
+    return e != nullptr ? e->dc_fixed : 0;
+}
+
+static u32 spell_ability_in(rctx *c)
+{
+    session *s = c->s;
+    if (own_use(c) && c->use->ability != NO_INDEX)
+        return c->use->ability;
+    const effect *f = eff_get(&s->w, c->eff);
+    const zone *z = zone_get(&s->w, c->zone);
+    const cast_rec *k = cast_get(&s->w, f != nullptr ? f->cast : z != nullptr ? z->cast : 0);
+    if (k != nullptr)
+        return k->ability;
+    ent *e = E(s, c->self);
+    return e != nullptr ? spell_ability_of(s, e, f != nullptr ? f->origin : 0) : NO_INDEX;
 }
 
 static i32 caster_level(session *s, ent_id id)
@@ -128,8 +150,8 @@ static i32 spell_mod_in(rctx *c)
     if (k != nullptr)
         return k->mod;
     ent *e = E(s, c->self);
-    if (e == nullptr)
-        return 0;
+    if (e == nullptr || e->mod_fixed != 0)
+        return e != nullptr ? e->mod_fixed : 0;
     const u32 a = spell_ability_of(s, e, f != nullptr ? f->origin : 0);
     return a == NO_INDEX ? 0 : ability_mod(s, e, a);
 }
@@ -228,20 +250,31 @@ static status field_get(rctx *c, enum field_id f, i64 *out)
     }
     case F_SPELL: v = spell_in(c); break;
     case F_ACTION: v = c->use != nullptr ? c->use->action : 0; break;
-    case F_CAST_BY:
-    case F_CAST_SPELL:
+    case F_SPELL_ABILITY: v = spell_ability_in(c); break;
     case F_SLOT_EXPENDED: v = c->use != nullptr ? c->use->slot_spent : 0; break;
     case F_WITH_ACTION: v = c->use != nullptr && c->use->cost == COST_ACTION; break;
     case F_WITH_BONUS: v = c->use != nullptr && c->use->cost == COST_BONUS; break;
     case F_USE_RANGE: v = c->use != nullptr ? c->use->range : 0; break;
     case F_SPELL_SECONDS: v = c->use != nullptr ? c->use->seconds : 0; break;
-    case F_CAST_SLOT: {
+    case F_CAST_BY:
+    case F_CAST_SPELL:
+    case F_CAST_SLOT:
+    case F_WITH_COMPONENTS:
+    case F_WITH_GESTURES:
+    case F_DEALS_DAMAGE: {
         // The spell somebody else is casting (Counterspell), or this one for ordinary listeners.
         const use_ctx *u = c->use != nullptr && c->use->trigger != nullptr && c->use->trigger->use != nullptr
                                ? c->use->trigger->use
                                : c->use;
-        if (u != nullptr)
-            v = f == F_CAST_BY ? u->actor : f == F_CAST_SPELL ? u->spell : u->slot;
+        if (u == nullptr)
+            break;
+        const u8 parts = u->sp != nullptr && !u->subtle && !u->no_components ? u->sp->components : 0;
+        v = f == F_CAST_BY           ? u->actor
+            : f == F_CAST_SPELL      ? u->spell
+            : f == F_CAST_SLOT       ? u->slot
+            : f == F_WITH_COMPONENTS ? parts != 0
+            : f == F_WITH_GESTURES   ? (parts & COMP_S) != 0
+                                     : (u->act->flags & (AF_DAMAGES | AF_STRIKES)) != 0;
         break;
     }
     case F_CHARGES_SPENT: v = c->use != nullptr ? c->use->charges : 0; break;
@@ -389,6 +422,7 @@ static i64 ent_prop(session *s, enum prop_id p, ent *e)
         return a == NO_INDEX ? prof_bonus(s, e) : spell_attack_of(s, e, a);
     }
     case P_E_IN_COMBAT: return e->in_combat;
+    case P_E_CR8: return e->monster != 0 ? db_monster(s->db, e->monster)->cr8 : e->level * 8;
     case P_E_WEIGHT: return carried_weight(s, e) / 100;
     default: (void)m; return 0;
     }
@@ -425,6 +459,7 @@ static i64 prop_get(session *s, enum prop_id p, i64 ref)
     case P_F_STACKS: return f != nullptr ? f->stacks : 0;
     case P_Z_SOURCE: return z != nullptr ? z->source : 0;
     case P_Z_POINT: return z != nullptr ? point_pack(z->pos) : 0;
+    case P_Z_HOST: return z != nullptr ? z->host : 0;
     case P_Z_LEVEL: return z != nullptr ? z->level : 0;
     case P_S_LEVEL: return ref != 0 ? db_spell(db, (def_id)ref)->level : 0;
     case P_S_SCHOOL: return ref != 0 ? db_spell(db, (def_id)ref)->school : NO_INDEX;
@@ -449,6 +484,14 @@ static status script_error(session *s, u32 ip, const char *key)
     s->err_line = where & 0xF'FFFF;
     s->err_key = key;
     return DND_E_SCRIPT;
+}
+
+// Functions called from several events may ask for things the current one doesn't have.
+static bool has_context(const rctx *c, u32 cx)
+{
+    return !((cx & CX_USE) && c->use == nullptr) && !((cx & CX_TEST) && c->test == nullptr) &&
+           !((cx & CX_ATK) && c->atk == nullptr && c->dmg == nullptr) && !((cx & CX_DMG) && c->dmg == nullptr) &&
+           !((cx & CX_HEAL) && c->heal == nullptr);
 }
 
 static status run_code(rctx *c, code_ref code, const i64 *args, u32 n_args, i64 *result)
@@ -574,10 +617,10 @@ static status run_code(rctx *c, code_ref code, const i64 *args, u32 n_args, i64 
             break;
         }
         case OP_CALL: {
-            const builtin *b = &BUILTINS[(u32)arg >> 8];
+            const builtin *b = builtin_get((u32)arg >> 8);
             sp -= (u32)arg & 0xFF;
             i64 ret = 0;
-            const status r = b->fn(c, &st[sp], &ret);
+            const status r = has_context(c, b->cx) ? b->fn(c, &st[sp], &ret) : DND_OK;
             if (r != DND_OK) {
                 if (r == DND_E_SCRIPT && s->err_line == 0)
                     return script_error(s, at, s->err_key != nullptr ? s->err_key : b->name);

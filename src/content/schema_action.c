@@ -18,11 +18,11 @@ void action_defaults(action_def *a, enum cost_kind cost)
     }
 }
 
-// sphere R | cube S | cone L | line L W | cylinder R H | emanation R | wall L H [T], then `self`
+// sphere R | cube S | cone L | line L W | cylinder R H | emanation R | wall L H [T] | ring R H [T],
+// then optionally `self` or `at_point`
 void parse_area(cc *c, area_spec *a)
 {
-    static const char *const shapes[] = {"none", "sphere", "cube", "cone", "line",
-                                         "cylinder", "emanation", "wall"};
+    static const char *const shapes[] = {AREA_NAMES};
     const i32 s = word_index(cc_ident(c), shapes, countof(shapes));
     if (s <= 0) {
         cc_error(c, "unknown area shape '%v'", c->prev.text);
@@ -32,9 +32,9 @@ void parse_area(cc *c, area_spec *a)
     a->from_self = s == AREA_CONE || s == AREA_LINE || s == AREA_EMANATION;
     const u32 cx = CX_USE;
     a->size = cc_num(c, cx);
-    if (s == AREA_LINE || s == AREA_CYLINDER || s == AREA_WALL)
+    if (s == AREA_LINE || s == AREA_CYLINDER || s == AREA_WALL || s == AREA_RING)
         a->width = cc_num(c, cx);
-    if (s == AREA_WALL && c->tok.kind == TK_INT)
+    if ((s == AREA_WALL || s == AREA_RING) && c->tok.kind == TK_INT)
         a->thick = (i16)cc_int(c);
     if (cc_accept_id(c, "self"))
         a->from_self = true;
@@ -47,6 +47,8 @@ static bool target_word(cc *c, target_spec *t)
     static const char *const sizes[] = {"tiny", "small", "medium", "large", "huge", "gargantuan"};
     if (cc_accept_id(c, "count")) {
         t->count = cc_num(c, CX_USE);
+    } else if (cc_accept_id(c, "or_point")) {
+        t->or_point = true;
     } else if (cc_accept_id(c, "any_number")) {
         t->unlimited = true;
     } else if (cc_accept_id(c, "ally") || cc_accept_id(c, "allies")) {
@@ -199,7 +201,7 @@ static void parse_multi(cc *c, action_def *a)
     // multi tentacle*2, consume_memories|dominate_mind
     a->flags |= AF_MULTI;
     do {
-        multi_group g = {.count = 1};
+        multi_group g = {.count.k = 1};
         const bool paren = cc_accept(c, '(');
         do {
             const def_id id = cc_ref(c, K_ACTION);
@@ -208,7 +210,7 @@ static void parse_multi(cc *c, action_def *a)
         if (paren)
             cc_expect(c, ')');
         if (cc_accept(c, '*'))
-            g.count = (u8)cc_int(c);
+            g.count = cc_num(c, CX_USE);
         slice_push(c, &a->multi, &g);
     } while (cc_accept(c, ','));
 }
@@ -340,11 +342,8 @@ bool action_prop(cc *c, sv key, void *data)
         a->casts = cc_ref(c, K_SPELL);
         if (cc_accept_id(c, "level"))
             a->cast_level = cc_num(c, cx);
-    } else if (sv_is(key, "effect") || sv_is(key, "zone") || sv_is(key, "table")) {
-        const def_kind kind = sv_is(key, "zone") ? K_ZONE : sv_is(key, "table") ? K_TABLE : K_EFFECT;
-        (void)parse_def_or_ref(c, kind, nullptr);
     } else {
-        return false;
+        return nested_prop(c, key);
     }
     return true;
 }
@@ -364,6 +363,8 @@ bool zone_prop(cc *c, sv key, void *data)
         while (!cc_at_end(c)) {
             if (cc_accept_id(c, "when"))
                 z->filter = cc_expr_code(c, VT_BOOL, CX_ZONE | CX_WHO);
+            else if (cc_accept_id(c, "any"))
+                t.rel = REL_ANY;
             else if (!target_word(c, &t)) {
                 cc_error(c, "unexpected '%v'", c->tok.text);
                 break;
@@ -388,8 +389,8 @@ bool zone_prop(cc *c, sv key, void *data)
         }
     } else if (sv_is(key, "obscured")) {
         z->obscured = cc_accept_id(c, "heavy") ? 2 : (cc_accept_id(c, "light"), 1);
-    } else if (sv_is(key, "difficult")) {
-        z->difficult = true;
+    } else if (sv_is(key, "difficult")) { // difficult [feet of movement per foot]
+        z->difficult = c->tok.kind == TK_INT ? (u8)iclamp(cc_int(c), 1, 100) : 2;
     } else if (sv_is(key, "darkness")) {
         z->magic_dark = true;
     } else if (sv_is(key, "silence")) {
@@ -400,6 +401,16 @@ bool zone_prop(cc *c, sv key, void *data)
         z->blocks_sight = true;
     } else if (sv_is(key, "blocks_line")) {
         z->blocks_line = true;
+    } else if (sv_is(key, "confines")) {
+        z->confines = true;
+    } else if (sv_is(key, "stops_missiles")) {
+        z->stops_missiles = true;
+    } else if (sv_is(key, "wards_spells")) { // wards_spells LEVEL
+        z->wards = cc_num(c, CX_ZONE);
+    } else if (sv_is(key, "bars_teleport")) { // bars_teleport [save cha]
+        z->bars_teleport = true;
+        if (cc_accept_id(c, "save"))
+            z->teleport_save = (u8)(cc_enum(c, K_ABILITY) + 1);
     } else if (sv_is(key, "attached")) {
         z->attached = true;
     } else if (sv_is(key, "antimagic")) {
@@ -423,10 +434,8 @@ bool zone_prop(cc *c, sv key, void *data)
                sv_is(key, "reaction")) {
         const def_id id = parse_def_or_ref(c, K_ACTION, nullptr);
         slice_push(c, &z->actions, &id);
-    } else if (sv_is(key, "effect")) {
-        (void)parse_def_or_ref(c, K_EFFECT, nullptr);
     } else {
-        return false;
+        return nested_prop(c, key);
     }
     return true;
 }

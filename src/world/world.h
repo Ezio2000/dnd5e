@@ -51,8 +51,9 @@ typedef struct class_level {
 // Facts recomputed from a creature's effects whenever these change.
 typedef struct derived {
     u64 conditions;
-    u64 flags;
+    flagset flags;
     u64 cond_immune;
+    u64 cond_immune_magic; // conditions that magic can't impose (Freedom of Movement)
     u64 hook_mask[HOOK_WORDS];
     u64 trigger_mask[HOOK_WORDS];             // events that let the creature react
     u64 skill_prof, skill_expert, skill_half; // SEL_CHECK bits
@@ -60,6 +61,7 @@ typedef struct derived {
     u8 save_prof;
     u8 armor_prof; // bits by armor_cat
     u8 exhaustion;
+    bool unhindered; // magic can't reduce its Speed
     bool valid;
 } derived;
 
@@ -106,6 +108,10 @@ typedef struct ent {
     bool in_combat;
     bool surprised;
     bool flying;
+    bool no_body;     // destroyed or risen as something else: only mighty magic brings it back
+    bool extra_turn;  // the current turn is one of several in a row (Time Stop)
+    u8 extra_turns;   // turns still to come before anybody else acts
+    u8 null_magic;    // antimagic areas it stands in: its magical effects are suppressed
     u16 controller;   // who answers this creature's decisions; 0 = game master
     u16 team;
     def_id monster;   // stat block; 0 for characters
@@ -144,7 +150,7 @@ typedef struct ent {
     cast_id summon_cast;
     i16 ac_fixed;     // scaled stat blocks: computed at creation, 0 = from the stat block
     i16 dc_fixed, atk_fixed;
-    i8 pb_fixed;
+    i8 pb_fixed, mod_fixed;
     i8 summon_level;
     ent_id mount, rider;
     // survival clock
@@ -152,6 +158,8 @@ typedef struct ent {
     u32 slot_turn;     // turn in which a spell slot was last expended to cast
     i64 last_long_rest;
     i64 created;
+    i64 died_at;
+    i64 preserved_at;  // since then decay doesn't count (Gentle Repose), 0 = it does
     item_id attuning, studying; // completed at the end of the next Short Rest
     i16 food_today, water_today; // tenths of a pound / of a gallon
     u8 hungry_days, thirsty_days;
@@ -270,7 +278,7 @@ typedef struct zone {
     u8 n_hit;
     ent_id hit[ZONE_HITS];
     u32 exempt_n;
-    ent_id exempt[8]; // creatures the creator chose to exclude
+    ent_id exempt[16]; // creatures the creator chose to exclude
 } zone;
 
 enum known_flag : u8 {

@@ -82,7 +82,7 @@ class ranger "Ranger" {
 }
 
 // Extra damage of the ranger's Hunter's Mark.
-fn mark_die() -> dice = has(self, ranger.foe_slayer) ? 1d10 : 1d6
+fn mark_die(who: ent) -> dice = has(who, ranger.foe_slayer) ? 1d10 : 1d6
 
 subclass hunter "Hunter" of ranger {
   level 3 [hunters_lore hunters_prey]
@@ -120,7 +120,7 @@ subclass hunter "Hunter" of ranger {
       when has(target, hunters_mark.marked, self)
            && count(creatures_near(target, 30) where it != self && can_see(self, it)) > 0 {
       let others = creatures_near(target, 30) where it != self && can_see(self, it)
-      damage(pick_one(others, "superior_hunters_prey_target"), typed(mark_die(), force))
+      damage(pick_one(others, "superior_hunters_prey_target"), typed(mark_die(self), force))
     }
   }
   feature superior_hunters_defense "Superior Hunter's Defense" {

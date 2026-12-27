@@ -1,0 +1,554 @@
+// Script functions: movement, zones, summons and shapes.
+#include "rules/api/api.h"
+
+// --- movement ---------------------------------------------------------------------------------------------------------------------------
+static point origin_of(rctx *c, i64 id)
+{
+    const ent *e = who(c, id != 0 ? id : dealer_of(c));
+    const zone *z = zone_get(&c->s->w, c->zone);
+    if (id == 0 && z != nullptr && c->eff == 0)
+        return z->pos;
+    if (id == 0 && own_use(c) != nullptr && own_use(c)->has_point && own_use(c)->act->tgt.kind == TGT_AREA &&
+        !own_use(c)->act->tgt.area.from_self)
+        return own_use(c)->point;
+    return e != nullptr ? e->pos : (point){};
+}
+FN(push) { return push_entity(c->s, (ent_id)a[0], origin_of(c, a[2]), (i32)a[1], false); }
+FN(pull) { return push_entity(c->s, (ent_id)a[0], origin_of(c, a[2]), (i32)a[1], true); }
+FN(teleport_) { return teleport(c->s, (ent_id)a[0], point_unpack(a[1])); }
+FN(bring_along) // the creature moves with the actor without provoking
+{
+    ent *e = who(c, c->self), *t = who(c, a[0]);
+    if (e == nullptr || t == nullptr || e->pos.map == 0 || distance_ft(c->s, e, t) <= 5)
+        return DND_OK;
+    return relocate(c->s, t->h.id, nearest_free(c->s, t, e->pos), true);
+}
+FN(teleport_near)
+{
+    ent *e = who(c, a[0]), *o = who(c, a[1]);
+    return e != nullptr && o != nullptr ? teleport(c->s, (ent_id)a[0], nearest_free(c->s, e, o->pos)) : DND_OK;
+}
+FN(swap_places)
+{
+    ent *x = who(c, a[0]), *y = who(c, a[1]);
+    if (x == nullptr || y == nullptr)
+        return DND_OK;
+    const point p = x->pos, q = y->pos;
+    TRY(relocate(c->s, (ent_id)a[0], (point){.map = MAP_ELSEWHERE}, true));
+    TRY(teleport(c->s, (ent_id)a[1], p));
+    x = who(c, a[0]);
+    x->pos = p;
+    return teleport(c->s, (ent_id)a[0], q);
+}
+FN(vanish) // off to another plane; come_back() returns the creature
+{
+    ent *e = who(c, a[0]);
+    effect *f = eff_get(&c->s->w, c->eff);
+    if (e == nullptr || e->pos.map == MAP_ELSEWHERE)
+        return DND_OK;
+    if (f != nullptr)
+        f->vars[EFFECT_VARS - 1] = point_pack(e->pos);
+    return relocate(c->s, (ent_id)a[0], (point){.map = MAP_ELSEWHERE}, true);
+}
+FN(come_back)
+{
+    ent *e = who(c, a[0]);
+    const effect *f = eff_get(&c->s->w, c->eff);
+    if (e == nullptr || e->pos.map != MAP_ELSEWHERE || f == nullptr)
+        return DND_OK;
+    return relocate(c->s, (ent_id)a[0], nearest_free(c->s, e, point_unpack(f->vars[EFFECT_VARS - 1])), true);
+}
+FN(add_movement)
+{
+    ent *e = who(c, a[0]);
+    if (e != nullptr)
+        e->turn.extra_move = (i16)(e->turn.extra_move + a[1]);
+    return DND_OK;
+}
+// Movement a creature is made to perform: on its own turn it uses up what it has left, at any other
+// time it is free but no longer than its Speed.
+typedef struct stride {
+    ent_id who;
+    bool own;
+    i16 moved, extra;
+} stride;
+
+static i32 begin_stride(session *s, ent *e, i32 most, stride *k)
+{
+    *k = (stride){.who = e->h.id, .own = e->in_combat && is_turn_of(s, e->h.id), .moved = e->turn.moved,
+                  .extra = e->turn.extra_move};
+    const i32 speed = speed_of(s, e, MM_WALK);
+    const i32 feet = k->own ? movement_left(s, e, MM_WALK) : speed;
+    if (!k->own) {
+        e->turn.moved = 0;
+        e->turn.extra_move = 0;
+    }
+    return most > 0 ? imin(most, feet) : feet;
+}
+
+static void end_stride(session *s, const stride *k)
+{
+    ent *e = E(s, k->who);
+    if (e != nullptr && !k->own) {
+        e->turn.moved = k->moved;
+        e->turn.extra_move = k->extra;
+    }
+}
+
+static bool fatal(status st) { return st == DND_PENDING || st == DND_E_CAPACITY || st == DND_E_NOMEM; }
+
+static bool on_grid(const ent *e) { return e != nullptr && e->pos.map != 0 && e->pos.map != MAP_ELSEWHERE; }
+
+FN(walk_to) // moves with the creature's own legs, provoking as usual: Command, Dissonant Whispers...
+{
+    session *s = c->s;
+    ent *e = who(c, a[0]);
+    if (!on_grid(e))
+        return DND_OK;
+    point path[128];
+    u32 n = 0;
+    i32 cost = 0;
+    TRY(find_path(s, e, point_unpack(a[1]), 5, MM_WALK, -1, path, countof(path), &n, &cost));
+    stride k;
+    const i32 feet = begin_stride(s, e, (i32)a[2], &k);
+    status st = DND_OK;
+    if (n > 0 && feet >= 5)
+        st = move_along(s, k.who, path, umin(n, (u32)(feet / 5)), MM_WALK, false);
+    end_stride(s, &k);
+    return fatal(st) ? st : DND_OK;
+}
+FN(flee) // runs as far from a creature as its movement allows
+{
+    session *s = c->s;
+    ent *e = who(c, a[0]);
+    const ent *o = who(c, a[1]);
+    if (!on_grid(e) || o == nullptr)
+        return DND_OK;
+    stride k;
+    const i32 steps = begin_stride(s, e, 0, &k) / 5;
+    status st = DND_OK;
+    for (i32 i = 0; i < steps && st == DND_OK; i++) {
+        e = who(c, a[0]);
+        o = who(c, a[1]);
+        if (e == nullptr || e->dead || o == nullptr)
+            break;
+        point best = e->pos;
+        i32 score = point_distance(e->pos, o->pos) * 100 + iabs(e->pos.x - o->pos.x) + iabs(e->pos.y - o->pos.y);
+        for (i32 d = 0; d < 9; d++) {
+            point p = e->pos;
+            p.x = (i16)(p.x + d % 3 - 1);
+            p.y = (i16)(p.y + d / 3 - 1);
+            p.z = (i16)height_at(s, p);
+            const i32 v = point_distance(p, o->pos) * 100 + iabs(p.x - o->pos.x) + iabs(p.y - o->pos.y);
+            if (v > score && can_stand(s, e, p, false)) {
+                score = v;
+                best = p;
+            }
+        }
+        if (best.x == e->pos.x && best.y == e->pos.y)
+            break;
+        st = move_along(s, k.who, &best, 1, MM_WALK, false);
+    }
+    end_stride(s, &k);
+    return fatal(st) ? st : DND_OK;
+}
+static const i8 COMPASS[8][2] = {{0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}};
+
+FN(drive) // walks in a compass direction as far as it can
+{
+    session *s = c->s;
+    ent *e = who(c, a[0]);
+    if (!on_grid(e))
+        return DND_OK;
+    stride k;
+    const i32 steps = begin_stride(s, e, 0, &k) / 5;
+    status st = DND_OK;
+    for (i32 i = 0; i < steps && st == DND_OK; i++) {
+        e = who(c, a[0]);
+        if (e == nullptr || e->dead)
+            break;
+        point p = e->pos;
+        p.x = (i16)(p.x + COMPASS[a[1] & 7][0]);
+        p.y = (i16)(p.y + COMPASS[a[1] & 7][1]);
+        p.z = (i16)height_at(s, p);
+        if (!can_stand(s, e, p, false))
+            break;
+        st = move_along(s, k.who, &p, 1, MM_WALK, false);
+    }
+    end_stride(s, &k);
+    return fatal(st) ? st : DND_OK;
+}
+FN(leap_to) // through the air in a straight line; the movement has been paid for
+{
+    session *s = c->s;
+    ent *e = who(c, a[0]);
+    const point to = point_unpack(a[1]);
+    if (!on_grid(e) || to.map != e->pos.map)
+        return DND_OK;
+    point path[128];
+    u32 n = 0;
+    const i32 steps = imax(iabs(to.x - e->pos.x), iabs(to.y - e->pos.y));
+    for (i32 i = 1; i <= steps && n < countof(path); i++) {
+        point p = e->pos;
+        p.x = (i16)(e->pos.x + (to.x - e->pos.x) * i / steps);
+        p.y = (i16)(e->pos.y + (to.y - e->pos.y) * i / steps);
+        p.z = (i16)(i == steps ? height_at(s, p) : imax(p.z, height_at(s, p)));
+        path[n++] = p;
+    }
+    const ent_id id = e->h.id;
+    const i16 moved = e->turn.moved, extra = e->turn.extra_move;
+    e->turn.moved = 0;
+    e->turn.extra_move = 1'000;
+    const status st = n > 0 ? move_along(s, id, path, n, MM_WALK, true) : DND_OK;
+    e = E(s, id);
+    if (e != nullptr) {
+        e->turn.moved = moved;
+        e->turn.extra_move = extra;
+    }
+    return st;
+}
+FN(hurl_to) // carried to a point by force, even into the air
+{
+    session *s = c->s;
+    ent *e = who(c, a[0]);
+    point to = point_unpack(a[1]);
+    if (!on_grid(e) || to.map != e->pos.map || has_flag(s, e, FL_CANT_BE_MOVED))
+        return DND_OK;
+    to.z = (i16)imax(to.z, height_at(s, to));
+    if (!can_stand(s, e, to, false))
+        to = nearest_free(s, e, to);
+    EMIT(s, PUSHED, pushed, cause_of(c), .who = e->h.id, .from = {e->pos.x, e->pos.y, e->pos.z, e->pos.map, 0},
+         .to = {to.x, to.y, to.z, to.map, 0});
+    e->flying = to.z > height_at(s, to);
+    TRY(relocate(s, (ent_id)a[0], to, true));
+    e = who(c, a[0]);
+    if (e != nullptr && e->kind == ENT_OBJECT)
+        e->flying = false;
+    return settle(s, (ent_id)a[0]);
+}
+FN(lift) // straight up, or down to the ground at most; whether it stays there is up to its effects
+{
+    session *s = c->s;
+    ent *e = who(c, a[0]);
+    if (!on_grid(e) || has_flag(s, e, FL_CANT_BE_MOVED))
+        return DND_OK;
+    const i32 ground = height_at(s, e->pos);
+    point to = e->pos;
+    to.z = (i16)imax(iclamp(e->pos.z + (i32)a[1] / 5, -1'000, 1'000), ground);
+    e->flying = to.z > ground;
+    return to.z != e->pos.z ? relocate(s, (ent_id)a[0], to, true) : DND_OK;
+}
+FN(pull_toward) { return push_entity(c->s, (ent_id)a[0], point_unpack(a[1]), (i32)a[2], true); }
+FN(send_away) // leaves the scene for another place or plane; the game master may place it again
+{
+    session *s = c->s;
+    bool ok = false;
+    TRY(may_teleport(s, (ent_id)a[0], (point){.map = MAP_ELSEWHERE}, &ok));
+    if (!ok || kept_out(c, a[0]))
+        return DND_OK;
+    note(s, (ent_id)a[0], "leaves_the_scene", cause_of(c), 0);
+    TRY(relocate(s, (ent_id)a[0], (point){.map = MAP_ELSEWHERE}, true));
+    return leave_combat(s, (ent_id)a[0]);
+}
+FN(place) // brings a creature from elsewhere to a point
+{
+    session *s = c->s;
+    ent *e = who(c, a[0]);
+    if (e == nullptr || e->pos.map != MAP_ELSEWHERE)
+        return DND_OK;
+    TRY(relocate(s, (ent_id)a[0], nearest_free(s, e, point_unpack(a[1])), true));
+    return s->w.hdr->combat.active ? join_combat(s, (ent_id)a[0]) : DND_OK;
+}
+FN(fall_) { return fall(c->s, (ent_id)a[0], (i32)a[1]); }
+FN(charged) // feet moved straight ahead right before this moment
+{
+    const ent *e = who(c, a[0]);
+    *ret = e != nullptr ? e->turn.straight : 0;
+    return DND_OK;
+}
+
+// --- zones, summons, shapes ----------------------------------------------------------------------------------------------------------------
+FN(create_zone)
+{
+    session *s = c->s;
+    use_ctx *u = own_use(c);
+    const effect *f = eff_get(&s->w, c->eff);
+    const ent *e = who(c, dealer_of(c));
+    zone_args z = {.def = (def_id)a[0], .use = u, .by = u == nullptr ? f : nullptr, .seconds = a[2],
+                   .until = a[3], .host = (ent_id)a[4], .size = (i32)a[5], .source = dealer_of(c)};
+    if (a[1] != 0)
+        z.at = point_unpack(a[1]);
+    else if (u != nullptr && u->has_point)
+        z.at = u->point;
+    else if (e != nullptr)
+        z.at = e->pos;
+    if (u != nullptr && u->has_dir) {
+        z.dir_x = u->dir_x;
+        z.dir_y = u->dir_y;
+    }
+    zone_id id = 0;
+    TRY(zone_create(s, &z, &id));
+    *ret = id;
+    return DND_OK;
+}
+FN(end_zone) { return zone_remove(c->s, (zone_id)a[0]); }
+FN(move_zone) { return zone_move(c->s, (zone_id)a[0], point_unpack(a[1])); }
+FN(my_zone) // a zone of this kind created by the actor
+{
+    FOR_ROWS(&c->s->w, TB_ZONE, zone, z)
+        if (z->def == (def_id)a[0] && z->source == dealer_of(c))
+            *ret = z->h.id;
+    return DND_OK;
+}
+FN(drift_zone) // moves a zone away from its creator (Cloudkill)
+{
+    zone *z = zone_get(&c->s->w, (zone_id)a[0]);
+    const ent *e = z != nullptr ? E(c->s, z->source) : nullptr;
+    if (e == nullptr)
+        return DND_OK;
+    i32 dx = isign(z->pos.x - e->pos.x), dy = isign(z->pos.y - e->pos.y);
+    if (dx == 0 && dy == 0)
+        dx = 1;
+    point p = z->pos;
+    p.x = (i16)(p.x + dx * a[1] / 5);
+    p.y = (i16)(p.y + dy * a[1] / 5);
+    return map_cell(&c->s->w, p.map, p.x, p.y) != nullptr ? zone_move(c->s, (zone_id)a[0], p) : DND_OK;
+}
+FN(shift_zone)
+{
+    const zone *z = zone_get(&c->s->w, (zone_id)a[0]);
+    if (z == nullptr)
+        return DND_OK;
+    point p = z->pos;
+    p.x = (i16)(p.x + COMPASS[a[2] & 7][0] * a[1] / 5);
+    p.y = (i16)(p.y + COMPASS[a[2] & 7][1] * a[1] / 5);
+    return map_cell(&c->s->w, p.map, p.x, p.y) != nullptr ? zone_move(c->s, (zone_id)a[0], p) : DND_OK;
+}
+FN(turn_zone_) { return zone_turn(c->s, (zone_id)a[0], COMPASS[a[1] & 7][0], COMPASS[a[1] & 7][1]); }
+FN(spare)
+{
+    ent_id ids[256];
+    const u32 n = ids_of(c, a[1], ids, countof(ids));
+    for (u32 i = 0; i < n; i++)
+        TRY(zone_exempt(c->s, (zone_id)a[0], ids[i]));
+    return DND_OK;
+}
+FN(set_zone_var)
+{
+    zone *z = zone_get(&c->s->w, (zone_id)a[0]);
+    if (z != nullptr && a[1] >= 0 && a[1] < EFFECT_VARS)
+        z->vars[a[1]] = a[2];
+    return DND_OK;
+}
+FN(get_zone_var)
+{
+    const zone *z = zone_get(&c->s->w, (zone_id)a[0]);
+    if (z != nullptr && a[1] >= 0 && a[1] < EFFECT_VARS)
+        *ret = z->vars[a[1]];
+    return DND_OK;
+}
+static bool overlaps(const zone *z, i32 more, point p, i32 reach)
+{
+    return z->pos.map == p.map && point_distance(z->pos, p) <= reach + z->size + more;
+}
+static status end_zone_or_spell(session *s, const zone *z)
+{
+    return z->cast != 0 ? cast_end(s, z->cast) : zone_remove(s, z->h.id);
+}
+FN(end_zones) // zones with a tag that reach into a sphere: wind disperses fog, light dispels darkness
+{
+    const point p = point_unpack(a[0]);
+    FOR_ROWS(&c->s->w, TB_ZONE, zone, z)
+        if (db_has_tag(c->s->db, z->def, (str_id)a[2]) && overlaps(z, 0, p, (i32)a[1])) {
+            TRY(end_zone_or_spell(c->s, z));
+            *ret = true;
+        }
+    return DND_OK;
+}
+FN(dispel_light) // light made by weaker spells that touches the zone
+{
+    session *s = c->s;
+    const zone *dark = zone_get(&s->w, (zone_id)a[0]);
+    if (dark == nullptr)
+        return DND_OK;
+    const point p = dark->pos;
+    const i32 reach = dark->size;
+    FOR_ROWS(&s->w, TB_ZONE, zone, z) {
+        const zone_def *d = db_zone(s->db, z->def);
+        const i32 glow = d->light_bright + d->light_dim;
+        if (z->cast != 0 && z->level <= a[1] && (glow > 0 || d->lit != 0) && z->h.id != (zone_id)a[0] &&
+            overlaps(z, glow, p, reach))
+            TRY(cast_end(s, z->cast));
+    }
+    FOR_ROWS(&s->w, TB_EFFECT, effect, f) {
+        const effect_def *d = db_effect(s->db, f->def);
+        const i32 glow = d->light_bright + d->light_dim;
+        ent *e = glow > 0 && f->cast != 0 && f->level <= a[1] ? E(s, f->owner) : nullptr;
+        if (e != nullptr && distance_point(s, e, p) <= reach + glow)
+            TRY(cast_end(s, f->cast));
+    }
+    return DND_OK;
+}
+FN(dispel_darkness)
+{
+    session *s = c->s;
+    const zone *light = zone_get(&s->w, (zone_id)a[0]);
+    if (light == nullptr)
+        return DND_OK;
+    const point p = light->pos;
+    const i32 reach = light->size;
+    FOR_ROWS(&s->w, TB_ZONE, zone, z)
+        if (db_zone(s->db, z->def)->magic_dark && z->level <= a[1] && overlaps(z, 0, p, reach))
+            TRY(end_zone_or_spell(s, z));
+    return DND_OK;
+}
+FN(set_zone_size)
+{
+    zone *z = zone_get(&c->s->w, (zone_id)a[0]);
+    if (z != nullptr)
+        z->size = (i16)a[1];
+    return DND_OK;
+}
+FN(summon)
+{
+    session *s = c->s;
+    use_ctx *u = own_use(c);
+    const ent *e = who(c, dealer_of(c));
+    if (e == nullptr || a[0] == 0)
+        return DND_OK;
+    const spawn_args k = {.monster = (def_id)a[0], .use = u, .summoner = dealer_of(c), .average_hp = true,
+                          .at = a[1] != 0                      ? point_unpack(a[1])
+                                : u != nullptr && u->has_point ? u->point
+                                                               : e->pos,
+                          .team = e->team, .controller = e->controller, .level = (i32)a[2]};
+    ent_id id = 0;
+    TRY(spawn(s, &k, &id));
+    *ret = id;
+    return DND_OK;
+}
+FN(dismiss_) { return remove_entity(c->s, (ent_id)a[0]); }
+FN(transform)
+{
+    // Must run inside the effect that sustains the new shape; ending the effect reverts it.
+    ent *e = who(c, c->self);
+    if (e == nullptr)
+        return DND_OK;
+    e->form_keep = (u8)((a[1] ? FORM_KEEP_MIND : 0) | (a[2] ? FORM_KEEP_SKILLS : 0) |
+                        (a[3] ? FORM_KEEP_FEATURES : 0) | (a[4] ? FORM_KEEP_SPEECH : 0) |
+                        (a[5] ? FORM_CAN_CAST : 0));
+    return assume_form(c->s, c->self, (def_id)a[0], c->eff);
+}
+FN(revert_form)
+{
+    const ent *e = who(c, a[0]);
+    return e != nullptr && e->form != 0 ? eff_remove(c->s, e->form_eff) : DND_OK;
+}
+FN(assume) // another shape within the effect that already sustains one
+{
+    const ent *e = who(c, a[0]);
+    effect *f = e != nullptr ? eff_get(&c->s->w, e->form_eff) : nullptr;
+    if (f == nullptr || a[1] == 0)
+        return DND_OK;
+    f->vars[0] = a[1];
+    return assume_form(c->s, (ent_id)a[0], (def_id)a[1], f->h.id);
+}
+FN(raise_corpse) // the body rises as another creature under the actor's control
+{
+    session *s = c->s;
+    ent *o = who(c, a[0]);
+    const ent *by = who(c, dealer_of(c));
+    if (o == nullptr || by == nullptr || !o->dead || o->no_body || a[1] == 0 || has_tagged_effect(s, o, "preserved"))
+        return DND_OK;
+    const spawn_args k = {.monster = (def_id)a[1], .use = own_use(c), .summoner = by->h.id, .at = o->pos,
+                          .team = by->team, .controller = by->controller, .average_hp = true};
+    ent_id id = 0;
+    TRY(spawn(s, &k, &id));
+    who(c, a[0])->no_body = true;
+    *ret = id;
+    return relocate(s, (ent_id)a[0], (point){.map = MAP_ELSEWHERE}, true);
+}
+FN(duplicate)
+{
+    ent_id id = 0;
+    TRY(clone_entity(c->s, (ent_id)a[0], dealer_of(c), &id));
+    *ret = id;
+    return DND_OK;
+}
+FN(set_creature_type)
+{
+    ent *e = who(c, a[0]);
+    if (e != nullptr) {
+        e->ctype = (u8)a[1];
+        mark_dirty(c->s, e);
+    }
+    return DND_OK;
+}
+FN(reincarnate_as) { return change_species(c->s, (ent_id)a[0], (def_id)a[1]); }
+constexpr u16 NO_SIDE = 0xFFFF; // against everybody
+FN(set_team)
+{
+    ent *e = who(c, a[0]);
+    const ent *o = who(c, a[1]);
+    if (e == nullptr)
+        return DND_OK;
+    *ret = e->team;
+    e->team = o != nullptr ? o->team : NO_SIDE;
+    e->controller = o != nullptr ? o->controller : 0;
+    return DND_OK;
+}
+
+// --- table -------------------------------------------------------------------------------------
+static const builtin TABLE[] = {
+    // movement
+    {"push", 0, "t:ent, feet:int, from:ent=0", push, "Pushes straight away."},
+    {"pull", 0, "t:ent, feet:int, from:ent=0", pull, "Pulls straight closer."},
+    {"teleport", 0, "t:ent, p:point", teleport_, "Teleports to a point."},
+    {"bring_along", 0, "t:ent", bring_along, "Pulls a companion along to the actor's side without provoking."},
+    {"teleport_near", 0, "t:ent, o:ent", teleport_near, "Teleports next to a creature."},
+    {"swap_places", 0, "a:ent, b:ent", swap_places, "Two creatures trade places."},
+    {"vanish", CX_EFF, "t:ent", vanish, "Removes a creature to another plane for this effect's duration."},
+    {"come_back", CX_EFF, "t:ent", come_back, "Returns a creature removed by vanish()."},
+    {"add_movement", 0, "t:ent, feet:int", add_movement, "Extra movement this turn."},
+    {"walk_to", 0, "t:ent, p:point, feet:int=0", walk_to,
+     "Moves on its own feet next to a point. On its turn this uses its movement, otherwise it is free, up to its Speed."},
+    {"flee", 0, "t:ent, from:ent", flee, "Runs away by the same rules."},
+    {"drive", 0, "t:ent, dir:int", drive, "Walks in a compass direction (0 north, clockwise to 7) by the same rules."},
+    {"leap_to", 0, "t:ent, p:point", leap_to, "Jumps in a straight line at no further cost."},
+    {"hurl_to", 0, "t:ent, p:point", hurl_to, "Carries a creature or object to a point, even into the air."},
+    {"lift", 0, "t:ent, feet:int", lift, "Raises (or with a negative number gently lowers) straight up."},
+    {"pull_toward", 0, "t:ent, p:point, feet:int", pull_toward, "Pulls toward a point."},
+    {"send_away", 0, "t:ent", send_away, "Takes a creature out of the scene, to another place or plane."},
+    {"place", 0, "t:ent, p:point", place, "Brings a creature back from elsewhere."},
+    {"fall", 0, "t:ent, feet:int", fall_, "Falls."},
+    {"charged", 0, "t:ent -> int", charged, "Feet moved in a straight line just now."},
+    // zones, summons, shapes
+    {"create_zone", 0,
+     "z:zonedef, at:point=0, dur:int=0, until:until=0, on:ent=0, size:int=0 -> zone", create_zone,
+     "Creates a zone at the chosen point or attached to a creature."},
+    {"end_zone", 0, "z:zone", end_zone, "Removes a zone."},
+    {"move_zone", 0, "z:zone, to:point", move_zone, "Moves a zone."},
+    {"my_zone", 0, "z:zonedef -> zone", my_zone, "The actor's zone of this kind."},
+    {"drift_zone", 0, "z:zone, feet:int", drift_zone, "Moves a zone away from its creator."},
+    {"set_zone_size", 0, "z:zone, feet:int", set_zone_size, "Resizes a zone."},
+    {"shift_zone", 0, "z:zone, feet:int, dir:int", shift_zone, "Moves a zone in a compass direction."},
+    {"turn_zone", 0, "z:zone, dir:int", turn_zone_, "Points a line, cone or wall in a compass direction."},
+    {"spare", 0, "z:zone, t:ents", spare, "The zone never affects these creatures."},
+    {"set_zone_var", 0, "z:zone, slot:int, value:var", set_zone_var, "Writes a variable of a zone."},
+    {"get_zone_var", 0, "z:zone, slot:int -> var", get_zone_var, "Reads a variable of a zone."},
+    {"end_zones", 0, "p:point, feet:int, tag:str -> bool", end_zones, "Ends zones with a tag that reach into a sphere."},
+    {"dispel_light", 0, "z:zone, level:int", dispel_light, "Ends spells of light up to a level that touch the zone."},
+    {"dispel_darkness", 0, "z:zone, level:int", dispel_darkness, "Ends magical darkness up to a level that touches the zone."},
+    {"summon", 0, "m:monster, at:point=0, level:int=0 -> ent", summon, "Brings in an allied creature."},
+    {"dismiss", 0, "t:ent", dismiss_, "Removes a summoned creature."},
+    {"transform", CX_EFF,
+     "m:monster, mind:bool=0, skills:bool=0, features:bool=0, speech:bool=0, cast:bool=0", transform,
+     "This effect's bearer assumes a stat block, keeping the listed parts of itself."},
+    {"revert_form", 0, "t:ent", revert_form, "A shape-shifted creature returns to its true form."},
+    {"assume", 0, "t:ent, m:monster", assume, "Changes a transformed creature into yet another shape."},
+    {"raise_corpse", 0, "t:ent, m:monster -> ent", raise_corpse, "A dead body rises as another creature."},
+    {"duplicate", 0, "t:ent -> ent", duplicate, "A copy of a creature under the actor's control."},
+    {"set_creature_type", 0, "t:ent, type:ctype", set_creature_type, "Changes a creature's type."},
+    {"reincarnate_as", 0, "t:ent, s:species", reincarnate_as, "Replaces a character's species and its traits."},
+    {"set_side", 0, "t:ent, like:ent -> int", set_team, "Joins another creature's side; `none` turns it against everyone."},
+};
+const builtin_table API_SPACE = {TABLE, countof(TABLE)};

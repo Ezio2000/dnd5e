@@ -27,6 +27,7 @@ void parse_body(cc *c, prop_fn prop, void *data);
 [[nodiscard]] def_id implicit_def(cc *c, def_kind kind, u8 cat, const char *suffix);
 
 [[nodiscard]] bool common_prop(cc *c, sv key);
+[[nodiscard]] bool nested_prop(cc *c, sv key); // helper definitions: effect, zone, table, curse...
 [[nodiscard]] bool effect_prop(cc *c, sv key, void *data);
 [[nodiscard]] bool action_prop(cc *c, sv key, void *data);
 [[nodiscard]] bool zone_prop(cc *c, sv key, void *data);

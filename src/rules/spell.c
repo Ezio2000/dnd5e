@@ -167,7 +167,8 @@ static status check_components(session *s, ent *e, const use_ctx *u)
     const spell_def *sp = u->sp;
     const ent_id who = e->h.id;
     const item *worn = item_get(&s->w, equipped(s, e, SLOT_ARMOR));
-    if (has_flag(s, e, FL_CANT_CAST) || has_flag(s, e, FL_ANTIMAGIC))
+    if (has_flag(s, e, FL_CANT_CAST) || e->null_magic > 0 ||
+        (u->cost == COST_ACTION && has_flag(s, e, FL_NO_MAGIC_ACTION)))
         return refuse(s, DND_E_REQUIREMENT, "cannot_cast", u->spell, who, 0);
     if (worn != nullptr && e->monster == 0 && !has_flag(s, e, FL_ARMOR_CAST)) {
         def_id base = 0;
@@ -500,8 +501,7 @@ status trigger_use(session *s, ent_id who, action_src src, def_id spell, rctx *t
         u.item = src.item;
         u.via_zone = src.zone;
         u.from_item = src.item != 0 && src.via == 0;
-        const effect *f = eff_get(&s->w, src.via);
-        u.slot = f != nullptr ? f->level : 0;
+        inherit_numbers(s, e, &u);
     }
     u.cost = u.act->cost;
     // The creature that caused the event is the natural target of the response.
@@ -605,8 +605,9 @@ status release_ready(session *s, ent_id who, const dnd_command *cmd, rctx *trigg
     if (src.action == 0)
         return DND_OK;
     use_ctx u = {.actor = who, .action = what, .act = db_action(s->db, what), .via = src.via,
-                 .item = src.item, .ability = NO_INDEX, .cost = COST_REACTION,
+                 .via_zone = src.zone, .item = src.item, .ability = NO_INDEX, .cost = COST_REACTION,
                  .readied = true};
+    inherit_numbers(s, e, &u);
     if (trigger != nullptr && u.act->tgt.kind != TGT_SELF && u.act->tgt.kind != TGT_NONE) {
         u.targets[0] = trigger_subject(who, trigger);
         u.n = u.targets[0] != 0;

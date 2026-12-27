@@ -258,6 +258,7 @@ static bool modifier_prop(cc *c, sv key, effect_def *e)
         {"immune_condition", ST_COND_IMMUNE, SEL_CONDITION, MOP_GRANT},
         {"reduce", ST_REDUCE, SEL_DAMAGE, MOP_ADD},
         {"attack_ability", ST_ATTACK_ABILITY, SEL_ABILITY, MOP_GRANT},
+        {"replace_attack_ability", ST_ATTACK_ABILITY, SEL_ABILITY, MOP_SET},
         {"expertise", ST_EXPERTISE, SEL_CHECK, MOP_GRANT},
         {"half_prof", ST_HALF_PROF, SEL_CHECK, MOP_GRANT},
         {"language", ST_LANGUAGE, SEL_LANG, MOP_GRANT},
@@ -268,8 +269,12 @@ static bool modifier_prop(cc *c, sv key, effect_def *e)
             continue;
         m.stat = sets[i].stat;
         m.op = sets[i].op;
-        if (sets[i].sel == SEL_DAMAGE && cc_accept_id(c, "by")) // resist by chosen()
-            m.value = cc_expr_code(c, VT_DEF + K_DAMAGE, CX_EFF);
+        const def_kind computed = sets[i].sel == SEL_DAMAGE    ? K_DAMAGE
+                                  : sets[i].sel == SEL_LANG    ? K_LANGUAGE
+                                  : sets[i].sel == SEL_ABILITY ? K_ABILITY
+                                                               : K_NONE;
+        if (computed != K_NONE && cc_accept_id(c, "by")) // resist by chosen(); negative = nothing
+            m.value = cc_expr_code(c, (vtype)(VT_DEF + computed), stat_context(m.stat));
         else
             m.sel = selector(c, sets[i].sel);
         if (m.op == MOP_ADD)
@@ -608,7 +613,7 @@ bool effect_prop(cc *c, sv key, void *data)
             if (f < 0)
                 cc_error(c, "unknown flag '%v'", c->prev.text);
             else
-                e->flags |= bit64((u32)f);
+                flag_add(&e->flags, (flag_id)f);
             (void)cc_accept(c, ',');
         } while (list && !cc_is(c, ']') && c->tok.kind != TK_EOF);
         if (list)
@@ -679,13 +684,8 @@ bool effect_prop(cc *c, sv key, void *data)
         parse_spell_grant(c, e);
     } else if (sv_is(key, "choose")) {
         parse_choice(c, e);
-    } else if (sv_is(key, "effect") || sv_is(key, "zone") || sv_is(key, "feature") || sv_is(key, "trait") ||
-               sv_is(key, "table")) {
-        // Nested helper definitions, referred to by scripts.
-        const def_kind kind = sv_is(key, "zone") ? K_ZONE : sv_is(key, "table") ? K_TABLE : K_EFFECT;
-        (void)parse_def_or_ref(c, kind, nullptr);
     } else {
-        return false;
+        return nested_prop(c, key);
     }
     return true;
 }

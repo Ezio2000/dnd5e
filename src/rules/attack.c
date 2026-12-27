@@ -2,9 +2,9 @@
 #include "engine/session.h"
 
 // --- which ability and dice ---------------------------------------------------------------------------------
-static u64 extra_abilities(session *s, ent *e, atk_ctx *a)
+static void choose_ability(session *s, ent *e, atk_ctx *a, u64 allowed)
 {
-    u64 mask = 0;
+    u64 more = 0, instead = 0; // abilities that may, or must, be used in place of the usual ones
     effect *f;
     def_id def;
     const effect_def *d;
@@ -16,15 +16,18 @@ static u64 extra_abilities(session *s, ent *e, atk_ctx *a)
             rctx c = ctx_for_effect(s, f);
             c.atk = a;
             c.test = &a->test;
-            if (vm_test(&c, m->when))
-                mask |= m->sel;
+            if (!vm_test(&c, m->when))
+                continue;
+            u64 which = m->sel;
+            i64 v = 0;
+            if (m->value.at != 0)
+                which = vm_run(&c, m->value, &v) == DND_OK && v >= 0 && v < (i64)MAX_ABILITIES ? bit64((u32)v) : 0;
+            if (m->op == MOP_SET)
+                instead |= which;
+            else
+                more |= which;
         }
-    return mask;
-}
-
-static void choose_ability(session *s, ent *e, atk_ctx *a, u64 allowed)
-{
-    allowed |= extra_abilities(s, e, a);
+    allowed = instead != 0 ? instead : allowed | more;
     i32 best = INT32_MIN;
     a->ability = 0;
     FOR_BITS(k, allowed & 0xFF) {
@@ -100,7 +103,7 @@ static bool must_not_harm(session *s, ent *e, ent_id target)
     def_id def;
     const effect_def *d;
     for (eff_iter it = eff_begin(s, e); (d = eff_next(&it, &f, &def)) != nullptr;)
-        if ((d->flags & bit64(FL_CANT_HARM)) && f->source == target)
+        if (flag_in(d->flags, FL_CANT_HARM) && f->source == target)
             return true;
     return false;
 }
@@ -206,7 +209,7 @@ static status setup_stat_block(session *s, const attack_req *r, ent *e, ent *t, 
     a->mastery = NO_INDEX;
     rctx c = ctx_for_entity(s, r->attacker);
     use_ctx u = {.actor = r->attacker, .action = r->action, .act = d, .slot = (u8)e->summon_level,
-                 .dc = e->dc_fixed, .atk = e->atk_fixed};
+                 .dc = e->dc_fixed, .atk = e->atk_fixed, .mod = e->mod_fixed, .ability = NO_INDEX};
     c.use = r->use != nullptr ? r->use : &u;
     i32 bonus = 0;
     if (num_present(d->atk))
@@ -215,8 +218,8 @@ static status setup_stat_block(session *s, const attack_req *r, ent *e, ent *t, 
     const i32 pb = prof_bonus(s, e);
     a->ability = ability_mod(s, e, 1) + pb == bonus && ability_mod(s, e, 0) + pb != bonus ? 1 : 0;
     a->ability_mod = ability_mod(s, e, a->ability);
-    if (!num_present(d->atk))
-        bonus = pb + a->ability_mod;
+    if (!num_present(d->atk)) // summoned creatures strike with their caster's skill
+        bonus = e->atk_fixed != 0 ? e->atk_fixed : pb + a->ability_mod;
     test_term(&a->test, r->action, nullptr, bonus, 0, 0);
     a->test.proficient = true;
     for (u32 i = 0; i < d->damage.n; i++) {
@@ -276,6 +279,11 @@ static void circumstances(session *s, const attack_req *r, ent *e, ent *t, atk_c
         }
         if (map->strong_wind && a->weapon)
             q->dis++;
+        const str_id boulder = str_find(&s->db->strings, SV("boulder"));
+        if (a->weapon && !(a->action != 0 && boulder != 0 && db_has_tag(s->db, a->action, boulder)))
+            FOR_ROWS(&s->w, TB_ZONE, zone, z)
+                if (db_zone(s->db, z->def)->stops_missiles && line_crosses(s, z, e->pos, t->pos))
+                    q->auto_fail = true;
         if (under && a->weapon) {
             q->dis++;
             if (a->distance > a->range)
@@ -299,7 +307,13 @@ status attack_prepare(session *s, const attack_req *r, atk_ctx *a)
         return refuse(s, DND_E_TARGET, "invalid_target", 0, r->target, 0);
     if (must_not_harm(s, e, r->target))
         return refuse(s, DND_E_TARGET, "charmed_by_target", 0, r->target, 0);
-    a->distance = distance_ft(s, e, t);
+    if (r->use == nullptr && has_flag(s, e, FL_CANT_ATTACK))
+        return refuse(s, DND_E_REQUIREMENT, "cannot_attack", 0, r->attacker, 0);
+    if (shielded_from(s, r->attacker, r->use != nullptr && r->use->spell != 0, -1, t))
+        return refuse(s, DND_E_BLOCKED, "sealed_off", 0, r->target, 0);
+    // A familiar that delivers the spell is where it comes from.
+    ent *from = r->use != nullptr && r->use->courier != 0 ? E(s, r->use->courier) : e;
+    a->distance = distance_ft(s, from != nullptr ? from : e, t);
     if (r->use != nullptr && r->item == 0 && r->action == 0)
         TRY(setup_spell(s, r, e, a));
     else if (r->action != 0)
@@ -313,9 +327,9 @@ status attack_prepare(session *s, const attack_req *r, atk_ctx *a)
     const i32 limit = a->melee ? a->reach : a->range_long;
     if (a->distance > limit)
         return refuse(s, DND_E_RANGE, "out_of_range", a->test.cause, r->target, a->distance);
-    a->cover = has_flag(s, e, FL_IGNORE_COVER) ? 0 : cover_between(s, e->pos, r->attacker, t);
-    if (a->cover == 3 || (a->cover == 0 && !in_sight_line(s, e, t) &&
-                          cover_between(s, e->pos, r->attacker, t) == 3))
+    const u8 cover = from != nullptr ? cover_between(s, from->pos, from->h.id, t) : 0;
+    a->cover = has_flag(s, e, FL_IGNORE_COVER) ? 0 : cover;
+    if (cover == 3)
         return refuse(s, DND_E_NO_SIGHT, "total_cover", a->test.cause, r->target, 0);
     circumstances(s, r, e, t, a);
     // A mastery property only works for those who have trained with the weapon.
@@ -460,6 +474,7 @@ status attack_resolve(session *s, atk_ctx *a)
         rctx q = ctx_for_entity(s, a->attacker);
         q.use = &local;
         local.dc = e->dc_fixed;
+        local.mod = e->mod_fixed;
         local.slot = (u8)e->summon_level;
         if (num_present(act->dc))
             TRY(num_eval(&q, act->dc, &local.dc));

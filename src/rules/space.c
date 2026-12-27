@@ -300,16 +300,16 @@ bool area_has_cell(session *s, const area_inst *a, point p)
         const i64 w = imax(a->width, FT) / FT; // half the width, in half cells
         return cross * cross <= w * w * len2 && iabs(vz) <= 2;
     }
-    case AREA_WALL: {
-        // A straight wall from the origin along the direction; size 0 length means a ring.
+    case AREA_WALL: { // from the origin along the direction
         const i64 dx = a->dir_x, dy = a->dir_y, len2 = imax((i32)(dx * dx + dy * dy), 1);
-        if (dx == 0 && dy == 0) {
-            const i32 d2 = vx * vx + vy * vy, inner = imax(r - 2, 0);
-            return d2 <= r * r && d2 > inner * inner && (p.z - o.z) * FT < imax(a->width, FT);
-        }
         const i64 dot = vx * dx + vy * dy, cross = vx * dy - vy * dx;
-        return dot >= 0 && dot * dot < (i64)r * r * len2 && cross * cross <= len2 &&
+        const i64 w = imax(a->thick, FT) / FT; // half the thickness, in half cells
+        return dot >= 0 && dot * dot < (i64)r * r * len2 && cross * cross <= w * w * len2 &&
                p.z >= o.z && (p.z - o.z) * FT < imax(a->width, FT);
+    }
+    case AREA_RING: { // the outermost cells of a circle
+        const i32 d2 = vx * vx + vy * vy, inner = imax(r - 2 * ceil_div(imax(a->thick, FT), FT), 0);
+        return d2 <= r * r && d2 > inner * inner && p.z >= o.z && (p.z - o.z) * FT < imax(a->width, FT);
     }
     case AREA_EMANATION: {
         ent *h = E(s, a->host);
@@ -328,7 +328,6 @@ bool area_has_entity(session *s, const area_inst *a, ent *e)
     if (e->pos.map == 0) // areas without a grid: only what is attached to a creature is certain
         return a->shape == AREA_EMANATION && a->host != e->h.id && a->host != 0;
     const i32 n = space_of(s, e);
-    const bool solid = a->shape != AREA_EMANATION || a->host == 0;
     for (i32 z = 0; z < n; z++)
         for (i32 y = 0; y < n; y++)
             for (i32 x = 0; x < n; x++) {
@@ -337,9 +336,8 @@ bool area_has_entity(session *s, const area_inst *a, ent *e)
                 if (!area_has_cell(s, a, p))
                     continue;
                 // Total Cover from the point of origin excludes a location.
-                if (a->shape == AREA_WALL || line_clear(s, a->origin, p, false))
+                if (a->shape == AREA_WALL || a->shape == AREA_RING || line_clear(s, a->origin, p, false))
                     return true;
-                (void)solid;
             }
     return false;
 }
@@ -470,6 +468,18 @@ bool in_sight_line(session *s, ent *a, ent *b)
     return false;
 }
 
+// The effect keeps its bearer in plain view of whoever is behind it (Mind Spike).
+static bool revealed_to(session *s, const ent *e, ent_id viewer)
+{
+    effect *f;
+    def_id def;
+    const effect_def *d;
+    for (eff_iter it = eff_begin(s, e); (d = eff_next(&it, &f, &def)) != nullptr;)
+        if (flag_in(d->flags, FL_REVEALED) && f->source == viewer)
+            return true;
+    return false;
+}
+
 static bool sees_cell(session *s, ent *a, point p, i32 distance)
 {
     if (distance <= sense_range(s, a, ST_TRUESIGHT))
@@ -490,7 +500,7 @@ bool can_see(session *s, ent *a, ent *b)
         return !has_flag(s, a, FL_CANT_SEE);
     if (!same_map(a, b) || has_flag(s, a, FL_UNAWARE))
         return false;
-    if (has_flag(s, a, FL_ETHEREAL) != has_flag(s, b, FL_ETHEREAL) &&
+    if (has_flag(s, a, FL_ETHEREAL) != has_flag(s, b, FL_ETHEREAL) && !has_flag(s, a, FL_SEES_INVISIBLE) &&
         distance_ft(s, a, b) > sense_range(s, a, ST_TRUESIGHT))
         return has_flag(s, a, FL_ETHEREAL); // the Ethereal Plane looks onto the Material one
     const i32 d = distance_ft(s, a, b);
@@ -503,7 +513,8 @@ bool can_see(session *s, ent *a, ent *b)
     const monster_def *m = stat_block(s, a);
     if (m != nullptr && m->blind_beyond)
         return false;
-    if (has_flag(s, b, FL_INVISIBLE))
+    if (has_flag(s, b, FL_INVISIBLE) && !has_flag(s, a, FL_SEES_INVISIBLE) &&
+        !(has_flag(s, b, FL_REVEALED) && revealed_to(s, b, a->h.id)))
         return false;
     return sees_cell(s, a, b->pos, d);
 }
@@ -555,12 +566,17 @@ bool can_stand(session *s, ent *e, point p, bool ignore_creatures)
             if ((t->blocks_move && !ghost) || p.z < c->height)
                 return false;
             const point q = {.x = (i16)(p.x + x), .y = (i16)(p.y + y), .z = p.z, .map = p.map};
-            FOR_ROWS(&s->w, TB_ZONE, zone, z)
-                if (db_zone(s->db, z->def)->blocks_move) {
-                    const area_inst a = zone_area(s, z);
-                    if (area_has_cell(s, &a, q) && !zone_covers(s, z, e))
-                        return false;
-                }
+            FOR_ROWS(&s->w, TB_ZONE, zone, z) {
+                const zone_def *d = db_zone(s->db, z->def);
+                if (!d->blocks_move && !d->confines)
+                    continue;
+                const area_inst a = zone_area(s, z);
+                const bool there = area_has_cell(s, &a, q);
+                if (there ? !d->blocks_move : !d->confines)
+                    continue;
+                if (zone_covers(s, z, e) != there && zone_affects(s, z, e))
+                    return false;
+            }
         }
     if (ignore_creatures)
         return true;

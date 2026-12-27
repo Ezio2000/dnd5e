@@ -19,6 +19,9 @@ bool item_works(session *s, const item *i)
 i32 item_bonus(session *s, const item *i)
 {
     const item_def *d = db_item(s->db, i->def);
+    const ent *e = E(s, i->owner);
+    if (e != nullptr && e->null_magic > 0)
+        return 0; // antimagic
     return i->bonus + (d->attune && !i->attuned ? 0 : d->bonus);
 }
 
@@ -591,9 +594,20 @@ static status transfer(session *s, const dnd_command *c)
     return DND_OK;
 }
 
+status take_up_item(session *s, ent_id who, item_id id)
+{
+    item *i = item_get(&s->w, id);
+    ent *e = E(s, who);
+    if (e == nullptr || i == nullptr || i->owner != 0)
+        return DND_OK;
+    link_item(s, e, i);
+    EMIT(s, ITEM_GAINED, item_gained, 0, .who = who, .gained = id, .item_type = i->def, .quantity = i->qty);
+    return sync_effect(s, id);
+}
+
 static status pick_up(session *s, const dnd_command *c)
 {
-    item *i = item_get(&s->w, c->item);
+    const item *i = item_get(&s->w, c->item);
     ent *e = E(s, c->actor);
     if (e == nullptr || i == nullptr || i->owner != 0)
         return refuse(s, DND_E_NOT_FOUND, "nothing_there", 0, c->actor, 0);
@@ -603,10 +617,7 @@ static status pick_up(session *s, const dnd_command *c)
         e->turn.object_used = true;
     else if (e->in_combat)
         TRY(pay_cost(s, e, COST_ACTION, 1, false, AF_UTILIZE, 0));
-    link_item(s, e, i);
-    EMIT(s, ITEM_GAINED, item_gained, 0, .who = c->actor, .gained = c->item, .item_type = i->def,
-         .quantity = i->qty);
-    return sync_effect(s, c->item);
+    return take_up_item(s, c->actor, c->item);
 }
 
 static status light(session *s, const dnd_command *c)

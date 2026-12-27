@@ -38,9 +38,9 @@ dnd_status dnd_content_create(const dnd_allocator *alloc, dnd_content **out)
     if (db->defs.data[0].data == nullptr)
         return DND_E_NOMEM;
     // Script functions are found through the symbol table, in a namespace of their own.
-    for (u32 i = 0; i < BUILTIN_COUNT; i++) {
+    for (u32 i = builtin_next(UINT32_MAX); i != UINT32_MAX; i = builtin_next(i)) {
         str_id id;
-        TRY(str_intern(&db->alloc, &db->strings, sv_from(BUILTINS[i].name), &id));
+        TRY(str_intern(&db->alloc, &db->strings, sv_from(builtin_get(i)->name), &id));
         TRY(map64_put(&db->alloc, &db->symbols, (u64)0xFF << 32 | id, i));
     }
     str_id ignored;

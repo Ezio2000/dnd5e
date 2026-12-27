@@ -17,10 +17,84 @@ bool zone_covers(session *s, const zone *z, ent *e)
     return area_has_entity(s, &a, e);
 }
 
+// --- barriers against magic ------------------------------------------------------------------------------------
+bool shielded_from(session *s, ent_id source, bool magic, i32 spell_level, ent *t)
+{
+    ent *src = E(s, source);
+    if (source != t->h.id && (has_flag(s, t, FL_SEALED) || (src != nullptr && has_flag(s, src, FL_SEALED))))
+        return true;
+    if (magic && t->null_magic > 0)
+        return true;
+    if (spell_level < 0)
+        return false;
+    FOR_ROWS(&s->w, TB_ZONE, zone, z) {
+        const zone_def *d = db_zone(s->db, z->def);
+        if ((d->wards.k <= 0 && d->wards.code.at == 0) || !zone_covers(s, z, t) ||
+            (src != nullptr && zone_covers(s, z, src)))
+            continue;
+        rctx c = ctx_for_zone(s, z);
+        i32 most = 0;
+        if (num_eval(&c, d->wards, &most) == DND_OK && spell_level <= most)
+            return true;
+    }
+    return false;
+}
+
+status may_teleport(session *s, ent_id who, point to, bool *ok)
+{
+    *ok = false;
+    ent *e = E(s, who);
+    if (e == nullptr || e->dead || has_flag(s, e, FL_NO_TELEPORT) || has_flag(s, e, FL_CANT_BE_MOVED))
+        return DND_OK;
+    FOR_ROWS(&s->w, TB_ZONE, zone, z) {
+        const zone_def *d = db_zone(s->db, z->def);
+        if (!d->bars_teleport || !zone_affects(s, z, e))
+            continue;
+        const area_inst a = zone_area(s, z);
+        const bool inside = area_has_entity(s, &a, e), arrives = area_has_cell(s, &a, to);
+        if (inside == arrives || (inside && !d->confines))
+            continue;
+        if (d->teleport_save != 0) {
+            bool passed = false;
+            const save_req r = {.who = who, .ability = d->teleport_save - 1u, .dc = z->dc, .source = z->source,
+                                .cause = z->def, .magic = true, .spell = z->cast != 0};
+            TRY(saving_throw(s, &r, &passed, nullptr));
+            if (passed)
+                continue;
+        }
+        note(s, who, "teleport_blocked", z->def, 0);
+        return DND_OK;
+    }
+    *ok = true;
+    return DND_OK;
+}
+
+bool line_crosses(session *s, const zone *z, point a, point b)
+{
+    const area_inst area = zone_area(s, z);
+    const i32 dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+    const i32 steps = imax(imax(iabs(dx), iabs(dy)), iabs(dz));
+    for (i32 i = 1; i < steps; i++) {
+        point p = a;
+        p.x = (i16)(a.x + floor_div(2 * dx * i + steps, 2 * steps));
+        p.y = (i16)(a.y + floor_div(2 * dy * i + steps, 2 * steps));
+        p.z = (i16)(a.z + floor_div(2 * dz * i + steps, 2 * steps));
+        if (area_has_cell(s, &area, p))
+            return true;
+    }
+    return false;
+}
+
 bool zone_affects(session *s, zone *z, ent *e)
 {
     const zone_def *d = db_zone(s->db, z->def);
     const ent *src = E(s, z->source);
+    if (z->cast != 0 && !d->antimagic) {
+        const cast_rec *k = cast_get(&s->w, z->cast);
+        const i32 level = k != nullptr && k->spell != 0 ? db_spell(s->db, k->spell)->level : -1;
+        if (shielded_from(s, z->source, true, level, e))
+            return false;
+    }
     for (u32 i = 0; i < z->exempt_n; i++)
         if (z->exempt[i] == e->h.id)
             return false;
@@ -154,11 +228,36 @@ status zone_move(session *s, zone_id id, point to)
     return DND_OK;
 }
 
+status zone_turn(session *s, zone_id id, i32 dir_x, i32 dir_y)
+{
+    zone *z = zone_get(&s->w, id);
+    if (z == nullptr || (dir_x == 0 && dir_y == 0))
+        return DND_OK;
+    const area_inst before = zone_area(s, z);
+    z->dir_x = (i16)dir_x;
+    z->dir_y = (i16)dir_y;
+    const area_inst after = zone_area(s, z);
+    EMIT(s, ZONE_MOVED, zone_moved, z->def, .zone = (i32)id,
+         .at = {z->pos.x, z->pos.y, z->pos.z, z->pos.map, z->pos.corner}, .dir_x = dir_x, .dir_y = dir_y);
+    FOR_ROWS(&s->w, TB_ENT, ent, e)
+        TRY(settle_pair(s, id, e->h.id, area_has_entity(s, &before, e), area_has_entity(s, &after, e),
+                        false));
+    return DND_OK;
+}
+
+status zone_exempt(session *s, zone_id id, ent_id who)
+{
+    zone *z = zone_get(&s->w, id);
+    if (z == nullptr || z->exempt_n >= countof(z->exempt))
+        return DND_OK;
+    z->exempt[z->exempt_n++] = who;
+    return sync_inside(s, id, who, false);
+}
+
 // --- lifecycle ------------------------------------------------------------------------------------------------------
 status zone_create(session *s, const zone_args *a, zone_id *out)
 {
-    static const char *const shapes[] = {"none", "sphere", "cube", "cone", "line",
-                                         "cylinder", "emanation", "wall"};
+    static const char *const shapes[] = {AREA_NAMES};
     const zone_def *d = db_zone(s->db, a->def);
     const ent_id source = a->source != 0         ? a->source
                           : a->use != nullptr    ? a->use->actor
@@ -179,6 +278,8 @@ status zone_create(session *s, const zone_args *a, zone_id *out)
     z->dir_x = (i16)a->dir_x;
     z->dir_y = (i16)a->dir_y;
     z->shape = d->area.shape;
+    if ((z->shape == AREA_WALL || z->shape == AREA_LINE || z->shape == AREA_CONE) && a->dir_x == 0 && a->dir_y == 0)
+        z->dir_x = 1;
     z->thick = d->area.thick;
     z->level = a->use != nullptr ? a->use->slot : a->by != nullptr ? a->by->level : 0;
     z->dc = (i16)(a->use != nullptr ? a->use->dc : a->by != nullptr ? a->by->dc : 0);

@@ -140,7 +140,7 @@ status dmg_apply(session *s, dmg_ctx *d, ent_id target, i32 num_, i32 den_, use_
     ent *e = E(s, target);
     d->dealt = 0;
     d->target = target;
-    if (e == nullptr || e->dead)
+    if (e == nullptr || e->dead || shielded_from(s, d->dealer != 0 ? d->dealer : target, false, -1, e))
         return DND_OK;
     d->applying = true;
     // Step 1: the rolled amounts, halved for a successful save, plus every other adjustment.
@@ -326,7 +326,7 @@ status clamp_hp(session *s, ent *e)
 status lower_max_hp(session *s, ent_id who, i32 amount)
 {
     ent *e = E(s, who);
-    if (e == nullptr || e->dead || amount <= 0)
+    if (e == nullptr || e->dead || amount <= 0 || has_flag(s, e, FL_MAX_HP_SAFE))
         return DND_OK;
     e->hp_reduced += amount;
     note(s, who, "hit_point_maximum_reduced", 0, amount);
@@ -343,6 +343,8 @@ status kill_entity(session *s, ent_id who, ent_id killer, def_id cause)
     e->hp = 0;
     e->temp_hp = 0;
     e->stable = false;
+    e->died_at = s->w.hdr->time;
+    e->preserved_at = 0;
     mark_dirty(s, e);
     EMIT(s, DIED, died, cause, .who = who, .killer = killer);
     TRY(end_concentration(s, who));
@@ -374,6 +376,31 @@ status kill_entity(session *s, ent_id who, ent_id killer, def_id cause)
     if (e != nullptr && e->summoner != 0 && e->summon_cast != 0)
         return remove_entity(s, who);
     return DND_OK;
+}
+
+// Turned to dust: only magic items remain, and ordinary means won't bring the creature back.
+status destroy_body(session *s, ent_id who, ent_id by, def_id cause)
+{
+    ent *e = E(s, who);
+    if (e == nullptr || e->kind == ENT_OBJECT)
+        return remove_entity(s, who);
+    TRY(kill_entity(s, who, by, cause));
+    e = E(s, who);
+    if (e == nullptr || !e->dead)
+        return DND_OK;
+    const point here = e->pos;
+    for (item_id id = e->item_first; id != 0;) {
+        const item *i = item_get(&s->w, id);
+        const item_id next = i->next;
+        if (db_item(s->db, i->def)->rarity != RARITY_NONE)
+            TRY(drop_item(s, id, here, i->qty));
+        else
+            TRY(take_item(s, id, i->qty));
+        id = next;
+    }
+    E(s, who)->no_body = true;
+    note(s, who, "body_destroyed", cause, 0);
+    return relocate(s, who, (point){.map = MAP_ELSEWHERE}, true);
 }
 
 status revive_entity(session *s, ent_id who, i32 hp)

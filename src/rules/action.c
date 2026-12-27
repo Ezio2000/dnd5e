@@ -119,8 +119,8 @@ static status stat_block_attack_cost(session *s, ent *e, def_id action, const ac
         const action_def *k = db_action(s->db, multi);
         t->multi = multi;
         for (u32 i = 0; i < countof(t->multi_left); i++)
-            t->multi_left[i] = i < k->multi.n ? k->multi.p[i].count : 0;
-        t->multi_left[g]--;
+            t->multi_left[i] = i < k->multi.n ? (u8)imax(num_now(s, e->h.id, 0, k->multi.p[i].count), 0) : 0;
+        t->multi_left[g] -= t->multi_left[g] > 0;
     }
     t->haste_attack = false;
     return DND_OK;
@@ -162,6 +162,8 @@ status action_ready(session *s, ent *e, def_id action, eff_id via, item_id item_
         return refuse(s, DND_E_INCAPACITATED, "incapacitated", action, who, 0);
     if ((a->flags & AF_VERBAL) && has_flag(s, e, FL_CANT_SPEAK))
         return refuse(s, DND_E_REQUIREMENT, "cannot_speak", action, who, 0);
+    if ((a->flags & AF_MAGIC) && (e->null_magic > 0 || has_flag(s, e, FL_NO_MAGIC_ACTION)))
+        return refuse(s, DND_E_REQUIREMENT, "no_magic_actions", action, who, 0);
     if ((a->flags & AF_TURN_ONLY) && s->w.hdr->combat.active && !is_turn_of(s, who))
         return refuse(s, DND_E_NOT_TURN, "not_your_turn", action, who, 0);
     if ((a->flags & AF_LAIR_ONLY) && !(e->pos.map < MAX_MAPS && s->w.hdr->maps[e->pos.map].lair))
@@ -281,6 +283,24 @@ static bool passes_filter(session *s, use_ctx *u, ent *t)
     return vm_test(&c, g->filter);
 }
 
+static bool magic_use(const use_ctx *u)
+{
+    return u->spell != 0 || u->from_item || (u->act->flags & AF_MAGIC);
+}
+
+// A familiar within 100 feet that can touch the target in the caster's place.
+static ent_id courier_for(session *s, const use_ctx *u, ent *a, ent *t)
+{
+    if (u->spell == 0 || u->act->range.k != RANGE_TOUCH)
+        return 0;
+    FOR_ROWS(&s->w, TB_ENT, ent, o)
+        if (o->summoner == a->h.id && !o->dead && !o->turn.reaction_used && distance_ft(s, a, o) <= 100 &&
+            distance_ft(s, o, t) <= 5 && !has_flag(s, o, FL_CANT_ACT) && !has_flag(s, o, FL_NO_REACTION) &&
+            has_tagged_effect(s, o, "delivers_touch"))
+            return o->h.id;
+    return 0;
+}
+
 // DND_OK, or why `t` can't be a target.
 static status judge_target(session *s, use_ctx *u, ent *a, ent *t)
 {
@@ -293,8 +313,10 @@ static status judge_target(session *s, use_ctx *u, ent *a, ent *t)
         return DND_E_TARGET;
     if (t->h.id == a->h.id)
         return DND_OK;
+    if (shielded_from(s, a->h.id, magic_use(u), -1, t))
+        return DND_E_BLOCKED;
     if (u->range != RANGE_UNLIMITED && distance_ft(s, a, t) > u->range)
-        return DND_E_RANGE;
+        return courier_for(s, u, a, t) != 0 ? DND_OK : DND_E_RANGE;
     if (g->must_see && !can_see(s, a, t))
         return DND_E_NO_SIGHT;
     if (u->range != RANGE_UNLIMITED && cover_between(s, a->pos, a->h.id, t) >= 3)
@@ -310,6 +332,8 @@ static status refuse_target(session *s, status why, def_id cause, ent_id who, i3
                                               : "invalid_target";
     return refuse(s, why, key, cause, who, why == DND_E_RANGE ? range : 0);
 }
+
+static status pick_place(session *s, use_ctx *u, const dnd_command *cmd, bool direction);
 
 static status pick_entities(session *s, use_ctx *u, const dnd_command *cmd)
 {
@@ -344,16 +368,20 @@ static status pick_entities(session *s, use_ctx *u, const dnd_command *cmd)
         }
         return DND_OK;
     }
+    if (g->or_point && cmd != nullptr && cmd->has_point)
+        return pick_place(s, u, cmd, false);
     ent_id list[256];
     u32 n = 0;
     FOR_ROWS(&s->w, TB_ENT, ent, t)
         if (n < countof(list) && judge_target(s, u, a, t) == DND_OK)
             list[n++] = t->h.id;
-    if (n == 0)
+    if (n == 0 && !g->or_point)
         return refuse(s, DND_E_TARGET, "no_valid_target", cause, u->actor, 0);
     const i32 max = g->repeat ? count : imin(count, (i32)n);
-    return ask_entities(s, u->actor, "targets", cause, list, n, g->repeat ? max : 1, max, g->repeat,
-                        u->targets, &u->n);
+    if (n > 0)
+        TRY(ask_entities(s, u->actor, "targets", cause, list, n, g->repeat ? max : g->or_point ? 0 : 1, max,
+                         g->repeat, u->targets, &u->n));
+    return u->n == 0 && g->or_point ? pick_place(s, u, cmd, false) : DND_OK;
 }
 
 static status pick_place(session *s, use_ctx *u, const dnd_command *cmd, bool direction)
@@ -372,7 +400,8 @@ static status pick_place(session *s, use_ctx *u, const dnd_command *cmd, bool di
         u->dir_y = cmd->dir_y;
         u->has_dir = true;
     }
-    if (direction) {
+    const bool wall = g->area.shape == AREA_WALL; // its direction starts at the chosen point
+    if (direction && !wall) {
         if (!u->has_dir && u->has_point) {
             u->dir_x = 2 * u->point.x + 1 - (2 * a->pos.x + space_of(s, a));
             u->dir_y = 2 * u->point.y + 1 - (2 * a->pos.y + space_of(s, a));
@@ -432,6 +461,18 @@ static status pick_place(session *s, use_ctx *u, const dnd_command *cmd, bool di
         }
         u->point = last;
     }
+    if (direction && wall && !u->has_dir && a->pos.map != 0) {
+        const dnd_decision q = {.kind = DND_DECIDE_DIRECTION, .entity = u->actor, .prompt = "wall_direction",
+                                .def = cause, .origin = {u->point.x, u->point.y, u->point.z, u->point.map, 0},
+                                .area_shape = (u32)g->area.shape, .area_size = u->area_size,
+                                .area_width = u->area_width};
+        i64 v[2] = {};
+        u32 n = 0;
+        TRY(ask(s, &q, v, 2, &n));
+        u->dir_x = iclamp((i32)v[0], -1'000, 1'000);
+        u->dir_y = iclamp((i32)v[1], -1'000, 1'000);
+        u->has_dir = true;
+    }
     return DND_OK;
 }
 
@@ -440,9 +481,8 @@ static status pick_area(session *s, use_ctx *u, const dnd_command *cmd)
     const target_spec *g = &u->act->tgt;
     const enum area_shape shape = g->area.shape;
     ent *a = E(s, u->actor);
-    const bool directional = shape == AREA_CONE || shape == AREA_LINE ||
-                             (shape == AREA_CUBE && g->area.from_self) ||
-                             (shape == AREA_WALL && cmd != nullptr && (cmd->dir_x != 0 || cmd->dir_y != 0));
+    const bool directional = shape == AREA_CONE || shape == AREA_LINE || shape == AREA_WALL ||
+                             (shape == AREA_CUBE && g->area.from_self);
     if (shape == AREA_EMANATION || (g->area.from_self && !directional)) {
         u->point = a->pos;
         u->has_point = true;
@@ -480,7 +520,8 @@ static status pick_area(session *s, use_ctx *u, const dnd_command *cmd)
         // The origin of a self-centered area isn't part of it unless the rule says so.
         if (self && g->area.from_self && !g->include_self)
             continue;
-        if (relation_ok(s, u, a, t, g->rel) && passes_filter(s, u, t))
+        if (relation_ok(s, u, a, t, g->rel) && passes_filter(s, u, t) &&
+            !shielded_from(s, u->actor, magic_use(u), -1, t))
             fit[k++] = all[i];
     }
     if (g->area.from_self && g->include_self) {
@@ -629,6 +670,13 @@ status perform(session *s, use_ctx *u, const dnd_command *cmd)
     TRY(acquire_targets(s, u, cmd));
     e = E(s, u->actor);
     if (u->spell != 0) {
+        for (u32 i = 0; i < u->n && u->courier == 0 && u->act->range.k == RANGE_TOUCH; i++) {
+            ent *t = E(s, u->targets[i]);
+            if (t != nullptr && distance_ft(s, e, t) > u->range)
+                u->courier = courier_for(s, u, e, t);
+        }
+        if (u->courier != 0)
+            E(s, u->courier)->turn.reaction_used = true;
         if (!u->free)
             TRY(check_slot(s, e, u));
         if (!u->readied && !u->from_item)
@@ -671,6 +719,34 @@ status perform(session *s, use_ctx *u, const dnd_command *cmd)
     return announce(s, u, u->spell != 0 ? EV_CASTED : EV_USED, nullptr);
 }
 
+// Later uses of an ongoing spell keep its numbers, and what they create lasts no longer than it does.
+void inherit_numbers(session *s, const ent *e, use_ctx *u)
+{
+    const effect *f = eff_get(&s->w, u->via);
+    const zone *z = zone_get(&s->w, u->via_zone);
+    if (f == nullptr && z == nullptr) { // the stat block of a summoned creature
+        u->slot = (u8)imax(e->summon_level, 0);
+        u->mod = e->mod_fixed;
+        return;
+    }
+    u->slot = f != nullptr ? f->level : z->level;
+    const cast_id cast = f != nullptr ? f->cast : z->cast;
+    const i64 expires = f != nullptr ? f->expires : z->expires;
+    if (z != nullptr && f == nullptr) {
+        u->dc = z->dc;
+        u->atk = z->atk;
+    }
+    const cast_rec *k = cast_get(&s->w, cast);
+    if (k == nullptr)
+        return;
+    u->dc = k->dc;
+    u->atk = k->atk;
+    u->ability = k->ability;
+    u->mod = k->mod;
+    u->cast = cast;
+    u->seconds = expires == NEVER ? -1 : i64_max(expires - s->w.hdr->time, 1);
+}
+
 status use_action(session *s, ent_id actor, def_id action, const dnd_command *cmd)
 {
     ent *e = E(s, actor);
@@ -697,22 +773,6 @@ status use_action(session *s, ent_id actor, def_id action, const dnd_command *cm
     use_ctx u = {.actor = actor, .action = action, .act = a, .via = src.via, .item = src.item,
                  .via_zone = src.zone, .ability = a->cast_ability, .cost = a->cost,
                  .from_item = src.item != 0 && src.via == 0};
-    const effect *f = eff_get(&s->w, src.via);
-    u.slot = f != nullptr ? f->level : e->summon_level > 0 ? (u8)e->summon_level : 0;
-    if (f != nullptr && f->dc != 0 && f->cast != 0) { // later uses of an ongoing spell keep its numbers
-        const cast_rec *k = cast_get(&s->w, f->cast);
-        u.dc = f->dc;
-        u.atk = f->atk;
-        if (k != nullptr) {
-            u.ability = k->ability;
-            u.mod = k->mod;
-        }
-    }
-    const zone *z = zone_get(&s->w, src.zone);
-    if (z != nullptr) {
-        u.slot = z->level;
-        u.dc = z->dc;
-        u.atk = z->atk;
-    }
+    inherit_numbers(s, e, &u);
     return perform(s, &u, cmd);
 }

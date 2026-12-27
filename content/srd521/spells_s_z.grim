@@ -49,7 +49,7 @@ spell scrying "Scrying" {
       "possession" { modifier -= 4 }
       "body_part" { modifier -= 10 }
     }
-    if save(target, wis, dc - modifier) { apply(target, unscryable, dur: 24 hours, free: true) }
+    if flagged(target, "no_divination") || save(target, wis, dc - modifier) { apply(target, unscryable, dur: 24 hours, free: true) }
     else { apply(target, watched) }
   }
   effect unscryable "Resisted Scrying" { }
@@ -85,7 +85,7 @@ spell see_invisibility "See Invisibility" {
   duration 1 hour
   target self
   use { apply(self, seeing) }
-  effect seeing "See Invisibility" { flags [sees_invisible sees_ethereal] }
+  effect seeing "See Invisibility" { flag sees_invisible }
 }
 
 spell seeming "Seeming" {
@@ -126,7 +126,7 @@ spell shapechange "Shapechange" {
   duration concentration 1 hour
   target self
   use {
-    let shape = pick_monster(any_type, self.cr8, gargantuan, except: [creature_type@construct, creature_type@undead])
+    let shape = pick_any_monster(self.cr8, except: [creature_type@construct, creature_type@undead])
     apply(self, new_form, var: shape)
     temp_hp(self, shape.hp)
   }
@@ -136,7 +136,7 @@ spell shapechange "Shapechange" {
     action change_again "Shapechange: New Form" {
       magic
       use {
-        shape = pick_monster(any_type, true_cr8(self), gargantuan, except: [creature_type@construct, creature_type@undead])
+        shape = pick_any_monster(self.cr8, except: [creature_type@construct, creature_type@undead])
         assume(self, shape)
       }
     }
@@ -324,7 +324,7 @@ spell slow "Slow" {
     bonus ac -2
     bonus save.dex -2
     flags [no_reaction one_action_or_bonus one_attack]
-    on cast when with_components { if roll(1d4) == 1 { cancel() } }
+    on cast when with_gestures { if roll(1d4) == 1 { cancel() } }
     save_ends wis
   }
 }
@@ -565,7 +565,6 @@ monster draconic_spirit "Draconic Spirit" {
   immune_condition [charmed frightened poisoned]
   senses blindsight 30 darkvision 60 passive 12
   languages [draconic]
-  pb 2
   multi rend*(slot / 2), breath
   attack rend "Rend" { melee reach 10; hit 1d6 + 4 + slot piercing }
   action breath "Breath Weapon" {
@@ -674,7 +673,7 @@ spell telekinesis "Telekinesis" {
       use { exert(target) }
     }
   }
-  effect gripped "Telekinetic Grip" { conditions [restrained]; flag hover; on end { settle(self) } }
+  effect gripped "Telekinetic Grip" { conditions [restrained]; flag hover }
 }
 
 fn exert(t: ent) {
@@ -761,8 +760,10 @@ spell time_stop "Time Stop" {
   components V
   target self
   use {
-    apply(self, outside_time)
-    take_extra_turns(self, roll(1d4) + 1)
+    if in_combat {
+      apply(self, outside_time)
+      take_extra_turns(self, roll(1d4) + 1)
+    }
   }
   effect outside_time "Time Stop" {
     duration dispelled
@@ -840,12 +841,12 @@ spell true_polymorph "True Polymorph" {
   use {
     if target.is_object {
       let at = target.point
-      let m = summon(pick_monster(any_type, 72, target.size), at)
+      let m = summon(pick_any_monster(72, target.size), at)
       apply(m, made_from_object)
       destroy(target)
     } else if is_ally(self, target) || !save(target, wis) {
       choose "true_polymorph" {
-        "creature" { apply(target, other_creature, var: pick_monster(any_type, target.cr8, gargantuan)) }
+        "creature" { apply(target, other_creature, var: pick_any_monster(target.cr8)) }
         "object" { apply(target, inanimate) }
       }
     }

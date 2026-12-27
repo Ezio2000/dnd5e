@@ -203,14 +203,13 @@ spell animate_objects "Animate Objects" {
 }
 
 monster animated_object_medium "Animated Object (Medium)" {
-  size medium [or tiny small]; type construct; alignment "Unaligned"
+  size medium or tiny or small; type construct; alignment "Unaligned"
   ac 15; hp 10; speed 30
   abilities 16 10 10 3 3 1
   immune [poison psychic]
   immune_condition [charmed exhaustion frightened paralyzed poisoned]
   senses blindsight 30 passive 6
   languages none
-  pb 2
   attack slam "Slam" { melee reach 5; hit (1 + up)d4 + 3 force }
 }
 monster animated_object_large "Animated Object (Large)" extends animated_object_medium {
@@ -242,7 +241,7 @@ spell antimagic_field "Antimagic Field" {
   duration concentration 1 hour
   target self
   use { create_zone(null_magic) }
-  zone null_magic "Antimagic Field" { area emanation 10; antimagic; inside { flag antimagic } }
+  zone null_magic "Antimagic Field" { area emanation 10; antimagic; bars_teleport; inside { flags [antimagic no_teleport] } }
 }
 
 spell antipathy_sympathy "Antipathy/Sympathy" {
@@ -344,13 +343,11 @@ spell arcane_hand "Arcane Hand" {
   }
 }
 
-monster arcane_hand_shape "Arcane Hand" {
-  object
+object arcane_hand_shape "Arcane Hand" {
   size large; type object; alignment "Unaligned"
   ac 20; hp self.summoner.max_hp; speed 0
   abilities 26 10 10 1 1 1
   languages none
-  pb 2
   trait intangible "Shares Its Space" { flag shared_space }
 }
 fn hand_acts(hand: ent) {

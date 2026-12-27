@@ -136,7 +136,7 @@ typedef struct effect_def {
     u8 save_needed;  // successes needed to end (default 1)
     code_ref save_dc;
     u64 conditions; // conferred while active (closure over implied conditions)
-    u64 flags;      // flag_id bits
+    flagset flags;
     u64 hook_mask[HOOK_WORDS];
     SLICE(modifier) mods;
     SLICE(hook) hooks;
@@ -169,6 +169,7 @@ typedef struct target_spec {
     bool repeat;         // one target may be chosen several times
     bool must_see;
     bool unlimited;      // any number of targets
+    bool or_point;       // a point in space will do as well
     bool ground;         // points: on a surface
     bool include_self;   // areas: the actor may be affected
     u8 max_size;         // largest size affected, 0xFF = any
@@ -185,7 +186,7 @@ typedef struct dmg_term {
 
 typedef struct multi_group {
     SLICE(def_id) options;
-    u8 count;
+    num count;
 } multi_group;
 
 typedef struct monster_spell {
@@ -287,10 +288,15 @@ typedef struct zone_def {
     SLICE(hook) hooks;
     def_id inside;         // effect on creatures while inside
     u8 obscured;           // 0 none, 1 lightly, 2 heavily
-    bool difficult;
+    u8 difficult;          // feet of movement per foot: 2 = Difficult Terrain, 0 = no effect
     bool magic_dark;
     bool silence;
     bool blocks_move, blocks_sight, blocks_line;
+    bool confines;         // the boundary can't be crossed in either direction
+    bool stops_missiles;   // projectiles that cross it miss
+    num wards;             // spells of this level or lower cast from outside have no effect inside
+    bool bars_teleport;    // nothing teleports in (or out, if it confines)
+    u8 teleport_save;      // ... unless this save succeeds: ability index + 1
     bool attached;         // moves with its creator
     bool antimagic;
     bool once_per_turn;    // each creature is affected at most once per turn

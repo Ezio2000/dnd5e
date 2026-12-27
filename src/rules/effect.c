@@ -159,6 +159,7 @@ static status enforce_conditions(session *s, ent_id who, u64 before)
 // --- applying ------------------------------------------------------------------------------------------------------
 static void link_effect(session *s, ent *e, effect *f)
 {
+    e->null_magic += flag_in(db_effect(s->db, f->def)->flags, FL_ANTIMAGIC);
     f->prev = e->eff_last;
     if (e->eff_last != 0)
         eff_get(&s->w, e->eff_last)->next = f->h.id;
@@ -169,6 +170,7 @@ static void link_effect(session *s, ent *e, effect *f)
 
 static void unlink_effect(session *s, ent *e, effect *f)
 {
+    e->null_magic -= flag_in(db_effect(s->db, f->def)->flags, FL_ANTIMAGIC);
     if (f->prev != 0)
         eff_get(&s->w, f->prev)->next = f->next;
     else
@@ -198,7 +200,9 @@ status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out)
     *out = 0;
     ent *e = E(s, target);
     const effect_def *d = db_effect(s->db, a->def);
-    if (e == nullptr || a->def == 0 || (e->dead && !(a->state & EFS_PERMANENT) && d->cat != CAT_CONDITION))
+    const bool on_corpse = a->use != nullptr && a->use->act != nullptr && a->use->act->tgt.kind == TGT_CORPSE;
+    if (e == nullptr || a->def == 0 ||
+        (e->dead && !(a->state & EFS_PERMANENT) && d->cat != CAT_CONDITION && !on_corpse))
         return DND_OK;
     derive(s, e);
     if (d->cat == CAT_CONDITION && (e->d.cond_immune & bit64(d->cond_index))) {
@@ -268,8 +272,8 @@ status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out)
                   : bz != nullptr       ? bz->dc
                                         : 0);
     f->atk = (i16)(a->use != nullptr ? a->use->atk : by != nullptr ? by->atk : 0);
-    if (d->magical || (a->use != nullptr && (a->use->spell != 0 || (a->use->act != nullptr &&
-                                                                    (a->use->act->flags & AF_MAGIC)))) ||
+    if (d->magical || (a->use != nullptr && (a->use->spell != 0 || a->use->cast != 0 ||
+                                             (a->use->act != nullptr && (a->use->act->flags & AF_MAGIC)))) ||
         (by != nullptr && (by->state & EFS_MAGICAL)) || (bz != nullptr && bz->cast != 0))
         f->state |= EFS_MAGICAL;
     if (cast != 0) {
@@ -411,6 +415,19 @@ status eff_remove(session *s, eff_id id)
     return cast_release(s, cast);
 }
 
+// Some effects resist being ended by anything but their own terms (Contagion).
+static status lets_go(session *s, eff_id id, bool *ok)
+{
+    const effect *f = eff_get(&s->w, id);
+    const str_id tag = str_find(&s->db->strings, SV("stubborn"));
+    *ok = true;
+    if (tag == 0 || !db_has_tag(s->db, f->def, tag))
+        return DND_OK;
+    return saving_throw(s, &(save_req){.who = f->owner, .ability = 2, .dc = f->dc, .source = f->source,
+                                       .cause = f->def, .magic = true, .spell = f->cast != 0,
+                                       .against = conditions_of(s->db, f->def)}, ok, nullptr);
+}
+
 status eff_remove_def(session *s, ent_id who, def_id def, bool *removed)
 {
     if (removed != nullptr)
@@ -418,6 +435,8 @@ status eff_remove_def(session *s, ent_id who, def_id def, bool *removed)
     const ent *e = E(s, who);
     if (e == nullptr)
         return DND_OK;
+    eff_id kept[8]; // effects that wouldn't let go
+    u32 n_kept = 0;
     // Restart after each removal: ending one effect may end others.
     for (;;) {
         e = E(s, who);
@@ -426,15 +445,24 @@ status eff_remove_def(session *s, ent_id who, def_id def, bool *removed)
             const effect *f = eff_get(&s->w, id);
             const effect_def *d = db_effect(s->db, f->def);
             const effect_def *w = db_effect(s->db, def);
-            const bool same = f->def == def ||
-                              (w->cat == CAT_CONDITION && !(f->state & EFS_PERMANENT) &&
-                               (d->conditions & bit64(w->cond_index)) && d->cat != CAT_CONDITION);
+            bool same = f->def == def || (w->cat == CAT_CONDITION && !(f->state & EFS_PERMANENT) &&
+                                          (d->conditions & bit64(w->cond_index)) && d->cat != CAT_CONDITION);
+            for (u32 i = 0; i < n_kept; i++)
+                same &= kept[i] != id;
             if (same && !(f->state & EFS_ENDING))
                 found = id;
             id = f->next;
         }
         if (found == 0)
             return DND_OK;
+        bool ok = true;
+        TRY(lets_go(s, found, &ok));
+        if (!ok) {
+            if (n_kept == countof(kept))
+                return DND_OK;
+            kept[n_kept++] = found;
+            continue;
+        }
         if (removed != nullptr)
             *removed = true;
         TRY(eff_remove(s, found));

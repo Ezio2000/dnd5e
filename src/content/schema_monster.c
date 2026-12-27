@@ -204,11 +204,8 @@ bool monster_prop(cc *c, sv key, void *data)
         c->db->defs.data[id].name = cc_intern(c, SV("Multiattack"));
         slice_push(c, &m->actions, &id);
         return action_prop(c, key, a);
-    } else if (sv_is(key, "effect") || sv_is(key, "zone") || sv_is(key, "table")) {
-        const def_kind kind = sv_is(key, "zone") ? K_ZONE : sv_is(key, "table") ? K_TABLE : K_EFFECT;
-        (void)parse_def_or_ref(c, kind, nullptr);
     } else {
-        return false;
+        return nested_prop(c, key);
     }
     return true;
 }

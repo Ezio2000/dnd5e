@@ -366,7 +366,7 @@ status saving_throw(session *s, const save_req *r, bool *ok, i32 *margin)
     }
     test_ctx t = {.kind = TEST_SAVE, .roller = who, .opponent = r->source, .ability = (u8)ability,
                   .skill = NO_INDEX, .dc = r->dc, .cause = r->cause, .magic = r->magic, .spell = r->spell,
-                  .against = r->against};
+                  .against = r->against, .adv = imax(r->adv, 0), .dis = imax(-r->adv, 0)};
     (void)save_bonus(s, e, ability, &t);
     if (use != nullptr) {
         if (ability == 1 && use->act != nullptr && !(use->act->flags & AF_NO_COVER)) {

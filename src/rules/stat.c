@@ -26,6 +26,13 @@ const effect_def *eff_next(eff_iter *it, effect **f, def_id *def)
             ((e->state & EFS_ITEM) || ((e->state & EFS_PERMANENT) && !(owner->form_keep & FORM_KEEP_FEATURES))))
             continue; // another shape: gear melds into it, features stay behind unless kept
         const effect_def *d = db_effect(s->db, e->def);
+        const bool magical = (e->state & EFS_MAGICAL) != 0;
+        if (magical && owner != nullptr && owner->null_magic > 0 && !flag_in(d->flags, FL_ANTIMAGIC))
+            continue; // suppressed by an antimagic field
+        const u64 immune = owner == nullptr ? 0
+                                            : owner->d.cond_immune | (magical ? owner->d.cond_immune_magic : 0);
+        if (d->cat == CAT_CONDITION && (immune & bit64(d->cond_index)))
+            continue;
         if (d->active.at != 0) {
             // Evaluated on every visit; the marker keeps the condition from depending on itself.
             e->state |= EFS_DORMANT;
@@ -36,9 +43,7 @@ const effect_def *eff_next(eff_iter *it, effect **f, def_id *def)
                 continue;
         }
         it->f = e;
-        it->conds = d->conditions;
-        if (owner != nullptr)
-            it->conds &= ~owner->d.cond_immune;
+        it->conds = d->conditions & ~immune;
         if (d->cat == CAT_CONDITION)
             it->conds &= ~bit64(d->cond_index);
         *f = e;
@@ -72,6 +77,13 @@ bool mod_applies(session *s, const effect *f, const modifier *m, rctx *c)
     return vm_test(&local, m->when);
 }
 
+// Set element computed by a script: a type picked by the player or remembered by the effect.
+static u64 picked_bit(session *s, const ent *e, const effect *f, const modifier *m)
+{
+    const i32 i = num_now(s, e->h.id, f->h.id, (num){.code = m->value});
+    return i >= 0 && i < 64 ? bit64((u32)i) : 0;
+}
+
 void derive(session *s, ent *e)
 {
     if (e->d.valid)
@@ -84,7 +96,7 @@ void derive(session *s, ent *e)
         e->d.cond_immune = m->cond_immune;
         e->d.languages = m->languages;
         if (m->hover)
-            e->d.flags |= bit64(FL_HOVER);
+            flag_add(&e->d.flags, FL_HOVER);
         e->d.armor_prof = 0xFF; // monsters are trained with the gear in their stat block
     }
     if (e->kind == ENT_OBJECT)
@@ -92,14 +104,23 @@ void derive(session *s, ent *e)
     effect *f;
     def_id def;
     const effect_def *d;
-    for (eff_iter it = eff_begin(s, e); (d = eff_next(&it, &f, &def)) != nullptr;)
+    for (eff_iter it = eff_begin(s, e); (d = eff_next(&it, &f, &def)) != nullptr;) {
+        if (flag_in(d->flags, FL_FREE_MOVE)) {
+            e->d.unhindered = true;
+            e->d.cond_immune_magic |= bit64(db_index(db, db->wk.paralyzed)) | bit64(db_index(db, db->wk.restrained));
+        }
         for (u32 i = 0; i < d->mods.n; i++)
             if (d->mods.p[i].stat == ST_COND_IMMUNE && mod_applies(s, f, &d->mods.p[i], nullptr))
                 e->d.cond_immune |= d->mods.p[i].sel;
+    }
 
     for (eff_iter it = eff_begin(s, e); (d = eff_next(&it, &f, &def)) != nullptr;) {
-        e->d.conditions |= d->conditions & ~e->d.cond_immune;
-        e->d.flags |= d->flags;
+        const bool magical = (f->state & EFS_MAGICAL) != 0;
+        e->d.conditions |= d->conditions & ~(e->d.cond_immune | (magical ? e->d.cond_immune_magic : 0));
+        flagset flags = d->flags;
+        if (e->d.unhindered && magical)
+            flags.w[FL_SPEED_ZERO / 64] &= ~bit64(FL_SPEED_ZERO % 64);
+        flags_merge(&e->d.flags, flags);
         for (u32 w = 0; w < HOOK_WORDS; w++)
             e->d.hook_mask[w] |= d->hook_mask[w];
         if (d->max_stacks > 0 && def == db->wk.exhaustion)
@@ -114,7 +135,9 @@ void derive(session *s, ent *e)
             case ST_HALF_PROF: e->d.skill_half |= q->sel; break;
             case ST_PROF_SAVE: e->d.save_prof |= (u8)q->sel; break;
             case ST_PROF_ARMOR: e->d.armor_prof |= (u8)q->sel; break;
-            case ST_LANGUAGE: e->d.languages |= q->sel; break;
+            case ST_LANGUAGE:
+                e->d.languages |= q->value.at != 0 ? picked_bit(s, e, f, q) : q->sel;
+                break;
             default: break;
             }
         }
@@ -130,8 +153,6 @@ void derive(session *s, ent *e)
         default: break;
         }
     }
-    // Magic can't paralyze, restrain or slow a creature with Freedom of Movement; the content
-    // pack expresses that as condition immunity, so nothing special is needed here.
     derive_triggers(s, e);
 }
 
@@ -140,7 +161,7 @@ bool has_flag(session *s, ent *e, enum flag_id f)
     derive(s, e);
     if (f == FL_CANT_ACT && e->hp <= 0 && !e->pc && e->kind == ENT_CREATURE)
         return true; // about to die
-    return (e->d.flags & bit64(f)) != 0;
+    return flag_in(e->d.flags, f);
 }
 
 bool has_cond(session *s, ent *e, def_id condition)
@@ -178,6 +199,9 @@ i32 stat_value(session *s, ent *e, stat_id st, u32 sel_bit, i32 base, dnd_term *
                 !mod_applies(s, f, m, nullptr))
                 continue;
             const i32 x = m->op == MOP_MUL ? 0 : mod_value(s, f, m);
+            if (st == ST_SPEED && e->d.unhindered && (f->state & EFS_MAGICAL) &&
+                (m->op == MOP_CAP || (m->op == MOP_ADD && x < 0) || (m->op == MOP_MUL && m->a < m->b)))
+                continue; // magic can't slow it down
             switch (m->op) {
             case MOP_SET: v = imax(v, x); break;
             case MOP_ADD:
@@ -610,10 +634,7 @@ u64 damage_mask(session *s, ent *e, stat_id which)
         for (u32 i = 0; i < d->mods.n; i++)
             if (d->mods.p[i].stat == which && mod_applies(s, f, &d->mods.p[i], nullptr)) {
                 const modifier *m2 = &d->mods.p[i];
-                if (m2->value.at != 0) // a type picked by the player or remembered by the effect
-                    mask |= bit64((u32)num_now(s, e->h.id, f->h.id, (num){.code = m2->value}) & 63);
-                else
-                    mask |= m2->sel;
+                mask |= m2->value.at != 0 ? picked_bit(s, e, f, m2) : m2->sel;
             }
     return mask;
 }

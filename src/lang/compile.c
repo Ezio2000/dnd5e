@@ -17,7 +17,8 @@ static const struct {
     {"terrain", VT_DEF + K_TERRAIN}, {"mastery", VT_DEF + K_MASTERY}, {"tag", VT_DEF + K_TAG}, {"resource", VT_DEF + K_RESOURCE},
     {"effect", VT_DEF + K_EFFECT}, {"action", VT_DEF + K_ACTION}, {"zonedef", VT_DEF + K_ZONE},
     {"spell", VT_DEF + K_SPELL}, {"itemdef", VT_DEF + K_ITEM}, {"monster", VT_DEF + K_MONSTER},
-    {"class", VT_DEF + K_CLASS}, {"table", VT_DEF + K_TABLE}, {"option", VT_DEF + K_OPTION},
+    {"class", VT_DEF + K_CLASS}, {"species", VT_DEF + K_SPECIES}, {"table", VT_DEF + K_TABLE},
+    {"option", VT_DEF + K_OPTION},
 };
 
 vtype vt_parse(sv name)
@@ -339,8 +340,9 @@ static void parse_args(cc *c, const signature *sig, u32 given)
         if (seg[slot].set)
             cc_error(c, "argument '%v' given twice", sig->params[slot].name);
         const u32 from = c->code.len;
-        const vtype saved = c->elem; // pick_damage([acid cold]): elements are what the call returns
-        c->elem = sig->params[slot].type == VT_INTS && vt_is_def(sig->ret) ? sig->ret : VT_VOID;
+        const vtype saved = c->elem; // pick_damage(from: [acid cold]): elements are what the call returns
+        const bool same = sig->params[slot].type == VT_INTS && sv_is(sig->params[slot].name, "from");
+        c->elem = same && vt_is_def(sig->ret) ? sig->ret : VT_VOID;
         coerce(c, parse_expr(c, sig->params[slot].type), sig->params[slot].type);
         c->elem = saved;
         seg[slot].from = from;
@@ -396,10 +398,14 @@ static void parse_args(cc *c, const signature *sig, u32 given)
 
 static void require_context(cc *c, u32 cx, sv what)
 {
-    if ((c->cx & cx) != cx)
+    u32 have = c->cx;
+    for (def_id s = c->scope; s != 0; s = db_def(c->db, s)->parent)
+        if (db_def(c->db, s)->kind == K_ZONE)
+            have |= CX_ZONE; // whatever belongs to a zone knows which one
+    // Functions are not checked: outside its context a call has no effect.
+    if (!c->is_fn && (have & cx) != cx)
         cc_error(c, "'%v' is not available in this event", what);
 }
-
 
 // Saves compiled since `first` can only be about effects applied up to here.
 static void close_saves(cc *c, u32 first)
@@ -416,9 +422,10 @@ static bool parse_call(cc *c, sv name, u32 given, vtype receiver, vtype *ret)
     const i32 b = find_builtin(c, name);
     if (b >= 0) {
         signature sig;
-        if (!sig_parse(BUILTINS[b].sig, &sig))
+        const builtin *def = builtin_get((u32)b);
+        if (!sig_parse(def->sig, &sig))
             cc_error(c, "internal: bad signature of '%v'", name);
-        require_context(c, BUILTINS[b].cx, name);
+        require_context(c, def->cx, name);
         if (given > 0)
             coerce(c, receiver, sig.params[0].type);
         const bool saved = c->in_apply;
@@ -785,13 +792,13 @@ static vtype parse_postfix(cc *c, vtype want)
             coerce(c, parse_expr(c, VT_INT), VT_INT);
             cc_expect(c, ']');
             emit(c, OP_AT, 0, -1);
-            t = t == VT_LIST ? VT_ENT : VT_INT;
+            t = t == VT_LIST ? VT_ENT : VT_VAR;
         } else if (t == VT_LIST && cc_is_id(c, "where")) {
             cc_next(c);
             parse_where(c);
-        } else if (c->tok.kind == TK_ID && !c->tok.nl_before && (t == VT_INT || t == VT_DICE)) {
+        } else if (c->tok.kind == TK_ID && !c->tok.nl_before && (t == VT_INT || t == VT_DICE || t == VT_VAR)) {
             i32 sides;
-            if (t == VT_INT && c->tok.glued && dice_word(c->tok.text, &sides)) {
+            if (t != VT_DICE && c->tok.glued && dice_word(c->tok.text, &sides)) {
                 cc_next(c);
                 emit(c, OP_DICE, sides, 0); // (8 + up)d6
                 t = VT_DICE;
@@ -801,7 +808,7 @@ static vtype parse_postfix(cc *c, vtype want)
             if (type == 0)
                 break;
             cc_next(c);
-            if (t == VT_INT)
+            if (t != VT_DICE)
                 emit(c, OP_DICE, -1, 0);
             emit_push(c, db_index(c->db, type));
             emit(c, OP_TYPE, 0, -1);
@@ -1270,7 +1277,7 @@ static void begin_code(cc *c, u32 cx)
     c->n_locals = c->max_locals = 0;
     c->depth = 0;
     c->ret = VT_VOID;
-    c->in_loop = c->in_apply = false;
+    c->in_loop = c->in_apply = c->is_fn = false;
     c->calls = 0;
     c->applied.len = c->saves.len = 0;
     truncate_code(c, 0);
@@ -1354,6 +1361,7 @@ code_ref cc_block_code(cc *c, u32 cx)
 void cc_fn_code(cc *c, fn_def *fn)
 {
     begin_code(c, 0);
+    c->is_fn = true;
     cc_expect(c, '(');
     while (!cc_is(c, ')') && c->tok.kind != TK_EOF) {
         if (fn->n_params == countof(fn->params)) {

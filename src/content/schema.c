@@ -70,6 +70,23 @@ bool common_prop(cc *c, sv key)
     return false;
 }
 
+bool nested_prop(cc *c, sv key)
+{
+    static const char *const effects[] = {
+#define X(n, s) s,
+        EFFECT_CAT_LIST(X)
+#undef X
+    };
+    const def_kind kind = sv_is(key, "zone")                                  ? K_ZONE
+                          : sv_is(key, "table")                               ? K_TABLE
+                          : word_index(key, effects, countof(effects)) >= 0 ? K_EFFECT
+                                                                              : K_NONE;
+    if (kind == K_NONE)
+        return false;
+    (void)parse_def_or_ref(c, kind, nullptr);
+    return true;
+}
+
 def_id implicit_def(cc *c, def_kind kind, u8 cat, const char *suffix)
 {
     dnd_content *db = c->db;

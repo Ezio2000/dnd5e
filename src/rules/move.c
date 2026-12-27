@@ -4,17 +4,19 @@
 constexpr i32 STEP = 5;
 
 // --- costs ------------------------------------------------------------------------------------------------
-static bool zone_difficult(session *s, ent *e, point p)
+// Feet of movement per foot that zones demand for entering a cell.
+static i32 zone_drag(session *s, ent *e, point p)
 {
+    i32 most = 1;
     FOR_ROWS(&s->w, TB_ZONE, zone, z) {
         const zone_def *d = db_zone(s->db, z->def);
-        if (!d->difficult)
+        if (d->difficult <= most)
             continue;
         const area_inst a = zone_area(s, z);
         if (area_has_cell(s, &a, p) && zone_affects(s, z, e))
-            return true;
+            most = d->difficult;
     }
-    return false;
+    return most;
 }
 
 static bool may_pass(session *s, ent *e, ent *o)
@@ -86,9 +88,8 @@ static step_info step_cost(session *s, ent *e, point from, point to, bool flying
     }
     if ((t->difficult && !flying) || t->ice)
         difficult |= !flying;
-    difficult |= zone_difficult(s, e, to);
-    if (difficult && !has_flag(s, e, FL_IGNORE_DIFFICULT))
-        r.cost += STEP;
+    if (!has_flag(s, e, FL_IGNORE_DIFFICULT) && !has_flag(s, e, FL_FREE_MOVE))
+        r.cost += STEP * (imax(zone_drag(s, e, to), difficult ? 2 : 1) - 1);
     if (has_flag(s, e, FL_CRAWL) && !flying)
         r.cost += STEP;
     // Dragging a grappled creature.
@@ -209,7 +210,7 @@ static bool approaches_fear(session *s, ent *e, point to)
     def_id def;
     const effect_def *d;
     for (eff_iter it = eff_begin(s, e); (d = eff_next(&it, &f, &def)) != nullptr;) {
-        if (!(d->flags & bit64(FL_CANT_APPROACH)))
+        if (!flag_in(d->flags, FL_CANT_APPROACH))
             continue;
         ent *src = E(s, f->source);
         if (src == nullptr || src->h.id == e->h.id || !same_map(src, e))
@@ -310,9 +311,11 @@ status move_to(session *s, ent_id who, point dest, enum move_mode mode)
 // --- forced movement -----------------------------------------------------------------------------------------------------------
 status teleport(session *s, ent_id who, point to)
 {
-    ent *e = E(s, who);
-    if (e == nullptr || e->dead || has_flag(s, e, FL_NO_TELEPORT))
+    bool ok = false;
+    TRY(may_teleport(s, who, to, &ok));
+    if (!ok)
         return DND_OK;
+    ent *e = E(s, who);
     const point from = e->pos;
     to.z = (i16)imax(to.z, height_at(s, to));
     if (to.map != 0 && !can_stand(s, e, to, false))
@@ -339,7 +342,7 @@ static status keep_saddle(session *s, ent_id mount)
 status push_entity(session *s, ent_id who, point from, i32 feet, bool toward)
 {
     ent *e = E(s, who);
-    if (e == nullptr || e->pos.map == 0 || e->pos.map != from.map)
+    if (e == nullptr || e->pos.map == 0 || e->pos.map != from.map || has_flag(s, e, FL_CANT_BE_MOVED))
         return DND_OK;
     TRY(keep_saddle(s, who));
     e = E(s, who);

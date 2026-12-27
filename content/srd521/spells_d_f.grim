@@ -751,7 +751,6 @@ monster otherworldly_steed "Otherworldly Steed" {
   abilities 18 12 14 6 12 8
   senses passive 11
   languages note "Telepathy 1 mile (works only with you)"
-  pb 2
   trait life_bond "Life Bond" {
     on healed as observer when target == self.summoner && healing_slot > 0 && distance(self, target) <= 5 {
       heal(self, amount)
@@ -1009,7 +1008,7 @@ spell forbiddance "Forbiddance" {
   zone ward "Forbiddance" {
     vars kind = none, first = -1, second = -1, third = -1
     area cube 200
-    inside { flag no_teleport }
+    bars_teleport
     once_per_turn
     on enter|end_inside when who.type == first || who.type == second || who.type == third {
       damage(who, typed(5d10, kind))
@@ -1029,13 +1028,17 @@ spell forcecage "Forcecage" {
   zone cage "Forcecage (Cage)" {
     tags [undispellable]
     area cube 20
+    blocks_move
     confines
+    bars_teleport save cha
     on appear when who.size > huge { push(who, 20) }
   }
   zone box "Forcecage (Box)" {
     tags [undispellable]
     area cube 10
+    blocks_move
     confines
+    bars_teleport save cha
     blocks_line
     on appear when who.size > large { push(who, 10) }
   }

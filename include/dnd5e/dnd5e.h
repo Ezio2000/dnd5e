@@ -259,7 +259,7 @@ typedef dnd_status (*dnd_decide_fn)(void *user, const dnd_decision *d, int64_t *
 
 typedef enum dnd_area_shape {
     DND_AREA_NONE, DND_AREA_SPHERE, DND_AREA_CUBE, DND_AREA_CONE, DND_AREA_LINE,
-    DND_AREA_CYLINDER, DND_AREA_EMANATION, DND_AREA_WALL
+    DND_AREA_CYLINDER, DND_AREA_EMANATION, DND_AREA_WALL, DND_AREA_RING
 } dnd_area_shape;
 
 // -------------------------------------------------------------------------------------------------
@@ -306,7 +306,7 @@ typedef enum dnd_area_shape {
     X(FELL, fell, DND_E(who) DND_N(feet))                                                          \
     X(ZONE_ADDED, zone_added, DND_N(zone) DND_D(zone_type) DND_E(source) DND_P(at) DND_S(shape)    \
       DND_N(size) DND_N(width) DND_N(dir_x) DND_N(dir_y))                                          \
-    X(ZONE_MOVED, zone_moved, DND_N(zone) DND_P(at))                                               \
+    X(ZONE_MOVED, zone_moved, DND_N(zone) DND_P(at) DND_N(dir_x) DND_N(dir_y))                     \
     X(ZONE_REMOVED, zone_removed, DND_N(zone))                                                     \
     X(FORM_CHANGED, form_changed, DND_E(who) DND_D(form))                                          \
     X(RESOURCE, resource, DND_E(who) DND_D(resource) DND_N(used) DND_N(maximum))                   \

@@ -199,9 +199,6 @@ typedef enum mod_op mod_op;
     X(ETHEREAL, "ethereal")                                                                        \
     X(FREE_MOVE, "free_movement")         /* magic can't reduce Speed, paralyze or restrain */     \
     X(NO_DIVINATION, "no_divination")                                                              \
-    X(NO_CHARM_READ, "mind_blank")                                                                 \
-    X(DEATH_WARD, "death_ward")                                                                    \
-    X(STABLE, "stable_at_zero")                                                                    \
     X(NO_SLEEP, "no_sleep")               /* doesn't need sleep; Long Rest in 4 hours */           \
     X(MAX_HEAL, "maximize_healing")                                                                \
     X(IGNORE_LOADING, "ignore_loading")                                                            \
@@ -217,7 +214,6 @@ typedef enum mod_op mod_op;
     X(ANTIMAGIC, "antimagic")                                                                      \
     X(SILENCED, "silenced")               /* no sound; Verbal components impossible */             \
     X(NO_TELEPORT, "no_teleport")                                                                  \
-    X(HALF_DAMAGE, "half_damage_from_spell")                                                       \
     X(SHARED_SPACE, "shared_space")       /* may stop in another creature's space */               \
     X(FAST_CLIMB, "climb_free")                                                                    \
     X(LIMITED_ACTION, "one_action_or_bonus") /* Slow: action or Bonus Action, not both */          \
@@ -225,8 +221,17 @@ typedef enum mod_op mod_op;
     X(MOVE_OR_ACT, "move_or_act")         /* may only move, act or take a Bonus Action */          \
     X(BURNING, "burning")                                                                          \
     X(OBJECT_RESIST, "siege")             /* double damage to objects and structures */            \
-    X(TUNNELER, "tunneler")                                                                        \
-    X(FALL_SAFE, "no_fall_damage")
+    X(FALL_SAFE, "no_fall_damage")                                                                 \
+    X(MAX_HP_SAFE, "max_hp_safe")         /* the Hit Point maximum can't be reduced */             \
+    X(HEALED_MAX, "healed_to_maximum")    /* healing dice show their maximum for this creature */  \
+    X(NO_ACTION, "no_action")             /* no actions, but Bonus Actions and Reactions */        \
+    X(NO_MAGIC_ACTION, "no_magic_action")                                                          \
+    X(CANT_ATTACK, "cant_attack")                                                                  \
+    X(CANT_BE_MOVED, "cant_be_moved")     /* neither pushed nor teleported */                      \
+    X(SEES_INVISIBLE, "sees_invisible")   /* also into the Ethereal Plane */                       \
+    X(REVEALED, "revealed_to_source")     /* can't hide or be unseen from the effect's source */   \
+    X(SEALED, "sealed")                   /* nothing passes in or out: Resilient Sphere */         \
+    X(NO_SHAPECHANGE, "no_shapechange")
 
 enum flag_id : u8 {
 #define X(n, s) FL_##n,
@@ -234,7 +239,22 @@ enum flag_id : u8 {
 #undef X
         FL_COUNT
 };
-static_assert(FL_COUNT <= 64);
+typedef enum flag_id flag_id;
+
+typedef struct flagset {
+    u64 w[2];
+} flagset;
+static_assert(FL_COUNT <= 128);
+[[nodiscard]] static inline bool flag_in(flagset s, flag_id f) PURE_FN
+{
+    return (s.w[f / 64] & bit64(f % 64)) != 0;
+}
+static inline void flag_add(flagset *s, flag_id f) { s->w[f / 64] |= bit64(f % 64); }
+static inline void flags_merge(flagset *s, flagset more)
+{
+    s->w[0] |= more.w[0];
+    s->w[1] |= more.w[1];
+}
 
 // --- targeting --------------------------------------------------------------------------------
 enum target_kind : u8 {
@@ -261,7 +281,9 @@ enum area_shape : u8 {
     AREA_CYLINDER,
     AREA_EMANATION,
     AREA_WALL,
+    AREA_RING, // a wall around a circle
 };
+#define AREA_NAMES "none", "sphere", "cube", "cone", "line", "cylinder", "emanation", "wall", "ring"
 
 // --- action economy ---------------------------------------------------------------------------
 enum cost_kind : u8 {
