@@ -46,3 +46,24 @@ seed 1
 {"op":"kill","target":"$hero"}
 {"op":"short_rest","targets":["$hero"]}
 = {"error":{"reason":"cannot_rest"}}
+
+# Beyond level 20: a feat for every 30,000 XP above 355,000
+seed 3
+@old auto {"op":"create_character","class":"fighter","level":20,"name":"Veteran","team":1}
+{"op":"sheet","actor":"$old"}
+= {"sheet":{"xp":355000,"xp_for_next_level":385000}}
+{"op":"award_xp","targets":["$old"],"amount":29000}
+- xp_gained {"can_level_up":true}
+{"op":"level_up","actor":"$old"}
+= {"error":{"reason":"not_enough_experience","value":385000}}
+{"op":"award_xp","targets":["$old"],"amount":1000}
++ xp_gained {"can_level_up":true}
+auto {"op":"level_up","actor":"$old","choices":{"bonus_feat.feat":"boon_of_combat_prowess"}}
++ feature_gained {"feature":"boon_of_combat_prowess"}
+- level_gained {}
+{"op":"level_up","actor":"$old"}
+= {"error":{"reason":"not_enough_experience","value":415000}}
+auto {"op":"level_up","actor":"$old","force":1,"choices":{"bonus_feat.feat":"boon_of_irresistible_offense"}}
++ feature_gained {"feature":"boon_of_irresistible_offense"}
+{"op":"sheet","actor":"$old"}
+= {"sheet":{"xp":415000,"xp_for_next_level":445000}}

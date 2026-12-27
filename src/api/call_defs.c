@@ -858,7 +858,7 @@ static void write_terrain_def(jw *w, const terrain_def *d)
     when_true(w, "climb", d->climb);
     when_true(w, "ice", d->ice);
     when_true(w, "earth", d->earth);
-    when_true(w, "pit", d->pit);
+    when_true(w, "smooth", d->smooth);
     if (d->cover > 0)
         JW_STR(w, "cover", covers[d->cover & 3]);
     when_nonzero(w, "obscured", d->obscured);

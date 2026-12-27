@@ -28,7 +28,7 @@ static void entity_summary(jw *w, session *s, ent *e)
     if (e->pc)
         JW_BOOL(w, "character", true);
     JW_INT(w, "team", e->team);
-    JW_INT(w, "controller", e->controller);
+    JW_INT(w, "controller", controller_of(s, e));
     JW_INT(w, "hp", e->hp);
     JW_INT(w, "max_hp", max_hp(s, e));
     if (e->temp_hp > 0)
@@ -206,6 +206,8 @@ static void write_effects(jw *w, session *s, const ent *e)
             JW_INT(w, "stacks", f->stacks);
         if (f->expires != NEVER)
             JW_INT(w, "seconds_left", f->expires - s->w.hdr->time);
+        if (f->state & EFS_OUTDONE)
+            JW_BOOL(w, "outdone", true); // another casting of the same spell applies
         jw_close(w, '}');
     }
     jw_close(w, ']');
@@ -369,6 +371,8 @@ static status query_sheet(session *s, ent *e, jw *w)
     JW_INT(w, "level", e->level);
     JW_INT(w, "proficiency_bonus", prof_bonus(s, e));
     JW_INT(w, "xp", e->xp);
+    if (e->pc && next_level_xp(s, e) > 0)
+        JW_INT(w, "xp_for_next_level", next_level_xp(s, e));
     JW_INT(w, "money_cp", e->money);
     JW_BOOL(w, "inspired", e->inspired);
     if (e->d.exhaustion > 0)
@@ -485,6 +489,40 @@ static void write_item_spells(jw *w, session *s, ent *e)
     jw_close(w, ']');
 }
 
+static void write_missing_target(jw *w, session *s, ent *e, const action_src *src, def_id spell)
+{
+    const action_def *a = spell != 0 ? &db_spell(s->db, spell)->act : db_action(s->db, src->action);
+    ent_id one;
+    if (a->triggers.n == 0 && aims_at_creatures(a) && possible_targets(s, e, src, spell, &one, 1) == 0)
+        JW_BOOL(w, "no_target", true); // nobody around it could be aimed at
+}
+
+// {"op": "targets", "actor": 1, "action": "knight.greatsword"} or "spell": "hold_person"
+static status query_targets(session *s, ent *e, const json *req, jw *w)
+{
+    const strpool *names = &s->db->strings;
+    const def_id spell = db_lookup(s->db, K_SPELL, str_find(names, json_str(req, "spell")));
+    const def_id action = db_lookup(s->db, K_ACTION, str_find(names, json_str(req, "action")));
+    const item_id thing = (item_id)json_int(req, "item", 0);
+    action_src src[256], *found = nullptr;
+    if (spell == 0) {
+        const u32 n = list_actions(s, e, src, countof(src));
+        for (u32 i = 0; i < n && action != 0; i++)
+            if (src[i].action == action && (thing == 0 || src[i].item == thing))
+                found = &src[i];
+        if (found == nullptr)
+            return refuse(s, DND_E_REQUIREMENT, "action_not_available", action, e->h.id, 0);
+    }
+    ent_id list[256];
+    const u32 n = umin(possible_targets(s, e, found, spell, list, countof(list)), countof(list));
+    jw_key(w, "targets");
+    jw_open(w, '[');
+    for (u32 i = 0; i < n; i++)
+        jw_int(w, list[i]);
+    jw_close(w, ']');
+    return DND_OK;
+}
+
 static status query_actions(session *s, ent *e, jw *w)
 {
     action_src src[128];
@@ -522,6 +560,7 @@ static status query_actions(session *s, ent *e, jw *w)
             JW_INT(w, "uses_maximum", max);
         }
         write_target_spec(w, a);
+        write_missing_target(w, s, e, &src[i], 0);
         jw_close(w, '}');
     }
     jw_close(w, ']');
@@ -546,6 +585,7 @@ static status query_actions(session *s, ent *e, jw *w)
             JW_BOOL(w, "concentration", true);
         JW_BOOL(w, "available", sp->act.triggers.n == 0 && spell_available(s, e, spells[i]));
         write_target_spec(w, &sp->act);
+        write_missing_target(w, s, e, nullptr, spells[i]);
         jw_close(w, '}');
     }
     jw_close(w, ']');
@@ -818,7 +858,7 @@ static status query_load(session *s, const json *req)
 }
 
 // --- dispatch -----------------------------------------------------------------------------------------------------------------------------
-status run_query(session *s, const json *req, sv op, jw *w)
+static status answer_query(session *s, const json *req, sv op, jw *w)
 {
     if (sv_is(op, "state"))
         return query_state(s, w);
@@ -834,8 +874,6 @@ status run_query(session *s, const json *req, sv op, jw *w)
         return query_encounter(s, req, w);
     if (sv_is(op, "save_game"))
         return query_save(s, w);
-    if (sv_is(op, "load_game"))
-        return query_load(s, req);
     if (sv_is(op, "version")) {
         JW_STR(w, "version", dnd_version());
         return DND_OK;
@@ -850,7 +888,7 @@ status run_query(session *s, const json *req, sv op, jw *w)
         return DND_OK;
     }
     ent *e = E(s, (ent_id)json_int(req, "actor", 0));
-    static const char *const per_creature[] = {"sheet", "actions", "attacks", "path", "reachable",
+    static const char *const per_creature[] = {"sheet", "actions", "attacks", "path", "reachable", "targets",
                                                "distance", "can_see"};
     bool known = false;
     for (u32 i = 0; i < countof(per_creature); i++)
@@ -869,6 +907,8 @@ status run_query(session *s, const json *req, sv op, jw *w)
         return query_path(s, e, req, w);
     if (sv_is(op, "reachable"))
         return query_reachable(s, e, req, w);
+    if (sv_is(op, "targets"))
+        return query_targets(s, e, req, w);
     ent *t = E(s, (ent_id)json_int(req, "target", 0));
     if (t == nullptr)
         return refuse(s, DND_E_NOT_FOUND, "no_such_creature", 0, (ent_id)json_int(req, "target", 0), 0);
@@ -877,4 +917,21 @@ status run_query(session *s, const json *req, sv op, jw *w)
     else
         JW_BOOL(w, "visible", can_see(s, e, t));
     return DND_OK;
+}
+
+// Questions change nothing, not even the dice: some numbers in content are rolled when they are worked out.
+status run_query(session *s, const json *req, sv op, jw *w)
+{
+    if (sv_is(op, "load_game"))
+        return query_load(s, req);
+    const world_hdr *h = s->w.hdr;
+    const rng dice = h->dice;
+    const u32 forced_n = h->forced_n;
+    u8 forced[MAX_FORCED];
+    memcpy(forced, h->forced, sizeof forced);
+    const status st = answer_query(s, req, op, w);
+    s->w.hdr->dice = dice;
+    s->w.hdr->forced_n = forced_n;
+    memcpy(s->w.hdr->forced, forced, sizeof forced);
+    return st;
 }

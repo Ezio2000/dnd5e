@@ -62,6 +62,16 @@ static status run_body(session *s, rctx *c, code_ref body, def_id def)
 }
 
 // --- hooks of one effect ----------------------------------------------------------------------------------
+// A hook isn't set off again by what it does to the creature it reacts to: oil that burns when its bearer takes Fire
+// damage deals Fire damage itself.
+static bool already_running(const session *s, const running_hook *h)
+{
+    for (const running_hook *r = s->hooks; r != nullptr; r = r->outer)
+        if (r->eff == h->eff && r->hook == h->hook && r->subject == h->subject)
+            return true;
+    return false;
+}
+
 static status run_hooks_of(session *s, eff_id id, def_id def, u32 hid, const rctx *tmpl)
 {
     const effect_def *d = db_effect(s->db, def);
@@ -72,7 +82,9 @@ static status run_hooks_of(session *s, eff_id id, def_id def, u32 hid, const rct
         if (h->id != hid)
             continue;
         effect *f = eff_get(&s->w, id);
-        if (f == nullptr || once_spent(s, f, h, i))
+        const running_hook here = {.eff = id, .hook = h, .subject = tmpl != nullptr ? tmpl->subject : 0,
+                                   .outer = s->hooks};
+        if (f == nullptr || once_spent(s, f, h, i) || already_running(s, &here))
             continue;
         // "Ends when the target casts a spell" doesn't mean the spell that made it so.
         if (tmpl != nullptr && tmpl->use != nullptr && tmpl->use->finished && f->born > tmpl->use->mark)
@@ -97,7 +109,10 @@ static status run_hooks_of(session *s, eff_id id, def_id def, u32 hid, const rct
         }
         if (f != nullptr)
             once_mark(s, f, h, i);
-        TRY(run_body(s, &c, h->body, def));
+        s->hooks = &here;
+        const status st = run_body(s, &c, h->body, def);
+        s->hooks = here.outer;
+        TRY(st);
     }
     return DND_OK;
 }
@@ -196,6 +211,7 @@ status run_def_hooks(session *s, def_id def, u32 hid, const rctx *ctx)
 status fire(session *s, event_id ev, fire_args *a)
 {
     a->ctx.s = s;
+    a->ctx.subject = a->role[0];
     for (u32 r = 0; r < 2; r++)
         if (a->role[r] != 0)
             TRY(run_hooks_for(s, a->role[r], hook_id(ev, r), &a->ctx));

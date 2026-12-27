@@ -7,7 +7,7 @@ static bool rolls_by_hand(session *s, ent_id who)
     // Option manual_dice: 0 = the engine rolls, 1 = players roll physical dice, 2 = everyone does.
     const i32 mode = option(s, "manual_dice");
     const ent *e = E(s, who);
-    return mode == 2 || (mode == 1 && e != nullptr && e->controller != 0);
+    return mode == 2 || (mode == 1 && e != nullptr && controller_of(s, e) != 0);
 }
 
 status roll_many(session *s, ent_id who, const char *purpose, i32 n, i32 sides, u8 *out)

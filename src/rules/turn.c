@@ -284,7 +284,7 @@ static status source_hooks(session *s, event_id ev, ent_id who)
     FOR_ROWS(&s->w, TB_EFFECT, effect, f) {
         const effect_def *d = db_effect(s->db, f->def);
         if (f->source == who && (d->hook_mask[hid / 64] & bit64(hid % 64)) &&
-            !(f->state & (EFS_ENDING | EFS_SUPPRESSED))) {
+            !(f->state & (EFS_ENDING | EFS_OUTDONE))) {
             rctx c = {.s = s, .who = who};
             TRY(run_effect_hooks(s, f->h.id, hid, &c));
         }
@@ -329,6 +329,7 @@ static status open_turn(session *s, ent_id who)
     TRY(death_save(s, who));
     TRY(turn_event(s, EV_TURN_START, who));
     TRY(zones_turn(s, who, true));
+    TRY(ice_underfoot(s, who, true));
     return eff_saves(s, who, SAVE_TURN_START);
 }
 

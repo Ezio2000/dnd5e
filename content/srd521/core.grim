@@ -497,6 +497,7 @@ terrain running_water "Running Water" { liquid }
 terrain ladder "Ladder" { climb }
 terrain cliff_face "Cliff Face" { climb }
 terrain stairs "Steep Stairs" { difficult }
+terrain smooth_pit "Pit with Smooth Walls" { smooth } // climbing gear, a Climb Speed or magic gets one out
 terrain slippery_ice "Slippery Ice" { ice; difficult }
 terrain furniture "Furniture" { difficult; cover half }
 

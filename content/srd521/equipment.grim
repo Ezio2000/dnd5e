@@ -427,6 +427,7 @@ item bolt_case "Crossbow Bolt Case" { cost 1 gp; weight 1; capacity 2 }
 item map_case "Map or Scroll Case" { cost 1 gp; weight 1 }
 item chest "Chest" { cost 5 gp; weight 25; capacity 300 }
 item climbers_kit "Climber's Kit" {
+  tags [climbing_gear]
   cost 25 gp; weight 12
   action anchor "Anchor Yourself" { utilize; use { apply(self, anchored) } }
 }

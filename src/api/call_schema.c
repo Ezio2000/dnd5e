@@ -124,6 +124,8 @@ static const op_doc QUERIES[] = {
      "The cheapest path to a cell, or to within some feet of it."},
     {"reachable", "actor:creature! mode:walk|climb|swim|fly|burrow budget:int",
      "Cells in reach as [x, y, cost]."},
+    {"targets", "actor:creature! action:@action spell:@spell item:item",
+     "Whom an action or a spell could be aimed at right now."},
     {"distance", "actor:creature! target:creature!", "Distance in feet."},
     {"can_see", "actor:creature! target:creature!", "Whether the actor sees the target."},
     {"encounter", "", "XP of the monsters against the party's budgets."},

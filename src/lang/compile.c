@@ -438,6 +438,7 @@ static bool parse_call(cc *c, sv name, u32 given, vtype receiver, vtype *ret)
             c->calls |= AF_DAMAGES;
         if (sv_is(name, "spell_attack"))
             c->calls |= AF_STRIKES;
+        c->ends |= sv_is(name, "end_spell") || sv_is(name, "end_effect") || sv_is(name, "remove");
         if (sv_is(name, "save") || sv_is(name, "save_margin") || sv_is(name, "save_half") ||
             sv_is(name, "save_negates")) {
             c->calls |= AF_SAVES;
@@ -720,6 +721,7 @@ static void parse_where(cc *c)
     const i32 l = add_local(c, 0, VT_LIST), i = add_local(c, 0, VT_INT);
     const i32 out = add_local(c, 0, VT_LIST);
     const i32 it = add_local(c, cc_intern(c, SV("it")), VT_ENT);
+    const i32 named = c->each_name != 0 ? add_local(c, c->each_name, VT_ENT) : -1;
     emit(c, OP_DUP, 0, 1);
     emit(c, OP_STL, l, -1);
     emit(c, OP_LNEW, 0, 0);
@@ -736,6 +738,10 @@ static void parse_where(cc *c)
     emit(c, OP_LDL, i, 1);
     emit(c, OP_AT, 0, -1);
     emit(c, OP_STL, it, -1);
+    if (named >= 0) {
+        emit(c, OP_LDL, it, 1);
+        emit(c, OP_STL, named, -1);
+    }
     emit(c, OP_LDL, i, 1);
     emit_push(c, 1);
     emit(c, OP_ADD, 0, -1);
@@ -1034,7 +1040,10 @@ static void parse_each(cc *c)
     const str_id name = cc_ident_id(c);
     if (!cc_accept_id(c, "in"))
         cc_error(c, "expected 'in'");
+    const str_id outer = c->each_name;
+    c->each_name = name;
     const vtype t = parse_expr(c, VT_VOID);
+    c->each_name = outer;
     const vtype list = t == VT_ENT ? VT_LIST : t;
     if (list != VT_LIST && list != VT_INTS)
         cc_error(c, "'each' needs a list, not %s", vt_name(t));
@@ -1096,6 +1105,7 @@ static void call_named(cc *c, const char *name, i32 argc)
     const i32 b = find_builtin(c, sv_from(name));
     if (b < 0)
         cc_error(c, "internal: missing builtin '%s'", name);
+    c->ends |= sv_is(sv_from(name), "end");
     emit(c, OP_CALL, b << 8 | argc, 1 - argc);
 }
 
@@ -1281,6 +1291,7 @@ static void begin_code(cc *c, u32 cx)
 {
     c->cx = cx;
     c->n_locals = c->max_locals = 0;
+    c->each_name = 0;
     c->depth = 0;
     c->ret = VT_VOID;
     c->in_loop = c->in_apply = c->is_fn = false;

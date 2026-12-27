@@ -114,11 +114,69 @@ eff_id eff_find(session *s, const ent *e, def_id def, ent_id source)
 {
     for (eff_id id = e->eff_first; id != 0;) {
         const effect *f = eff_get(&s->w, id);
-        if (f->def == def && (source == 0 || f->source == source) && !(f->state & EFS_ENDING))
+        if (f->def == def && (source == 0 || f->source == source) && !(f->state & (EFS_ENDING | EFS_OUTDONE)))
             return id;
         id = f->next;
     }
     return 0;
+}
+
+// --- several castings of one spell --------------------------------------------------------------------------
+// "The effects of the same spell cast multiple times don't combine. Instead, the most potent effect applies while their
+// durations overlap", or the most recent one. The others wait. Effects that do something when they begin or that end
+// themselves can't: a later one replaces them. Two copies of one magic item get along in the same way.
+static bool can_wait(const effect_def *d)
+{
+    const u32 begin = hook_id(EV_BEGIN, 0);
+    return d->cat == CAT_EFFECT && !d->fleeting && !d->keep && !d->multi && d->max_stacks == 0 && d->grants.n == 0 &&
+           !(d->hook_mask[begin / 64] & bit64(begin % 64));
+}
+
+// Does `f` stem from another casting, or from another copy of the item, than what is being applied?
+static bool stems_from_another(const effect *f, const apply_args *a)
+{
+    if (a->state & EFS_ITEM)
+        return (f->state & EFS_ITEM) && f->item != a->item;
+    return a->use != nullptr && !a->no_cast && a->state == 0 && f->cast != 0 && f->cast != a->use->cast;
+}
+
+static eff_id own_instance(session *s, const ent *e, const apply_args *a)
+{
+    for (eff_id id = e->eff_first; id != 0;) {
+        const effect *f = eff_get(&s->w, id);
+        if (f->def == a->def && !(f->state & EFS_ENDING) && !stems_from_another(f, a))
+            return id;
+        id = f->next;
+    }
+    return 0;
+}
+
+static eff_id active_rival(session *s, const ent *e, const apply_args *a, eff_id newcomer)
+{
+    for (eff_id id = e->eff_first; id != 0;) {
+        const effect *f = eff_get(&s->w, id);
+        if (f->def == a->def && id != newcomer && !(f->state & (EFS_ENDING | EFS_OUTDONE)))
+            return id;
+        id = f->next;
+    }
+    return 0;
+}
+
+// The best of those that wait takes the place of the one that ended.
+static void next_in_line(session *s, ent *e, def_id def)
+{
+    effect *best = nullptr;
+    for (eff_id id = e->eff_first; id != 0;) {
+        effect *f = eff_get(&s->w, id);
+        if (f->def == def && (f->state & EFS_OUTDONE) && !(f->state & EFS_ENDING) &&
+            (best == nullptr || f->level > best->level || (f->level == best->level && f->born > best->born)))
+            best = f;
+        id = f->next;
+    }
+    if (best == nullptr)
+        return;
+    best->state &= (u8)~EFS_OUTDONE;
+    note(s, e->h.id, "applies_again", def, 0);
 }
 
 // --- consequences of changing conditions -----------------------------------------------------------------------
@@ -143,7 +201,7 @@ static status enforce_conditions(session *s, ent_id who, u64 before)
         TRY(drop_held(s, who));
     if (gained != 0) {
         e = E(s, who);
-        if (e->flying)
+        if (e->flying || e->climbing)
             TRY(settle(s, who));
         // A grappler that can't act lets go.
         if (has_flag(s, e, FL_CANT_ACT))
@@ -228,6 +286,8 @@ status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out)
     const bool per_source = d->cat == CAT_CONDITION || d->multi;
     eff_id old = d->multi && (a->state & (EFS_PERMANENT | EFS_ITEM)) ? 0
                                                                      : eff_find(s, e, a->def, per_source ? source : 0);
+    if (can_wait(d))
+        old = own_instance(s, e, a);
     if (d->multi && old != 0 && a->n_vars > 0) { // instances about different things coexist
         old = 0;
         for (eff_id id = e->eff_first; id != 0;) {
@@ -346,11 +406,20 @@ status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out)
     e = E(s, target);
     mark_dirty(s, e);
     f = eff_get(&s->w, id);
+    effect *rival = can_wait(d) ? eff_get(&s->w, active_rival(s, e, a, id)) : nullptr;
+    const bool waits = rival != nullptr && rival->level > f->level;
+    if (rival != nullptr)
+        (waits ? f : rival)->state |= EFS_OUTDONE;
     if (!(a->state & (EFS_PERMANENT | EFS_ITEM | EFS_ZONE)))
         EMIT(s, EFFECT_GAINED, effect_gained, a->use != nullptr ? a->use->spell : 0, .who = target,
              .source = source, .effect = a->def, .effect_id = (i32)id,
              .seconds = f->expires == NEVER ? 0 : sat_i32(f->expires - s->w.hdr->time),
              .stacks = f->stacks);
+    if (waits) {
+        note(s, target, "outdone", a->def, rival->level);
+        *out = id;
+        return DND_OK;
+    }
     report_conditions(s, e, before);
     for (u32 i = 0; i < d->grants.n; i++) {
         apply_args g = {.def = d->grants.p[i], .source = source, .parent = id, .origin = f->origin,
@@ -397,13 +466,14 @@ status eff_remove(session *s, eff_id id)
     f->state |= EFS_ENDING;
     const ent_id owner = f->owner, source = f->source;
     const def_id def = f->def;
-    const bool quiet = (f->state & (EFS_PERMANENT | EFS_ITEM | EFS_ZONE)) != 0;
+    const bool quiet = (f->state & (EFS_PERMANENT | EFS_ITEM | EFS_ZONE)) != 0, waited = f->state & EFS_OUTDONE;
     ent *e = E(s, owner);
     if (e != nullptr) {
         derive(s, e);
         const u64 before = e->d.conditions;
         rctx c = ctx_for_effect(s, f);
-        TRY(run_effect_hooks(s, id, hook_id(EV_END, 0), &c));
+        if (!waited)
+            TRY(run_effect_hooks(s, id, hook_id(EV_END, 0), &c));
         f = eff_get(&s->w, id);
         e = E(s, owner);
         if (f == nullptr || e == nullptr)
@@ -419,11 +489,13 @@ status eff_remove(session *s, eff_id id)
         e = E(s, owner);
         unlink_effect(s, e, f);
         mark_dirty(s, e);
+        if (!waited)
+            next_in_line(s, e, def);
         if (!quiet)
             EMIT(s, EFFECT_LOST, effect_lost, 0, .who = owner, .effect = def, .effect_id = (i32)id);
         // The row stays readable for `lost` listeners until the end of this function.
         report_conditions(s, e, before);
-        if (!quiet) {
+        if (!quiet && !waited) {
             fire_args fa = {.role = {owner, source}, .ctx = {.s = s, .that = id}};
             TRY(fire(s, EV_LOST, &fa));
         }
@@ -619,7 +691,7 @@ status eff_saves(session *s, ent_id who, enum save_timing when)
 {
     FOR_ROWS(&s->w, TB_EFFECT, effect, f) {
         const effect_def *d = db_effect(s->db, f->def);
-        if (f->owner != who || !(d->save_when & when) || (f->state & EFS_ENDING))
+        if (f->owner != who || !(d->save_when & when) || (f->state & (EFS_ENDING | EFS_OUTDONE)))
             continue;
         const eff_id id = f->h.id;
         rctx c = ctx_for_effect(s, f);

@@ -624,6 +624,7 @@ zone hidden_pit "Hidden Pit" {
   area cube 10; affects any
   on enter when (zone.secret || forced) && !who.flying {
     note("trap_sprung")
+    set_terrain(zone.point, 10, smooth_pit)
     dig(zone.point, 10, by_tier(zone.level, 10, 30, 60, 120))
     end
   }
@@ -639,6 +640,7 @@ zone spiked_pit "Spiked Pit" {
   on enter when (zone.secret || forced) && !who.flying {
     note("trap_sprung")
     let falling = creatures_in(zone) where !it.flying
+    set_terrain(zone.point, 10, smooth_pit)
     dig(zone.point, 10, by_tier(zone.level, 10, 30, 60, 120))
     each t in falling { damage(t, typed(dice(by_tier(zone.level, 2, 3, 8, 13), 8), piercing)) }
     end

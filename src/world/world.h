@@ -110,6 +110,7 @@ typedef struct ent {
     bool in_combat;
     bool surprised;
     bool flying;
+    bool climbing;    // clings to a wall or cliff above the ground
     bool no_body;     // destroyed or risen as something else: only mighty magic brings it back
     bool extra_turn;  // the current turn is one of several in a row (Time Stop)
     u8 extra_turns;   // turns still to come before anybody else acts
@@ -160,6 +161,7 @@ typedef struct ent {
     // survival clock
     i64 stable_until;  // a Stable creature regains 1 Hit Point at this time
     u32 slot_turn;     // turn in which a spell slot was last expended to cast
+    i64 ice_stamp;     // turn (or moment) in which it last kept its footing on ice
     i64 last_long_rest;
     i64 created;
     i64 died_at;
@@ -188,10 +190,10 @@ enum until_kind : u8 {
 
 enum effect_state : u8 {
     EFS_PERMANENT = 1,  // class features, traits, feats
-    EFS_DORMANT = 2,    // `active` condition currently false, or suppressed
+    EFS_DORMANT = 2,    // its `active` condition is being evaluated
     EFS_ITEM = 4,       // from an equipped item
     EFS_ZONE = 8,       // from standing in a zone
-    EFS_SUPPRESSED = 16, // antimagic
+    EFS_OUTDONE = 16,   // waits: a more potent or later casting of the same spell applies
     EFS_MAGICAL = 32,
     EFS_ENDING = 64,
 };

@@ -632,6 +632,39 @@ ent_id entity_at(session *s, point p, ent_id except)
     return 0;
 }
 
+// Cliffs, ledges and ladders can be climbed by anybody, walls only by spiders and the like. The smooth walls of a pit
+// take a Climb Speed or climbing gear.
+bool has_hold(session *s, ent *e, point p)
+{
+    const terrain_def *here = terrain_at(s, p);
+    const bool spider = has_flag(s, e, FL_SPIDER_CLIMB);
+    if (here == nullptr)
+        return false;
+    if (here->climb)
+        return true;
+    if (here->smooth && !spider && speed_of(s, e, MM_CLIMB) == 0) {
+        bool gear = false;
+        for (item_id id = e->item_first; id != 0 && !gear;) {
+            const item *i = item_get(&s->w, id);
+            gear = db_has_tag(s->db, i->def, str_find(&s->db->strings, SV("climbing_gear")));
+            id = i->next;
+        }
+        if (!gear)
+            return false;
+    }
+    const i32 n = space_of(s, e);
+    for (i32 y = -1; y <= n; y++)
+        for (i32 x = -1; x <= n; x++) {
+            if (x >= 0 && x < n && y >= 0 && y < n)
+                continue;
+            const point q = {.x = (i16)(p.x + x), .y = (i16)(p.y + y), .z = p.z, .map = p.map};
+            const terrain_def *t = terrain_at(s, q);
+            if (t != nullptr && (height_at(s, q) > p.z - 1 || (spider && t->blocks_move)))
+                return true;
+        }
+    return false;
+}
+
 bool can_stand(session *s, ent *e, point p, bool ignore_creatures)
 {
     if (p.map == 0 || p.map == MAP_ELSEWHERE)

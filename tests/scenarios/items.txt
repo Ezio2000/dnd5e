@@ -61,3 +61,15 @@ dice 2 5
 {"op":"use","actor":"$hero","action":"alchemists_fire.throw","item":"$fire","target":"$goblin"}
 + damage {"target":"$goblin","damage_type":"fire"}
 + effect_gained {"who":"$goblin","effect":"burning"}
+
+# Oil burns once: 5 extra Fire damage, which doesn't set the oil on fire again.
+seed 1
+{"op":"map","map":1,"width":20,"height":20,"terrain":"floor","light":"bright"}
+@guard {"op":"spawn","monster":"guard","at":[7,6,0,1],"team":1,"name":"Guard"}
+{"op":"apply","target":"$guard","effect":"oiled"}
+{"op":"damage","target":"$guard","dice":"2","type":"fire"}
++ damage {"amount":2,"damage_type":"fire"}
++ damage {"amount":5,"damage_type":"fire","hp":4}
++ effect_lost {"effect":"oiled"}
+{"op":"damage","target":"$guard","dice":"1","type":"fire"}
+- damage {"amount":5}

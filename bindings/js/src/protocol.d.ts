@@ -739,6 +739,15 @@ export interface ReachableRequest {
   budget?: number;
 }
 
+/** Whom an action or a spell could be aimed at right now. */
+export interface TargetsRequest {
+  op: 'targets';
+  actor: EntityId;
+  action?: DefinitionId;
+  spell?: DefinitionId;
+  item?: ItemId;
+}
+
 /** Distance in feet. */
 export interface DistanceRequest {
   op: 'distance';
@@ -810,6 +819,7 @@ export type QueryRequest =
   | AttacksRequest
   | PathRequest
   | ReachableRequest
+  | TargetsRequest
   | DistanceRequest
   | CanSeeRequest
   | EncounterRequest

@@ -1,0 +1,80 @@
+# Several castings of one spell don't combine: the most potent or else the latest applies, the others wait.
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@ann auto {"op":"create_character","class":"cleric","level":3,"name":"Ann","at":[5,5,0,1],"team":1,"choices":{"species":"human","class_spells":["bless","shield_of_faith","aid","cure_wounds"]}}
+@bob auto {"op":"create_character","class":"cleric","level":3,"name":"Bob","at":[5,7,0,1],"team":1,"choices":{"species":"human","class_spells":["bless","shield_of_faith","aid","cure_wounds"]}}
+{"op":"prepare","actor":"$ann","class":"cleric","spells":["bless","shield_of_faith","aid","cure_wounds"]}
+{"op":"prepare","actor":"$bob","class":"cleric","spells":["bless","shield_of_faith","aid","cure_wounds"]}
+@guard {"op":"spawn","monster":"guard","at":[7,6,0,1],"team":1,"name":"Guard"}
+@ogre {"op":"spawn","monster":"ogre","at":[8,6,0,1],"team":2}
+{"op":"set","target":"$ogre","property":"hp","value":68}
+{"op":"cast","actor":"$ann","spell":"bless","level":1,"targets":["$guard"]}
++ effect_gained {"who":"$guard","effect":"bless.blessed"}
+{"op":"cast","actor":"$bob","spell":"bless","level":1,"targets":["$guard"]}
++ effect_gained {"who":"$guard","effect":"bless.blessed"}
+- effect_lost {}
+# one die, not two
+dice 3 10
+{"op":"save","actor":"$guard","ability":"wis","dc":10}
++ d20_test {"total":13,"terms":[{"from":"bless.blessed","sides":4}]}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"effects":[{"effect":"bless.blessed","source":"$ann","outdone":true},{"effect":"bless.blessed","source":"$bob","outdone":null}]}}
+# Bob's concentration ends: Ann's blessing is still there.
+{"op":"end_concentration","actor":"$bob"}
++ effect_lost {"who":"$guard","effect":"bless.blessed"}
++ note {"key":"applies_again","rule":"bless.blessed"}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"effects":[{"effect":"bless.blessed","source":"$ann","outdone":null}]}}
+dice 2 10
+{"op":"save","actor":"$guard","ability":"wis","dc":10}
++ d20_test {"total":12,"terms":[{"from":"bless.blessed","sides":4}]}
+{"op":"end_concentration","actor":"$ann"}
+dice 10
+{"op":"save","actor":"$guard","ability":"wis","dc":10}
++ d20_test {"total":10,"terms":null}
+# --- the more potent casting applies whatever the order; ending the one that waits changes nothing
+{"op":"advance_time","seconds":60000}
+auto {"op":"long_rest","targets":["$ann","$bob"]}
+{"op":"cast","actor":"$ann","spell":"shield_of_faith","level":2,"target":"$guard"}
+{"op":"cast","actor":"$bob","spell":"shield_of_faith","level":1,"target":"$guard"}
++ note {"key":"outdone","rule":"shield_of_faith.shimmering"}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"ac":18}}
+{"op":"end_concentration","actor":"$bob"}
+- note {"key":"applies_again"}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"ac":18}}
+{"op":"end_concentration","actor":"$ann"}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"ac":16}}
+# --- Dispel Magic, saving and loading see both
+{"op":"cast","actor":"$ann","spell":"shield_of_faith","level":1,"target":"$guard"}
+{"op":"cast","actor":"$bob","spell":"shield_of_faith","level":1,"target":"$guard"}
+reload
+{"op":"unapply","target":"$guard","effect":"shield_of_faith.shimmering"}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"ac":16}}
+# --- two copies of one magic item: taking either off leaves the other at work
+@first {"op":"give_item","target":"$guard","item":"ring_of_swimming"}
+@second {"op":"give_item","target":"$guard","item":"ring_of_swimming"}
+{"op":"equip","actor":"$guard","item":"$first"}
+{"op":"equip","actor":"$guard","item":"$second"}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"speeds":{"swim":40}}}
+{"op":"unequip","actor":"$guard","item":"$second"}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"speeds":{"swim":40}}}
+{"op":"equip","actor":"$guard","item":"$second"}
+{"op":"unequip","actor":"$guard","item":"$first"}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"speeds":{"swim":40}}}
+{"op":"unequip","actor":"$guard","item":"$second"}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"speeds":{"swim":null}}}
+# --- Invisibility ends itself, so a second casting replaces the first: one attack reveals the creature
+@mage auto {"op":"create_character","class":"wizard","level":5,"name":"Mage","at":[5,9,0,1],"team":1,"choices":{"species":"human","spellbook_spells":["invisibility","magic_missile","shield","sleep","mage_armor","burning_hands"],"class_spells":["invisibility","magic_missile","shield","sleep"]}}
+{"op":"apply","target":"$guard","effect":"invisibility.transparent","actor":"$mage"}
+{"op":"apply","target":"$guard","effect":"invisibility.transparent","actor":"$ann"}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"conditions":["invisible"]}}
+{"op":"attack","actor":"$guard","target":"$ogre"}
++ condition {"who":"$guard","condition":"invisible","active":false}

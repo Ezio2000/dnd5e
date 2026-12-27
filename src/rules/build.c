@@ -631,6 +631,27 @@ static status advance(session *s, ent_id who, def_id cls)
     return DND_OK;
 }
 
+// Beyond level 20 experience may still buy feats, if the content offers the feature `bonus_feat`.
+constexpr i32 BONUS_FEAT_XP = 30'000;
+constexpr i32 MAX_BONUS_FEATS = 100;
+
+static i32 bonus_feats(session *s, ent *e, def_id *feature)
+{
+    *feature = db_find(s->db, K_EFFECT, "bonus_feat");
+    const effect *f = *feature != 0 ? eff_get(&s->w, eff_find(s, e, *feature, 0)) : nullptr;
+    return f != nullptr ? f->stacks : 0;
+}
+
+// Experience at which something new is due; 0 if there is nothing left to gain.
+i32 next_level_xp(session *s, ent *e)
+{
+    if (e->level < 20)
+        return xp_for_level(e->level + 1);
+    def_id feature = 0;
+    const i32 have = bonus_feats(s, e, &feature);
+    return feature != 0 && have < MAX_BONUS_FEATS ? xp_for_level(20) + BONUS_FEAT_XP * (have + 1) : 0;
+}
+
 status level_up(session *s, ent_id who, def_id cls, bool ignore_xp)
 {
     ent *e = E(s, who);
@@ -638,10 +659,17 @@ status level_up(session *s, ent_id who, def_id cls, bool ignore_xp)
         return refuse(s, DND_E_TARGET, "not_a_character", 0, who, 0);
     if (s->w.hdr->combat.active && e->in_combat)
         return refuse(s, DND_E_STATE, "not_during_combat", 0, who, 0);
-    if (e->level >= 20)
+    const i32 due = next_level_xp(s, e);
+    if (due == 0)
         return refuse(s, DND_E_LIMIT, "maximum_level", 0, who, 20);
-    if (!ignore_xp && e->xp < xp_for_level(e->level + 1))
-        return refuse(s, DND_E_REQUIREMENT, "not_enough_experience", 0, who, xp_for_level(e->level + 1));
+    if (!ignore_xp && e->xp < due)
+        return refuse(s, DND_E_REQUIREMENT, "not_enough_experience", 0, who, due);
+    if (e->level >= 20) {
+        e->xp = imax(e->xp, due);
+        def_id feature = 0;
+        (void)bonus_feats(s, e, &feature);
+        return gain_feature(s, who, feature, e->cls[0].cls);
+    }
     if (cls == 0)
         cls = e->cls[0].cls;
     if (db_def(s->db, cls)->kind != K_CLASS)
@@ -656,8 +684,7 @@ status level_up(session *s, ent_id who, def_id cls, bool ignore_xp)
         if (!ok)
             return refuse(s, DND_E_REQUIREMENT, "multiclass_prerequisite", cls, who, 13);
     }
-    if (ignore_xp)
-        e->xp = imax(e->xp, xp_for_level(e->level + 1));
+    e->xp = imax(e->xp, due);
     TRY(advance(s, who, cls));
     // Replacing earlier picks is offered after the new level is complete.
     return review_choices(s, who, true, RENEW_LEVEL);
@@ -716,7 +743,7 @@ status award_xp(session *s, const dnd_command *c)
         const i32 share = c->a / (i32)n;
         e->xp += share;
         EMIT(s, XP_GAINED, xp_gained, 0, .who = who, .amount = share, .total = e->xp,
-             .can_level_up = e->level < 20 && e->xp >= xp_for_level(e->level + 1));
+             .can_level_up = next_level_xp(s, e) > 0 && e->xp >= next_level_xp(s, e));
     }
     return DND_OK;
 }

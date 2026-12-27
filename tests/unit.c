@@ -299,6 +299,7 @@ static void test_scripts(void)
     SCRIPT("damage(self, [2d1 fire, 3 cold]); record(self.hp)", 2);
     SCRIPT("if false { record(1) } else if true { record(2) } else { record(3) }", 2);
     SCRIPT("let x = 1; { let x = 2; record(x) }; record(x)", 2, 1);
+    SCRIPT("each t in creatures_near(self, 60) where t.hp > 3 && it.hp > 3 { record(t.hp) }; record(1)", 1);
     SCRIPT("record(9_000); record(1 minute); record(2 hours); record(1 mile)", 9000, 60, 7200, 5280);
 }
 

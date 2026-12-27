@@ -252,6 +252,8 @@ export interface TargetSpec {
   size?: number;
   width?: number;
   from_self?: true;
+  /** It needs a creature or object, and none around qualifies at the moment. */
+  no_target?: true;
 }
 
 export interface AvailableAction extends TargetSpec {
@@ -327,6 +329,7 @@ export interface QueryResponses {
   attacks: AttacksResponse;
   path: PathResponse;
   reachable: QueryResponse & { cells: Array<[x: number, y: number, cost: number]> };
+  targets: QueryResponse & { targets: EntityId[] };
   distance: QueryResponse & { feet: number };
   can_see: QueryResponse & { visible: boolean };
   encounter: QueryResponse & {

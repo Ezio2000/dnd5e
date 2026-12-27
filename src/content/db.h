@@ -131,6 +131,7 @@ typedef struct effect_def {
     bool repeatable;
     bool multi;     // several instances may coexist and all apply
     bool keep;      // reapplying keeps the older instance
+    bool fleeting;  // its own scripts may end it
     bool secret;    // not shown to players
     u8 save_when;   // save_timing bits
     u8 save_abilities;
@@ -542,12 +543,12 @@ typedef struct table_def {
 } table_def;
 
 typedef struct terrain_def {
-    bool blocks_move, blocks_sight, difficult, liquid, deep, climb, ice, pit;
+    bool blocks_move, blocks_sight, difficult, liquid, deep, climb, ice;
+    bool smooth;      // the walls around it offer no holds
     bool earth;       // rubble, rock or dirt
     u8 cover;
     u8 obscured;
     i16 light;       // -1 inherits the map's ambient light
-    def_id zone;     // hazard behaviour of the cell
 } terrain_def;
 
 typedef struct biome_def {

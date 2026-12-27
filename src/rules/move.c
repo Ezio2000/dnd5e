@@ -122,8 +122,12 @@ static bool footprint_clear(session *s, const walker *w, point to, bool *difficu
     return true;
 }
 
-static step_info step_cost(session *s, const walker *w, point from, point to, bool flying)
+// `mode` is how the creature wants to move; the step may have to be paid with another speed.
+static step_info step_cost(session *s, const walker *w, point from, point to, enum move_mode mode)
 {
+    // Climbing is every vertical step, and every step that ends hanging on the wall.
+    const bool flying = mode == MM_FLY, aloft = mode == MM_CLIMB && (to.z != from.z || to.z > height_at(s, to));
+
     step_info r = {.cost = STEP, .mode = MM_WALK};
     const i32 dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
     if (from.map != to.map || imax(imax(iabs(dx), iabs(dy)), iabs(dz)) != 1)
@@ -147,7 +151,7 @@ static step_info step_cost(session *s, const walker *w, point from, point to, bo
         r.mode = w->swims ? MM_SWIM : MM_WALK;
         if (r.mode == MM_WALK && !w->water_walk)
             r.cost += STEP;
-    } else if (t->climb || dz > 0) {
+    } else if (t->climb || dz > 0 || aloft) {
         r.mode = w->climbs ? MM_CLIMB : MM_WALK;
         if (r.mode == MM_WALK && !w->fast_climb)
             r.cost += STEP;
@@ -215,6 +219,28 @@ static status drag_grappled(session *s, ent_id who, point from)
 }
 
 // --- position changes ------------------------------------------------------------------------------------------------
+// Slippery ice: DC 10 Dexterity or fall, the first time on a turn that somebody steps onto it and at the start of a
+// turn there.
+status ice_underfoot(session *s, ent_id who, bool turn_begins)
+{
+    ent *e = E(s, who);
+    const terrain_def *t = e != nullptr ? terrain_at(s, e->pos) : nullptr;
+    if (t == nullptr || !t->ice || e->dead || e->kind == ENT_OBJECT || e->flying || e->mount != 0 || e->carrier != 0 ||
+        e->pos.z > height_at(s, e->pos) || has_tagged_effect(s, e, "ice_walk"))
+        return DND_OK;
+    const world_hdr *h = s->w.hdr;
+    const i64 stamp = h->combat.active ? (i64)h->turn_no : -1 - h->time;
+    if (!turn_begins && e->ice_stamp == stamp)
+        return DND_OK;
+    e->ice_stamp = stamp;
+    bool ok = false;
+    const def_id cause = s->db->enum_def[K_TERRAIN][map_cell(&s->w, e->pos.map, e->pos.x, e->pos.y)->terrain];
+    TRY(saving_throw(s, &(save_req){.who = who, .ability = 1, .dc = 10, .cause = cause,
+                                    .against = bit64(db_index(s->db, s->db->wk.prone))}, &ok, nullptr));
+    const apply_args a = {.def = s->db->wk.prone, .source = who, .no_cast = true};
+    return ok ? DND_OK : eff_apply(s, who, &a, nullptr);
+}
+
 status relocate(session *s, ent_id who, point to, bool forced)
 {
     ent *e = E(s, who);
@@ -241,6 +267,10 @@ status relocate(session *s, ent_id who, point to, bool forced)
         if (z->host == who)
             z->pos = e->pos;
     TRY(zones_after_move(s, who, from));
+    TRY(ice_underfoot(s, who, false));
+    e = E(s, who);
+    if (e == nullptr)
+        return DND_OK;
     if (e->rider != 0)
         TRY(zones_after_move(s, e->rider, from));
     if (carries)
@@ -337,8 +367,11 @@ status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mo
         const bool fly = mode == MM_FLY || (e->flying && mode != MM_WALK);
         walker w;
         TRY(walker_open(s, e, &w));
-        const step_info st = step_cost(s, &w, from, to, fly || jump);
+        const bool climb = mode == MM_CLIMB && !fly;
+        const step_info st = step_cost(s, &w, from, to, fly || jump ? MM_FLY : climb ? MM_CLIMB : MM_WALK);
         walker_close(s, &w);
+        if (climb && to.z > height_at(s, to) && !has_hold(s, e, to))
+            return refuse(s, DND_E_BLOCKED, "nothing_to_climb", 0, who, (i32)i);
         if (!st.ok)
             return refuse(s, DND_E_BLOCKED, "path_blocked", 0, who, (i32)i);
         const enum move_mode pay = mode == MM_BURROW ? MM_BURROW : jump ? MM_WALK : st.mode;
@@ -359,6 +392,7 @@ status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mo
             e->turn.moved = (i16)(e->turn.moved + cost);
         track_straight(e, to.x - from.x, to.y - from.y);
         e->flying = fly;
+        e->climbing = climb && to.z > height_at(s, to);
         EMIT(s, MOVED, moved, 0, .who = who, .from = pub(from), .to = pub(to), .cost = cost,
              .mode = jump ? "jump" : names[pay]);
         TRY(relocate(s, who, to, false));
@@ -472,6 +506,7 @@ status push_entity(session *s, ent_id who, point from, i32 feet, bool toward)
         e = E(s, who);
         if (e == nullptr || e->dead)
             return DND_OK;
+        e->climbing = false; // torn off
         if (!e->flying && e->pos.z > height_at(s, e->pos))
             break; // over the edge
     }
@@ -489,9 +524,12 @@ status settle(session *s, ent_id who)
         return DND_OK;
     const i32 ground = height_at(s, e->pos);
     if (e->pos.z <= ground) {
-        e->flying = false;
+        e->flying = e->climbing = false;
         return DND_OK;
     }
+    if (e->climbing && !has_flag(s, e, FL_CANT_ACT) && !has_flag(s, e, FL_CRAWL) && has_hold(s, e, e->pos))
+        return DND_OK; // clings to the wall
+    e->climbing = false;
     if (e->flying) {
         const bool grounded = has_flag(s, e, FL_CANT_ACT) || has_flag(s, e, FL_CRAWL) ||
                               speed_of(s, e, MM_FLY) == 0;
@@ -622,6 +660,15 @@ constexpr i32 PATH_SCALE = 1'024;
 
 static i32 gap_cells(i32 a, i32 n, i32 b) { return a + n <= b ? b - (a + n) + 1 : b < a ? a - b : 0; }
 
+// Number of vertical steps between two neighbouring cells on a climbing path.
+static u32 climb_legs(session *s, const map_rec *m, const ent *e, u32 from, u32 to, u32 start)
+{
+    const point p = {.x = (i16)(from % m->w), .y = (i16)(from / m->w), .map = e->pos.map};
+    const point q = {.x = (i16)(to % m->w), .y = (i16)(to / m->w), .map = e->pos.map};
+    const i32 rise = height_at(s, q) - (from == start ? e->pos.z : height_at(s, p));
+    return iabs(rise) > 1 ? (u32)iabs(rise) : 0;
+}
+
 status find_path(session *s, ent *e, point dest, i32 stop_within, enum move_mode mode, i32 budget,
                  point *out, u32 cap, u32 *n_out, i32 *cost_out)
 {
@@ -646,7 +693,7 @@ status find_path(session *s, ent *e, point dest, i32 stop_within, enum move_mode
     u8 *from = (u8 *)(best + cells);
     for (u32 i = 0; i < cells; i++)
         best[i] = INT32_MAX;
-    const bool fly = mode == MM_FLY;
+    const bool fly = mode == MM_FLY, climb = mode == MM_CLIMB;
     const i32 level = fly ? imax(e->pos.z, dest.z) : 0;
     const u32 start = (u32)e->pos.y * m->w + (u32)e->pos.x;
     u32 n = 0, goal = UINT32_MAX;
@@ -676,12 +723,22 @@ status find_path(session *s, ent *e, point dest, i32 stop_within, enum move_mode
             point base = p;
             if (fly && iabs(q.z - base.z) > 1)
                 base.z = q.z; // climbing to cruising altitude is charged when moving
-            if (!fly && q.z < base.z - 1)
+            if (!fly && !climb && q.z < base.z - 1)
                 continue; // don't walk off ledges
-            const step_info st = step_cost(s, &w, base, q, fly);
+            i32 legs = 0; // straight up or down a cliff
+            if (climb && iabs(q.z - p.z) > 1 && k < 4) {
+                point side = q.z > p.z ? p : q; // the column next to it
+                side.z = (i16)imin(p.z, q.z);
+                if (!has_hold(s, e, side))
+                    continue;
+                const i32 each = w.climbs || w.fast_climb ? STEP : 2 * STEP;
+                legs = iabs(q.z - p.z) * each + (q.z < p.z ? each - STEP : 0);
+                base.z = q.z;
+            }
+            const step_info st = step_cost(s, &w, base, q, fly ? MM_FLY : MM_WALK);
             if (!st.ok)
                 continue;
-            const i32 cost = cur.cost + st.cost * PATH_SCALE + (k >= 4); // straight when it's no longer
+            const i32 cost = cur.cost + (st.cost + legs) * PATH_SCALE + (k >= 4); // straight when it's no longer
             const u32 id = (u32)q.y * m->w + (u32)q.x;
             if ((budget >= 0 && cost / PATH_SCALE > budget) || cost >= best[id] || n >= cells * 8 - 1)
                 continue;
@@ -702,6 +759,12 @@ status find_path(session *s, ent *e, point dest, i32 stop_within, enum move_mode
         if (fly)
             for (i32 z = e->pos.z + 1; z <= level && rise < countof(up); z++)
                 up[rise++] = (point){.x = e->pos.x, .y = e->pos.y, .z = (i16)z, .map = e->pos.map};
+        for (u32 c = goal; climb && c != start;) { // the legs add points
+            const i8 *d = dirs[from[c]];
+            const u32 before = (u32)((i32)c - d[1] * (i32)m->w - d[0]);
+            len += climb_legs(s, m, e, before, c, start);
+            c = before;
+        }
         u32 at = rise + len;
         if (at <= cap) {
             for (u32 i = 0; i < rise; i++)
@@ -709,9 +772,25 @@ status find_path(session *s, ent *e, point dest, i32 stop_within, enum move_mode
             for (u32 c = goal; c != start;) {
                 point p = {.x = (i16)(c % m->w), .y = (i16)(c / m->w), .map = e->pos.map};
                 p.z = (i16)(fly ? level : height_at(s, p));
-                out[--at] = p;
                 const i8 *d = dirs[from[c]];
-                c = (u32)((i32)c - d[1] * (i32)m->w - d[0]);
+                const u32 before = (u32)((i32)c - d[1] * (i32)m->w - d[0]);
+                const u32 legs = climb ? climb_legs(s, m, e, before, c, start) : 0;
+                const point q = {.x = (i16)(before % m->w), .y = (i16)(before / m->w), .map = e->pos.map};
+                const i32 z = before == start ? e->pos.z : height_at(s, q);
+                if (legs > 0 && p.z < z) { // step out over the edge, then down
+                    for (i32 k = 0; k < (i32)legs; k++) {
+                        out[--at] = p;
+                        out[at].z = (i16)(p.z + k);
+                    }
+                    p.z = (i16)z;
+                }
+                out[--at] = p;
+                if (legs > 0 && p.z > z) // up along the wall, then over the edge
+                    for (i32 k = 0; k < (i32)legs; k++) {
+                        out[--at] = q;
+                        out[at].z = (i16)(p.z - k);
+                    }
+                c = before;
             }
             u32 total = rise + len;
             if (fly) {
@@ -721,8 +800,15 @@ status find_path(session *s, ent *e, point dest, i32 stop_within, enum move_mode
                     out[total++].z = (i16)z;
                 }
             }
+            u32 up_wall = 0; // ... and at last up the wall, for those who want to hang there
+            for (i32 z = height_at(s, dest) + 1; climb && z <= dest.z && total < cap; z++, up_wall++) {
+                out[total] = dest;
+                out[total].map = e->pos.map;
+                out[total++].z = (i16)z;
+            }
             *n_out = total;
-            *cost_out = best[goal] / PATH_SCALE + (i32)(total - len) * STEP;
+            *cost_out = best[goal] / PATH_SCALE + (i32)(total - len - up_wall) * STEP +
+                        (i32)up_wall * (w.climbs || w.fast_climb ? STEP : 2 * STEP);
         }
     }
     walker_close(s, &w);

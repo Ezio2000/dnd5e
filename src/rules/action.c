@@ -345,6 +345,41 @@ static status judge_target(session *s, use_ctx *u, ent *a, ent *t)
     return DND_OK;
 }
 
+bool aims_at_creatures(const action_def *a)
+{
+    return a->tgt.kind == TGT_CREATURE || a->tgt.kind == TGT_OBJECT || a->tgt.kind == TGT_ANY ||
+           a->tgt.kind == TGT_CORPSE;
+}
+
+// Whom the action or spell could be aimed at right now. For menus: nothing is asked and nothing changes.
+u32 possible_targets(session *s, ent *e, const action_src *src, def_id spell, ent_id *out, u32 cap)
+{
+    const spell_def *sp = spell != 0 ? db_spell(s->db, spell) : nullptr;
+    const action_def *a = sp != nullptr ? &sp->act : db_action(s->db, src->action);
+    use_ctx u = {.actor = e->h.id, .act = a, .spell = spell, .sp = sp, .ability = a->cast_ability};
+    if (sp != nullptr) {
+        const spell_access k = find_spell(s, e, spell);
+        u.slot = sp->level;
+        u.cls = k.cls;
+        u.ability = k.ability;
+    } else {
+        u.action = src->action;
+        u.via = src->via;
+        u.via_zone = src->zone;
+        u.item = src->item;
+        u.object = src->object;
+        u.from_item = src->item != 0 && src->via == 0;
+        inherit_numbers(s, e, &u);
+    }
+    if (!aims_at_creatures(a) || compute_numbers(s, &u) != DND_OK)
+        return 0;
+    u32 n = 0;
+    FOR_ROWS(&s->w, TB_ENT, ent, t)
+        if (judge_target(s, &u, e, t) == DND_OK && n++ < cap)
+            out[n - 1] = t->h.id;
+    return n;
+}
+
 static status refuse_target(session *s, status why, def_id cause, ent_id who, i32 range)
 {
     const char *key = why == DND_E_RANGE      ? "out_of_range"

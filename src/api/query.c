@@ -10,7 +10,7 @@ dnd_status dnd_get_entity(dnd_session *s, dnd_id id, dnd_entity *out)
     const turn_state *t = &e->turn;
     *out = (dnd_entity){
         .id = id, .name = e->name, .monster = e->monster, .form = e->form, .species = e->species,
-        .background = e->background, .team = e->team, .controller = e->controller,
+        .background = e->background, .team = e->team, .controller = controller_of(s, e),
         .is_object = e->kind == ENT_OBJECT, .is_character = e->pc, .dead = e->dead, .stable = e->stable,
         .inspired = e->inspired, .in_combat = e->in_combat, .flying = e->flying, .hp = e->hp,
         .max_hp = max_hp(s, e), .temp_hp = e->temp_hp, .ac = armor_class(s, e, nullptr, nullptr),

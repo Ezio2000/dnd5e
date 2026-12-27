@@ -131,16 +131,13 @@ enum sel_kind : u8 { SEL_NONE, SEL_ABILITY, SEL_CHECK, SEL_DAMAGE, SEL_CONDITION
     X(PROF_WEAPON, "prof_weapon", SEL_WEAPON)                                                      \
     X(PROF_ARMOR, "prof_armor", SEL_ARMOR)                                                         \
     X(PROF_ITEM, "prof_item", SEL_ITEM)                                                            \
-    X(MASTERY, "weapon_mastery", SEL_ITEM)                                                         \
     X(LANGUAGE, "language", SEL_LANG)                                                              \
     X(MIN_D20, "min_d20", SEL_CHECK)                                                               \
     X(JUMP, "jump", SEL_NONE)                                                                      \
     X(BREATH, "breath", SEL_NONE)                                                                  \
-    X(HEALING, "healing", SEL_NONE)                                                                \
     X(ATTUNEMENT, "attunement", SEL_NONE)                                                          \
     X(PREPARED, "prepared_spells", SEL_NONE)                                                       \
     X(CANTRIPS, "cantrips", SEL_NONE)                                                              \
-    X(LEGENDARY, "legendary_actions", SEL_NONE)                                                    \
     X(ATTACK_ABILITY, "attack_ability", SEL_ABILITY)                                               \
     X(WEAPON_DICE, "weapon_dice", SEL_NONE)                                                        \
     X(HIT_DIE, "hit_die_healing", SEL_NONE)
@@ -212,7 +209,6 @@ typedef enum mod_op mod_op;
     X(WAR_CASTER, "somatic_with_hands_full")                                                       \
     X(CANT_MOVE_WILLINGLY, "cant_move")                                                            \
     X(CONTROLLED, "controlled")           /* the effect's source decides this creature's turns */  \
-    X(NO_SURPRISE, "no_surprise")                                                                  \
     X(ANTIMAGIC, "antimagic")                                                                      \
     X(SILENCED, "silenced")               /* no sound; Verbal components impossible */             \
     X(NO_TELEPORT, "no_teleport")                                                                  \
@@ -221,7 +217,6 @@ typedef enum mod_op mod_op;
     X(LIMITED_ACTION, "one_action_or_bonus") /* Slow: action or Bonus Action, not both */          \
     X(ONE_ATTACK, "one_attack")           /* Slow: a single attack per turn */                     \
     X(MOVE_OR_ACT, "move_or_act")         /* may only move, act or take a Bonus Action */          \
-    X(BURNING, "burning")                                                                          \
     X(SIEGE, "siege")                     /* double damage to objects and structures */            \
     X(FALL_SAFE, "no_fall_damage")                                                                 \
     X(MAX_HP_SAFE, "max_hp_safe")         /* the Hit Point maximum can't be reduced */             \

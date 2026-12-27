@@ -197,6 +197,7 @@ typedef struct rctx {
     dmg_ctx *dmg;
     heal_ctx *heal;
     ent_id who, it, mover;
+    ent_id subject; // whom the event being answered is about
     def_id form;  // stat block being considered
     eff_id that;
     i32 fallen;
@@ -206,6 +207,13 @@ typedef struct rctx {
 } rctx;
 
 // --- session ------------------------------------------------------------------------------------
+typedef struct running_hook {
+    eff_id eff;
+    const hook *hook;
+    ent_id subject;
+    const struct running_hook *outer;
+} running_hook;
+
 typedef struct cmd_store { // deep copy of the running command
     dnd_command c;
     u8 *blob;
@@ -246,6 +254,7 @@ struct dnd_session {
     i64 choice_key;         // `choose` statement being assembled
     u32 choice_n, choice_base;
     u32 fuel, depth;
+    const running_hook *hooks; // whose scripts are being executed, innermost first
     enum table_id full_table;
     bool oom;               // an output buffer could not grow
     // last refusal
@@ -284,6 +293,7 @@ void emit_event(session *s, const dnd_event *ev);
 void note(session *s, ent_id who, const char *key, def_id rule, i32 value);
 
 // --- decisions ----------------------------------------------------------------------------------
+[[nodiscard]] u32 controller_of(session *s, const ent *e);
 [[nodiscard]] status ask(session *s, const dnd_decision *d, i64 *answers, u32 cap, u32 *n);
 [[nodiscard]] status ask_confirm(session *s, ent_id who, const char *prompt, def_id def,
                                  ent_id subject, bool *yes);
@@ -370,6 +380,7 @@ void mark_dirty(session *s, ent *e);
 [[nodiscard]] bool item_proficient(session *s, ent *e, def_id item);
 [[nodiscard]] bool mod_applies(session *s, const effect *f, const modifier *m, const rctx *c);
 [[nodiscard]] i32 xp_for_level(i32 level);
+[[nodiscard]] i32 next_level_xp(session *s, ent *e);
 
 // Visits the effects of a creature that are currently in force, conditions included.
 typedef struct eff_iter {
@@ -512,6 +523,8 @@ typedef struct area_shape_inst {
 [[nodiscard]] status push_entity(session *s, ent_id who, point from, i32 feet, bool toward);
 [[nodiscard]] status fall(session *s, ent_id who, i32 feet);
 [[nodiscard]] status settle(session *s, ent_id who); // falls if nothing supports the creature
+[[nodiscard]] status ice_underfoot(session *s, ent_id who, bool turn_begins);
+[[nodiscard]] bool has_hold(session *s, ent *e, point p); // something to climb is within reach
 
 // environment.c
 [[nodiscard]] bool in_heavy_rain(session *s, const ent *e);
@@ -581,6 +594,8 @@ typedef struct action_src {
 [[nodiscard]] status action_ready(session *s, ent *e, const action_src *src); // why not?
 [[nodiscard]] bool action_available(session *s, ent *e, const action_src *src);
 [[nodiscard]] u32 list_actions(session *s, ent *e, action_src *out, u32 cap);
+[[nodiscard]] bool aims_at_creatures(const action_def *a);
+[[nodiscard]] u32 possible_targets(session *s, ent *e, const action_src *src, def_id spell, ent_id *out, u32 cap);
 [[nodiscard]] action_src find_action(session *s, ent *e, def_id action);
 [[nodiscard]] u32 list_spells(session *s, ent *e, def_id *out, u32 cap); // castable right now or later
 [[nodiscard]] bool spell_available(session *s, ent *e, def_id spell);

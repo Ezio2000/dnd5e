@@ -121,6 +121,7 @@ static void begin_run(session *s)
     s->scratch_top = 0;
     s->fuel = COMMAND_FUEL;
     s->depth = 0;
+    s->hooks = nullptr;
     s->has_pending = false;
     s->err_key = nullptr;
     s->err_line = 0;
@@ -404,11 +405,26 @@ static bool from_preset(session *s, const dnd_decision *d, i64 *out, u32 cap, u3
     return false;
 }
 
+// Who decides for a creature: its player, or whoever has taken control of it (Dominate Person...).
+u32 controller_of(session *s, const ent *e)
+{
+    for (eff_id id = e->eff_first; id != 0;) {
+        const effect *f = eff_get(&s->w, id);
+        if (flag_in(db_effect(s->db, f->def)->flags, FL_CONTROLLED) &&
+            !(f->state & (EFS_ENDING | EFS_DORMANT | EFS_OUTDONE))) {
+            const ent *master = f->source != e->h.id ? E(s, f->source) : nullptr;
+            return master != nullptr ? master->controller : 0; // possessed by nobody in play: the game master
+        }
+        id = f->next;
+    }
+    return e->controller;
+}
+
 status ask(session *s, const dnd_decision *q, i64 *answers, u32 cap, u32 *n)
 {
     dnd_decision d = *q;
     const ent *e = E(s, d.entity);
-    d.controller = e != nullptr ? e->controller : 0;
+    d.controller = e != nullptr ? controller_of(s, e) : 0;
     const u32 no = s->decision_no++;
     // Looked up on every run: replays must produce the same events.
     const bool prepared = from_preset(s, &d, answers, cap, n);

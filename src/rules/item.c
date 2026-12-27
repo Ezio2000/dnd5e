@@ -387,15 +387,19 @@ static status swap_cost(session *s, ent *e, const item_def *d, bool on)
     return pay_cost(s, e, COST_ACTION, 1, false, AF_UTILIZE, 0);
 }
 
-static status stow(session *s, ent_id who, enum item_slot slot)
+static status put_away(session *s, item_id id)
 {
-    const item_id id = equipped(s, E(s, who), slot);
     item *i = item_get(&s->w, id);
-    if (i == nullptr)
+    if (i == nullptr || i->slot == SLOT_NONE)
         return DND_OK;
     i->slot = SLOT_NONE;
-    EMIT(s, ITEM_UNEQUIPPED, item_unequipped, 0, .who = who, .unequipped = id);
+    EMIT(s, ITEM_UNEQUIPPED, item_unequipped, 0, .who = i->owner, .unequipped = id);
     return sync_effect(s, id);
+}
+
+static status stow(session *s, ent_id who, enum item_slot slot)
+{
+    return put_away(s, equipped(s, E(s, who), slot));
 }
 
 status equip_item(session *s, ent_id who, item_id id, enum item_slot slot)
@@ -489,7 +493,7 @@ status unequip_item(session *s, ent_id who, item_id id)
     TRY(swap_cost(s, e, own->slot == SLOT_ORBIT ? own : d, false));
     if (d->armor != ARMOR_NONE && d->armor != ARMOR_SHIELD && !s->w.hdr->combat.active && d->doff_s > 0)
         TRY(pass_time(s, d->doff_s));
-    return stow(s, who, (enum item_slot)i->slot);
+    return put_away(s, id); // not just any item in that slot: there may be several rings
 }
 
 // --- attunement and identification -------------------------------------------------------------------------------------------

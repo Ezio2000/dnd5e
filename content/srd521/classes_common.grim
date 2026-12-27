@@ -4,6 +4,9 @@ feature spellcasting "Spellcasting" { tags [spellcasting] }
 
 feature extra_attack "Extra Attack" { set attacks 2 }
 
+// Beyond level 20: one for every 30,000 XP earned above 355,000 (the `level_up` command grants it).
+feature bonus_feat "Bonus Feat" { repeatable; choose feat 1 category epic_boon }
+
 feature evasion "Evasion" { active !has(self, incapacitated); flag evasion }
 
 // Number of Ability Score Improvement features of a class with the usual schedule.

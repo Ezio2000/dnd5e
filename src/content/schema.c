@@ -208,8 +208,8 @@ bool terrain_prop(cc *c, sv key, void *data)
         t->ice = true;
     else if (sv_is(key, "earth"))
         t->earth = true;
-    else if (sv_is(key, "pit"))
-        t->pit = true;
+    else if (sv_is(key, "smooth"))
+        t->smooth = true;
     else if (sv_is(key, "obscured"))
         t->obscured = cc_accept_id(c, "heavy") ? 2 : (cc_accept_id(c, "light"), 1);
     else if (sv_is(key, "cover")) {
@@ -217,9 +217,7 @@ bool terrain_prop(cc *c, sv key, void *data)
         if (i < 0)
             cc_error(c, "unknown cover '%v'", c->prev.text);
         t->cover = (u8)imax(i, 0);
-    } else if (sv_is(key, "zone"))
-        t->zone = parse_def_or_ref(c, K_ZONE, nullptr);
-    else
+    } else
         return false;
     return true;
 }
@@ -357,6 +355,23 @@ static void parse_scoped(cc *c, def_id id, prop_fn prop, void *data)
         parse_body(c, prop, data);
 }
 
+// What an item does to its owner needs a place to work from: in the hand, on the finger, or simply in the bag.
+static void default_slot(item_def *d)
+{
+    if (d->slot != SLOT_NONE || d->effect == 0 || d->cat == ITEM_AMMO) // ammunition works where it hits
+        return;
+    switch (d->cat) {
+    case ITEM_WEAPON:
+    case ITEM_ROD:
+    case ITEM_STAFF:
+    case ITEM_WAND: d->slot = SLOT_MAIN; break;
+    case ITEM_ARMOR: d->slot = SLOT_ARMOR; break;
+    case ITEM_SHIELD: d->slot = SLOT_OFF; break;
+    case ITEM_RING: d->slot = SLOT_RING; break;
+    default: d->slot = SLOT_CARRIED; break;
+    }
+}
+
 static void compile_def(cc *c, def_id id, bool is_patch)
 {
     dnd_content *db = c->db;
@@ -458,7 +473,12 @@ static void compile_def(cc *c, def_id id, bool is_patch)
             s->unit = cc_ident_id(c);
         return;
     }
+    c->ends = false;
     parse_scoped(c, id, props[kind], data);
+    if (kind == K_ITEM)
+        default_slot(data);
+    if (effect != nullptr)
+        effect->fleeting |= c->ends;
 }
 
 status db_ensure(dnd_content *db, def_id id)

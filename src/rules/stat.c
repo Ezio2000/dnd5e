@@ -26,7 +26,7 @@ const effect_def *eff_next(eff_iter *it, effect **f, def_id *def)
         if (e == nullptr)
             break;
         it->next = e->next;
-        if (e->state & (EFS_DORMANT | EFS_SUPPRESSED))
+        if (e->state & (EFS_DORMANT | EFS_OUTDONE))
             continue;
         const ent *owner = ent_get(&s->w, e->owner);
         if (owner != nullptr && owner->form != 0 &&

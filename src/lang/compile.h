@@ -48,11 +48,13 @@ typedef struct cc {
     vec(u32) lines;
     local_var locals[VM_LOCALS];
     u32 n_locals, max_locals;
+    str_id each_name; // each NAME in ... where: filters may use it instead of `it`
     i32 depth;     // static evaluation stack depth
     u32 *breaks;   // patch lists of the innermost loop
     u32 n_breaks;
     u32 loop_top;
     bool in_loop;
+    bool ends;     // some script so far may end the effect it belongs to
     vtype ret;     // function return type
     bool is_fn;    // functions may use anything; what the caller's event lacks reads as zero
     // Effects this code applies, stored in front of it; saves refer to the ones that follow them,
