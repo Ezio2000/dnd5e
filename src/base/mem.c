@@ -60,9 +60,11 @@ void *arena_alloc(arena *a, usize size, usize align)
     if (a->head == nullptr || at + size > a->cap) {
         const usize payload = size > ARENA_BLOCK ? size : ARENA_BLOCK;
         const usize total = sizeof(arena_block) + payload;
-        arena_block *b = mem_realloc(a->alloc, nullptr, 0, total);
-        if (b == nullptr || payload > UINT32_MAX)
+        arena_block *b = payload <= INT32_MAX ? mem_realloc(a->alloc, nullptr, 0, total) : nullptr;
+        if (b == nullptr) {
+            a->oom = true;
             return nullptr;
+        }
         b->next = a->head;
         b->size = total;
         a->head = b;

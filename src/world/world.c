@@ -116,7 +116,7 @@ void row_free(world *w, enum table_id t, u32 id)
         return;
     table_state *s = &w->hdr->t[t];
     h->id = 0;
-    h->gen = (h->gen + 1) & 0xFFF;
+    h->gen = (h->gen + 1) & ID_GEN_MASK;
     h->link = s->free_head;
     s->free_head = id_index(id);
     s->live--;

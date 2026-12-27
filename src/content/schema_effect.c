@@ -496,15 +496,15 @@ static void parse_choice(cc *c, effect_def *e)
         } else if (sv_is(w, "school")) {
             ch.mask = cc_enum_mask(c, K_SCHOOL);
         } else if (sv_is(w, "level")) {
-            ch.spell_min = ch.spell_max = (u8)cc_int(c);
+            ch.spell_min = ch.spell_max = (u8)cc_range(c, 0, UINT8_MAX);
             if (cc_accept(c, OP2('.', '.')))
-                ch.spell_max = (u8)cc_int(c);
+                ch.spell_max = (u8)cc_range(c, 0, UINT8_MAX);
         } else if (sv_is(w, "amount")) {
-            ch.amount = (u8)cc_int(c);
+            ch.amount = (u8)cc_range(c, 0, UINT8_MAX);
         } else if (sv_is(w, "max")) {
-            ch.cap = (u8)cc_int(c);
+            ch.cap = (u8)cc_range(c, 0, UINT8_MAX);
         } else if (sv_is(w, "swap")) {
-            ch.swap = (u8)cc_int(c);
+            ch.swap = (u8)cc_range(c, 0, UINT8_MAX);
         } else if (sv_is(w, "first")) {
             ch.first = cc_ref(c, ch.kind == CH_SPELL || ch.kind == CH_CANTRIP ? K_SPELL : K_EFFECT);
         } else if (sv_is(w, "always")) {
@@ -543,7 +543,7 @@ static void parse_spell_grant(cc *c, effect_def *e)
     while (!cc_at_end(c)) {
         const sv w = cc_ident(c);
         if (sv_is(w, "level"))
-            g.min_level = (u8)cc_int(c);
+            g.min_level = (u8)cc_range(c, 0, UINT8_MAX);
         else if (sv_is(w, "ability"))
             g.ability = (u8)cc_enum(c, K_ABILITY);
         else if (sv_is(w, "at_will")) {
@@ -552,7 +552,7 @@ static void parse_spell_grant(cc *c, effect_def *e)
         } else if (sv_is(w, "no_slots"))
             g.slots = false;
         else if (sv_is(w, "cast_level"))
-            g.cast_level = (u8)cc_int(c);
+            g.cast_level = (u8)cc_range(c, 0, UINT8_MAX);
         else if (sv_is(w, "pool"))
             g.pool = cc_ref(c, K_RESOURCE);
         else if (sv_is(w, "self"))
@@ -587,7 +587,7 @@ static void parse_save_ends(cc *c, effect_def *e)
         else if (cc_accept_id(c, "day"))
             e->save_when |= SAVE_DAY;
         else if (cc_accept_id(c, "needs"))
-            e->save_needed = (u8)cc_int(c);
+            e->save_needed = (u8)cc_range(c, 0, UINT8_MAX);
         else if (cc_accept_id(c, "dc"))
             e->save_dc = cc_expr_code(c, VT_INT, CX_EFF);
         else
@@ -648,9 +648,9 @@ bool effect_prop(cc *c, sv key, void *data)
         if (c->tok.kind == TK_STR)
             e->requires_text = cc_string(c);
     } else if (sv_is(key, "max_stacks")) {
-        e->max_stacks = (u8)cc_int(c);
+        e->max_stacks = (u8)cc_range(c, 0, UINT8_MAX);
     } else if (sv_is(key, "level")) {
-        e->min_level = (u8)cc_int(c);
+        e->min_level = (u8)cc_range(c, 0, UINT8_MAX);
     } else if (sv_is(key, "category")) {
         e->feat_cat = (u8)imax(feat_category(c), 0);
     } else if (sv_is(key, "light")) {

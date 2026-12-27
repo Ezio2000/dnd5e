@@ -38,7 +38,7 @@ void parse_area(cc *c, area_spec *a)
     if (s == AREA_LINE || s == AREA_CYLINDER || s == AREA_WALL || s == AREA_RING)
         a->width = cc_num(c, cx);
     if ((s == AREA_WALL || s == AREA_RING) && c->tok.kind == TK_INT)
-        a->thick = (i16)cc_int(c);
+        a->thick = (i16)cc_range(c, INT16_MIN, INT16_MAX);
     if (cc_accept_id(c, "self"))
         a->from_self = true;
     else if (cc_accept_id(c, "at_point"))
@@ -75,7 +75,7 @@ static bool target_word(cc *c, target_spec *t)
     } else if (cc_accept_id(c, "with_self")) {
         t->include_self = true;
     } else if (cc_accept_id(c, "within")) {
-        t->spread = (i16)cc_int(c);
+        t->spread = (i16)cc_range(c, INT16_MIN, INT16_MAX);
     } else if (cc_accept_id(c, "max_size")) {
         t->max_size = (u8)imax(word_index(cc_ident(c), sizes, countof(sizes)), 0);
     } else if (cc_accept_id(c, "where")) {
@@ -124,7 +124,7 @@ static void parse_attack_line(cc *c, action_def *a, enum attack_form form)
     }
     while (!cc_at_end(c)) {
         if (cc_accept_id(c, "reach")) {
-            a->reach = (i16)cc_int(c);
+            a->reach = (i16)cc_range(c, INT16_MIN, INT16_MAX);
         } else if (cc_accept_id(c, "range")) {
             a->range.k = cc_int(c);
             a->range_long = c->tok.kind == TK_INT ? cc_int(c) : a->range.k;
@@ -193,7 +193,7 @@ static bool cost_prop(cc *c, action_def *a)
         if (sv_is(w, costs[i].word)) {
             a->cost = costs[i].cost;
             if (c->tok.kind == TK_INT)
-                a->cost_n = (u8)cc_int(c);
+                a->cost_n = (u8)cc_range(c, 0, UINT8_MAX);
             return true;
         }
     }
@@ -225,13 +225,13 @@ static void parse_spell_uses(cc *c, action_def *a)
     // spells at_will [a b]   |   spells 2 [fireball level 4, fly self]
     monster_spell base = {};
     if (!cc_accept_id(c, "at_will"))
-        base.uses = (u8)cc_int(c);
+        base.uses = (u8)cc_range(c, 0, UINT8_MAX);
     cc_expect(c, '[');
     while (!cc_is(c, ']') && c->tok.kind != TK_EOF) {
         monster_spell m = base;
         m.spell = cc_ref(c, K_SPELL);
         if (cc_accept_id(c, "level"))
-            m.level = (u8)cc_int(c);
+            m.level = (u8)cc_range(c, 0, UINT8_MAX);
         if (cc_accept_id(c, "self"))
             m.self_only = true;
         slice_push(c, &a->spells, &m);
@@ -267,7 +267,7 @@ bool action_prop(cc *c, sv key, void *data)
             cc_error(c, "expected 'per'");
         a->per = parse_per(c);
         if (cc_accept_id(c, "lair"))
-            a->uses_lair = (u8)cc_int(c);
+            a->uses_lair = (u8)cc_range(c, 0, UINT8_MAX);
     } else if (sv_is(key, "cooldown")) { // cooldown 5 days
         a->uses = cc_num(c, cx);
         a->per = PER_COOLDOWN;
@@ -276,7 +276,7 @@ bool action_prop(cc *c, sv key, void *data)
     } else if (sv_is(key, "recharge")) {
         a->per = PER_RECHARGE;
         a->uses.k = 1;
-        a->recharge = (u8)cc_int(c);
+        a->recharge = (u8)cc_range(c, 0, UINT8_MAX);
     } else if (sv_is(key, "shares")) {
         a->shared_use = cc_ref(c, K_ACTION);
     } else if (sv_is(key, "spend")) {
@@ -286,7 +286,7 @@ bool action_prop(cc *c, sv key, void *data)
     } else if (sv_is(key, "charges")) {
         a->charges = cc_num(c, 0);
         if (cc_accept_id(c, "up_to"))
-            a->charges_max = (u8)cc_int(c);
+            a->charges_max = (u8)cc_range(c, 0, UINT8_MAX);
     } else if (sv_is(key, "range")) {
         parse_range(c, a);
     } else if (sv_is(key, "target")) {
@@ -352,7 +352,7 @@ bool action_prop(cc *c, sv key, void *data)
             if (cc_accept_id(c, "dc"))
                 a->dc.k = cc_int(c);
             else if (cc_accept_id(c, "attack"))
-                a->cast_attack = (i8)cc_int(c);
+                a->cast_attack = (i8)cc_range(c, INT8_MIN, INT8_MAX);
             else {
                 cc_error(c, "unexpected '%v'", c->tok.text);
                 break;
@@ -445,18 +445,18 @@ bool zone_prop(cc *c, sv key, void *data)
         z->secret = true;
     } else if (sv_is(key, "detect")) { // detect perception 15
         z->detect_skill = (u8)cc_enum(c, K_SKILL);
-        z->detect_dc = (u8)cc_int(c);
+        z->detect_dc = (u8)cc_range(c, 0, UINT8_MAX);
     } else if (sv_is(key, "cover")) {
         z->cover = (u8)imax(word_index(cc_ident(c), covers, countof(covers)), 0);
     } else if (sv_is(key, "light")) {
-        z->light_bright = (i16)cc_int(c);
-        z->light_dim = cc_at_end(c) ? 0 : (i16)cc_int(c);
+        z->light_bright = (i16)cc_range(c, INT16_MIN, INT16_MAX);
+        z->light_dim = cc_at_end(c) ? 0 : (i16)cc_range(c, INT16_MIN, INT16_MAX);
     } else if (sv_is(key, "lit")) {
         z->lit = cc_accept_id(c, "dim") ? 2 : (cc_accept_id(c, "bright"), 3);
     } else if (sv_is(key, "vars") || sv_is(key, "var")) {
         parse_vars(c, z->var_name, z->var_init, &z->n_vars);
     } else if (sv_is(key, "ac")) {
-        z->ac = (i16)cc_int(c);
+        z->ac = (i16)cc_range(c, INT16_MIN, INT16_MAX);
     } else if (sv_is(key, "hp")) {
         z->hp = cc_num(c, CX_USE);
     } else if (sv_is(key, "action") || sv_is(key, "bonus_action") || sv_is(key, "free_action") ||
@@ -474,7 +474,7 @@ bool spell_prop(cc *c, sv key, void *data)
 {
     spell_def *s = data;
     if (sv_is(key, "level")) {
-        s->level = (u8)cc_int(c);
+        s->level = (u8)cc_range(c, 0, UINT8_MAX);
     } else if (sv_is(key, "school")) {
         s->school = (u8)cc_enum(c, K_SCHOOL);
     } else if (sv_is(key, "classes")) {
@@ -511,7 +511,7 @@ bool spell_prop(cc *c, sv key, void *data)
     } else if (sv_is(key, "duration_by_slot")) {
         s->dur_up = cc_expr_code(c, VT_INT, CX_USE);
     } else if (sv_is(key, "no_concentration_from")) {
-        s->no_conc_from = (u8)cc_int(c);
+        s->no_conc_from = (u8)cc_range(c, 0, UINT8_MAX);
     } else {
         return action_prop(c, key, &s->act);
     }

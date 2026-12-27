@@ -368,7 +368,7 @@ static status each_ground(rctx *c, i64 at, i64 feet, i32 terrain, i32 depth)
                 k->terrain = (u8)terrain;
             k->height = (i8)iclamp(k->height - depth / 5, -128, 127);
         }
-    EMIT(s, TERRAIN_CHANGED, terrain_changed, 0, .at = {(i16)x0, (i16)y0, p.z, p.map}, .size = n * 5,
+    EMIT(s, TERRAIN_CHANGED, terrain_changed, 0, .at = {(i16)x0, (i16)y0, p.z, p.map, 0}, .size = n * 5,
          .terrain = terrain >= 0 ? s->db->enum_def[K_TERRAIN][terrain & 63] : 0, .depth = depth);
     if (depth <= 0)
         return DND_OK;
@@ -414,8 +414,8 @@ FN(step_) // 5 feet in a compass direction, through creatures but not through wa
         return DND_OK;
     *ret = true;
     const point from = e->pos;
-    EMIT(s, MOVED, moved, cause_of(c), .who = (ent_id)a[0], .from = {from.x, from.y, from.z, from.map},
-         .to = {p.x, p.y, p.z, p.map}, .cost = 5, .mode = "walk");
+    EMIT(s, MOVED, moved, cause_of(c), .who = (ent_id)a[0], .from = {from.x, from.y, from.z, from.map, 0},
+         .to = {p.x, p.y, p.z, p.map, 0}, .cost = 5, .mode = "walk");
     return relocate(s, (ent_id)a[0], p, true);
 }
 FN(set_terrain) { return each_ground(c, a[0], a[1], (i32)a[2], 0); }

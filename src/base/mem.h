@@ -49,6 +49,7 @@ typedef struct arena {
     arena_block *head;
     u32 used, cap; // within head
     usize total;
+    bool oom;      // an allocation has failed
 } arena;
 
 void arena_init(arena *a, const dnd_allocator *alloc);

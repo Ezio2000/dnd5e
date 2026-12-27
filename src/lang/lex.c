@@ -56,6 +56,7 @@ static void msg_int(msgbuf *m, i64 v)
 static void report(cc *c, bool warning, const char *fmt, va_list ap)
 {
     msgbuf m = {};
+    const token *where = &c->tok;
     for (const char *p = fmt; *p != '\0'; p++) {
         if (*p != '%') {
             msg_put(&m, p, 1);
@@ -71,6 +72,8 @@ static void report(cc *c, bool warning, const char *fmt, va_list ap)
         case 'v': {
             const sv s = va_arg(ap, sv);
             msg_put(&m, s.p, s.n);
+            if (s.p == c->prev.text.p && c->prev.line > 0)
+                where = &c->prev; // the word complained about has been read already
             break;
         }
         default: msg_put(&m, p, 1); break;
@@ -78,8 +81,8 @@ static void report(cc *c, bool warning, const char *fmt, va_list ap)
     }
     dnd_content *db = c->db;
     diagnostic d = {.file = db->files.data[c->file].name,
-                    .line = c->tok.line,
-                    .col = c->tok.col,
+                    .line = where->line,
+                    .col = where->col,
                     .warning = warning,
                     .message = cc_intern(c, (sv){m.text, m.n})};
     if (vec_push(&db->alloc, &db->diags, d) != DND_OK)
@@ -88,8 +91,10 @@ static void report(cc *c, bool warning, const char *fmt, va_list ap)
 
 void cc_error(cc *c, const char *fmt, ...)
 {
-    if (c->err != DND_OK)
+    if (c->err != DND_OK) { // one message per definition; the rest of it is skipped
+        c->tok.kind = TK_EOF;
         return;
+    }
     va_list ap;
     va_start(ap);
     report(c, false, fmt, ap);
@@ -355,6 +360,19 @@ i32 cc_int(cc *c)
     return sat_i32(neg ? -v : v);
 }
 
+i32 cc_range(cc *c, i32 lo, i32 hi)
+{
+    const token start = c->tok;
+    const i32 v = cc_int(c);
+    if (v >= lo && v <= hi)
+        return v;
+    if (c->err == DND_OK) {
+        c->tok = start;
+        cc_error(c, "%d is out of range: %d to %d", v, lo, hi);
+    }
+    return lo;
+}
+
 str_id cc_string(cc *c)
 {
     if (c->tok.kind != TK_STR) {
@@ -447,6 +465,8 @@ sv cc_dotted(cc *c)
     while (cc_is(c, '.') && c->tok.glued) {
         cc_next(c);
         const sv part = cc_ident(c);
+        if (c->err != DND_OK)
+            break;
         s = (sv){start, (u32)(part.p + part.n - start)};
     }
     return s;

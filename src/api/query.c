@@ -1,5 +1,5 @@
 // Public API: read-only queries, saved games, state hashing.
-#include "engine/session.h"
+#include "api/call.h"
 
 dnd_status dnd_get_entity(dnd_session *s, dnd_id id, dnd_entity *out)
 {
@@ -57,6 +57,71 @@ bool dnd_can_see(dnd_session *s, dnd_id a, dnd_id b)
     return x != nullptr && y != nullptr && can_see(s, x, y);
 }
 
+// --- what a creature can do ------------------------------------------------------------------------------------
+uint32_t dnd_list_actions(dnd_session *s, dnd_id creature, dnd_action_info *out, uint32_t capacity)
+{
+    ent *e = E(s, creature);
+    if (e == nullptr)
+        return 0;
+    action_src src[256];
+    const u32 n = list_actions(s, e, src, countof(src));
+    u32 count = 0;
+    for (u32 i = 0; i < n; i++) {
+        const action_def *a = db_action(s->db, src[i].action);
+        if (a->flags & (AF_HIDDEN | AF_MULTI))
+            continue;
+        if (count++ >= capacity || out == nullptr)
+            continue;
+        const status st = action_ready(s, e, &src[i]);
+        const bool counted = a->per != PER_NONE && a->per != PER_TURN && a->per != PER_COOLDOWN;
+        const i32 max = counted ? action_uses_max(s, e, src[i].action, src[i].via) : -1;
+        const def_id key = a->shared_use != 0 ? a->shared_use : src[i].action;
+        const i32 spent = counted ? uses_spent(s, src[i].object != 0 ? src[i].object : creature,
+                                               usage_item(s, src[i].action, src[i].item), key)
+                                  : 0;
+        out[count - 1] = (dnd_action_info){.action = src[i].action, .item = src[i].item, .object = src[i].object,
+                                           .cost = COSTS[a->cost], .available = st == DND_OK && a->triggers.n == 0,
+                                           .triggered = a->triggers.n > 0, .reason = st == DND_OK ? "" : s->err_key,
+                                           .uses_left = counted ? imax(max - spent, 0) : -1, .uses_maximum = max};
+    }
+    return count;
+}
+
+uint32_t dnd_list_spells(dnd_session *s, dnd_id creature, dnd_spell_info *out, uint32_t capacity)
+{
+    ent *e = E(s, creature);
+    if (e == nullptr)
+        return 0;
+    def_id spells[256];
+    const u32 n = list_spells(s, e, spells, countof(spells));
+    for (u32 i = 0; i < n && i < capacity && out != nullptr; i++) {
+        const spell_def *d = db_spell(s->db, spells[i]);
+        out[i] = (dnd_spell_info){.spell = spells[i], .level = d->level, .cost = COSTS[d->act.cost],
+                                  .available = d->act.triggers.n == 0 && spell_available(s, e, spells[i]),
+                                  .triggered = d->act.triggers.n > 0, .ritual = find_spell(s, e, spells[i]).ritual,
+                                  .concentration = d->dur.concentration};
+    }
+    return n;
+}
+
+uint32_t dnd_find_path(dnd_session *s, dnd_id creature, dnd_point to, int32_t within, uint32_t mode, dnd_point *out,
+                       uint32_t capacity, int32_t *cost)
+{
+    ent *e = E(s, creature);
+    point path[256];
+    u32 n = 0;
+    i32 feet = 0;
+    if (e == nullptr || mode >= MM_COUNT ||
+        find_path(s, e, (point){.x = to.x, .y = to.y, .z = to.z, .map = e->pos.map}, within, (enum move_mode)mode, -1,
+                  path, countof(path), &n, &feet) != DND_OK)
+        n = 0;
+    if (cost != nullptr)
+        *cost = feet;
+    for (u32 i = 0; i < n && i < capacity && out != nullptr; i++)
+        out[i] = (dnd_point){path[i].x, path[i].y, path[i].z, path[i].map, 0};
+    return n;
+}
+
 // --- hashing and saving --------------------------------------------------------------------------------------
 // Cached facts are derived data: they must not make equal states look different.
 static u64 hash_world(const world *w)
@@ -95,7 +160,9 @@ typedef struct save_hdr {
     u32 answers, answer_ends;
     u32 text_len, targets, path, presets;
     u32 reserved;
+    u64 sum;        // hash of everything after the header: detects damaged files
 } save_hdr;
+static_assert(sizeof(save_hdr) % 8 == 0);
 
 typedef struct writer {
     u8 *out;
@@ -156,7 +223,20 @@ dnd_status dnd_save(const dnd_session *s, void *buffer, size_t capacity, size_t 
         }
     }
     *size = out.at;
-    return buffer == nullptr || out.at <= capacity ? DND_OK : DND_E_LIMIT;
+    if (buffer == nullptr)
+        return DND_OK;
+    if (out.at > capacity)
+        return DND_E_LIMIT;
+    save_seal(buffer, out.at);
+    return DND_OK;
+}
+
+void save_seal(u8 *file, usize size)
+{
+    save_hdr h;
+    memcpy(&h, file, sizeof h);
+    h.sum = hash_bytes(file + sizeof h, size - sizeof h);
+    memcpy(file, &h, sizeof h);
 }
 
 typedef struct reader {
@@ -177,8 +257,54 @@ static const void *get(reader *r, usize n)
     return p;
 }
 
+// Re-creates the waiting command and replays it up to the open question.
+static status resume(session *s, reader *r, const save_hdr *h)
+{
+    constexpr u32 PLENTY = 100'000;
+    if (h->answers > PLENTY || h->answer_ends > PLENTY || h->text_len > PLENTY || h->targets > PLENTY ||
+        h->path > PLENTY || h->presets > PLENTY)
+        return DND_E_FORMAT;
+    const i32 *v = get(r, 18 * sizeof(i32));
+    const i64 *answers = get(r, sizeof(i64) * h->answers);
+    const u32 *ends = get(r, sizeof(u32) * h->answer_ends);
+    const char *text = get(r, h->text_len);
+    const u32 *targets = get(r, sizeof(u32) * h->targets);
+    const dnd_point *path = get(r, sizeof(dnd_point) * h->path);
+    if (r->bad || (h->text_len > 0 && text[h->text_len - 1] != '\0'))
+        return DND_E_FORMAT;
+    dnd_preset *presets = arena_array(&s->tmp, dnd_preset, h->presets + 1);
+    if (presets == nullptr)
+        return DND_E_NOMEM;
+    for (u32 i = 0; i < h->presets; i++) {
+        const u32 *n = get(r, 2 * sizeof(u32));
+        if (n == nullptr || n[0] == 0 || n[1] == 0 || n[0] > PLENTY || n[1] > PLENTY)
+            return DND_E_FORMAT;
+        presets[i].prompt = get(r, n[0]);
+        presets[i].value = get(r, n[1]);
+        if (r->bad || presets[i].prompt[n[0] - 1] != '\0' || presets[i].value[n[1] - 1] != '\0')
+            return DND_E_FORMAT;
+    }
+    const dnd_command c = {.type = (u32)v[0], .actor = (u32)v[1], .target = (u32)v[2], .item = (u32)v[3],
+                           .def = (u32)v[4], .def2 = (u32)v[5], .a = v[6], .b = v[7], .c = v[8], .d = v[9],
+                           .dir_x = v[10], .dir_y = v[11],
+                           .point = {(i16)v[12], (i16)v[13], (i16)v[14], (u8)v[15], (u8)v[16]},
+                           .has_point = v[17] != 0, .text = h->text_len > 0 ? text : nullptr,
+                           .targets = targets, .target_count = h->targets, .path = path, .path_count = h->path,
+                           .presets = presets, .preset_count = h->presets};
+    return resume_command(s, &c, answers, h->answers, ends, h->answer_ends);
+}
+
 dnd_status dnd_load(dnd_session *s, const void *data, size_t size)
 {
+    if (data != nullptr && (uintptr_t)data % alignof(max_align_t) != 0) { // the file is read in place
+        u8 *copy = mem_realloc(&s->alloc, nullptr, 0, size + 1);
+        if (copy == nullptr)
+            return DND_E_NOMEM;
+        copy_bytes(copy, data, size);
+        const status st = dnd_load(s, copy, size);
+        mem_free(&s->alloc, copy, size + 1);
+        return st;
+    }
     reader r = {.in = data, .size = size};
     save_hdr h;
     const void *p = get(&r, sizeof h);
@@ -189,6 +315,8 @@ dnd_status dnd_load(dnd_session *s, const void *data, size_t size)
         return DND_E_FORMAT;
     if (h.version != SAVE_VERSION || h.content != s->db->fingerprint)
         return DND_E_VERSION;
+    if (h.sum != hash_bytes(r.in + r.at, r.size - r.at))
+        return DND_E_FORMAT;
     const void *hdr = get(&r, sizeof(world_hdr));
     const void *rows[TB_COUNT];
     for (u32 t = 0; t < TB_COUNT; t++) {
@@ -214,44 +342,35 @@ dnd_status dnd_load(dnd_session *s, const void *data, size_t size)
         fresh.hdr->t[t].len = h.len[t];
         copy_bytes(fresh.rows[t], rows[t], (usize)h.row[t] * h.len[t]);
     }
+    FOR_ROWS(&fresh, TB_ENT, ent, e)
+        e->d = (derived){}; // worked out again when needed
+    if (world_fault(&fresh, s->db) != nullptr) {
+        world_free(&fresh, &s->alloc);
+        world_free(&base, &s->alloc);
+        return DND_E_FORMAT;
+    }
     base.hdr->cells_version = fresh.hdr->cells_version + 1; // force a full first copy
     world_copy(&base, &fresh);
-    world_free(&s->w, &s->alloc);
-    world_free(&s->base, &s->alloc);
+    world was = s->w, was_base = s->base;
+    const bool interrupted = s->running;
     s->w = fresh;
     s->base = base;
-    s->running = s->has_pending = false;
-    s->events.len = 0;
-    s->delivered = 0;
-    if (h.pending == 0)
-        return DND_OK;
-    // Re-create the waiting command, then replay it up to the open question.
-    const i32 *v = get(&r, 18 * sizeof(i32));
-    const i64 *answers = get(&r, sizeof(i64) * h.answers);
-    const u32 *ends = get(&r, sizeof(u32) * h.answer_ends);
-    const char *text = get(&r, h.text_len);
-    const u32 *targets = get(&r, sizeof(u32) * h.targets);
-    const dnd_point *path = get(&r, sizeof(dnd_point) * h.path);
-    if (r.bad || h.presets > 1'000)
-        return DND_E_FORMAT;
-    dnd_preset *presets = arena_array(&s->tmp, dnd_preset, h.presets + 1);
-    if (presets == nullptr)
-        return DND_E_NOMEM;
-    for (u32 i = 0; i < h.presets; i++) {
-        const u32 *n = get(&r, 2 * sizeof(u32));
-        if (n == nullptr)
-            return DND_E_FORMAT;
-        presets[i].prompt = get(&r, n[0]);
-        presets[i].value = get(&r, n[1]);
-        if (r.bad || presets[i].prompt[n[0] - 1] != '\0' || presets[i].value[n[1] - 1] != '\0')
-            return DND_E_FORMAT;
+    const status result = h.pending != 0 ? resume(s, &r, &h) : DND_OK;
+    if (result != DND_OK) { // the game goes on where it was, without the command that waited for an answer
+        world_free(&s->w, &s->alloc);
+        world_free(&s->base, &s->alloc);
+        if (interrupted)
+            world_copy(&was, &was_base);
+        s->w = was;
+        s->base = was_base;
+    } else {
+        world_free(&was, &s->alloc);
+        world_free(&was_base, &s->alloc);
     }
-    const dnd_command c = {.type = (u32)v[0], .actor = (u32)v[1], .target = (u32)v[2], .item = (u32)v[3],
-                           .def = (u32)v[4], .def2 = (u32)v[5], .a = v[6], .b = v[7], .c = v[8], .d = v[9],
-                           .dir_x = v[10], .dir_y = v[11],
-                           .point = {(i16)v[12], (i16)v[13], (i16)v[14], (u8)v[15], (u8)v[16]},
-                           .has_point = v[17] != 0, .text = h.text_len > 0 ? text : nullptr,
-                           .targets = targets, .target_count = h.targets, .path = path, .path_count = h.path,
-                           .presets = presets, .preset_count = h.presets};
-    return resume_command(s, &c, answers, h.answers, ends, h.answer_ends);
+    if (h.pending == 0 || result != DND_OK) {
+        s->running = s->has_pending = false;
+        s->events.len = 0;
+        s->delivered = 0;
+    }
+    return result;
 }

@@ -76,21 +76,21 @@ static void parse_cast(cc *c, item_def *it)
     while (!cc_at_end(c)) {
         const sv w = cc_ident(c);
         if (sv_is(w, "level"))
-            k.level = (u8)cc_int(c);
+            k.level = (u8)cc_range(c, 0, UINT8_MAX);
         else if (sv_is(w, "charges"))
-            k.charges = (u8)cc_int(c);
+            k.charges = (u8)cc_range(c, 0, UINT8_MAX);
         else if (sv_is(w, "per_level"))
-            k.charges_per_level = (u8)cc_int(c);
+            k.charges_per_level = (u8)cc_range(c, 0, UINT8_MAX);
         else if (sv_is(w, "max"))
-            k.max_level = (u8)cc_int(c);
+            k.max_level = (u8)cc_range(c, 0, UINT8_MAX);
         else if (sv_is(w, "dc"))
-            k.dc = (i8)cc_int(c);
+            k.dc = (i8)cc_range(c, INT8_MIN, INT8_MAX);
         else if (sv_is(w, "attack"))
-            k.attack = (i8)cc_int(c);
+            k.attack = (i8)cc_range(c, INT8_MIN, INT8_MAX);
         else if (sv_is(w, "self"))
             k.self_only = true;
         else if (sv_is(w, "uses")) {
-            k.uses = (u8)cc_int(c);
+            k.uses = (u8)cc_range(c, 0, UINT8_MAX);
             if (!cc_accept_id(c, "per"))
                 cc_error(c, "expected 'per'");
             k.per = parse_per(c);
@@ -164,13 +164,13 @@ static bool weapon_or_armor_prop(cc *c, sv key, item_def *it)
         it->wprops |= parse_wprops(c);
     } else if (sv_is(key, "thrown")) {
         it->wprops |= WP_THROWN;
-        it->range = (i16)cc_int(c);
-        it->range_long = (i16)cc_int(c);
+        it->range = (i16)cc_range(c, INT16_MIN, INT16_MAX);
+        it->range_long = (i16)cc_range(c, INT16_MIN, INT16_MAX);
     } else if (sv_is(key, "fires")) { // fires arrow 80 320
         it->wprops |= WP_AMMUNITION;
         it->ammo = cc_ref(c, K_ITEM);
-        it->range = (i16)cc_int(c);
-        it->range_long = (i16)cc_int(c);
+        it->range = (i16)cc_range(c, INT16_MIN, INT16_MAX);
+        it->range_long = (i16)cc_range(c, INT16_MIN, INT16_MAX);
     } else if (sv_is(key, "mastery")) {
         it->mastery = (u8)(cc_enum(c, K_MASTERY) + 1);
     } else if (sv_is(key, "light_armor") || sv_is(key, "medium_armor") || sv_is(key, "heavy_armor")) {
@@ -179,13 +179,13 @@ static bool weapon_or_armor_prop(cc *c, sv key, item_def *it)
                     : sv_is(key, "medium_armor") ? ARMOR_MEDIUM
                                                  : ARMOR_HEAVY;
         it->slot = SLOT_ARMOR;
-        it->ac = (i8)cc_int(c);
+        it->ac = (i8)cc_range(c, INT8_MIN, INT8_MAX);
         it->dex_cap = it->armor == ARMOR_LIGHT ? 127 : it->armor == ARMOR_MEDIUM ? 2 : 0;
         it->don_s = it->armor == ARMOR_LIGHT ? 60 : it->armor == ARMOR_MEDIUM ? 300 : 600;
         it->doff_s = it->armor == ARMOR_HEAVY ? 300 : 60;
         while (!cc_at_end(c)) {
             if (cc_accept_id(c, "str"))
-                it->str_req = (u8)cc_int(c);
+                it->str_req = (u8)cc_range(c, 0, UINT8_MAX);
             else if (cc_accept_id(c, "stealth_disadvantage"))
                 it->stealth_dis = true;
             else {
@@ -196,7 +196,7 @@ static bool weapon_or_armor_prop(cc *c, sv key, item_def *it)
     } else if (sv_is(key, "shield_ac")) {
         it->armor = ARMOR_SHIELD;
         it->slot = SLOT_OFF;
-        it->ac = (i8)cc_int(c);
+        it->ac = (i8)cc_range(c, INT8_MIN, INT8_MAX);
     } else {
         return false;
     }
@@ -242,14 +242,14 @@ bool item_prop(cc *c, sv key, void *data)
     } else if (sv_is(key, "base")) {
         parse_base(c, it);
     } else if (sv_is(key, "magic_bonus")) {
-        it->bonus = (i8)cc_int(c);
+        it->bonus = (i8)cc_range(c, INT8_MIN, INT8_MAX);
     } else if (sv_is(key, "charges")) { // charges 7 | charges 1d6 + 3 | charges 1d10 max 50
         if (c->tok.kind == TK_DICE) {
             const dice_t d = const_dice(c, VT_DICE);
             it->charges_dice = d;
             it->charges = (i16)(cc_accept_id(c, "max") ? cc_int(c) : dice_max(d));
         } else {
-            it->charges = (i16)cc_int(c);
+            it->charges = (i16)cc_range(c, INT16_MIN, INT16_MAX);
         }
     } else if (sv_is(key, "recharge")) { // recharge 1d6+1 dawn | recharge all dawn
         if (cc_accept_id(c, "all"))
@@ -287,8 +287,8 @@ bool item_prop(cc *c, sv key, void *data)
     } else if (sv_is(key, "capacity")) {
         it->capacity = parse_weight(c);
     } else if (sv_is(key, "light")) {
-        it->light_bright = (i16)cc_int(c);
-        it->light_dim = cc_at_end(c) ? 0 : (i16)cc_int(c);
+        it->light_bright = (i16)cc_range(c, INT16_MIN, INT16_MAX);
+        it->light_dim = cc_at_end(c) ? 0 : (i16)cc_range(c, INT16_MIN, INT16_MAX);
     } else if (sv_is(key, "burns")) {
         it->burn_s = cc_int(c);
     } else if (sv_is(key, "focus")) {
@@ -310,7 +310,7 @@ bool item_prop(cc *c, sv key, void *data)
         it->tool_ability = (u8)cc_enum(c, K_ABILITY);
     } else if (sv_is(key, "utilize")) { // utilize "Pick a lock" 15
         tool_use u = {.name = cc_string(c)};
-        u.dc = (u8)cc_int(c);
+        u.dc = (u8)cc_range(c, 0, UINT8_MAX);
         slice_push(c, &it->tool_uses, &u);
     } else if (sv_is(key, "group")) {
         it->group = cc_ref(c, K_ITEM);

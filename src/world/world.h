@@ -17,6 +17,7 @@ typedef u32 cast_id;
 
 constexpr u32 ID_INDEX_BITS = 20;
 constexpr u32 ID_INDEX_MASK = (1u << ID_INDEX_BITS) - 1;
+constexpr u32 ID_GEN_MASK = (1u << (32 - ID_INDEX_BITS)) - 1;
 [[nodiscard]] static inline u32 id_index(u32 id) PURE_FN { return id & ID_INDEX_MASK; }
 
 typedef struct row_hdr {
@@ -402,6 +403,7 @@ void row_free(world *w, enum table_id t, u32 id);
 [[nodiscard]] void *row_get(const world *w, enum table_id t, u32 id); // nullptr if stale
 [[nodiscard]] void *row_at(const world *w, enum table_id t, u32 index);
 [[nodiscard]] usize row_size(enum table_id t);
+[[nodiscard]] const char *world_fault(const world *w, const dnd_content *db); // check.c: nullptr if it is sound
 
 [[nodiscard]] static inline ent *ent_get(const world *w, ent_id id) { return row_get(w, TB_ENT, id); }
 [[nodiscard]] static inline item *item_get(const world *w, item_id id)

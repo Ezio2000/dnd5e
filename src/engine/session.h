@@ -19,7 +19,6 @@ constexpr u32 MAX_TERMS = 24;
 constexpr u32 MAX_DMG = 16;
 constexpr u32 MAX_DEPTH = 40;
 constexpr u32 COMMAND_FUEL = 4'000'000;
-constexpr u8 NO_INDEX = 0xFF;
 
 // --- contexts -----------------------------------------------------------------------------------
 
@@ -226,6 +225,7 @@ struct dnd_session {
     // command and replay
     cmd_store cmd;
     bool running, has_pending;
+    bool resumed;          // the recorded answers come from a saved game: check them
     u32 shoving;           // > 0 while a creature is moved against its will
     u8 potency;            // strength of the potion being drunk, see use_ctx
     vec(i64) answers;       // all recorded answers, flattened
@@ -758,6 +758,7 @@ typedef struct spawn_args {
 [[nodiscard]] i32 option(session *s, const char *id);
 
 [[nodiscard]] status execute(session *s, const dnd_command *c); // command dispatcher
+void save_seal(u8 *file, usize size);                          // puts the checksum into a saved game
 // Continues a command from a saved game: DND_OK once it waits for the same decision again.
 [[nodiscard]] status resume_command(session *s, const dnd_command *c, const i64 *answers, u32 n_answers,
                                     const u32 *ends, u32 n_ends);

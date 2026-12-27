@@ -540,6 +540,8 @@ status start_combat(session *s, const dnd_command *cmd)
         }
         TRY(insert_combatant(s, list[i], total, 0));
     }
+    if (c->n == 0)
+        return refuse(s, DND_E_TARGET, "nobody_to_fight", 0, 0, 0);
     for (u32 i = 0; i < n; i++)
         TRY(ride_along(s, list[i]));
     c->round = 1;

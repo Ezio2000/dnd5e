@@ -423,6 +423,8 @@ status db_link(dnd_content *db)
         if (db_action(db, id)->flags & AF_UNIVERSAL)
             TRY(vec_push(&db->alloc, &db->universal, id));
     }
+    if (db->oom)
+        return DND_E_NOMEM;
     if (db->errors > 0)
         return DND_E_LINK; // missing definitions would only be consequences
 #define X(kind, id)                                                                                \

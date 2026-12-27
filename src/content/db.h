@@ -14,6 +14,7 @@ typedef u32 def_id; // index into dnd_content.defs; 0 = none
 constexpr u32 MAX_ABILITIES = 8;
 constexpr u32 MAX_SKILLS = 48;
 constexpr u32 EFFECT_VARS = 6;
+constexpr u8 NO_INDEX = 0xFF;
 constexpr u32 CHECK_ABILITY_SHIFT = 48; // SEL_CHECK masks: bits 0..47 skills, 48..55 abilities
 constexpr u32 CHECK_TOOL_BIT = 56;      // ... and any tool check
 
@@ -573,6 +574,8 @@ typedef struct fn_def {
     u8 n_params;
     vtype params[8];
     str_id names[8];
+    u8 optional;      // bit n: parameter n may be left out
+    i64 defaults[8];
 } fn_def;
 
 typedef struct service_def {
@@ -692,6 +695,7 @@ struct dnd_content {
     well_known wk;
     u64 fingerprint;        // hash over all sources; identifies compatible saves
     u32 errors;
+    bool oom;               // memory ran out while compiling: errors may only be consequences
     bool linked;
 };
 

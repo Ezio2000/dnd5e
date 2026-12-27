@@ -1,2 +1,4 @@
 build/
 *.o
+node_modules/
+bindings/js/dnd5e.wasm

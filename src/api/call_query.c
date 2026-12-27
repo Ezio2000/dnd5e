@@ -37,8 +37,23 @@ static void entity_summary(jw *w, session *s, ent *e)
     JW_STR(w, "size", SIZES[size_of(s, e)]);
     if (e->dead)
         JW_BOOL(w, "dead", true);
+    if (e->stable)
+        JW_BOOL(w, "stable", true);
+    if (e->hp == 0 && !e->dead && !e->stable && e->pc) {
+        jw_key(w, "death_saves");
+        jw_open(w, '{');
+        JW_INT(w, "successes", e->death_ok);
+        JW_INT(w, "failures", e->death_fail);
+        jw_close(w, '}');
+    }
     if (e->flying)
         JW_BOOL(w, "flying", true);
+    if (e->mount != 0)
+        JW_INT(w, "mount", e->mount);
+    if (e->rider != 0)
+        JW_INT(w, "rider", e->rider);
+    if (e->summoner != 0)
+        JW_INT(w, "summoner", e->summoner);
     write_point(w, "position", pub(e->pos));
     ids_of_mask(w, s, "conditions", s->db->conditions, e->d.conditions);
     const cast_rec *k = cast_get(&s->w, e->concentration);
@@ -741,8 +756,11 @@ static status query_encounter(session *s, const json *req, jw *w)
     JW_INT(w, "low", total[0]);
     JW_INT(w, "moderate", total[1]);
     JW_INT(w, "high", total[2]);
-    JW_STR(w, "difficulty", xp <= total[0] ? "low" : xp <= total[1] ? "moderate" : xp <= total[2] ? "high"
-                                                                                                    : "deadly");
+    // The rules stop at "high"; what exceeds even that budget gets a name of its own.
+    JW_STR(w, "difficulty", xp <= total[0]   ? "low"
+                            : xp <= total[1] ? "moderate"
+                            : xp <= total[2] ? "high"
+                                             : "beyond_high");
     return DND_OK;
 }
 
@@ -796,7 +814,7 @@ static status query_load(session *s, const json *req)
     }
     const status st = dnd_load(s, buf, n);
     mem_free(&s->alloc, buf, t.n);
-    return st;
+    return st == DND_OK ? st : refuse(s, st, st == DND_E_VERSION ? "saved_with_other_content" : "not_a_saved_game", 0, 0, 0);
 }
 
 // --- dispatch -----------------------------------------------------------------------------------------------------------------------------
@@ -810,6 +828,8 @@ status run_query(session *s, const json *req, sv op, jw *w)
         return query_definition(s, req, w);
     if (sv_is(op, "definitions"))
         return query_definitions(s, req, w);
+    if (sv_is(op, "schema"))
+        return query_schema(s, w);
     if (sv_is(op, "encounter"))
         return query_encounter(s, req, w);
     if (sv_is(op, "save_game"))

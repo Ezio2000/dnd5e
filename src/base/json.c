@@ -71,6 +71,8 @@ static bool parse_string(parser *j, sv *out)
     // The opening quote is consumed. Unescaping never makes a string longer.
     const char *start = j->p;
     while (j->p < j->end && *j->p != '"') {
+        if ((u8)*j->p < 0x20)
+            return false; // control characters have to be escaped
         if (*j->p == '\\')
             j->p++;
         j->p++;
@@ -106,14 +108,75 @@ static bool parse_string(parser *j, sv *out)
                     return false;
                 u = 0x1'0000 + ((u - 0xD800) << 10) + (lo - 0xDC00);
             }
-            n += put_utf8(buf + n, u == 0 ? 0xFFFD : u);
+            // Half a pair means nothing, and NUL would end the text for C.
+            n += put_utf8(buf + n, u == 0 || (u >= 0xD800 && u < 0xE000) ? 0xFFFD : u);
             break;
         }
-        default: buf[n++] = e; break;
+        case '"':
+        case '\\':
+        case '/': buf[n++] = e; break;
+        default: return false;
         }
     }
     j->p = stop + 1;
     *out = (sv){buf, n};
+    return true;
+}
+
+static bool digit(const parser *j) { return j->p < j->end && *j->p >= '0' && *j->p <= '9'; }
+
+// v * 10 + d, false if that is too much for 64 bits. (ckd_mul() would drag 128-bit helpers into wasm.)
+static bool append_digit(u64 *v, u32 d)
+{
+    if (*v > (UINT64_MAX - d) / 10)
+        return false;
+    *v = *v * 10 + d;
+    return true;
+}
+
+// Whole numbers; fractions are cut off, and what doesn't fit into 64 bits becomes the nearest value that does.
+static bool parse_number(parser *j, i64 *out)
+{
+    const bool neg = *j->p == '-';
+    j->p += neg;
+    if (!digit(j))
+        return false;
+    u64 v = 0; // the digits, without the point
+    i32 scale = 0;
+    bool huge = false;
+    for (bool fraction = false;;) {
+        if (digit(j)) {
+            if (append_digit(&v, (u32)(*j->p++ - '0')))
+                scale -= fraction;
+            else if (!fraction)
+                huge = true;
+        } else if (!fraction && j->p < j->end && *j->p == '.') {
+            fraction = true;
+            j->p++;
+            if (!digit(j))
+                return false;
+        } else {
+            break;
+        }
+    }
+    if (j->p < j->end && (*j->p == 'e' || *j->p == 'E')) {
+        j->p++;
+        const bool down = j->p < j->end && *j->p == '-';
+        j->p += down || (j->p < j->end && *j->p == '+');
+        if (!digit(j))
+            return false;
+        i32 e = 0;
+        while (digit(j))
+            e = imin(e * 10 + (*j->p++ - '0'), 10'000);
+        scale += down ? -e : e;
+    }
+    for (; scale < 0 && v != 0; scale++)
+        v /= 10;
+    for (; scale > 0 && v != 0 && !huge; scale--)
+        huge = !append_digit(&v, 0);
+    if (huge || v > (u64)INT64_MAX + neg)
+        v = (u64)INT64_MAX + neg;
+    *out = neg ? (i64)(0 - v) : (i64)v;
     return true;
 }
 
@@ -153,22 +216,9 @@ static json *parse_value(parser *j)
         if (!parse_string(j, &v->str))
             return nullptr;
     } else if (c == '-' || (c >= '0' && c <= '9')) {
-        const bool neg = c == '-';
-        j->p += neg;
-        if (j->p >= j->end || *j->p < '0' || *j->p > '9')
-            return nullptr;
-        while (j->p < j->end && *j->p >= '0' && *j->p <= '9')
-            v->num = v->num < INT64_MAX / 10 - 9 ? v->num * 10 + (*j->p++ - '0') : (j->p++, v->num);
-        if (j->p < j->end && *j->p == '.') {
-            j->p++;
-            while (j->p < j->end && *j->p >= '0' && *j->p <= '9')
-                j->p++;
-        }
-        if (j->p < j->end && (*j->p == 'e' || *j->p == 'E'))
-            return nullptr; // the interface only knows whole numbers
         v->type = J_NUM;
-        if (neg)
-            v->num = -v->num;
+        if (!parse_number(j, &v->num))
+            return nullptr;
     } else {
         static const struct {
             const char *word;

@@ -5,6 +5,9 @@ function(dnd_test_program name)
   target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src)
 endfunction()
 
+dnd_test_program(unit unit.c)
+add_test(NAME unit COMMAND unit)
+
 dnd_test_program(soak soak.c)
 add_test(NAME soak COMMAND soak --games 8 --steps 300)
 
@@ -14,3 +17,8 @@ foreach(file ${SCENARIOS})
   get_filename_component(name ${file} NAME_WE)
   add_test(NAME scenario.${name} COMMAND scenario ${file})
 endforeach()
+
+dnd_test_program(fuzz fuzz.c)
+add_test(NAME fuzz.requests COMMAND fuzz requests --runs 400)
+add_test(NAME fuzz.content COMMAND fuzz content --runs 2000)
+add_test(NAME fuzz.saves COMMAND fuzz saves --runs 60)

@@ -136,6 +136,8 @@ static dnd_status decide(void *user, const dnd_decision *d, i64 *values, u32 cap
 static void check_world(session *s, const char *after)
 {
     const world *w = &s->w;
+    if (world_fault(w, s->db) != nullptr)
+        broken(world_fault(w, s->db), after);
     u32 owned = 0, attached = 0;
     FOR_ROWS(w, TB_ENT, ent, e) {
         if (e->hp < 0 || e->temp_hp < 0)

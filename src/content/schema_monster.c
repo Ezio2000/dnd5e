@@ -8,7 +8,7 @@ static void parse_speeds(cc *c, monster_def *m)
         MOVE_MODE_LIST(X)
 #undef X
     };
-    m->speed[MM_WALK] = (i16)cc_int(c);
+    m->speed[MM_WALK] = (i16)cc_range(c, INT16_MIN, INT16_MAX);
     while (!cc_at_end(c)) {
         if (cc_accept_id(c, "hover")) {
             m->hover = true;
@@ -19,7 +19,7 @@ static void parse_speeds(cc *c, monster_def *m)
             cc_error(c, "unknown movement mode '%v'", c->prev.text);
             return;
         }
-        m->speed[i] = (i16)cc_int(c);
+        m->speed[i] = (i16)cc_range(c, INT16_MIN, INT16_MAX);
     }
 }
 
@@ -39,7 +39,7 @@ static void parse_senses(cc *c, monster_def *m)
             cc_error(c, "unknown sense '%v'", c->prev.text);
             return;
         }
-        *fields[i] = (i16)cc_int(c);
+        *fields[i] = (i16)cc_range(c, INT16_MIN, INT16_MAX);
     }
 }
 
@@ -51,7 +51,7 @@ static void parse_languages(cc *c, monster_def *m)
         else if (cc_accept_id(c, "understands"))
             m->understands |= cc_enum_mask(c, K_LANGUAGE);
         else if (cc_accept_id(c, "telepathy"))
-            m->telepathy = (i16)cc_int(c);
+            m->telepathy = (i16)cc_range(c, INT16_MIN, INT16_MAX);
         else if (cc_accept_id(c, "note"))
             m->language_note = cc_string(c);
         else if (!cc_accept_id(c, "none")) {
@@ -96,7 +96,7 @@ static bool monster_numbers(cc *c, sv key, monster_def *m)
     } else if (sv_is(key, "ac")) {
         m->ac = cc_num(c, CX_USE);
     } else if (sv_is(key, "init")) {
-        m->init_bonus = (i8)cc_int(c);
+        m->init_bonus = (i8)cc_range(c, INT8_MIN, INT8_MAX);
         if (cc_accept_id(c, "score"))
             m->init_score_bonus = (i8)(cc_int(c) - 10 - m->init_bonus);
     } else if (sv_is(key, "hp")) { // hp 150 20d10+40  |  hp 40 + 10*(slot-4)
@@ -113,23 +113,23 @@ static bool monster_numbers(cc *c, sv key, monster_def *m)
         parse_speeds(c, m);
     } else if (sv_is(key, "abilities")) {
         for (u32 i = 0; i < 6; i++)
-            m->ability[i] = (u8)cc_int(c);
+            m->ability[i] = (u8)cc_range(c, 0, UINT8_MAX);
         for (u32 i = 6; i < MAX_ABILITIES && !cc_at_end(c); i++)
-            m->ability[i] = (u8)cc_int(c);
+            m->ability[i] = (u8)cc_range(c, 0, UINT8_MAX);
     } else if (sv_is(key, "saves")) {
         while (!cc_at_end(c)) {
             const u32 a = cc_enum(c, K_ABILITY);
-            m->save[a % MAX_ABILITIES] = (i8)cc_int(c);
+            m->save[a % MAX_ABILITIES] = (i8)cc_range(c, INT8_MIN, INT8_MAX);
         }
     } else if (sv_is(key, "skills")) {
         while (!cc_at_end(c)) {
             skill_bonus b = {.skill = (u8)cc_enum(c, K_SKILL)};
-            b.bonus = (i8)cc_int(c);
+            b.bonus = (i8)cc_range(c, INT8_MIN, INT8_MAX);
             slice_push(c, &m->skills, &b);
         }
     } else if (sv_is(key, "cr")) { // cr 1/4 xp 50 [lair 0] pb 2
-        const i32 n = cc_int(c);
-        m->cr8 = cc_accept(c, '/') ? n * 8 / imax(cc_int(c), 1) : n * 8;
+        const i32 n = cc_range(c, 0, 100);
+        m->cr8 = cc_accept(c, '/') ? n * 8 / cc_range(c, 1, 8) : n * 8;
         m->has_cr = true;
         while (!cc_at_end(c)) {
             if (cc_accept_id(c, "xp"))
@@ -137,18 +137,18 @@ static bool monster_numbers(cc *c, sv key, monster_def *m)
             else if (cc_accept_id(c, "lair"))
                 m->xp_lair = cc_int(c);
             else if (cc_accept_id(c, "pb"))
-                m->pb = (i8)cc_int(c);
+                m->pb = (i8)cc_range(c, INT8_MIN, INT8_MAX);
             else {
                 cc_error(c, "unexpected '%v'", c->tok.text);
                 break;
             }
         }
     } else if (sv_is(key, "legendary")) {
-        m->legendary = m->legendary_lair = (u8)cc_int(c);
+        m->legendary = m->legendary_lair = (u8)cc_range(c, 0, UINT8_MAX);
         if (cc_accept_id(c, "lair"))
-            m->legendary_lair = (u8)cc_int(c);
+            m->legendary_lair = (u8)cc_range(c, 0, UINT8_MAX);
     } else if (sv_is(key, "threshold")) {
-        m->threshold = (i16)cc_int(c);
+        m->threshold = (i16)cc_range(c, INT16_MIN, INT16_MAX);
     } else {
         return false;
     }

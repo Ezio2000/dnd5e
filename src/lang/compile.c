@@ -366,6 +366,7 @@ static void parse_args(cc *c, const signature *sig, u32 given)
     vec(u32) lines = {};
     if (vec_reserve(a, &code, n + 1) != DND_OK || vec_reserve(a, &lines, n + 1) != DND_OK) {
         c->err = DND_E_NOMEM;
+        vec_free(a, &code);
         return;
     }
     if (n > 0) {
@@ -471,7 +472,8 @@ static bool parse_call(cc *c, sv name, u32 given, vtype receiver, vtype *ret)
     const fn_def *f = db_def(db, fn)->data;
     signature sig = {.n = f->n_params, .ret = f->ret};
     for (u32 i = 0; i < f->n_params; i++)
-        sig.params[i] = (sig_param){.name = sv_from(db_str(db, f->names[i])), .type = f->params[i]};
+        sig.params[i] = (sig_param){.name = sv_from(db_str(db, f->names[i])), .type = f->params[i],
+                                    .optional = (f->optional >> i & 1) != 0, .def = f->defaults[i]};
     if (given > 0)
         coerce(c, receiver, sig.params[0].type);
     parse_args(c, &sig, given);
@@ -1185,6 +1187,10 @@ static void parse_statement(cc *c)
 {
     if (cc_accept(c, ';'))
         return;
+    if (cc_is(c, '{')) { // names declared inside end with it
+        parse_block(c);
+        return;
+    }
     if (c->tok.kind == TK_ID) {
         if (cc_accept_id(c, "let")) {
             const str_id name = cc_ident_id(c);
@@ -1373,6 +1379,14 @@ void cc_fn_code(cc *c, fn_def *fn)
         const vtype t = vt_parse(cc_ident(c));
         if (t == VT_VOID)
             cc_error(c, "unknown type '%v'", c->prev.text);
+        if (cc_accept(c, '=')) { // fn f(a: int, b: int = 3, c: bool = false, d: ent = none)
+            fn->optional |= (u8)(1u << fn->n_params);
+            fn->defaults[fn->n_params] = cc_accept_id(c, "true")                                ? 1
+                                         : cc_accept_id(c, "false") || cc_accept_id(c, "none") ? 0
+                                                                                                 : cc_int(c);
+        } else if (fn->optional != 0) {
+            cc_error(c, "parameters after an optional one must be optional, too");
+        }
         fn->names[fn->n_params] = name;
         fn->params[fn->n_params++] = t;
         (void)add_local(c, name, t);

@@ -30,8 +30,8 @@ void parse_body(cc *c, prop_fn prop, void *data)
     while (!cc_is(c, '}') && c->tok.kind != TK_EOF) {
         const token start = c->tok;
         const sv key = cc_ident(c);
-        if (!common_prop(c, key) && !prop(c, key, data)) {
-            c->tok = start;
+        if (c->err == DND_OK && !common_prop(c, key) && !prop(c, key, data)) {
+            c->tok = start; // that is where the message points to
             cc_error(c, "unknown property '%v'", key);
         }
         cc_end_prop(c);
@@ -272,11 +272,11 @@ bool biome_prop(cc *c, sv key, void *data)
         b->distance = c->tok.value;
         cc_next(c);
     } else if (sv_is(key, "forage"))
-        b->forage_dc = (u8)cc_int(c);
+        b->forage_dc = (u8)cc_range(c, 0, UINT8_MAX);
     else if (sv_is(key, "navigate"))
-        b->navigate_dc = (u8)cc_int(c);
+        b->navigate_dc = (u8)cc_range(c, 0, UINT8_MAX);
     else if (sv_is(key, "search"))
-        b->search_dc = (u8)cc_int(c);
+        b->search_dc = (u8)cc_range(c, 0, UINT8_MAX);
     else
         return false;
     return true;
@@ -288,19 +288,19 @@ bool vehicle_prop(cc *c, sv key, void *data)
     if (sv_is(key, "cost"))
         v->cost_cp = cc_int(c);
     else if (sv_is(key, "speed10"))
-        v->speed10 = (i16)cc_int(c);
+        v->speed10 = (i16)cc_range(c, INT16_MIN, INT16_MAX);
     else if (sv_is(key, "crew"))
-        v->crew = (i16)cc_int(c);
+        v->crew = (i16)cc_range(c, INT16_MIN, INT16_MAX);
     else if (sv_is(key, "passengers"))
-        v->passengers = (i16)cc_int(c);
+        v->passengers = (i16)cc_range(c, INT16_MIN, INT16_MAX);
     else if (sv_is(key, "cargo"))
         v->cargo = cc_int(c);
     else if (sv_is(key, "ac"))
-        v->ac = (i16)cc_int(c);
+        v->ac = (i16)cc_range(c, INT16_MIN, INT16_MAX);
     else if (sv_is(key, "hp"))
-        v->hp = (i16)cc_int(c);
+        v->hp = (i16)cc_range(c, INT16_MIN, INT16_MAX);
     else if (sv_is(key, "threshold"))
-        v->threshold = (i16)cc_int(c);
+        v->threshold = (i16)cc_range(c, INT16_MIN, INT16_MAX);
     else
         return false;
     return true;
@@ -475,6 +475,7 @@ status db_ensure(dnd_content *db, def_id id)
         cc_init(&c, db, d.file, d.pos, d.line);
         compile_def(&c, id, false);
         st = c.err;
+        db->oom |= st == DND_E_NOMEM;
         cc_free(&c);
     }
     for (u32 i = 0; i < db->patches.len && st == DND_OK; i++) {
@@ -485,6 +486,7 @@ status db_ensure(dnd_content *db, def_id id)
         cc_init(&c, db, p.file, p.pos, p.line);
         compile_def(&c, id, true);
         st = c.err;
+        db->oom |= st == DND_E_NOMEM;
         cc_free(&c);
     }
     defn *d = &db->defs.data[id];

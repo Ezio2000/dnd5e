@@ -192,7 +192,9 @@ status resume_command(session *s, const dnd_command *c, const i64 *answers, u32 
     s->shoving = 0;
     s->potency = 0;
     s->delivered = 0;
+    s->resumed = true;
     s->error = run_command(s);
+    s->resumed = false;
     return s->error == DND_PENDING ? DND_OK : s->error;
 }
 
@@ -414,6 +416,8 @@ status ask(session *s, const dnd_decision *q, i64 *answers, u32 cap, u32 *n)
         const u32 from = no == 0 ? 0 : s->answer_end.data[no - 1], to = s->answer_end.data[no];
         *n = umin(to - from, cap);
         copy_bytes(answers, s->answers.data + from, *n * sizeof(i64));
+        if (s->resumed && (to - from > cap || !answer_fits(s, &d, answers, *n)))
+            return refuse(s, DND_E_FORMAT, "saved_answer_does_not_fit", d.def, d.entity, 0);
         return DND_OK;
     }
     d.serial = no + 1;

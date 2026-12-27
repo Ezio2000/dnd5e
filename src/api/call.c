@@ -268,11 +268,20 @@ static status build_command(session *s, const json *req, u32 cmd, dnd_command *c
             c->presets = p;
             continue;
         }
-        for (u32 i = 0; i < countof(WORDS) && !done && v->type == J_STR; i++)
-            if (WORDS[i].cmd == cmd && sv_is(k, WORDS[i].key) && sv_is(v->str, WORDS[i].word)) {
-                set_field(c, WORDS[i].field, WORDS[i].value, WORDS[i].add);
-                done = true;
-            }
+        // One word, or a list of words that add up: {"mode": ["thrown", "light"]}.
+        const json *word = v->type == J_ARR ? v->child : v;
+        for (; word != nullptr && word->type == J_STR; word = v->type == J_ARR ? word->next : nullptr) {
+            bool found = false;
+            for (u32 i = 0; i < countof(WORDS) && !found; i++)
+                if (WORDS[i].cmd == cmd && sv_is(k, WORDS[i].key) && sv_is(word->str, WORDS[i].word) &&
+                    (WORDS[i].add || v->type == J_STR)) {
+                    set_field(c, WORDS[i].field, WORDS[i].value, WORDS[i].add);
+                    found = true;
+                }
+            done |= found;
+            if (!found)
+                break;
+        }
         for (u32 i = 0; i < countof(PARAMS) && !done; i++) {
             if ((PARAMS[i].cmd != 0 && PARAMS[i].cmd != cmd) || !sv_is(k, PARAMS[i].key))
                 continue;
@@ -366,6 +375,33 @@ static const struct {
     DND_EVENT_LIST(X)
 #undef X
 };
+
+void write_event_schema(jw *w)
+{
+    jw_key(w, "events");
+    jw_open(w, '[');
+    for (u32 i = 1; i < countof(EVENTS); i++) {
+        jw_open(w, '{');
+        JW_STR(w, "type", EVENTS[i].name);
+        jw_key(w, "fields");
+        jw_open(w, '[');
+        for (const event_field *f = EVENTS[i].fields(); f->type != 0; f++) {
+            jw_open(w, '{');
+            JW_STR(w, "name", f->name);
+            JW_STR(w, "type", f->type == 'E'   ? "creature"
+                              : f->type == 'I' ? "id"
+                              : f->type == 'D' ? "definition"
+                              : f->type == 'N' ? "int"
+                              : f->type == 'B' ? "bool"
+                              : f->type == 'S' ? "text"
+                                               : "point");
+            jw_close(w, '}');
+        }
+        jw_close(w, ']');
+        jw_close(w, '}');
+    }
+    jw_close(w, ']');
+}
 
 static void write_terms(jw *w, const session *s, const dnd_term *t, u32 n)
 {
@@ -531,7 +567,8 @@ const char *dnd_call(dnd_session *s, const char *request, size_t len)
     status st = DND_E_ARG;
     bool command = false;
     if (req == nullptr || op.n == 0) {
-        st = refuse(s, DND_E_ARG, req == nullptr ? "malformed_json" : "missing_op", 0, 0, 0);
+        st = mem.oom ? refuse(s, DND_E_NOMEM, "out_of_memory", 0, 0, 0)
+                     : refuse(s, DND_E_ARG, req == nullptr ? "malformed_json" : "missing_op", 0, 0, 0);
         JW_STR(&w, "status", dnd_status_name(st));
         write_error(&w, s);
     } else {
@@ -561,6 +598,8 @@ const char *dnd_call(dnd_session *s, const char *request, size_t len)
                 st = refuse(s, DND_E_STATE, "decision_pending", 0, 0, 0);
             } else {
                 st = build_command(s, req, cmd, &c);
+                if (st != DND_OK && s->tmp.oom)
+                    st = refuse(s, DND_E_NOMEM, "out_of_memory", 0, 0, 0);
                 if (st == DND_OK)
                     st = dnd_submit(s, &c);
             }

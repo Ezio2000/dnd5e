@@ -81,6 +81,7 @@ void cc_expect(cc *c, u16 op);
 [[nodiscard]] sv cc_ident(cc *c);         // consumes an identifier
 [[nodiscard]] str_id cc_ident_id(cc *c);  // ... and interns it
 [[nodiscard]] i32 cc_int(cc *c);          // optional sign, units, constant arithmetic on literals
+[[nodiscard]] i32 cc_range(cc *c, i32 lo, i32 hi); // complains about anything else
 i32 cc_unit(cc *c);                        // `minutes`, `ft`, `gp`... -> scale, 1 when absent
 [[nodiscard]] str_id cc_string(cc *c);
 [[nodiscard]] bool cc_at_end(const cc *c); // end of a property: newline, ';', '}' or EOF

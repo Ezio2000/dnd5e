@@ -19,3 +19,5 @@ extern const char *const RARITIES[];
 [[nodiscard]] status run_query(session *s, const json *req, sv op, jw *w);
 [[nodiscard]] status query_definition(session *s, const json *req, jw *w);  // one definition in full
 [[nodiscard]] status query_definitions(session *s, const json *req, jw *w); // all of a kind
+[[nodiscard]] status query_schema(session *s, jw *w);                       // the interface itself
+void write_event_schema(jw *w);

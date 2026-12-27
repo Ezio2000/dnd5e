@@ -4,7 +4,7 @@
 // level 3 [feature_a feature_b]
 static void parse_level(cc *c, level_features *out)
 {
-    level_feature f = {.level = (u8)cc_int(c)};
+    level_feature f = {.level = (u8)cc_range(c, 0, UINT8_MAX)};
     cc_expect(c, '[');
     while (!cc_is(c, ']') && c->tok.kind != TK_EOF) {
         f.feature = cc_ref(c, K_EFFECT);
@@ -25,7 +25,7 @@ static void parse_column(cc *c, columns *out)
             cc_error(c, "a column has at most 20 values");
             return;
         }
-        k.v[n++] = (i16)cc_int(c);
+        k.v[n++] = (i16)cc_range(c, INT16_MIN, INT16_MAX);
         (void)cc_accept(c, ',');
     }
     cc_expect(c, ']');
@@ -83,7 +83,7 @@ static bool equip_prop(cc *c, sv key, void *data)
 {
     equip_option *e = &((equip_ctx *)data)->option;
     if (sv_is(key, "gp")) {
-        e->cp = cc_int(c) * 100;
+        e->cp = cc_range(c, 0, 1'000'000) * 100;
     } else if (sv_is(key, "items")) {
         parse_item_refs(c, &e->items);
     } else if (sv_is(key, "choice")) {
@@ -140,7 +140,7 @@ bool class_prop(cc *c, sv key, void *data)
 {
     class_def *k = data;
     if (sv_is(key, "hit_die")) {
-        k->hit_die = (u8)cc_int(c);
+        k->hit_die = (u8)cc_range(c, 0, UINT8_MAX);
     } else if (sv_is(key, "primary")) {
         k->primary_all = cc_accept_id(c, "both");
         k->primary = (u8)cc_enum_mask(c, K_ABILITY);
@@ -153,10 +153,10 @@ bool class_prop(cc *c, sv key, void *data)
     } else if (sv_is(key, "equipment")) {
         parse_equipment(c, &k->equipment);
     } else if (sv_is(key, "subclass_level")) {
-        k->subclass_level = (u8)cc_int(c);
+        k->subclass_level = (u8)cc_range(c, 0, UINT8_MAX);
     } else if (sv_is(key, "standard_array")) {
         for (u32 i = 0; i < 6; i++)
-            k->standard_array[i] = (u8)cc_int(c);
+            k->standard_array[i] = (u8)cc_range(c, 0, UINT8_MAX);
     } else if (sv_is(key, "multiclass")) {
         parse_body(c, multiclass_prop, k);
     } else if (sv_is(key, "feature") || sv_is(key, "effect") || sv_is(key, "condition")) {
@@ -210,7 +210,7 @@ bool species_prop(cc *c, sv key, void *data)
     if (sv_is(key, "size"))
         s->size_mask = size_mask(c);
     else if (sv_is(key, "speed"))
-        s->speed = (i16)cc_int(c);
+        s->speed = (i16)cc_range(c, INT16_MIN, INT16_MAX);
     else if (sv_is(key, "type"))
         s->ctype = (u8)cc_enum(c, K_CTYPE);
     else if (sv_is(key, "level"))

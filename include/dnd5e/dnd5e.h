@@ -461,7 +461,8 @@ typedef struct dnd_error {
 DND_API dnd_error dnd_last_error(const dnd_session *s);
 
 // Saved games: portable between native and WebAssembly builds. A game may be saved while a decision
-// is pending. dnd_save() with a NULL buffer reports the size needed.
+// is pending. dnd_save() with a NULL buffer reports the size needed. dnd_load() verifies what it is
+// given; damaged files are refused and leave the running game alone.
 DND_API dnd_status dnd_save(const dnd_session *s, void *buffer, size_t capacity, size_t *size);
 DND_API dnd_status dnd_load(dnd_session *s, const void *data, size_t size);
 
@@ -489,6 +490,31 @@ typedef struct dnd_entity {
     int32_t xp;
 } dnd_entity;
 
+// Something a creature can do now or later: an action of its own, of an item or of its surroundings.
+typedef struct dnd_action_info {
+    dnd_def action;
+    dnd_id item, object;     // where it comes from, 0 = the creature itself
+    const char *cost;        // "action", "bonus", "reaction", "free", "attack", "legendary", "movement", "time"
+    bool available;
+    bool triggered;          // happens in answer to something; the engine asks at the right moment
+    const char *reason;      // why it isn't available, "" if it is
+    int32_t uses_left, uses_maximum; // -1 = without limit
+} dnd_action_info;
+
+typedef struct dnd_spell_info {
+    dnd_def spell;
+    int32_t level;
+    const char *cost;
+    bool available, triggered, ritual, concentration;
+} dnd_spell_info;
+
+// Both return the number of entries there are, which may exceed the capacity.
+DND_API uint32_t dnd_list_actions(dnd_session *s, dnd_id creature, dnd_action_info *out, uint32_t capacity);
+DND_API uint32_t dnd_list_spells(dnd_session *s, dnd_id creature, dnd_spell_info *out, uint32_t capacity);
+// The cheapest way to a cell, or to within some feet of it. mode: 0 walk, 1 climb, 2 swim, 3 fly, 4 burrow.
+// Returns the number of steps, 0 if there is no way; *cost is the movement it takes in feet.
+DND_API uint32_t dnd_find_path(dnd_session *s, dnd_id creature, dnd_point to, int32_t within, uint32_t mode,
+                               dnd_point *out, uint32_t capacity, int32_t *cost);
 DND_API dnd_status dnd_get_entity(dnd_session *s, dnd_id id, dnd_entity *out);
 DND_API uint32_t dnd_list_entities(dnd_session *s, dnd_id *out, uint32_t capacity); // total count
 DND_API dnd_def dnd_condition_def(const dnd_content *c, uint32_t index);
