@@ -235,7 +235,7 @@ void jw_raw(jw *w, const char *text, u32 n)
         w->out = p;
         w->cap = cap;
     }
-    memcpy(w->out + w->len, text, n);
+    copy_bytes(w->out + w->len, text, n);
     w->len += n;
     w->out[w->len] = '\0';
 }

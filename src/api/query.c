@@ -105,12 +105,12 @@ typedef struct writer {
 static void put(writer *w, const void *p, usize n)
 {
     if (w->out != nullptr && w->at + n <= w->cap)
-        memcpy(w->out + w->at, p, n);
+        copy_bytes(w->out + w->at, p, n);
     w->at += n;
     static const u8 zero[8] = {};
     const usize pad = (8 - n % 8) % 8;
     if (w->out != nullptr && w->at + pad <= w->cap)
-        memcpy(w->out + w->at, zero, pad);
+        copy_bytes(w->out + w->at, zero, pad);
     w->at += pad;
 }
 
@@ -212,7 +212,7 @@ dnd_status dnd_load(dnd_session *s, const void *data, size_t size)
     for (u32 t = 0; t < TB_COUNT; t++) {
         fresh.hdr->t[t].cap = caps[t];
         fresh.hdr->t[t].len = h.len[t];
-        memcpy(fresh.rows[t], rows[t], (usize)h.row[t] * h.len[t]);
+        copy_bytes(fresh.rows[t], rows[t], (usize)h.row[t] * h.len[t]);
     }
     base.hdr->cells_version = fresh.hdr->cells_version + 1; // force a full first copy
     world_copy(&base, &fresh);

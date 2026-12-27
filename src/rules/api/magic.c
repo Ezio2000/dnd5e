@@ -217,8 +217,18 @@ FN(learn)
                        k != nullptr ? k->ability : NO_INDEX, PER_NONE);
 }
 // Metamagic and similar: change the spell being declared.
-FN(scale_range) { c->use->range = c->use->range == 5 ? (i32)a[1] : c->use->range * (i32)a[0]; return DND_OK; }
-FN(add_range) { c->use->range += (i32)a[0]; return DND_OK; }
+FN(scale_range)
+{
+    if (c->use->range != RANGE_UNLIMITED)
+        c->use->range = c->use->range == 5 ? (i32)a[1] : sat_i32(c->use->range * a[0]);
+    return DND_OK;
+}
+FN(add_range)
+{
+    if (c->use->range != RANGE_UNLIMITED)
+        c->use->range = sat_i32(c->use->range + a[0]);
+    return DND_OK;
+}
 FN(scale_duration)
 {
     if (c->use->seconds > 0)

@@ -43,6 +43,13 @@ typedef int64_t i64;
 typedef size_t usize;
 typedef dnd_status status;
 
+// memcpy() that accepts "nothing at all" as (nullptr, 0).
+static inline void copy_bytes(void *restrict dst, const void *restrict src, usize n)
+{
+    if (n > 0)
+        memcpy(dst, src, n);
+}
+
 // C23 function-type attributes; Clang does not implement them yet.
 #if __has_c_attribute(unsequenced)
 #define PURE_FN [[unsequenced]]

@@ -9,7 +9,7 @@ void *slice_grow_(cc *c, const void *p, u32 n, usize size, usize align, const vo
         return nullptr;
     }
     if (n > 0)
-        memcpy(grown, p, size * n);
+        copy_bytes(grown, p, size * n);
     memcpy(grown + size * n, item, size);
     return grown;
 }

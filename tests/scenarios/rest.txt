@@ -1,0 +1,48 @@
+# Short and Long Rests, Exhaustion, food and water, travel, experience.
+@hero auto {"op":"create_character","class":"fighter","level":3,"name":"Hero","team":1,"choices":{"species":"dwarf","background":"criminal","ability_method":"manual","abilities.str":16,"abilities.dex":12,"abilities.con":14,"abilities.int":10,"abilities.wis":10,"abilities.cha":10,"increase_by_two":"con","increase_by_one":"dex"}}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"max_hp":34,"classes":[{"hit_dice_left":3}]}}
+{"op":"damage","target":"$hero","dice":"25","type":"fire"}
+# Hit Dice: 1d10 + 3 each
+dice 4
+{"op":"short_rest","targets":["$hero"],"choices":{"spend_hit_die":"yes"}}
+= {"status":"ok"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"hp":"16..34","classes":[{"hit_dice_left":"0..2"}]}}
+{"op":"apply","target":"$hero","effect":"exhaustion","stacks":2}
+# A Long Rest: all Hit Points, all Hit Dice, one level of Exhaustion less
+auto {"op":"long_rest","targets":["$hero"]}
++ time_passed {"seconds":28800}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"hp":34,"exhaustion":1,"classes":[{"hit_dice_left":3}]}}
+# Another one has to wait until 16 hours have gone by.
+{"op":"long_rest","targets":["$hero"]}
+= {"error":{"reason":"rested_too_recently"}}
+{"op":"advance_time","seconds":57700}
+auto {"op":"long_rest","targets":["$hero"]}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"exhaustion":null}}
+
+# Experience and levels
+{"op":"award_xp","targets":["$hero"],"amount":1000}
++ xp_gained {"who":"$hero","amount":1000}
+{"op":"level_up","actor":"$hero"}
+= {"error":{"reason":"not_enough_experience"}}
+{"op":"award_xp","targets":["$hero"],"amount":900}
++ xp_gained {"can_level_up":true}
+auto {"op":"level_up","actor":"$hero"}
++ level_gained {"class_level":4,"character_level":4}
+# Multiclassing needs 13 in the primary abilities of both classes.
+{"op":"level_up","actor":"$hero","class":"wizard","force":1}
+= {"error":{"reason":"multiclass_prerequisite"}}
+
+# Travel: 24 miles in 8 hours at a normal pace
+seed 1
+@hero auto {"op":"create_character","class":"fighter","name":"Hero","team":1}
+{"op":"travel","targets":["$hero"],"biome":"grassland","pace":"normal","hours":8}
++ traveled {"miles_tenths":240,"hours":8}
+
+# The dead don't rest.
+{"op":"kill","target":"$hero"}
+{"op":"short_rest","targets":["$hero"]}
+= {"error":{"reason":"cannot_rest"}}

@@ -9,6 +9,7 @@
 //   @name {"op":"spawn",...}      the same, and $name stands for the creature or item it added
 //   auto {"op":...}               open questions get the first possible answer ("no" to yes/no)
 //   dice 15 4 3                   results of the next dice
+//   reload                        saves the game and goes on in a new session that loaded it
 //   = {...}                       the last response contains this (objects may have more members)
 //   + type {...}                  the last response has an event of this type with these members
 //   - type {...}                  ... has no such event
@@ -38,6 +39,8 @@ typedef struct runner {
     bool unchecked; // it failed and nobody has said that this was expected
     arena mem;
     const json *last;
+    const json *earlier[512]; // responses before it that belong to the same `auto` request
+    u32 n_earlier;
 } runner;
 
 static void failed(runner *r, const char *what, const char *detail)
@@ -167,10 +170,13 @@ static bool contains(const json *have, const json *want, const char *path)
 
 static const json *find_event(const runner *r, const char *type, const json *want)
 {
-    const json *events = r->last != nullptr ? json_get(r->last, "events") : nullptr;
-    for (const json *e = events != nullptr ? events->child : nullptr; e != nullptr; e = e->next)
-        if (sv_is(json_str(e, "type"), type) && (want == nullptr || contains(e, want, type)))
-            return e;
+    for (u32 i = 0; i <= r->n_earlier; i++) {
+        const json *from = i < r->n_earlier ? r->earlier[i] : r->last;
+        const json *events = from != nullptr ? json_get(from, "events") : nullptr;
+        for (const json *e = events != nullptr ? events->child : nullptr; e != nullptr; e = e->next)
+            if (sv_is(json_str(e, "type"), type) && (want == nullptr || contains(e, want, type)))
+                return e;
+    }
     return nullptr;
 }
 
@@ -187,7 +193,7 @@ static bool pending(const runner *r)
     return r->last != nullptr && sv_is(json_str(r->last, "status"), "pending");
 }
 
-static void request(runner *r, const char *text)
+static void send(runner *r, const char *text, bool same)
 {
     settle_last(r);
     if (pending(r) && strstr(text, "\"answer\"") == nullptr && strstr(text, "\"cancel\"") == nullptr &&
@@ -203,9 +209,19 @@ static void request(runner *r, const char *text)
     if (r->response == nullptr)
         exit(2);
     strcpy(r->response, answer);
-    arena_free(&r->mem);
-    arena_init(&r->mem, &r->s->alloc);
-    r->last = json_parse(&r->mem, r->response, strlen(r->response));
+    if (same) {
+        if (r->n_earlier < countof(r->earlier))
+            r->earlier[r->n_earlier++] = r->last;
+    } else {
+        arena_free(&r->mem);
+        arena_init(&r->mem, &r->s->alloc);
+        r->n_earlier = 0;
+    }
+    char *kept = arena_array(&r->mem, char, strlen(answer) + 1); // the tree points into the text
+    if (kept == nullptr)
+        exit(2);
+    strcpy(kept, answer);
+    r->last = json_parse(&r->mem, kept, strlen(kept));
     if (r->last == nullptr) {
         failed(r, "not JSON", "");
         return;
@@ -221,6 +237,8 @@ static void request(runner *r, const char *text)
             bind(r, "last", json_int(e, "zone", 0));
     }
 }
+
+static void request(runner *r, const char *text) { send(r, text, false); }
 
 static void name_added(runner *r, const char *name)
 {
@@ -260,7 +278,7 @@ static void default_answer(runner *r)
         }
     }
     snprintf(text + n, sizeof text - n, "]}");
-    request(r, text);
+    send(r, text, true);
 }
 
 static void restart(runner *r, u64 seed)
@@ -269,6 +287,7 @@ static void restart(runner *r, u64 seed)
     arena_free(&r->mem);
     dnd_session_destroy(r->s);
     r->last = nullptr;
+    r->n_earlier = 0;
     r->n_vars = 0;
     const dnd_config cfg = {.seed = seed};
     if (dnd_session_create(r->db, &cfg, &r->s) != DND_OK)
@@ -276,6 +295,40 @@ static void restart(runner *r, u64 seed)
     arena_init(&r->mem, &r->s->alloc);
     if (r->transcript != nullptr)
         fprintf(r->transcript, "seed %llu\n", (unsigned long long)seed);
+}
+
+static void reload(runner *r)
+{
+    settle_last(r);
+    const u64 before = dnd_state_hash(r->s);
+    const char *save = "{\"op\":\"save_game\"}";
+    const char *answer = dnd_call(r->s, save, strlen(save));
+    const json *root = json_parse(&r->mem, answer, strlen(answer));
+    const sv data = root != nullptr ? json_str(root, "data") : (sv){};
+    const usize cap = data.n + 64;
+    char *load = malloc(cap);
+    if (load == nullptr)
+        exit(2);
+    snprintf(load, cap, "{\"op\":\"load_game\",\"data\":\"%.*s\"}", (int)data.n, data.p);
+    if (r->transcript != nullptr)
+        fprintf(r->transcript, "reload\n");
+    dnd_session *fresh = nullptr;
+    const dnd_config cfg = {.seed = 4'711};
+    if (dnd_session_create(r->db, &cfg, &fresh) != DND_OK)
+        exit(2);
+    const char *result = dnd_call(fresh, load, strlen(load));
+    if (strstr(result, "\"status\":\"ok\"") == nullptr && strstr(result, "\"status\":\"pending\"") == nullptr)
+        failed(r, "cannot load the game", result);
+    else if (dnd_state_hash(fresh) != before)
+        failed(r, "the loaded game differs", "");
+    free(load);
+    // What the last response said still stands, but its memory belongs to the old session.
+    arena_free(&r->mem);
+    dnd_session_destroy(r->s);
+    r->s = fresh;
+    arena_init(&r->mem, &r->s->alloc);
+    r->n_earlier = 0;
+    r->last = r->response != nullptr ? json_parse(&r->mem, r->response, strlen(r->response)) : nullptr;
 }
 
 static void expect(runner *r, const char *text)
@@ -332,6 +385,10 @@ static void run_file(runner *r, const char *path)
             continue;
         if (strncmp(p, "seed ", 5) == 0) {
             restart(r, strtoull(p + 5, nullptr, 10));
+            continue;
+        }
+        if (strcmp(p, "reload") == 0) {
+            reload(r);
             continue;
         }
         if (!expand(r, p, line, sizeof line))

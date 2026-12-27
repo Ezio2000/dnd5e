@@ -51,7 +51,7 @@ const char *session_text(session *s, sv text)
         return "";
     }
     if (text.n > 0)
-        memcpy(copy, text.p, text.n);
+        copy_bytes(copy, text.p, text.n);
     return copy;
 }
 
@@ -80,12 +80,12 @@ static status store_command(session *s, const dnd_command *c)
     s->cmd.c = *c;
     u8 *at = s->cmd.blob;
     if (c->target_count > 0) {
-        memcpy(at, c->targets, sizeof(u32) * c->target_count);
+        copy_bytes(at, c->targets, sizeof(u32) * c->target_count);
         s->cmd.c.targets = (const u32 *)(const void *)at;
         at += aligned(sizeof(u32) * c->target_count);
     }
     if (c->path_count > 0) {
-        memcpy(at, c->path, sizeof(dnd_point) * c->path_count);
+        copy_bytes(at, c->path, sizeof(dnd_point) * c->path_count);
         s->cmd.c.path = (const dnd_point *)(const void *)at;
         at += aligned(sizeof(dnd_point) * c->path_count);
     }
@@ -97,14 +97,14 @@ static status store_command(session *s, const dnd_command *c)
     char *text = (char *)at;
     if (c->text != nullptr) {
         const u32 n = cstr_len(c->text) + 1;
-        memcpy(text, c->text, n);
+        copy_bytes(text, c->text, n);
         s->cmd.c.text = text;
         text += n;
     }
     for (u32 i = 0; i < c->preset_count; i++) {
         const u32 a = cstr_len(c->presets[i].prompt) + 1, b = cstr_len(c->presets[i].value) + 1;
-        memcpy(text, c->presets[i].prompt, a);
-        memcpy(text + a, c->presets[i].value, b);
+        copy_bytes(text, c->presets[i].prompt, a);
+        copy_bytes(text + a, c->presets[i].value, b);
         presets[i] = (dnd_preset){text, text + a};
         text += a + b;
     }
@@ -394,7 +394,7 @@ status ask(session *s, const dnd_decision *q, i64 *answers, u32 cap, u32 *n)
     if (no < s->answer_end.len) { // already decided during an earlier run
         const u32 from = no == 0 ? 0 : s->answer_end.data[no - 1], to = s->answer_end.data[no];
         *n = umin(to - from, cap);
-        memcpy(answers, s->answers.data + from, *n * sizeof(i64));
+        copy_bytes(answers, s->answers.data + from, *n * sizeof(i64));
         return DND_OK;
     }
     d.serial = no + 1;
