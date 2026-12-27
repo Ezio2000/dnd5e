@@ -266,6 +266,7 @@ static status provoke(session *s, ent_id mover, point to)
         if (o->h.id == mover || o->dead || !o->in_combat || !is_enemy(s, o, m) ||
             (o->turn.reaction_used && o->turn.spare_reactions == 0) || o->carrier != 0 ||
             has_flag(s, o, FL_CANT_ACT) || has_flag(s, o, FL_NO_REACTION) || has_flag(s, o, FL_CANT_OPPORTUNITY) ||
+            eff_find(s, o, s->db->wk.grappled, mover) != 0 || // it is dragged along
             !can_see(s, o, m))
             continue;
         const i32 reach = reach_of(s, o);

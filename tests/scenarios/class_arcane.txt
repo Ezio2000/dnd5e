@@ -1,0 +1,111 @@
+# Bard (College of Lore): Bardic Inspiration, Cutting Words, Jack of All Trades.
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"bard","level":5,"name":"Hero","at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","background":"criminal","ability_method":"manual","abilities.str":10,"abilities.dex":14,"abilities.con":14,"abilities.int":10,"abilities.wis":10,"abilities.cha":16,"increase_by_two":"con","increase_by_one":"dex","class_equipment":"b","bard.skill":"persuasion,performance,deception","bard.asi.feat":"ability_score_improvement","ability_score_improvement.ability":"cha,cha"}}
+@friend {"op":"spawn","monster":"berserker","at":[6,5,0,1],"team":1}
+@ogre {"op":"spawn","monster":"ogre","at":[9,5,0,1],"team":2}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"spell_dc":15,"skills":{"athletics":{"bonus":1}},"resources":[{"resource":"bard.bardic_inspiration.dice","left":4,"maximum":4}]}}
+{"op":"use","actor":"$hero","action":"bard.bardic_inspiration.inspire_ally","target":"$friend"}
++ effect_gained {"who":"$friend","effect":"bard.bardic_inspiration.inspired_die"}
+# A failed save is saved by a d8.
+dice 7 6
+{"op":"save","actor":"$friend","ability":"int","dc":12,"choices":{"bardic_inspiration":"yes"}}
++ d20_test {"total":12,"success":true}
++ effect_lost {"who":"$friend"}
+# Cutting Words against an attack that hit
+dice 5 8
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$friend","choices":{"react":"decline"}}
+= {"error":{"reason":"out_of_range"}}
+{"op":"place","actor":"$ogre","at":[7,5,0,1]}
+dice 8 8
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$friend","choices":{"react":"college_of_lore.cutting_words.mock_test"}}
++ attack {"hit":null}
+- damage
+
+# Sorcerer (Draconic Sorcery): Sorcery Points, Metamagic, Innate Sorcery, Elemental Affinity.
+seed 1
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"sorcerer","level":6,"name":"Hero","at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","background":"criminal","ability_method":"manual","abilities.str":10,"abilities.dex":14,"abilities.con":14,"abilities.int":10,"abilities.wis":10,"abilities.cha":16,"increase_by_two":"con","increase_by_one":"dex","class_equipment":"b","class_cantrips":"fire_bolt,light,mage_hand,mending","class_spells":"burning_hands,shield","sorcerer.metamagic.option":"quickened_spell,heightened_spell","sorcerer.asi.feat":"ability_score_improvement","ability_score_improvement.ability":"cha,cha","draconic_sorcery.elemental_affinity.damage":"fire"}}
+@pouch {"op":"give_item","target":"$hero","item":"component_pouch"}
+@ogre {"op":"spawn","monster":"ogre","at":[7,5,0,1],"team":2}
+# Draconic Resilience: AC 10 + 2 + 4, one more Hit Point per level
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"ac":16,"max_hp":56,"resistances":["fire"],"resources":[{"resource":"sorcerer.font_of_magic.points","left":6}]}}
+dice 20 1
+{"op":"start_combat"}
+# Quickened: a Bonus Action for 2 points; then a cantrip with the action
+dice 4 4 4 1
+{"op":"cast","actor":"$hero","spell":"burning_hands","level":1,"direction":[1,0],"choices":{"metamagic":"quickened_spell"}}
++ resource {"resource":"sorcerer.font_of_magic.points","used":2}
++ damage {"target":"$ogre","amount":16,"damage_type":"fire"}
+dice 15 5 5
+{"op":"cast","actor":"$hero","spell":"fire_bolt","target":"$ogre","choices":{"metamagic":"none"}}
++ damage {"amount":14}
+{"op":"actions","actor":"$hero"}
+= {"economy":{"action":false,"bonus_action":false}}
+{"op":"end_turn"}
+{"op":"end_turn"}
+# Heightened: disadvantage on the save. Innate Sorcery: DC +1
+{"op":"use","actor":"$hero","action":"sorcerer.innate_sorcery.unleash"}
+{"op":"cast","actor":"$hero","spell":"burning_hands","level":1,"direction":[1,0],"choices":{"metamagic":"heightened_spell"}}
++ d20_test {"who":"$ogre","kind":"save","advantage":-1,"target_number":16}
+{"op":"end_turn"}
+{"op":"end_turn"}
+# Sorcery Points into a slot
+{"op":"use","actor":"$hero","action":"sorcerer.font_of_magic.create_slot","choices":{"create_slot":"slot_1"}}
++ spell_slot {"level":1,"left":3}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"resources":[{"resource":"sorcerer.font_of_magic.points","left":0}]}}
+
+# Warlock (Fiend Patron): Pact Magic, Agonizing and Repelling Blast, Dark One's Blessing.
+seed 1
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"warlock","level":5,"name":"Hero","at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","background":"criminal","ability_method":"manual","abilities.str":10,"abilities.dex":14,"abilities.con":14,"abilities.int":10,"abilities.wis":10,"abilities.cha":16,"increase_by_two":"con","increase_by_one":"dex","class_equipment":"b","class_cantrips":"eldritch_blast,mage_hand","class_spells":"hex,hellish_rebuke","warlock.asi.feat":"ability_score_improvement","ability_score_improvement.ability":"cha,cha","warlock.eldritch_invocations.option":"agonizing_blast,repelling_blast","agonizing_blast.known_cantrip":"eldritch_blast","repelling_blast.known_cantrip":"eldritch_blast"}}
+@ogre {"op":"spawn","monster":"ogre","at":[10,5,0,1],"team":2}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"pact_slots":{"level":3,"left":2,"maximum":2}}}
+{"op":"give_item","target":"$hero","item":"component_pouch"}
+# Two beams at level 5, each 1d10 + 4, each pushing 10 feet
+dice 15 7 15 8
+{"op":"cast","actor":"$hero","spell":"eldritch_blast","targets":["$ogre","$ogre"],"choices":{"repelling_blast":"yes"}}
++ damage {"amount":11,"damage_type":"force"}
++ damage {"amount":12,"damage_type":"force"}
++ pushed {"to":[14,5,0,1]}
+# Hex: 1d6 necrotic with every hit; Pact Magic slots are of level 3.
+{"op":"cast","actor":"$hero","spell":"hex","target":"$ogre","choices":{"ability":"str"}}
++ spell_cast {"level":3}
+dice 15 7 5 15 8 5
+{"op":"cast","actor":"$hero","spell":"eldritch_blast","targets":["$ogre","$ogre"],"choices":{"repelling_blast":"no"}}
++ damage {"amount":5,"damage_type":"necrotic"}
+# Dark One's Blessing: Charisma modifier + level when an enemy falls
+@goblin {"op":"spawn","monster":"goblin_warrior","at":[8,8,0,1],"team":2}
+dice 18 8 5
+{"op":"cast","actor":"$hero","spell":"eldritch_blast","targets":["$goblin","$ogre"],"choices":{"repelling_blast":"no"}}
++ died {"who":"$goblin"}
++ temp_hp {"target":"$hero","amount":9}
+# Pact Magic returns with a Short Rest.
+{"op":"short_rest","targets":["$hero"],"choices":{"spend_hit_die":"no"}}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"pact_slots":{"left":2}}}
+
+# Wizard (Evoker): Sculpt Spells, Potent Cantrip, Empowered Evocation, Arcane Recovery.
+seed 1
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"wizard","level":10,"name":"Hero","at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","background":"criminal","ability_method":"manual","abilities.str":10,"abilities.dex":14,"abilities.con":14,"abilities.int":16,"abilities.wis":10,"abilities.cha":10,"increase_by_two":"con","increase_by_one":"int","class_equipment":"b","class_cantrips":"fire_bolt,acid_splash,light","spellbook_spells":"fireball,fly","wizard.asi.feat":"ability_score_improvement","ability_score_improvement.ability":"int,int"}}
+{"op":"give_item","target":"$hero","item":"component_pouch"}
+@friend {"op":"spawn","monster":"berserker","at":[12,5,0,1],"team":1}
+@ogre {"op":"spawn","monster":"ogre","at":[14,5,0,1],"team":2}
+{"op":"prepare","actor":"$hero","class":"wizard","spells":["fireball"]}
+# Sculpted: the friend takes nothing. Empowered Evocation adds Intelligence to the roll.
+dice 1 1 1 1 1 1 1 1
+{"op":"cast","actor":"$hero","spell":"fireball","level":3,"at":[14,5,0,1],"choices":{"sculpt_spells":"$friend"}}
+- damage {"target":"$friend","amount":"!0"}
++ damage {"target":"$ogre","rolled":13}
+# Potent Cantrip: half damage even on a successful save, (2d6 + 5) / 2
+dice 5 5 19
+{"op":"cast","actor":"$hero","spell":"acid_splash","at":[14,5,0,1],"choices":{"sculpt_spells":[]}}
++ d20_test {"who":"$ogre","success":true}
++ damage {"target":"$ogre","amount":7,"rolled":15}
+# Arcane Recovery
+{"op":"short_rest","targets":["$hero"],"choices":{"spend_hit_die":"no","arcane_recovery":"yes","slot":"slot_3","spent_slot":"slot_3"}}
++ spell_slot {"level":3,"left":3}

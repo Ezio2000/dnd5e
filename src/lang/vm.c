@@ -262,8 +262,9 @@ static status field_get(rctx *c, enum field_id f, i64 *out)
     case F_WITH_COMPONENTS:
     case F_WITH_GESTURES:
     case F_DEALS_DAMAGE: {
-        // The spell somebody else is casting (Counterspell), or this one for ordinary listeners.
-        const use_ctx *u = c->use != nullptr && c->use->trigger != nullptr && c->use->trigger->use != nullptr
+        // For a response such as Counterspell this is the spell it responds to.
+        const use_ctx *u = !c->hook && c->use != nullptr && c->use->trigger != nullptr &&
+                                   c->use->trigger->use != nullptr
                                ? c->use->trigger->use
                                : c->use;
         if (u == nullptr)

@@ -60,7 +60,7 @@ spell alter_self "Alter Self" {
   use { reshape_self() }
   effect gills "Aquatic Adaptation" {
     flag breathe_water
-    floor speed.swim self.speed
+    speed_equal swim
     action change "Alter Self: Change" { magic; use { reshape_self() } }
   }
   effect new_looks "Change Appearance" {

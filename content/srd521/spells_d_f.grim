@@ -515,7 +515,7 @@ spell etherealness "Etherealness" {
   use { each t in targets { apply(t, border_ethereal) } }
   effect border_ethereal "Border Ethereal" {
     flags [ethereal incorporeal hover]
-    floor speed.fly self.speed
+    speed_equal fly
     free_action return "Return from the Ethereal Plane" { use { remove(self, border_ethereal) } }
   }
 }
@@ -1064,7 +1064,7 @@ spell freedom_of_movement "Freedom of Movement" {
   use { each t in targets { apply(t, unbound) } }
   effect unbound "Freedom of Movement" {
     flags [ignore_difficult free_movement]
-    floor speed.swim self.speed
+    speed_equal swim
     action slip_free "Slip Free" {
       cost move 5
       requires has(self, grappled) || tagged(self, "escapable") "nothing_to_escape"

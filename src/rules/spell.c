@@ -21,7 +21,7 @@ static u8 chosen_ability(session *s, ent_id who, def_id effect_id)
     return NO_INDEX;
 }
 
-static bool grant_active(session *s, ent *e, const effect *f, const spell_grant *g)
+bool grant_active(session *s, ent *e, const effect *f, const spell_grant *g)
 {
     const defn *o = db_def(s->db, f->origin);
     const i32 level = o->kind == K_CLASS || o->kind == K_SUBCLASS ? class_level_of(s, e, f->origin) : e->level;
@@ -262,6 +262,8 @@ static status choose_slot(session *s, use_ctx *u, const spell_access *a, i32 wan
     ent *e = E(s, u->actor);
     slot_choice c[12];
     const u32 n = slot_choices(s, e, u->sp, a, c);
+    if (n == 0 && a->ritual && !a->with_slots && a->grant_key == 0)
+        return refuse(s, DND_E_NOT_PREPARED, "only_as_a_ritual", u->spell, u->actor, 0);
     if (n == 0)
         return refuse(s, a->with_slots ? DND_E_NO_SLOT : DND_E_NO_USES, "no_spell_slot", u->spell, u->actor, 0);
     u32 pick = 0;

@@ -263,6 +263,7 @@ static bool modifier_prop(cc *c, sv key, effect_def *e)
         {"half_prof", ST_HALF_PROF, SEL_CHECK, MOP_GRANT},
         {"language", ST_LANGUAGE, SEL_LANG, MOP_GRANT},
         {"languages", ST_LANGUAGE, SEL_LANG, MOP_GRANT},
+        {"speed_equal", ST_SPEED, SEL_MODE, MOP_GRANT}, // "a Climb Speed equal to your Speed"
     };
     for (i = 0; i < countof(sets); i++) {
         if (!sv_is(key, sets[i].word))

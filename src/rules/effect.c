@@ -269,7 +269,8 @@ status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out)
     f->item = a->item != 0 ? a->item : a->use != nullptr ? a->use->item : by != nullptr ? by->item : 0;
     f->zone = bz != nullptr ? bz->h.id : 0;
     f->parent = a->parent != 0 ? a->parent : a->linked && by != nullptr ? by->h.id : 0;
-    f->origin = a->origin != 0 ? a->origin : by != nullptr ? by->origin : 0;
+    const effect *feature = a->use != nullptr ? eff_get(&s->w, a->use->via) : by; // whose class levels count
+    f->origin = a->origin != 0 ? a->origin : feature != nullptr ? feature->origin : 0;
     f->state = a->state;
     f->stacks = (u8)imax(a->stacks, 1);
     f->level = (u8)(a->level > 0            ? a->level

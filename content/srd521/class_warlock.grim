@@ -121,7 +121,7 @@ feature gaze_of_two_minds "Gaze of Two Minds" {
 feature gift_of_the_depths "Gift of the Depths" {
   requires level_in(warlock) >= 5 "Warlock level 5+"
   flag breathe_water
-  floor speed.swim self.speed
+  speed_equal swim
   grant_spell water_breathing uses 1 per long
 }
 feature gift_of_the_protectors "Gift of the Protectors" {

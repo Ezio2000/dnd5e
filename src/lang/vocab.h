@@ -152,7 +152,7 @@ constexpr u32 HOOK_WORDS = (HOOK_COUNT + 63) / 64;
     X(SPELL, "spell", VT_DEF + K_SPELL, 0, 0)                                                      \
     X(ACTION, "action", VT_DEF + K_ACTION, CX_USE, 0)                                              \
     X(CAST_BY, "cast_by", VT_ENT, CX_USE, 0)                                                       \
-    X(CAST_SPELL, "cast_spell", VT_DEF + K_SPELL, CX_USE, 0)                                       \
+    X(CAST_SPELL, "cast_spell", VT_DEF + K_SPELL, 0, 0)                                            \
     X(CAST_SLOT, "cast_slot", VT_INT, CX_USE, 0)                                                   \
     X(SLOT_EXPENDED, "slot_expended", VT_INT, CX_USE, 0)                                           \
     X(WITH_ACTION, "with_action", VT_BOOL, CX_USE, 0)                                              \

@@ -104,35 +104,63 @@ static bool number_fits(const char *want, u32 n, i64 v)
     return v >= strtoll(buf, nullptr, 10) && v <= strtoll(dots + 2, nullptr, 10);
 }
 
-static bool contains(const json *have, const json *want)
+static char mismatch[256]; // where the latest comparison failed
+
+static bool differs(const char *path, const json *have, const json *want)
+{
+    char h[64] = "something else", w[64] = "something else";
+    const json *const side[] = {have, want};
+    char *const text[] = {h, w};
+    for (u32 i = 0; i < 2; i++)
+        if (side[i] == nullptr)
+            snprintf(text[i], 64, "nothing");
+        else if (side[i]->type == J_NUM || side[i]->type == J_BOOL)
+            snprintf(text[i], 64, "%lld", (long long)side[i]->num);
+        else if (side[i]->type == J_STR)
+            snprintf(text[i], 64, "%.*s", (int)umin(side[i]->str.n, 40), side[i]->str.p);
+    snprintf(mismatch, sizeof mismatch, "%s is %s, not %s", path, h, w);
+    return false;
+}
+
+static bool contains(const json *have, const json *want, const char *path)
 {
     if (have == nullptr)
-        return want->type == J_NULL; // null: the member is absent
+        return want->type == J_NULL || (want->type == J_BOOL && want->num == 0) // false is left out
+                   ? true
+                   : differs(path, have, want);
     if (want->type == J_STR && have->type == J_NUM)
-        return number_fits(want->str.p, want->str.n, have->num);
+        return number_fits(want->str.p, want->str.n, have->num) || differs(path, have, want);
     if (have->type != want->type)
-        return false;
+        return differs(path, have, want);
+    char inner[160];
     switch (want->type) {
     case J_NUM:
-    case J_BOOL: return have->num == want->num;
-    case J_STR: return have->str.n == want->str.n && memcmp(have->str.p, want->str.p, want->str.n) == 0;
+    case J_BOOL: return have->num == want->num || differs(path, have, want);
+    case J_STR:
+        return (have->str.n == want->str.n && memcmp(have->str.p, want->str.p, want->str.n) == 0) ||
+               differs(path, have, want);
     case J_OBJ:
         for (const json *m = want->child; m != nullptr; m = m->next) {
             char key[64];
             snprintf(key, sizeof key, "%.*s", (int)m->key.n, m->key.p);
-            if (!contains(json_get(have, key), m))
+            snprintf(inner, sizeof inner, "%s.%s", path, key);
+            if (!contains(json_get(have, key), m, inner))
                 return false;
         }
         return true;
     case J_ARR: // every element wanted is somewhere in the array
         for (const json *m = want->child; m != nullptr; m = m->next) {
             bool found = false;
+            snprintf(inner, sizeof inner, "%s[]", path);
             for (const json *h = have->child; h != nullptr && !found; h = h->next)
-                found = contains(h, m);
-            if (!found)
+                found = contains(h, m, inner);
+            if (!found) {
+                if (have->child == nullptr)
+                    snprintf(mismatch, sizeof mismatch, "%s is empty", path);
                 return false;
+            }
         }
-        return want->child != nullptr || have->child == nullptr; // []: nothing at all
+        return want->child != nullptr || have->child == nullptr || differs(path, have, nullptr); // []: nothing at all
     default: return true;
     }
 }
@@ -141,7 +169,7 @@ static const json *find_event(const runner *r, const char *type, const json *wan
 {
     const json *events = r->last != nullptr ? json_get(r->last, "events") : nullptr;
     for (const json *e = events != nullptr ? events->child : nullptr; e != nullptr; e = e->next)
-        if (sv_is(json_str(e, "type"), type) && (want == nullptr || contains(e, want)))
+        if (sv_is(json_str(e, "type"), type) && (want == nullptr || contains(e, want, type)))
             return e;
     return nullptr;
 }
@@ -269,14 +297,15 @@ static void expect(runner *r, const char *text)
         failed(r, "malformed expectation", text);
     r->checks++;
     if (sign == '=') {
-        if (want != nullptr && !contains(r->last, want))
-            failed(r, "expected", text);
+        if (want != nullptr && !contains(r->last, want, ""))
+            failed(r, "expected", mismatch);
         r->unchecked = false;
     } else {
         settle_last(r);
+        snprintf(mismatch, sizeof mismatch, "%s", type);
         const bool found = find_event(r, type, want) != nullptr;
         if (found != (sign == '+'))
-            failed(r, sign == '+' ? "expected event" : "unexpected event", type);
+            failed(r, sign == '+' ? "expected event" : "unexpected event", found ? type : mismatch);
     }
     arena_free(&mem);
 }

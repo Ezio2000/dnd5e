@@ -53,7 +53,7 @@ trait draconic_flight "Draconic Flight" {
     use { apply(self, spectral_wings, dur: 10 minutes) }
   }
   effect spectral_wings "Spectral Wings" {
-    floor speed.fly self.speed
+    speed_equal fly
     on gained when has(self, incapacitated) { end }
     free_action retract "Retract the Wings" { use { remove(self, spectral_wings) } }
   }

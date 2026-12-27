@@ -239,6 +239,8 @@ static void collect_options(session *s, ent *e, const choice_def *ch, def_id fea
         const eff_id f = eff_find(s, e, feature, 0);
         for (u32 i = 0; i < db->by_kind[K_MONSTER].len; i++) {
             const def_id id = db->by_kind[K_MONSTER].data[i];
+            if (!db_monster(db, id)->has_cr) // conjured by a spell, not found in nature
+                continue;
             rctx c = ctx_for_effect(s, eff_get(&s->w, f));
             c.form = id;
             if (vm_test(&c, ch->where) && !has_choice(s, e->h.id, CH_FORM, id))

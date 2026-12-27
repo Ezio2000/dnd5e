@@ -191,7 +191,10 @@ subclass draconic_sorcery "Draconic Sorcery" of sorcerer {
   feature elemental_affinity "Elemental Affinity" {
     choose damage 1 from [acid cold fire lightning poison]
     resist by chosen()
-    on damage_roll once turn when by_spell != none && has_type(chosen()) {
+    vars added = false // to one damage roll of each spell cast
+    on declare when cast_spell != none { added = false }
+    on damage_roll when !added && by_spell != none && cast_spell == by_spell && has_type(chosen()) {
+      added = true
       add_damage(typed(mod(cha), chosen()))
     }
   }

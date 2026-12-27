@@ -1,0 +1,52 @@
+# Fighter (Champion): Second Wind, Action Surge, Extra Attack, Indomitable, Improved Critical.
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"fighter","level":9,"name":"Hero","at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","background":"criminal","ability_method":"manual","abilities.str":18,"abilities.dex":14,"abilities.con":14,"abilities.int":8,"abilities.wis":10,"abilities.cha":8,"increase_by_two":"con","increase_by_one":"dex","class_equipment":"c","fighter.fighting_style.feat":"great_weapon_fighting","champion.additional_fighting_style.feat":"defense","fighter.weapon_mastery.mastery":"greatsword,longbow,maul","fighter.asi.feat":"ability_score_improvement","ability_score_improvement.ability":"wis,wis"}}
+@sword {"op":"give_item","target":"$hero","item":"greatsword"}
+@plate {"op":"give_item","target":"$hero","item":"plate_armor"}
+{"op":"equip","actor":"$hero","item":"$plate"}
+{"op":"equip","actor":"$hero","item":"$sword"}
+# Plate 18, Defense 1
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"ac":19,"max_hp":94}}
+@ogre {"op":"spawn","monster":"ogre","at":[6,5,0,1],"team":2}
+@ogre2 {"op":"spawn","monster":"ogre","at":[4,3,0,1],"team":2}
+dice 20 1 1
+{"op":"start_combat"}
+# Great Weapon Fighting turns 1s and 2s into 3s: 3 + 3 + 4
+dice 15 1 2
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$sword","choices":{"tactical_master":"keep"}}
++ damage {"amount":10}
+# Graze: a miss still deals the ability modifier.
+dice 2
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$sword","choices":{"tactical_master":"keep"}}
++ attack {"hit":null}
++ damage {"amount":4}
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$sword","choices":{"tactical_master":"keep"}}
+= {"error":{"reason":"action_already_used"}}
+# Action Surge: another action
+{"op":"use","actor":"$hero","action":"fighter.action_surge.surge"}
+# Improved Critical: 19 counts
+dice 19 6 6 6 6
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$sword","choices":{"tactical_master":"keep","move_to":"5,5,0"}}
++ attack {"critical":true}
++ damage {"amount":28}
+{"op":"cancel"}
+= {"status":"wrong_state"}
+dice 15 3 3
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$sword","choices":{"tactical_master":"keep"}}
+{"op":"use","actor":"$hero","action":"fighter.action_surge.surge"}
+= {"error":{"reason":"once_per_turn"}}
+# Second Wind: 1d10 + level
+{"op":"damage","target":"$hero","dice":"30","type":"fire"}
+dice 6
+auto {"op":"use","actor":"$hero","action":"fighter.second_wind.breathe"}
++ healing {"amount":15}
+# Indomitable: reroll with a bonus equal to the level
+dice 2 5
+{"op":"save","actor":"$hero","ability":"cha","dc":13,"choices":{"indomitable":"yes"}}
++ d20_test {"d20":5,"total":13,"success":true}
+# Short Rest: one use of Second Wind and Action Surge return.
+{"op":"end_combat"}
+{"op":"short_rest","targets":["$hero"],"choices":{"spend_hit_die":"no"}}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"resources":[{"resource":"fighter.indomitable.uses","left":0},{"resource":"fighter.second_wind.uses","left":3,"maximum":3}]}}

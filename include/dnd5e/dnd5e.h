@@ -170,7 +170,7 @@ typedef struct dnd_point {
     X(KILL, "kill")                     /* target */                                               \
     X(REVIVE, "revive")                 /* target, a=hit points */                                 \
     X(TELEPORT, "teleport")             /* target, point */                                        \
-    X(PUSH, "push")                     /* target, actor=origin, a=feet */                         \
+    X(PUSH, "push")                     /* target, actor or point=origin, a=feet, < 0 pulls */     \
     X(ROLL, "roll")                     /* actor, text=dice expression */                          \
     X(ROLL_TABLE, "roll_table")         /* actor, def=table */
 

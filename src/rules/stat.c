@@ -392,19 +392,26 @@ i32 speed_of(session *s, ent *e, enum move_mode mode)
         base = DB_GET(s->db, species, e->species)->speed;
     // A mode the creature doesn't have stays at zero however much its Speed is raised.
     i32 own = base;
+    bool like_walking = false;
     effect *f;
     def_id def;
     const effect_def *d;
-    for (eff_iter it = eff_begin(s, e); (d = eff_next(&it, &f, &def)) != nullptr;)
+    for (eff_iter it = eff_begin_stat(s, e, ST_SPEED); (d = eff_next(&it, &f, &def)) != nullptr;)
         for (u32 i = 0; i < d->mods.n; i++) {
             const modifier *q = &d->mods.p[i];
-            if (q->stat == ST_SPEED && (q->op == MOP_SET || q->op == MOP_FLOOR) &&
-                (q->sel & bit64(mode)) && mod_applies(s, f, q, nullptr))
+            if (q->stat != ST_SPEED || !(q->sel & bit64(mode)) || (q->op != MOP_GRANT && q->op != MOP_SET && q->op != MOP_FLOOR) ||
+                !mod_applies(s, f, q, nullptr))
+                continue;
+            if (q->op == MOP_GRANT)
+                like_walking = mode != MM_WALK;
+            else
                 own = imax(own, mod_value(s, f, q));
         }
     if (own <= 0)
-        return 0;
+        return like_walking ? speed_of(s, e, MM_WALK) : 0;
     i32 v = stat_value(s, e, ST_SPEED, mode, own, nullptr, nullptr);
+    if (like_walking)
+        v = imax(v, speed_of(s, e, MM_WALK));
     if (m == nullptr) {
         const item *worn = item_get(&s->w, equipped(s, e, SLOT_ARMOR));
         def_id armor = 0;

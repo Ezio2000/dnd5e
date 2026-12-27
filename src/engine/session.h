@@ -617,6 +617,7 @@ typedef struct spell_access {
     def_id ms_action;
 } spell_access;
 [[nodiscard]] spell_access find_spell(session *s, ent *e, def_id spell);
+[[nodiscard]] bool grant_active(session *s, ent *e, const effect *f, const spell_grant *g); // `grant_spell`
 [[nodiscard]] bool on_class_list(session *s, def_id spell, def_id cls); // cls 0 = any
 // The same for a creature whose features open further lists to one of its classes.
 [[nodiscard]] bool class_offers(session *s, ent *e, def_id spell, def_id list, def_id cls);

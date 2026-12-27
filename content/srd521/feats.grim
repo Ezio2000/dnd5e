@@ -65,19 +65,23 @@ feat grappler "Grappler" {
 // --- fighting style feats -------------------------------------------------------------------------------
 feat archery "Archery" {
   category fighting_style
+  requires tagged(self, "fighting_style") "the Fighting Style feature"
   bonus attack 2 when weapon_is(weapon, "ranged")
 }
 feat defense "Defense" {
   category fighting_style
+  requires tagged(self, "fighting_style") "the Fighting Style feature"
   bonus ac 1 when self.armor > 0
 }
 feat great_weapon_fighting "Great Weapon Fighting" {
   category fighting_style
+  requires tagged(self, "fighting_style") "the Fighting Style feature"
   on damage_roll when is_attack && melee && two_hands &&
                       (weapon_is(weapon, "two_handed") || weapon_is(weapon, "versatile")) { min_die(3) }
 }
 feat two_weapon_fighting "Two-Weapon Fighting" {
   category fighting_style
+  requires tagged(self, "fighting_style") "the Fighting Style feature"
   flag two_weapon_fighting
 }
 

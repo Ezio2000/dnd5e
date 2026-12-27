@@ -391,7 +391,7 @@ spell spider_climb "Spider Climb" {
   duration concentration 1 hour
   target creature count 1 + up willing with_self
   use { each t in targets { apply(t, clinging) } }
-  effect clinging "Spider Climb" { flag spider_climb; floor speed.climb self.speed }
+  effect clinging "Spider Climb" { flag spider_climb; speed_equal climb }
 }
 
 spell spike_growth "Spike Growth" {

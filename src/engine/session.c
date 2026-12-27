@@ -304,12 +304,24 @@ dnd_error dnd_last_error(const dnd_session *s)
 }
 
 // --- decisions ------------------------------------------------------------------------------------------------------------------
+// "sorcerer.metamagic.quickened_spell" also goes by "quickened_spell".
+static const char *last_part(const char *id)
+{
+    const char *tail = id;
+    for (const char *p = id; *p != '\0'; p++)
+        if (*p == '.')
+            tail = p + 1;
+    return tail;
+}
+
 static i32 match_label(const dnd_decision *d, sv word, const dnd_content *db)
 {
-    for (u32 i = 0; i < d->option_count; i++)
-        if (sv_is(word, d->options[i].label) ||
-            (d->options[i].def != 0 && sv_is(word, db_id(db, d->options[i].def))))
-            return (i32)i;
+    for (u32 pass = 0; pass < 2; pass++)
+        for (u32 i = 0; i < d->option_count; i++) {
+            const char *label = d->options[i].label, *id = d->options[i].def != 0 ? db_id(db, d->options[i].def) : label;
+            if (sv_is(word, pass == 0 ? label : last_part(label)) || sv_is(word, pass == 0 ? id : last_part(id)))
+                return (i32)i;
+        }
     return -1;
 }
 

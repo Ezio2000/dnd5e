@@ -57,13 +57,17 @@ subclass evoker "Evoker" of wizard {
   }
   feature potent_cantrip "Potent Cantrip" { tags [potent_cantrip] }
   feature sculpt_spells "Sculpt Spells" {
-    on cast ask "sculpt_spells" when cast_spell != none && cast_spell.school == evocation && forces_save {
-      protect(pick(targets where it != self && can_see(self, it), 1 + cast_slot, "sculpt_spells", optional: true))
+    on cast when cast_spell != none && cast_spell.school == evocation && forces_save {
+      let near = targets where it != self && can_see(self, it)
+      if count(near) > 0 { protect(pick(near, 1 + cast_slot, "sculpt_spells", optional: true)) }
     }
   }
   feature empowered_evocation "Empowered Evocation" {
-    on damage_roll once turn
-      when by_spell != none && by_spell.school == evocation && on_list(by_spell, wizard) {
+    vars added = false // to one damage roll of each spell cast
+    on declare when cast_spell != none { added = false }
+    on damage_roll when !added && by_spell != none && cast_spell == by_spell && by_spell.school == evocation
+                        && on_list(by_spell, wizard) {
+      added = true
       add_damage(mod(int))
     }
   }

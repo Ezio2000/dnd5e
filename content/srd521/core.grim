@@ -420,13 +420,14 @@ action stanch_wound "Stanch a Wound" {
 
 // --- weapon mastery properties -----------------------------------------------------------------------------
 mastery cleave "Cleave" {
-  on attack_done ask "cleave" when hit && melee && !acted(self, 3) && count(cleave_targets(target)) > 0 {
+  on attack_done ask "cleave" when hit && melee && !acted(self, 3) && count(cleave_targets(self, target, weapon)) > 0 {
     mark_cleave(self)
-    strike(self, pick_one(cleave_targets(target)), with: weapon, no_mod: true)
+    strike(self, pick_one(cleave_targets(self, target, weapon)), with: weapon, no_mod: true)
   }
 }
 
-fn cleave_targets(first: ent) -> ents = enemies_near(first, 5)
+fn cleave_targets(me: ent, first: ent, w: item) -> ents =
+  creatures_near(first, 5) where is_enemy(me, it) && can_strike(me, it, w)
 
 mastery graze "Graze" {
   on attack_done when !hit && mod(attack_ability) > 0 {

@@ -167,7 +167,7 @@ subclass thief "Thief" of rogue {
   }
   feature second_story_work "Second-Story Work" {
     tags [jumps_with_dexterity]
-    floor speed.climb self.speed
+    speed_equal climb
   }
   feature supreme_sneak "Supreme Sneak" { }
   feature use_magic_device "Use Magic Device" {

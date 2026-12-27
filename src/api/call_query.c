@@ -254,6 +254,30 @@ static void write_magic(jw *w, session *s, ent *e)
             write_def(w, s, "ability", s->db->enum_def[K_ABILITY][k->ability]);
         jw_close(w, '}');
     }
+    // Spells that features and items keep prepared
+    effect *f;
+    def_id def;
+    const effect_def *d;
+    for (eff_iter it = eff_begin(s, e); (d = eff_next(&it, &f, &def)) != nullptr;)
+        for (u32 i = 0; i < d->spells.n; i++) {
+            const spell_grant *g = &d->spells.p[i];
+            if (!grant_active(s, e, f, g))
+                continue;
+            const spell_access k = find_spell(s, e, g->spell);
+            jw_open(w, '{');
+            write_def(w, s, "spell", g->spell);
+            write_def(w, s, "class", def);
+            JW_INT(w, "level", db_spell(s->db, g->spell)->level);
+            JW_BOOL(w, "prepared", true);
+            JW_BOOL(w, "always", true);
+            if (g->at_will)
+                JW_BOOL(w, "at_will", true);
+            if (g->pool != 0 || g->per != PER_NONE)
+                JW_INT(w, "free_castings", imax(k.free_left, 0));
+            if (k.ability != NO_INDEX)
+                write_def(w, s, "ability", s->db->enum_def[K_ABILITY][k.ability]);
+            jw_close(w, '}');
+        }
     jw_close(w, ']');
 }
 
@@ -456,6 +480,8 @@ static status query_actions(session *s, ent *e, jw *w)
     JW_BOOL(w, "reaction", !t->reaction_used);
     JW_INT(w, "attacks_left", t->attack_open ? t->attacks_left : 0);
     JW_INT(w, "movement_left", movement_left(s, e, e->flying ? MM_FLY : MM_WALK));
+    if (e->monster != 0 && db_monster(s->db, e->monster)->legendary > 0)
+        JW_INT(w, "legendary_actions", e->legendary_left);
     jw_close(w, '}');
     return DND_OK;
 }

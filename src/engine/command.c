@@ -548,8 +548,12 @@ status execute(session *s, const dnd_command *c)
         return teleport(s, c->target, to_point(s, c->point, c->target));
     case DND_CMD_PUSH:
         TRY(need_entity(s, c->target, &e));
-        TRY(need_entity(s, c->actor, &e));
-        return push_entity(s, c->target, e->pos, iabs(c->a), c->a < 0);
+        point origin = to_point(s, c->point, c->target);
+        if (!c->has_point) {
+            TRY(need_entity(s, c->actor, &e));
+            origin = e->pos;
+        }
+        return push_entity(s, c->target, origin, iabs(c->a), c->a < 0);
     case DND_CMD_ROLL: return roll_command(s, c);
     case DND_CMD_ROLL_TABLE:
         if (db_def(s->db, c->def)->kind != K_TABLE)

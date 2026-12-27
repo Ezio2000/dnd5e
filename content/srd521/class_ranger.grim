@@ -54,8 +54,7 @@ class ranger "Ranger" {
   feature asi "Ability Score Improvement" { choose feat standard_feats() category general }
   feature roving "Roving" {
     bonus speed 10 when self.armor != 3
-    floor speed.climb self.speed
-    floor speed.swim self.speed
+    speed_equal [climb swim]
   }
   feature expertise "Expertise" { choose expertise 2 }
   feature tireless "Tireless" {

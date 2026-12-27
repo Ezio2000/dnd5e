@@ -1,0 +1,131 @@
+# Traits and actions of stat blocks: Multiattack, legendary creatures, swallowing, regeneration...
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
+@dragon {"op":"spawn","monster":"adult_red_dragon","at":[5,5,0,1],"team":1}
+@guard {"op":"spawn","monster":"gladiator","at":[8,5,0,1],"team":2}
+dice 20 1
+{"op":"start_combat"}
+# Multiattack: three Rend attacks
+dice 15 1 1 1
+{"op":"use","actor":"$dragon","action":"adult_red_dragon.rend","target":"$guard","choices":{"react":"decline"}}
++ damage {"damage_type":"slashing"}
++ damage {"damage_type":"fire"}
+{"op":"use","actor":"$dragon","action":"adult_red_dragon.rend","target":"$guard","choices":{"react":"decline"}}
+{"op":"use","actor":"$dragon","action":"adult_red_dragon.rend","target":"$guard","choices":{"react":"decline"}}
+{"op":"use","actor":"$dragon","action":"adult_red_dragon.rend","target":"$guard","choices":{"react":"decline"}}
+= {"status":"no_action"}
+{"op":"end_turn"}
+# A legendary action after somebody else's turn, three between its own turns
+{"op":"heal","target":"$guard","dice":"200"}
+{"op":"end_turn","choices":{"legendary_action":"pounce","move_to":"5,5,0","targets":"$guard","react":"decline"}}
++ action {"who":"$dragon","action":"adult_red_dragon.pounce","cost":"legendary"}
++ attack {"attacker":"$dragon","target":"$guard"}
+{"op":"actions","actor":"$dragon"}
+= {"economy":{"legendary_actions":3}}
+# Legendary Resistance: a failed save succeeds instead
+{"op":"end_turn"}
+dice 2
+{"op":"save","actor":"$dragon","ability":"dex","dc":15,"choices":{"legendary_resistance":"yes"}}
++ d20_test {"success":true,"revised":true}
+{"op":"sheet","actor":"$dragon"}
+= {"sheet":{"resources":[{"resource":"legendary_resistance.resistances","left":2,"maximum":3}]}}
+# Recharge 5-6: after the breath it takes a 5 or 6 at the start of a turn
+{"op":"heal","target":"$guard","dice":"200"}
+{"op":"end_turn","choices":{"legendary_action":"decline"}}
+{"op":"use","actor":"$dragon","action":"adult_red_dragon.fire_breath","direction":[1,0]}
++ d20_test {"who":"$guard","kind":"save","ability":"dex","target_number":21}
+{"op":"use","actor":"$dragon","action":"adult_red_dragon.fire_breath","direction":[1,0]}
+= {"status":"no_uses_left"}
+{"op":"end_turn"}
+{"op":"heal","target":"$guard","dice":"200"}
+dice 4
+{"op":"end_turn","choices":{"legendary_action":"decline"}}
+{"op":"use","actor":"$dragon","action":"adult_red_dragon.fire_breath","direction":[1,0]}
+= {"status":"no_uses_left"}
+
+# Swallowed: blinded, restrained, burned by acid; enough damage from inside frees everybody.
+seed 1
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
+@worm {"op":"spawn","monster":"purple_worm","at":[5,5,0,1],"team":1}
+@prey {"op":"spawn","monster":"berserker","at":[9,5,0,1],"team":2}
+dice 15 1 1 1
+{"op":"use","actor":"$worm","action":"purple_worm.bite","target":"$prey"}
++ condition {"who":"$prey","condition":"grappled","active":true}
+dice 1
+{"op":"use","actor":"$worm","action":"purple_worm.swallow","target":"$prey"}
++ effect_gained {"who":"$prey","effect":"swallowed"}
++ condition {"who":"$prey","condition":"blinded","active":true}
+{"op":"sheet","actor":"$prey"}
+= {"sheet":{"position":[5,5,0,1]}}
+{"op":"heal","target":"$prey","dice":"99"}
+dice 20 1
+{"op":"start_combat"}
+{"op":"end_turn"}
+# From inside: nobody else can reach it, but it can strike the worm
+{"op":"use","actor":"$prey","action":"berserker.greataxe","target":"$worm"}
++ attack {"attacker":"$prey","target":"$worm"}
+{"op":"damage","target":"$worm","dice":"40","type":"slashing","actor":"$prey"}
+{"op":"end_turn"}
++ damage {"target":"$prey","damage_type":"acid"}
+{"op":"kill","target":"$worm"}
++ effect_lost {"who":"$prey","effect":"swallowed"}
++ condition {"who":"$prey","condition":"prone","active":true}
+
+# Undead Fortitude: DC 5 + damage, not against radiant damage or critical hits
+seed 1
+@zombie {"op":"spawn","monster":"zombie"}
+dice 20
+{"op":"damage","target":"$zombie","dice":"16","type":"slashing"}
++ d20_test {"kind":"save","ability":"con","target_number":21}
+- died
+{"op":"damage","target":"$zombie","dice":"16","type":"radiant"}
++ died {"who":"$zombie"}
+
+# A troll regenerates unless burned.
+seed 1
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
+@troll {"op":"spawn","monster":"troll","at":[5,5,0,1]}
+{"op":"start_combat"}
+{"op":"damage","target":"$troll","dice":"200","type":"bludgeoning"}
+- died
+{"op":"end_turn"}
++ healing {"target":"$troll","amount":15}
+{"op":"damage","target":"$troll","dice":"200","type":"fire"}
+{"op":"end_turn"}
++ died {"who":"$troll"}
+
+# A black pudding splits when slashed.
+seed 1
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
+@pudding {"op":"spawn","monster":"black_pudding","at":[5,5,0,1]}
+{"op":"damage","target":"$pudding","dice":"10","type":"lightning","choices":{"react":"split"}}
++ damage {"amount":0}
+{"op":"damage","target":"$pudding","dice":"40","type":"force","choices":{"react":"black_pudding.split"}}
++ entity_added {"name":"Black Pudding"}
+{"op":"sheet","actor":"$pudding"}
+= {"sheet":{"hp":14,"size":"medium"}}
+
+# Pack Tactics and a charge
+seed 1
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
+@wolf {"op":"spawn","monster":"dire_wolf","at":[5,5,0,1],"team":1}
+@prey {"op":"spawn","monster":"commoner","at":[7,5,0,1],"team":2}
+{"op":"use","actor":"$wolf","action":"dire_wolf.bite","target":"$prey"}
++ d20_test {"kind":"attack","advantage":0}
+@friend {"op":"spawn","monster":"wolf","at":[8,5,0,1],"team":1}
+@prey {"op":"spawn","monster":"commoner","at":[7,6,0,1],"team":2}
+{"op":"use","actor":"$wolf","action":"dire_wolf.bite","target":"$prey"}
++ d20_test {"kind":"attack","advantage":1}
+
+# Regrowing heads: five attacks, one head less per 25 damage in a turn
+seed 1
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
+@hydra {"op":"spawn","monster":"hydra","at":[5,5,0,1]}
+{"op":"start_combat"}
+{"op":"damage","target":"$hydra","dice":"26","type":"slashing"}
++ note {"key":"head_dies","value":4}
+{"op":"end_turn"}
++ note {"key":"heads_grow_back","value":6}
+{"op":"damage","target":"$hydra","dice":"30","type":"fire"}
++ note {"key":"head_dies","value":5}
+{"op":"end_turn"}
+- note {"key":"heads_grow_back"}
