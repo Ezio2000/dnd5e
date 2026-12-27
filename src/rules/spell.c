@@ -435,6 +435,50 @@ static status cast_from_item(session *s, use_ctx *u, const dnd_command *cmd)
     return refuse(s, DND_E_ARG, "item_does_not_cast_that", i->def, u->actor, 0);
 }
 
+// "If you cast a spell that has a casting time of 1 minute or longer, you must take the Magic action on each turn of that
+// casting, and you must maintain Concentration while you do so. If your Concentration is broken, the spell fails, but you
+// don't expend a spell slot." Every `cast` of the same spell is one turn's work.
+static effect *begun_casting(session *s, const ent *e, def_id spell)
+{
+    effect *f = eff_get(&s->w, eff_find(s, e, s->db->wk.casting, 0));
+    return f != nullptr && f->vars[0] == spell ? f : nullptr;
+}
+
+static status keep_casting(session *s, ent *e, use_ctx *u, bool *done)
+{
+    const ent_id who = e->h.id;
+    const i32 turns = (u->sp->act.minutes + (u->ritual ? 10 : 0)) * 10;
+    eff_id id = eff_find(s, e, s->db->wk.casting, 0);
+    effect *f = begun_casting(s, e, u->spell);
+    const bool goes_on = f != nullptr && f->vars[3] == u->ritual;
+    if (!goes_on) {
+        TRY(check_components(s, e, u));
+        if (!u->free)
+            TRY(check_slot(s, e, u));
+    }
+    TRY(pay_cost(s, e, COST_ACTION, 1, true, 0, 0));
+    if (!goes_on) {
+        TRY(eff_remove(s, id));
+        use_ctx held = *u;
+        held.concentration = true;
+        held.seconds = turns * 6 + 60;
+        const apply_args a = {.def = s->db->wk.casting, .source = who, .use = &held,
+                              .vars = {u->spell, u->slot, turns, u->ritual, 1}, .n_vars = 5};
+        TRY(eff_apply(s, who, &a, &id));
+        f = eff_get(&s->w, id);
+        if (f == nullptr)
+            return DND_OK;
+    }
+    f->vars[4] = 1;
+    u->slot = (u8)f->vars[1];
+    if (--f->vars[2] > 0) {
+        note(s, who, "casting_continues", u->spell, (i32)f->vars[2]);
+        return DND_OK;
+    }
+    *done = true;
+    return eff_remove(s, id);
+}
+
 status cast_spell(session *s, ent_id actor, def_id spell, const dnd_command *cmd)
 {
     ent *e = E(s, actor);
@@ -472,10 +516,18 @@ status cast_spell(session *s, ent_id actor, def_id spell, const dnd_command *cmd
             u.ritual = u.free = true;
             u.cost = COST_TIME;
         } else if (sp->level > 0 || a->ms != nullptr) {
-            TRY(choose_slot(s, &u, a, cmd->a));
+            const effect *begun = begun_casting(s, e, spell);
+            TRY(choose_slot(s, &u, a, begun != nullptr ? (i32)begun->vars[1] : cmd->a));
         } else {
             u.free = true;
         }
+    }
+    if (u.cost == COST_TIME && e->in_combat && cmd->item == 0) {
+        bool done = false;
+        TRY(keep_casting(s, e, &u, &done));
+        if (!done)
+            return DND_OK;
+        u.cost = COST_FREE; // paid for with all those turns
     }
     // Metamagic and the like may change cost, range or components before anything is checked.
     TRY(declare_use(s, &u));
@@ -491,7 +543,13 @@ status cast_spell(session *s, ent_id actor, def_id spell, const dnd_command *cmd
         TRY(check_cost(s, e, u.cost, 1, u.cost == COST_ACTION, 0, 0));
     }
     if (u.cost == COST_TIME) {
-        TRY(pass_time(s, (i64)(sp->act.minutes + (u.ritual ? 10 : 0)) * 60));
+        i64 seconds = (i64)(sp->act.minutes + (u.ritual ? 10 : 0)) * 60;
+        const effect *begun = begun_casting(s, e, spell);
+        if (begun != nullptr) { // the fight is over, the rest goes undisturbed
+            seconds = begun->vars[2] * 6;
+            TRY(eff_remove(s, begun->h.id));
+        }
+        TRY(pass_time(s, seconds));
         if (E(s, actor) == nullptr || E(s, actor)->dead)
             return DND_OK;
     }
@@ -540,7 +598,9 @@ bool spell_available(session *s, ent *e, def_id spell)
     slot_choice c[12];
     use_ctx u = {.actor = e->h.id, .spell = spell, .sp = sp, .act = &sp->act, .cls = a.cls};
     if (!a.ok || has_flag(s, e, FL_CANT_ACT) || slot_choices(s, e, sp, &a, c) == 0 ||
-        check_cost(s, e, sp->act.cost, 1, false, 0, 0) != DND_OK || check_components(s, e, &u) != DND_OK)
+        check_cost(s, e, sp->act.cost == COST_TIME && e->in_combat ? COST_ACTION : sp->act.cost, 1, false, 0, 0) !=
+            DND_OK ||
+        check_components(s, e, &u) != DND_OK)
         return false;
     return a.at_will || a.free_left > 0 || check_slot(s, e, &u) == DND_OK;
 }
@@ -629,6 +689,10 @@ status ready_command(session *s, const dnd_command *c)
         TRY(consume_components(s, &u));
         u.concentration = true;
         u.seconds = 6;
+    } else if (c->def == s->db->wk.attack) {
+        const item *w = item_get(&s->w, c->item);
+        if (c->item != 0 && (w == nullptr || w->owner != c->actor))
+            return refuse(s, DND_E_NOT_FOUND, "no_such_item", 0, c->actor, 0);
     } else if (c->def != 0) {
         const action_src src = find_action(s, e, c->def);
         if (src.action == 0)
@@ -639,11 +703,30 @@ status ready_command(session *s, const dnd_command *c)
         TRY(take_slot(s, &u));
     const apply_args a = {.def = s->db->wk.readied, .source = c->actor, .use = kind == K_SPELL ? &u : nullptr,
                           .until = until_pack(UNTIL_TURN_START, c->actor),
-                          .vars = {c->def, u.slot, c->b, c->target, c->c != 0 ? c->c : 5}, .n_vars = 5};
+                          .vars = {c->def, u.slot, c->b, c->target, c->c != 0 ? c->c : 5, c->item}, .n_vars = 6};
     TRY(eff_apply(s, c->actor, &a, nullptr));
     EMIT(s, READIED, readied, s->db->wk.ready, .who = c->actor, .action = c->def,
          .trigger = c->text != nullptr ? c->text : "");
     return DND_OK;
+}
+
+// The readied attack, if the target is where the weapon can strike it; otherwise the creature goes on waiting.
+static status ready_attack(session *s, ent_id who, eff_id held, item_id weapon, ent_id target)
+{
+    ent *e = E(s, who);
+    if (weapon == 0) // whatever is in hand by now, or a fist
+        weapon = equipped(s, e, SLOT_MAIN) != 0 ? equipped(s, e, SLOT_MAIN) : equipped(s, e, SLOT_BOTH);
+    const item *w = item_get(&s->w, weapon);
+    if (w != nullptr && w->slot != SLOT_MAIN && w->slot != SLOT_OFF && w->slot != SLOT_BOTH)
+        TRY(equip_item(s, who, weapon, SLOT_NONE));
+    const attack_req r = {.attacker = who, .target = target, .item = weapon, .as_reaction = true};
+    atk_ctx *a = arena_new(&s->tmp, atk_ctx);
+    if (a == nullptr)
+        return DND_E_NOMEM;
+    TRY(attack_prepare(s, &r, a));
+    TRY(pay_cost(s, E(s, who), COST_REACTION, 1, false, 0, 0));
+    TRY(eff_remove(s, held));
+    return attack_resolve(s, a);
 }
 
 // Releases whatever the creature holds ready, using its Reaction.
@@ -656,6 +739,9 @@ status release_ready(session *s, ent_id who, const dnd_command *cmd, rctx *trigg
         return refuse(s, DND_E_STATE, "nothing_readied", 0, who, 0);
     const def_id what = (def_id)f->vars[0];
     const u8 slot = (u8)f->vars[1];
+    if (what == s->db->wk.attack)
+        return ready_attack(s, who, id, (item_id)f->vars[5],
+                            cmd != nullptr ? cmd->target : trigger != nullptr ? trigger_subject(who, trigger) : 0);
     TRY(pay_cost(s, e, COST_REACTION, 1, false, 0, 0));
     if (db_def(s->db, what)->kind == K_SPELL) {
         const cast_rec *k = cast_get(&s->w, f->cast);

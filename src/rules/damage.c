@@ -57,6 +57,10 @@ status dmg_roll_all(session *s, dmg_ctx *d, use_ctx *use)
     fire_args a = {.role = {d->dealer, d->target != d->dealer ? d->target : 0},
                    .ctx = {.s = s, .dmg = d, .atk = d->atk, .use = use}, .observers = true};
     TRY(fire(s, EV_DAMAGE_ROLL, &a));
+    // "The GM determines whether you use the static number or the die expression" of a stat block.
+    const ent *dealer = E(s, d->dealer);
+    const bool listed = (d->atk != nullptr && d->atk->action != 0) || (use != nullptr && use->action != 0);
+    const bool fixed = dealer != nullptr && dealer->monster != 0 && listed && option(s, "average_monster_damage") != 0;
     for (u32 i = 0; i < d->n; i++) {
         dmg_roll *t = &d->t[i];
         if (use != nullptr && (use->swap_mask & bit64(t->type)))
@@ -68,6 +72,8 @@ status dmg_roll_all(session *s, dmg_ctx *d, use_ctx *use)
         i32 sum = dice_bonus(dice);
         if (n > 0 && ((dice_flags(dice) & DF_MAX) || d->max_dice)) {
             sum += n * sides;
+        } else if (n > 0 && fixed) {
+            sum = dice_average(dice);
         } else if (n > 0) {
             t->faces = arena_array(&s->tmp, u8, (u32)n);
             if (t->faces == nullptr)

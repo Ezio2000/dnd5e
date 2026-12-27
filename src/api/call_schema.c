@@ -26,9 +26,9 @@ static const op_doc COMMANDS[] = {
     {"place", "actor:creature! at:point!", "Puts a creature somewhere without moving it there."},
     {"remove", "target:creature!", "Takes a creature out of the game."},
     {"set", "property:text! value:int! target:creature map:int",
-     "Sets hp, temp_hp, team, controller, surprised, inspired, xp, money_cp, flying, alignment, exhaustion or "
-     "treat_as_character of a creature; lair, underwater, strong_wind, heavy_rain, sunlight or light of a map; or "
-     "the time."},
+     "Sets hp, temp_hp, team, controller, surprised, inspired, xp, money_cp, flying, alignment, exhaustion, "
+     "initiative (first among equals) or treat_as_character of a creature; lair, underwater, strong_wind, heavy_rain, "
+     "sunlight or light of a map; or the time."},
     {"option", "option:@option! value:int!", "Changes a house rule."},
     {"force_dice", "dice_results:ints!", "Fixes the results of the next dice."},
     {"start_combat", "targets:creatures", "Rolls Initiative for everybody, or for these."},
@@ -37,8 +37,9 @@ static const op_doc COMMANDS[] = {
     {"end_turn", "", "Ends the current turn and starts the next."},
     {"move", "actor:creature! to:point path:points mode:walk|climb|swim|fly|burrow jump:bool",
      "Moves along the cheapest path, along a given one, or in a single jump."},
-    {"attack", "actor:creature! target:creature! item:item ammunition:item mode:two_handed|thrown|light",
-     "Attacks with a weapon, or with an Unarmed Strike when no item is named. Several modes may be given as a list."},
+    {"attack", "actor:creature! target:creature! item:item ammunition:item mode:two_handed|thrown|light|improvised",
+     "Attacks with a weapon, or with an Unarmed Strike when no item is named. Several modes may be given as a list; "
+     "improvised = used contrary to its design, such as a bow swung like a club."},
     {"use", "actor:creature! action:@action! target:creature targets:creatures at:point direction:direction "
      "item:item force:bool choices:choices",
      "Takes an action, Bonus Action or free action of a creature, its items or its surroundings. force ignores a "
@@ -78,8 +79,9 @@ static const op_doc COMMANDS[] = {
      "Crafts an item with the help of `targets`. keep_time leaves the clock alone."},
     {"scribe", "actor:creature! spell:@spell! keep_time:bool", "Writes a Spell Scroll."},
     {"short_rest", "targets:creatures!", "Takes a Short Rest."},
-    {"long_rest", "targets:creatures! review:bool",
-     "Takes a Long Rest. review asks about picks that may change, such as Weapon Mastery."},
+    {"long_rest", "targets:creatures! hours:int resume:bool review:bool",
+     "Takes a Long Rest. hours = when something interrupts it, resume = goes on with an interrupted one. review asks "
+     "about picks that may change, such as Weapon Mastery."},
     {"advance_time", "seconds:int!", "Lets time pass outside combat."},
     {"travel", "targets:creatures! biome:@biome! pace:slow|normal|fast hours:int actor:creature road:bool "
      "forage:bool", "Travels overland. actor = who navigates and forages."},
@@ -93,7 +95,8 @@ static const op_doc COMMANDS[] = {
     {"inspire", "target:creature!", "Grants Heroic Inspiration."},
     {"check", "actor:creature! skill:text ability:@ability tool:@item task:@tag dc:int advantage:int sight:bool "
      "target:creature", "Makes an ability check. skill also takes an ability or a tool."},
-    {"save", "actor:creature! ability:text! dc:int advantage:int", "Makes a saving throw."},
+    {"save", "actor:creature! ability:text! dc:int advantage:int effect:@effect target:creature",
+     "Makes a saving throw. effect = what it is meant to avert, target = who forces it."},
     {"damage", "target:creature! dice:dice! type:@damage_type actor:creature", "Deals damage."},
     {"heal", "target:creature! dice:dice!", "Restores Hit Points."},
     {"apply", "target:creature! effect:@effect! seconds:int dc:int stacks:int actor:creature",

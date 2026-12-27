@@ -260,6 +260,7 @@ struct dnd_session {
     // last refusal
     status error;
     const char *err_key;
+    const char *err_param; // JSON requests: which parameter is wrong
     def_id err_def;
     ent_id err_ent;
     i32 err_value;
@@ -378,6 +379,7 @@ void mark_dirty(session *s, ent *e);
 [[nodiscard]] i32 carried_weight(session *s, ent *e); // hundredths of a pound
 [[nodiscard]] bool weapon_proficient(session *s, ent *e, def_id weapon, u32 wprops);
 [[nodiscard]] bool item_proficient(session *s, ent *e, def_id item);
+[[nodiscard]] bool skill_proficient(session *s, ent *e, u32 skill);
 [[nodiscard]] bool mod_applies(session *s, const effect *f, const modifier *m, const rctx *c);
 [[nodiscard]] i32 xp_for_level(i32 level);
 [[nodiscard]] i32 next_level_xp(session *s, ent *e);
@@ -455,6 +457,7 @@ typedef struct save_req {
     i32 adv;           // > 0 Advantage, < 0 Disadvantage
 } save_req;
 [[nodiscard]] status saving_throw(session *s, const save_req *r, bool *ok, i32 *margin);
+[[nodiscard]] status give_inspiration(session *s, ent_id who, def_id cause, bool *gained);
 // `tool` may also be the tag of the task at hand (climb, swim, ...).
 [[nodiscard]] status ability_check(session *s, ent_id who, u32 ability, u32 skill, def_id tool,
                                    i32 dc, ent_id opponent, def_id cause, i32 adv, bool *ok,
@@ -610,6 +613,7 @@ typedef struct attack_req {
     bool opportunity, thrown, two_hands, extra_light, as_reaction;
     bool flying;        // the weapon strikes on its own, next to the target
     bool hurled;        // thrown even if it lacks the Thrown property (20/60 feet)
+    bool improvised;    // wielded contrary to its design
     bool no_ability_mod;
     u32 mastery_off;
     use_ctx *use;       // spell attacks
@@ -635,6 +639,7 @@ typedef struct attack_req {
 [[nodiscard]] status end_turn(session *s);
 [[nodiscard]] bool is_turn_of(const session *s, ent_id who);
 [[nodiscard]] ent_id current_turn(const session *s);
+[[nodiscard]] status set_initiative(session *s, ent_id who, i32 total);
 void reset_turn(session *s, ent *e);
 [[nodiscard]] status pay_cost(session *s, ent *e, enum cost_kind k, i32 n, bool magic, u32 flags,
                               def_id action);

@@ -104,6 +104,50 @@ static status pick_enum(rctx *c, i64 list, def_kind kind, const char *prompt, i6
 FN(pick_damage) { return pick_enum(c, a[0], K_DAMAGE, "damage_type", ret); }
 FN(pick_ability) { return pick_enum(c, a[0], K_ABILITY, "ability", ret); }
 FN(pick_skill) { return pick_enum(c, a[0], K_SKILL, "skill", ret); }
+// Skills by index, tools by definition beyond them.
+constexpr i64 TOOL_PROFICIENCY = 64;
+
+static u32 proficiencies_of(session *s, ent *e, dnd_option *o, u32 cap)
+{
+    u32 k = 0;
+    derive(s, e);
+    for (u32 i = 0; i < s->db->by_kind[K_SKILL].len && k < cap; i++)
+        if (skill_proficient(s, e, i))
+            o[k++] = (dnd_option){.label = db_id(s->db, s->db->enum_def[K_SKILL][i]),
+                                  .def = s->db->enum_def[K_SKILL][i], .value = i};
+    for (u32 i = 0; i < s->db->by_kind[K_ITEM].len && k < cap; i++) {
+        const def_id id = s->db->by_kind[K_ITEM].data[i];
+        if (db_item(s->db, id)->cat == ITEM_TOOL && item_proficient(s, e, id))
+            o[k++] = (dnd_option){.label = db_id(s->db, id), .def = id, .value = TOOL_PROFICIENCY + id};
+    }
+    return k;
+}
+FN(has_proficiencies)
+{
+    dnd_option any;
+    ent *e = who(c, a[0]);
+    *ret = e != nullptr && proficiencies_of(c->s, e, &any, 1) > 0;
+    return DND_OK;
+}
+FN(pick_proficiency)
+{
+    dnd_option o[80];
+    ent *e = who(c, c->self);
+    const u32 n = e != nullptr ? proficiencies_of(c->s, e, o, countof(o)) : 0;
+    u32 pick = 0;
+    *ret = -1;
+    if (n == 0)
+        return DND_OK;
+    TRY(ask_option(c->s, actor_of(c), "proficiency", cause_of(c), o, n, &pick));
+    *ret = o[pick].value;
+    return DND_OK;
+}
+FN(check_uses)
+{
+    const test_ctx *t = c->test;
+    *ret = a[0] >= TOOL_PROFICIENCY ? t->tool == (def_id)(a[0] - TOOL_PROFICIENCY) : a[0] >= 0 && t->skill == a[0];
+    return DND_OK;
+}
 FN(pick_ctype) { return pick_enum(c, a[0], K_CTYPE, "creature_type", ret); }
 FN(pick_language) { return pick_enum(c, a[0], K_LANGUAGE, "language", ret); }
 FN(pick_direction)
@@ -330,6 +374,10 @@ static const builtin TABLE[] = {
     {"pick_damage", 0, "from:ints=0 -> damage", pick_damage, "Chooses a damage type from a list."},
     {"pick_ability", 0, "from:ints=0 -> ability", pick_ability, "Chooses an ability."},
     {"pick_skill", 0, "from:ints=0 -> skill", pick_skill, "Chooses a skill."},
+    {"has_proficiencies", 0, "t:ent -> bool", has_proficiencies, "Is proficient with some skill or tool."},
+    {"pick_proficiency", 0, "-> int", pick_proficiency, "Chooses one of its own skill or tool proficiencies; -1 if it has none."},
+    {"check_uses", CX_TEST, "proficiency:int -> bool", check_uses,
+     "The check at hand uses this skill or tool, as chosen by pick_proficiency()."},
     {"pick_creature_type", 0, "from:ints=0 -> ctype", pick_ctype, "Chooses a creature type."},
     {"pick_language", 0, "from:ints=0 -> language", pick_language, "Chooses a language."},
     {"pick_direction", 0, "-> int", pick_direction, "Chooses a compass direction: 0 north, 2 east, 4 south, 6 west."},

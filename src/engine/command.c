@@ -138,6 +138,8 @@ static status set_property(session *s, const dnd_command *c)
         e->alignment = (u8)iclamp(v, 0, 9);
     else if (sv_is(key, "treat_as_character"))
         e->pc = v != 0; // a named foe that falls unconscious instead of dying
+    else if (sv_is(key, "initiative"))
+        return set_initiative(s, c->target, v);
     else if (sv_is(key, "exhaustion"))
         return derive(s, e), add_exhaustion(s, c->target, v - e->d.exhaustion, 0);
     else
@@ -169,17 +171,21 @@ static status zone_command(session *s, const dnd_command *c)
 }
 
 // --- movement --------------------------------------------------------------------------------------------------------
-static status long_jump(session *s, ent *e, point dest)
+// Long Jump: up to the Strength score in feet. High Jump: 3 + the Strength modifier. Half of that without a run-up of 10 feet.
+static status jump(session *s, ent *e, point dest)
 {
-    const i32 feet = point_distance(e->pos, dest);
-    i32 limit = ability_score(s, e, 0);
-    if (has_tagged_effect(s, e, "jumps_with_dexterity"))
-        limit = imax(limit, ability_score(s, e, 1));
-    if (e->turn.straight < 10)
-        limit /= 2; // standing jump
-    limit = stat_value(s, e, ST_JUMP, 0, limit, nullptr, nullptr);
-    if (feet > limit)
-        return refuse(s, DND_E_RANGE, "cannot_jump_that_far", 0, e->h.id, limit);
+    dest.z = (i16)height_at(s, dest);
+    const i32 up = (dest.z - e->pos.z) * 5;
+    const i32 feet = imax(iabs(dest.x - e->pos.x), iabs(dest.y - e->pos.y)) * 5;
+    const bool nimble = has_tagged_effect(s, e, "jumps_with_dexterity") && ability_score(s, e, 1) > ability_score(s, e, 0);
+    const u32 ability = nimble ? 1 : 0;
+    const i32 run_up = e->turn.straight >= 10 ? 1 : 2;
+    const i32 far = stat_value(s, e, ST_JUMP, 0, ability_score(s, e, ability) / run_up, nullptr, nullptr);
+    const i32 high = stat_value(s, e, ST_JUMP, 0, imax(3 + ability_mod(s, e, ability), 0) / run_up, nullptr, nullptr);
+    if (feet > far)
+        return refuse(s, DND_E_RANGE, "cannot_jump_that_far", 0, e->h.id, far);
+    if (up > high)
+        return refuse(s, DND_E_RANGE, "cannot_jump_that_high", 0, e->h.id, high);
     point path[64];
     u32 n = 0;
     const i32 steps = imax(iabs(dest.x - e->pos.x), iabs(dest.y - e->pos.y));
@@ -214,7 +220,7 @@ static status move_command(session *s, const dnd_command *c)
     }
     const enum move_mode mode = (enum move_mode)iclamp(c->a, 0, MM_COUNT - 1);
     if (c->b != 0)
-        return long_jump(s, e, to_point(s, c->point, e->h.id));
+        return jump(s, e, to_point(s, c->point, e->h.id));
     if (c->path_count == 0)
         return move_to(s, e->h.id, to_point(s, c->point, e->h.id), mode);
     point path[256];
@@ -331,13 +337,13 @@ static status save_command(session *s, const dnd_command *c)
     const def_id ability = db_find(s->db, K_ABILITY, c->text);
     if (ability == 0)
         return refuse(s, DND_E_ARG, "unknown_ability", 0, c->actor, 0);
-    test_ctx t = {.kind = TEST_SAVE, .roller = c->actor, .opponent = c->target,
-                  .ability = db_index(s->db, ability), .skill = NO_INDEX, .dc = c->a, .cause = c->def,
-                  .adv = imax(c->b, 0), .dis = imax(-c->b, 0)};
-    (void)save_bonus(s, e, t.ability, &t);
-    TRY(run_test(s, &t, nullptr, nullptr));
-    EMIT(s, CHECK_RESULT, check_result, 0, .who = c->actor, .purpose = "save", .success = t.success,
-         .margin = t.total - t.dc);
+    const save_req r = {.who = c->actor, .ability = db_index(s->db, ability), .dc = c->a, .source = c->target,
+                        .cause = c->def, .adv = c->b,
+                        .against = db_def(s->db, c->def)->kind == K_EFFECT ? conditions_of(s->db, c->def) : 0};
+    bool ok = false;
+    i32 margin = 0;
+    TRY(saving_throw(s, &r, &ok, &margin));
+    EMIT(s, CHECK_RESULT, check_result, 0, .who = c->actor, .purpose = "save", .success = ok, .margin = margin);
     return DND_OK;
 }
 
@@ -531,12 +537,13 @@ status execute(session *s, const dnd_command *c)
     case DND_CMD_PREPARE: return prepare_spells(s, c);
     case DND_CMD_COPY_SPELL: return copy_spell(s, c);
     case DND_CMD_INSPIRE:
+        bool somebody = false;
         TRY(need_entity(s, c->target, &e));
-        if (e->inspired)
-            return refuse(s, DND_E_ALREADY, "already_inspired", 0, c->target, 0);
-        e->inspired = true;
-        note(s, c->target, "heroic_inspiration_gained", 0, 0);
-        return DND_OK;
+        const u32 decisions = s->decision_no;
+        TRY(give_inspiration(s, c->target, 0, &somebody));
+        return somebody || s->decision_no != decisions
+                   ? DND_OK
+                   : refuse(s, DND_E_ALREADY, "already_inspired", 0, c->target, 0);
 
     case DND_CMD_CHECK: return c->text != nullptr ? check_command(s, c) : DND_E_ARG;
     case DND_CMD_SAVE: return c->text != nullptr ? save_command(s, c) : DND_E_ARG;

@@ -79,6 +79,8 @@ export interface Decision {
 export interface Refusal {
   /** Stable key, such as 'not_enough_movement'. */
   reason: string;
+  /** Malformed requests: the parameter at fault. */
+  parameter?: string;
   rule?: DefinitionId;
   entity?: EntityId;
   value?: number;

@@ -10,6 +10,36 @@ static bool rolls_by_hand(session *s, ent_id who)
     return mode == 2 || (mode == 1 && e != nullptr && controller_of(s, e) != 0);
 }
 
+// "You can expend Heroic Inspiration to reroll any die immediately after rolling it." D20 Tests that failed have an offer
+// of their own (run_test); this is about all other dice, if the table wants to be asked.
+static status offer_reroll(session *s, ent_id who, const char *purpose, i32 n, i32 sides, u8 *rolled)
+{
+    constexpr i32 MAX_FACES = 20;
+    const ent *e = E(s, who);
+    if (e == nullptr || !e->inspired || option(s, "inspiration_on_any_die") == 0 ||
+        sv_is(sv_from(purpose), "d20") || sv_is(sv_from(purpose), "reroll"))
+        return DND_OK;
+    dnd_option faces[MAX_FACES + 1];
+    u32 k = 0;
+    for (i32 v = 1; v < sides && k < MAX_FACES; v++)
+        for (i32 i = 0; i < n; i++)
+            if (rolled[i] == v) {
+                const char digits[] = {(char)('0' + v / 10), (char)('0' + v % 10)};
+                const u32 lead = v < 10;
+                faces[k++] = (dnd_option){.label = session_text(s, (sv){digits + lead, 2 - lead}), .value = i};
+                break;
+            }
+    if (k == 0)
+        return DND_OK;
+    faces[k++] = (dnd_option){.label = "keep", .value = -1};
+    u32 pick = 0;
+    TRY(ask_option(s, who, "heroic_inspiration_die", 0, faces, k, &pick));
+    if (faces[pick].value < 0)
+        return DND_OK;
+    E(s, who)->inspired = false;
+    return roll_many(s, who, "reroll", 1, sides, &rolled[faces[pick].value]);
+}
+
 status roll_many(session *s, ent_id who, const char *purpose, i32 n, i32 sides, u8 *out)
 {
     world_hdr *h = s->w.hdr;
@@ -30,7 +60,7 @@ status roll_many(session *s, ent_id who, const char *purpose, i32 n, i32 sides, 
     }
     while (done < n)
         out[done++] = (u8)rng_die(&h->dice, sides);
-    return DND_OK;
+    return offer_reroll(s, who, purpose, n, sides, out);
 }
 
 status roll_die(session *s, ent_id who, const char *purpose, i32 sides, i32 *out)
@@ -365,6 +395,49 @@ status run_test(session *s, test_ctx *t, atk_ctx *atk, use_ctx *use)
 }
 
 // --- saving throws and checks ---------------------------------------------------------------------------------------
+// "If something gives you Heroic Inspiration and you already have it, you can give it to a player character in your group
+// who lacks it."
+status give_inspiration(session *s, ent_id who, def_id cause, bool *gained)
+{
+    constexpr u32 MAX_FRIENDS = 32;
+    const ent *e = E(s, who);
+    ent_id to = who;
+    if (e == nullptr)
+        return DND_OK;
+    if (e->inspired) {
+        dnd_option friends[MAX_FRIENDS + 1];
+        u32 n = 0;
+        FOR_ROWS(&s->w, TB_ENT, ent, f)
+            if (f->pc && !f->dead && !f->inspired && is_ally(s, e, f) && n < MAX_FRIENDS)
+                friends[n++] = (dnd_option){.label = session_text(s, sv_from(f->name)), .entity = f->h.id};
+        if (n == 0)
+            return DND_OK;
+        friends[n++] = (dnd_option){.label = "decline"};
+        u32 pick = 0;
+        TRY(ask_option(s, who, "pass_on_inspiration", cause, friends, n, &pick));
+        to = friends[pick].entity;
+    }
+    if (to == 0)
+        return DND_OK;
+    E(s, to)->inspired = true;
+    *gained = true;
+    note(s, to, "heroic_inspiration_gained", cause, 0);
+    return DND_OK;
+}
+
+// "If you don't want to resist the effect, you can choose to fail the save without rolling." Nobody wants to be asked that
+// about every fireball: the option decides how often.
+static status gives_in(session *s, const save_req *r, bool *yes)
+{
+    const i32 when = option(s, "ask_to_fail_saves"); // 0 never, 1 harmless effects of allies, 2 always
+    const ent *by = E(s, r->source), *e = E(s, r->who);
+    const bool harmful = r->use != nullptr && r->use->act != nullptr && (r->use->act->flags & AF_DAMAGES);
+    const bool friendly = by != nullptr && by != e && is_ally(s, by, e);
+    if (when == 0 || (when == 1 && (!friendly || harmful)))
+        return DND_OK;
+    return ask_confirm(s, r->who, "fail_save", r->cause, r->source, yes);
+}
+
 status saving_throw(session *s, const save_req *r, bool *ok, i32 *margin)
 {
     const ent_id who = r->who;
@@ -377,6 +450,15 @@ status saving_throw(session *s, const save_req *r, bool *ok, i32 *margin)
     }
     if (e->kind == ENT_OBJECT) { // no ability scores: every save fails
         *ok = false;
+        return DND_OK;
+    }
+    bool willing = false;
+    TRY(gives_in(s, r, &willing));
+    if (willing) {
+        *ok = false;
+        if (margin != nullptr)
+            *margin = -r->dc;
+        note(s, who, "failed_the_save_willingly", r->cause, 0);
         return DND_OK;
     }
     test_ctx t = {.kind = TEST_SAVE, .roller = who, .opponent = r->source, .ability = (u8)ability,

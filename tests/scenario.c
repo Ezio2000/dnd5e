@@ -31,7 +31,7 @@ typedef struct runner {
     dnd_session *s;
     const char *file;
     int line, checks, failures;
-    bool verbose;
+    bool verbose, keep_going;
     FILE *transcript;
     variable vars[128];
     u32 n_vars;
@@ -379,7 +379,8 @@ static void run_file(runner *r, const char *path)
     restart(r, 1);
     static char raw[16'384], line[32'768];
     const int before = r->failures;
-    while (r->failures == before && fgets(raw, sizeof raw, f) != nullptr) { // the first failure is the telling one
+    // The first failure is the telling one: what follows usually fails because of it.
+    while ((r->failures == before || r->keep_going) && fgets(raw, sizeof raw, f) != nullptr) {
         r->line++;
         raw[strcspn(raw, "\r\n")] = '\0';
         const char *p = raw;
@@ -437,7 +438,11 @@ int main(int argc, char **argv)
 {
     dnd_content *db = nullptr;
     if (dnd_content_create(nullptr, &db) != DND_OK || dnd_content_add_srd(db) != DND_OK || dnd_content_link(db) != DND_OK) {
-        fprintf(stderr, "the content doesn't link\n");
+        for (uint32_t i = 0; i < dnd_content_diagnostic_count(db); i++) {
+            const dnd_diagnostic d = dnd_content_diagnostic(db, i);
+            fprintf(stderr, "%s:%u:%u: %s\n", d.file, d.line, d.column, d.message);
+        }
+        dnd_content_destroy(db);
         return 2;
     }
     runner r = {.db = db};
@@ -448,6 +453,8 @@ int main(int argc, char **argv)
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "-v") == 0) {
             r.verbose = true;
+        } else if (strcmp(argv[i], "-k") == 0) {
+            r.keep_going = true;
         } else if (strcmp(argv[i], "--transcript") == 0 && i + 1 < argc) {
             r.transcript = fopen(argv[++i], "wb");
         } else {

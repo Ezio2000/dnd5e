@@ -146,6 +146,8 @@ static status setup_weapon(session *s, const attack_req *r, ent *e, ent *t, atk_
         a->range = own->range > 0 ? own->range : d->range;
         a->range_long = own->range > 0 ? own->range_long : d->range_long;
         const bool can_throw = (props & WP_THROWN) != 0 || r->hurled;
+        // No weapon at all, a bow swung like a club, or a sword thrown.
+        const bool makeshift = !(props & (WP_MELEE | WP_RANGED)) || r->improvised || (r->thrown && !can_throw);
         if (r->hurled && a->range == 0) {
             a->range = 20;
             a->range_long = 60;
@@ -153,9 +155,12 @@ static status setup_weapon(session *s, const attack_req *r, ent *e, ent *t, atk_
         a->thrown = can_throw && !r->flying && (r->thrown || r->hurled || distance_ft(s, e, t) > a->reach);
         a->melee = (props & WP_MELEE) && !a->thrown;
         dice = d->damage;
-        if (!(props & (WP_MELEE | WP_RANGED))) { // improvised weapon
-            a->wprops |= WP_IMPROVISED | WP_MELEE;
-            dice = dice_with_type(dice_make(1, 4, 0), db_index(db, db->wk.bludgeoning));
+        if (makeshift) {
+            a->wprops = WP_IMPROVISED | WP_MELEE;
+            a->mastery = NO_INDEX;
+            dice = dice_with_type(dice_make(1, 4, 0), (props & WP_MELEE) ? dice_type(d->damage)
+                                                                        : db_index(db, db->wk.bludgeoning));
+            a->reach = stat_value(s, e, ST_REACH, 0, 5, nullptr, nullptr);
             a->melee = !r->thrown && distance_ft(s, e, t) <= a->reach;
             a->thrown = !a->melee;
             a->range = 20;
@@ -163,21 +168,21 @@ static status setup_weapon(session *s, const attack_req *r, ent *e, ent *t, atk_
         }
         const bool mounted = e->mount != 0;
         a->two_hands = (d->wprops & WP_TWO_HANDED) || ((d->wprops & WP_TWO_HANDED_UNMOUNTED) && !mounted);
-        if ((props & WP_VERSATILE) && a->melee && !a->two_hands &&
+        if ((props & WP_VERSATILE) && !makeshift && a->melee && !a->two_hands &&
             (r->two_hands || w->slot == SLOT_BOTH) && (equipped(s, e, SLOT_OFF) == 0 || shield_hovers(s, e))) {
             a->two_hands = true;
             dice = dice_with_type(d->versatile, dice_type(d->damage));
         }
         abilities = bit64(a->melee || a->thrown ? 0 : 1);
-        if (props & WP_FINESSE)
+        if ((props & WP_FINESSE) && !makeshift)
             abilities |= bit64(0) | bit64(1);
         bonus = item_bonus(s, w);
-        if ((d->wprops & WP_LOADING) && e->turn.loaded_shot && !has_flag(s, e, FL_IGNORE_LOADING) &&
+        if ((d->wprops & WP_LOADING) && !makeshift && e->turn.loaded_shot && !has_flag(s, e, FL_IGNORE_LOADING) &&
             e->in_combat && !r->opportunity)
             return refuse(s, DND_E_AMMO, "weapon_needs_loading", a->item_def, r->attacker, 0);
         if (e->monster == 0 && (d->wprops & WP_HEAVY) && ability_score(s, e, a->melee ? 0 : 1) < 13)
             a->test.dis++;
-        if ((d->wprops & WP_AMMUNITION) && !a->melee && e->monster == 0 &&
+        if ((d->wprops & WP_AMMUNITION) && !makeshift && !a->melee && e->monster == 0 &&
             !db_has_tag(db, w->def, str_find(&db->strings, SV("makes_ammunition")))) {
             const item *ammo = pick_ammo(s, e, d->ammo, r->ammo);
             if (ammo == nullptr)
@@ -210,9 +215,10 @@ static status setup_weapon(session *s, const attack_req *r, ent *e, ent *t, atk_
         test_term(&a->test, w != nullptr ? w->def : 0, "magic", bonus, 0, 0);
     dmg_add(&a->dmg, dice_with_flags(dice, DF_WEAPON), a->dmg_type, a->item_def);
     // The Light property's extra attack only adds a negative modifier, unless a feature says more.
+    // Fixed damage that isn't rolled gains no modifier at all (Blowgun).
     const bool add_mod = !r->no_ability_mod &&
                          (!r->extra_light || a->ability_mod < 0 || has_flag(s, e, FL_TWF));
-    if (add_mod || (r->no_ability_mod && a->ability_mod < 0))
+    if ((dice_n(dice) > 0 || a->unarmed) && (add_mod || (r->no_ability_mod && a->ability_mod < 0)))
         dmg_add(&a->dmg, dice_make(0, 0, a->ability_mod), a->dmg_type,
                 db->enum_def[K_ABILITY][a->ability]);
     if (bonus != 0)
@@ -630,7 +636,8 @@ status attack_command(session *s, const dnd_command *c)
     if (c->def != 0)
         return use_action(s, c->actor, c->def, c);
     attack_req r = {.attacker = c->actor, .target = c->target, .item = c->item, .ammo = (item_id)c->b,
-                    .two_hands = (c->a & 1) != 0, .thrown = (c->a & 2) != 0, .extra_light = (c->a & 4) != 0};
+                    .two_hands = (c->a & 1) != 0, .thrown = (c->a & 2) != 0, .extra_light = (c->a & 4) != 0,
+                    .improvised = (c->a & 8) != 0};
     if (r.item != 0) {
         const item *w = item_get(&s->w, r.item);
         if (w == nullptr || w->owner != c->actor)

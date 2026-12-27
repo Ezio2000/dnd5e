@@ -162,6 +162,8 @@ typedef struct ent {
     i64 stable_until;  // a Stable creature regains 1 Hit Point at this time
     u32 slot_turn;     // turn in which a spell slot was last expended to cast
     i64 ice_stamp;     // turn (or moment) in which it last kept its footing on ice
+    i64 rest_broken;   // when its last Long Rest was interrupted ...
+    i32 rest_left;     // ... and the seconds it takes to finish that rest, 0 = none
     i64 last_long_rest;
     i64 created;
     i64 died_at;

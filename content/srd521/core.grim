@@ -101,10 +101,14 @@ option initiative_scores = 0    // 1: use Initiative scores instead of rolling
 option group_initiative = 1     // identical monsters share one roll
 option roll_monster_hp = 0      // 1: roll Hit Points instead of using the average
 option roll_hit_points = 0      // 1: roll Hit Dice when gaining a level instead of the fixed value
+option ask_to_fail_saves = 1    // whether creatures may fail saves on purpose: 0 never asked, 1 harmless effects of allies, 2 always
+option inspiration_on_any_die = 0 // 1: Heroic Inspiration may also reroll damage dice, Hit Dice and the like
+option average_monster_damage = 0 // 1: attacks and actions of stat blocks deal their average damage instead of rolling
 option ask_knock_out = 0        // 1: melee attackers are asked whether to spare a foe's life
 option strict_hands = 1         // Somatic and Material components need a free hand (or a focus)
 option strict_materials = 1     // Material components need a pouch or focus
 option strict_preparation = 0   // 1: prepared spells change only right after a Long Rest
+option carrying_capacity = 1    // 0: nobody minds how much a creature carries
 option survival = 0             // 1: track food and water
 option sell_percent = 50        // resale value of equipment
 option long_rest_hours = 8
@@ -213,7 +217,7 @@ effect mounted "Mounted" { }
 
 // A readied response. kind: 0 released by hand, 1 a foe comes within `range`, 2 somebody attacks,
 // 3 somebody casts, 4 somebody moves; `subject` narrows it to one creature.
-effect readied "Ready" (what, held_slot, kind, subject, range) {
+effect readied "Ready" (what, held_slot, kind, subject, range, weapon) {
   on moved as observer ask "release_readied"
     when (kind == 4 || (kind == 1 && is_enemy(self, mover) && distance(self, mover) <= range))
          && (subject == 0 || subject == mover) { release_readied() }
@@ -221,6 +225,16 @@ effect readied "Ready" (what, held_slot, kind, subject, range) {
     when kind == 2 && (subject == 0 || subject == attacker) { release_readied() }
   on after_cast as observer ask "release_readied"
     when kind == 3 && (subject == 0 || subject == cast_by) { release_readied() }
+}
+
+// A spell that takes a minute or more, cast in combat: the Magic action on every turn, and Concentration. `left` counts
+// the turns still to come, `kept_up` tells whether this turn's action was spent on it.
+effect casting "Casting a Long Spell" (spell, held_slot, left, ritual) {
+  vars kept_up = 1
+  on turn_end {
+    if kept_up == 0 { note("casting_abandoned"); end }
+    kept_up = 0
+  }
 }
 
 // --- hazards -------------------------------------------------------------------------------------------
@@ -257,10 +271,15 @@ effect hostile "Hostile" { disadvantage check as opponent when social }
 // --- actions every creature can take -----------------------------------------------------------------------
 fn travel_speed() -> int =
   self.flying ? speed_by(fly) : self.in_water && speed_by(swim) > 0 ? speed_by(swim) : self.speed
+fn special_speed() -> int = max(max(speed_by(fly), speed_by(swim)), max(speed_by(climb), speed_by(burrow)))
 
 action dash "Dash" {
   universal
-  use { add_movement(self, travel_speed()) }
+  use {
+    let feet = travel_speed()
+    if special_speed() > feet { choose "dash" { "speed" { } "special_speed" { feet = special_speed() } } }
+    add_movement(self, feet)
+  }
 }
 
 action disengage "Disengage" {
@@ -282,18 +301,19 @@ action dodge "Dodge" {
 action help "Help" {
   universal
   target creature other
-  range 5
+  range 30 // near enough to advise somebody; the rest takes hands
   use {
+    let close = distance(self, target) <= 5
     choose "help" {
-      "first_aid" when target.hp == 0 && !target.dead {
+      "first_aid" when close && target.hp == 0 && !target.dead {
         if check(self, medicine, 10) { stabilize(target) }
       }
-      "wake" when has(target, knocked_out) {
+      "wake" when close && has(target, knocked_out) {
         if check(self, medicine, 10) { remove(target, knocked_out) }
       }
-      "distract_enemy" when is_enemy(self, target) { apply(target, distracted, until: start_of(self)) }
-      "assist_check" when is_ally(self, target) && target.hp > 0 {
-        apply(target, assisted, until: start_of(self), var: pick_skill())
+      "distract_enemy" when close && is_enemy(self, target) { apply(target, distracted, until: start_of(self)) }
+      "assist_check" when is_ally(self, target) && target.hp > 0 && has_proficiencies(self) {
+        apply(target, assisted, until: start_of(self), var: pick_proficiency())
       }
     }
   }
@@ -301,7 +321,7 @@ action help "Help" {
     on attack_roll as target when is_ally(source, attacker) && attacker != source { advantage(); end }
   }
   effect assisted "Assisted" (which) {
-    on check_roll when skill == which { advantage(); end }
+    on check_roll when check_uses(which) { advantage(); end }
   }
 }
 
@@ -314,25 +334,33 @@ action hide "Hide" {
   }
 }
 
+// After a failure the same creature can't be urged in the same way for 24 hours.
+fn open_to(way: str) -> bool = !immunized(target, way, from: self)
+fn urge(how: skill, way: str) -> bool {
+  if check(self, how, max(15, target.int), against: target) { return true }
+  immunize(target, way, from: self)
+  return false
+}
+
 action influence "Influence" {
   universal
   target creature other
   range 60
   use {
-    let dc = max(15, target.int)
     let ok = false
     choose "influence" {
-      "deceive" { ok = check(self, deception, dc, against: target) }
-      "intimidate" { ok = check(self, intimidation, dc, against: target) }
-      "amuse" { ok = check(self, performance, dc, against: target) }
-      "persuade" { ok = check(self, persuasion, dc, against: target) }
-      "coax" when target.type in [beast monstrosity] { ok = check(self, animal_handling, dc, against: target) }
+      "deceive" when open_to("deceive") && understands(target, self) { ok = urge(deception, "deceive") }
+      "intimidate" when open_to("intimidate") { ok = urge(intimidation, "intimidate") }
+      "amuse" when open_to("amuse") { ok = urge(performance, "amuse") }
+      "persuade" when open_to("persuade") && understands(target, self) { ok = urge(persuasion, "persuade") }
+      "coax" when open_to("coax") && target.type in [beast monstrosity] { ok = urge(animal_handling, "coax") }
     }
     note("influence_result", ok, target)
   }
 }
 
 action ready "Ready" { universal; hidden }
+action attack "Attack" { universal; hidden } // stands for an attack with a weapon when one is readied
 
 action search "Search" {
   universal
@@ -382,6 +410,7 @@ fn unarmed_dc() -> int = 8 + pb + (tagged(self, "nimble_strikes") ? max(mod(str)
 action unarmed_grapple "Unarmed Strike: Grapple" {
   universal
   cost attack
+  requires hands_free() > 0 "needs_free_hand"
   target creature other where it.size <= self.size + 1
   range touch
   use { if !save(target, best_save(target, str, dex), unarmed_dc()) { grapple(target, unarmed_dc()) } }

@@ -419,6 +419,12 @@ i32 speed_of(session *s, ent *e, enum move_mode mode)
             weapon_of(s, worn, &armor)->str_req > ability_score(s, e, 0))
             v -= 10;
     }
+    const bool own_strength = mode != MM_FLY || base > 0; // a flying broom has limits of its own
+    if (v > 5 && own_strength && e->item_first != 0 && option(s, "carrying_capacity") != 0) {
+        const i64 load = carried_weight(s, e), most = (i64)carry_capacity(s, e) * 100;
+        if (load > most)
+            v = load > 2 * most ? 0 : 5; // dragging more than one can carry, or more than one can move at all
+    }
     return imax(v, 0);
 }
 
@@ -447,15 +453,18 @@ i32 carry_capacity(session *s, ent *e)
 
 i32 carried_weight(session *s, ent *e)
 {
+    const str_id extradimensional = str_find(&s->db->strings, SV("extradimensional"));
     i64 sum = 0;
     for (item_id id = e->item_first; id != 0;) {
         const item *i = item_get(&s->w, id);
         id = i->next;
         const item_def *d = db_item(s->db, i->def);
         const i32 w = d->weight != 0 || i->base == 0 ? d->weight : db_item(s->db, i->base)->weight;
-        const item *box = item_get(&s->w, i->container);
         // Extradimensional containers weigh the same however full they are.
-        if (box == nullptr || !db_has_tag(s->db, box->def, str_find(&s->db->strings, SV("extradimensional"))))
+        bool elsewhere = false;
+        for (const item *box = item_get(&s->w, i->container); box != nullptr; box = item_get(&s->w, box->container))
+            elsewhere |= db_has_tag(s->db, box->def, extradimensional);
+        if (!elsewhere)
             sum += (i64)w * i->qty;
     }
     return sat_i32(sum);
@@ -484,6 +493,18 @@ i32 choice_count(session *s, ent_id who, def_id eff, u8 kind)
         row = k->next;
     }
     return n;
+}
+
+bool skill_proficient(session *s, ent *e, u32 skill)
+{
+    derive(s, e);
+    if (e->d.skill_prof & bit64(skill))
+        return true;
+    const monster_def *m = stat_block(s, e);
+    for (u32 i = 0; m != nullptr && i < m->skills.n; i++)
+        if (m->skills.p[i].skill == skill)
+            return true;
+    return false;
 }
 
 bool item_proficient(session *s, ent *e, def_id id)

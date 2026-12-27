@@ -174,7 +174,7 @@ static bool creature_sound(const checker *c, const ent *e)
         !of_kind(c, e->monster, K_MONSTER) || !of_kind(c, e->form, K_MONSTER) ||
         !of_kind(c, e->species, K_SPECIES) || !of_kind(c, e->background, K_BACKGROUND) ||
         !of_kind(c, e->turn.multi, K_ACTION) || !when(e->stable_until) || !when(e->last_long_rest) ||
-        !when(e->created) || !when(e->ice_stamp) || !when(e->died_at) || !when(e->preserved_at))
+        !when(e->created) || !when(e->ice_stamp) || !when(e->rest_broken) || !amount(e->rest_left) || !when(e->died_at) || !when(e->preserved_at))
         return false;
     for (u32 i = 0; i < e->n_cls; i++)
         if (e->cls[i].cls == 0 || !of_kind(c, e->cls[i].cls, K_CLASS) || !of_kind(c, e->cls[i].sub, K_SUBCLASS) ||

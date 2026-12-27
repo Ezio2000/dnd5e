@@ -209,12 +209,9 @@ FN(regain_legendary)
 }
 FN(inspire)
 {
-    ent *e = who(c, a[0]);
-    if (e != nullptr && !e->inspired) {
-        e->inspired = true;
-        *ret = true;
-        note(c->s, (ent_id)a[0], "heroic_inspiration_gained", cause_of(c), 0);
-    }
+    bool gained = false;
+    TRY(give_inspiration(c->s, (ent_id)a[0], cause_of(c), &gained));
+    *ret = gained;
     return DND_OK;
 }
 

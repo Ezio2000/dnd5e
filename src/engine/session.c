@@ -9,6 +9,7 @@ status refuse(session *s, status code, const char *key, def_id def, ent_id who, 
     s->err_ent = who;
     s->err_value = value;
     s->err_line = 0;
+    s->err_param = nullptr;
     return code;
 }
 
@@ -124,6 +125,7 @@ static void begin_run(session *s)
     s->hooks = nullptr;
     s->has_pending = false;
     s->err_key = nullptr;
+    s->err_param = nullptr;
     s->err_line = 0;
     arena_free(&s->tmp);
 }

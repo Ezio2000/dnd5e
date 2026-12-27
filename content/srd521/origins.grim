@@ -108,7 +108,7 @@ trait elven_lineage "Elven Lineage" {
 }
 trait fey_ancestry "Fey Ancestry" { advantage save when against(charmed) }
 trait keen_senses "Keen Senses" { choose skill 1 from [insight perception survival] }
-trait trance "Trance" { flag no_sleep }
+trait trance "Trance" { tags [trance]; flag no_sleep } // a Long Rest takes 4 hours
 
 // --- gnome -----------------------------------------------------------------------------------------
 species gnome "Gnome" {

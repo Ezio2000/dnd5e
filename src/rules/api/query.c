@@ -511,11 +511,19 @@ FN(proficient_in)
     ent *e = who(c, a[0]);
     if (e == nullptr)
         return DND_OK;
-    derive(c->s, e);
-    *ret = (e->d.skill_prof & bit64((u32)a[1])) != 0;
-    const monster_def *m = stat_block(c->s, e);
-    for (u32 i = 0; m != nullptr && i < m->skills.n; i++)
-        *ret |= m->skills.p[i].skill == a[1];
+    *ret = skill_proficient(c->s, e, (u32)a[1]);
+    return DND_OK;
+}
+FN(understands)
+{
+    ent *listener = who(c, a[0]), *speaker = who(c, a[1]);
+    if (listener == nullptr || speaker == nullptr)
+        return DND_OK;
+    derive(c->s, listener);
+    derive(c->s, speaker);
+    const i32 telepathy = sense_range(c->s, speaker, ST_TELEPATHY);
+    *ret = (listener->d.languages & speaker->d.languages) != 0 ||
+           (listener->d.languages != 0 && telepathy > 0 && telepathy >= distance_ft(c->s, speaker, listener));
     return DND_OK;
 }
 FN(speaks)
@@ -596,7 +604,9 @@ FN(weapon_is) // property test on a weapon item: weapon_is(weapon, "light")
     def_id base = 0;
     if (i == nullptr)
         return DND_OK;
-    const u32 props = weapon_of(c->s, i, &base)->wprops;
+    u32 props = weapon_of(c->s, i, &base)->wprops | db_item(c->s->db, i->def)->wprops;
+    if (c->atk != nullptr && c->atk->item == i->h.id && (c->atk->wprops & WP_IMPROVISED))
+        props = c->atk->wprops; // a bow swung like a club isn't a ranged weapon
     for (u32 k = 0; k < WPB_COUNT; k++)
         if (c->s->db->wprop_name[k] == (str_id)a[1])
             *ret = (props >> k) & 1;
@@ -716,6 +726,8 @@ static const builtin TABLE[] = {
     {"col", CX_EFF, "name:str -> int", col, "Class table column at the current class level."},
     {"is_proficient", 0, "t:ent, s:skill -> bool", proficient_in, "Proficient in a skill."},
     {"speaks", 0, "t:ent, l:language -> bool", speaks, "Knows a language."},
+    {"understands", 0, "t:ent, speaker:ent -> bool", understands,
+     "Shares a language with somebody, or is reached by that creature's telepathy."},
     {"on_list", 0, "s:spell, k:class -> bool", on_list, "The spell is on the class list or was learned through the class."},
     {"speed_by", 0, "m:mode, of:ent=0 -> int", speed_by, "Speed for a movement mode."},
     {"base_speed", 0, "-> int", base_speed, "Own walking Speed before bonuses."},

@@ -658,7 +658,8 @@ typedef struct host_fn {
     X(EFFECT, restrained) X(EFFECT, stunned) X(EFFECT, unconscious)                                \
     X(EFFECT, hidden) X(EFFECT, dying) X(EFFECT, knocked_out) X(EFFECT, readied) X(EFFECT, mounted) \
     X(ACTION, dash) X(ACTION, disengage) X(ACTION, dodge) X(ACTION, help) X(ACTION, hide)          \
-    X(ACTION, ready)                                                                               \
+    X(ACTION, ready) X(ACTION, attack)                                                             \
+    X(EFFECT, casting)                                                                             \
     X(DAMAGE, acid) X(DAMAGE, bludgeoning) X(DAMAGE, cold) X(DAMAGE, fire) X(DAMAGE, force)        \
     X(DAMAGE, lightning) X(DAMAGE, necrotic) X(DAMAGE, piercing) X(DAMAGE, poison)                 \
     X(DAMAGE, psychic) X(DAMAGE, radiant) X(DAMAGE, slashing) X(DAMAGE, thunder)                   \

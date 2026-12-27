@@ -1,0 +1,196 @@
+# Rules Glossary: actions, rests and other entries that no other file covers.
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"fighter","name":"Hero","at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","class_equipment":"a"}}
+@ogre {"op":"spawn","monster":"ogre","at":[13,5,0,1],"team":2,"name":"Ogre"}
+{"op":"set","target":"$ogre","property":"hp","value":68}
+dice 20 1
+{"op":"start_combat"}
+# --- Ready: strike whoever comes close
+{"op":"ready","actor":"$hero","action":"attack","when":"approach","range":5}
++ readied {"who":"$hero","action":"attack"}
+{"op":"end_turn"}
+{"op":"move","actor":"$ogre","to":[6,5]}
+= {"status":"pending","decision":{"prompt":"release_readied","entity":"$hero"}}
+{"op":"answer","value":true}
++ attack {"attacker":"$hero","target":"$ogre"}
++ effect_lost {"effect":"readied"}
+# the Reaction is spent now
+{"op":"end_turn"}
+{"op":"end_turn"}
+# --- released by hand; out of reach nothing is spent
+{"op":"end_combat"}
+{"op":"place","actor":"$ogre","at":[15,5,0,1]}
+dice 20 1
+{"op":"start_combat"}
+{"op":"ready","actor":"$hero","action":"attack"}
+{"op":"end_turn"}
+{"op":"trigger_ready","actor":"$hero","target":"$ogre"}
+= {"status":"out_of_range"}
+{"op":"place","actor":"$ogre","at":[6,5,0,1]}
+{"op":"trigger_ready","actor":"$hero","target":"$ogre"}
++ attack {"attacker":"$hero","target":"$ogre"}
+{"op":"trigger_ready","actor":"$hero","target":"$ogre"}
+= {"error":{"reason":"nothing_readied"}}
+{"op":"end_combat"}
+# --- a spell that takes a minute, cast in combat: ten turns of the Magic action and of Concentration
+seed 2
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@mage auto {"op":"create_character","class":"wizard","level":3,"name":"Mage","at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","spellbook_spells":["alarm","magic_missile","shield","sleep","mage_armor","burning_hands"],"class_spells":["alarm","magic_missile","shield","sleep"],"class_equipment":"a"}}
+@ogre {"op":"spawn","monster":"ogre","at":[25,5,0,1],"team":2,"name":"Ogre"}
+{"op":"option","option":"strict_hands","value":0}
+dice 20 1
+{"op":"start_combat"}
+{"op":"cast","actor":"$mage","spell":"alarm","level":1,"at":[6,6,0,1]}
++ note {"key":"casting_continues","rule":"alarm","value":9}
++ concentration {"who":"$mage","spell":"alarm","active":true}
+- spell_slot {}
+{"op":"cast","actor":"$mage","spell":"alarm","level":1,"at":[6,6,0,1]}
+= {"error":{"reason":"action_already_used"}}
+{"op":"end_turn"}
+{"op":"end_turn"}
+{"op":"cast","actor":"$mage","spell":"alarm","at":[6,6,0,1]}
++ note {"key":"casting_continues","value":8}
+{"op":"end_turn"}
+{"op":"end_turn"}
+# a turn spent on something else ends it; the slot isn't lost
+{"op":"use","actor":"$mage","action":"dodge"}
+{"op":"end_turn"}
++ note {"key":"casting_abandoned"}
++ concentration {"who":"$mage","active":false}
+{"op":"end_turn"}
+{"op":"sheet","actor":"$mage"}
+= {"sheet":{"spell_slots":[{"level":1,"left":4}]}}
+# begun in the fight, finished in peace
+{"op":"cast","actor":"$mage","spell":"alarm","level":1,"at":[6,6,0,1]}
+{"op":"end_combat"}
+{"op":"cast","actor":"$mage","spell":"alarm","level":1,"at":[6,6,0,1]}
++ time_passed {"seconds":54}
++ spell_cast {"spell":"alarm","slot_spent":true}
+{"op":"answer","value":[]}
+{"op":"answer","value":"mental"}
+# --- an interrupted Long Rest: a Short Rest's worth after an hour, an hour more to finish it
+{"op":"damage","target":"$mage","dice":"5","type":"fire"}
+{"op":"long_rest","targets":["$mage"],"hours":3,"choices":{"spend_hit_die":"no","arcane_recovery":"no"}}
++ time_passed {"seconds":10800}
++ note {"key":"rest_interrupted","value":21600}
+- rest {"finished":true}
+{"op":"long_rest","targets":["$mage"],"resume":1}
++ time_passed {"seconds":21600}
++ rest {"kind":"long","finished":true}
+{"op":"long_rest","targets":["$mage"],"resume":1}
+= {"error":{"reason":"no_rest_to_resume"}}
+# --- elves need only four hours
+@elf auto {"op":"create_character","class":"fighter","name":"Elf","team":1,"choices":{"species":"elf"}}
+{"op":"long_rest","targets":["$elf"]}
++ time_passed {"seconds":14400}
+# --- the average damage of a stat block instead of dice: 2d8 + 4 is 13
+{"op":"option","option":"average_monster_damage","value":1}
+@other {"op":"spawn","monster":"ogre","at":[23,5,0,1],"team":1,"name":"Other"}
+dice 15
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$other"}
++ damage {"amount":13}
+# --- grappling takes a free hand; Dash may use a special speed; Help lends one's own proficiencies
+seed 4
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"fighter","name":"Hero","at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","class_equipment":"a","background":"criminal"}}
+@rogue auto {"op":"create_character","class":"rogue","name":"Rogue","at":[5,7,0,1],"team":1,"choices":{"species":"dwarf","background":"criminal"}}
+@guard {"op":"spawn","monster":"guard","at":[6,5,0,1],"team":2,"name":"Guard"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"items":[{"item":"greatsword","slot":"both_hands"}]}}
+{"op":"use","actor":"$hero","action":"unarmed_grapple","target":"$guard"}
+= {"error":{"reason":"needs_free_hand"}}
+{"op":"use","actor":"$hero","action":"help","target":"$rogue","choices":{"help":"assist_check"}}
+= {"status":"pending","decision":{"prompt":"proficiency"}}
+{"op":"answer","value":"thieves_tools"}
++ effect_gained {"who":"$rogue","effect":"help.assisted"}
+{"op":"check","actor":"$rogue","skill":"stealth","dc":10}
++ d20_test {"skill":"stealth","advantage":0}
+{"op":"check","actor":"$rogue","skill":"dex","tool":"thieves_tools","dc":10}
++ d20_test {"advantage":1}
+@eagle {"op":"spawn","monster":"eagle","at":[12,12,0,1],"team":1,"name":"Eagle"}
+{"op":"use","actor":"$eagle","action":"dash"}
+= {"status":"pending","decision":{"prompt":"dash","options":[{"label":"speed"},{"label":"special_speed"}]}}
+{"op":"cancel"}
+# --- Influence: DC 15 at least; after a failure the same way is closed for a day
+dice 1
+{"op":"use","actor":"$hero","action":"influence","target":"$guard","choices":{"influence":"intimidate"}}
++ d20_test {"skill":"intimidation","target_number":15,"success":null}
+{"op":"use","actor":"$hero","action":"influence","target":"$guard"}
+= {"status":"pending","decision":{"prompt":"influence","options":[{"label":"deceive"},{"label":"amuse"},{"label":"persuade"}]}}
+{"op":"cancel"}
+{"op":"advance_time","seconds":86400}
+{"op":"use","actor":"$hero","action":"influence","target":"$guard"}
+= {"decision":{"options":[{"label":"intimidate"}]}}
+{"op":"cancel"}
+# an ogre and a wolf share no language: the wolf can't be persuaded, but coaxed
+@wolf {"op":"spawn","monster":"wolf","at":[8,8,0,1],"team":2,"name":"Wolf"}
+{"op":"use","actor":"$hero","action":"influence","target":"$wolf"}
+= {"decision":{"options":[{"label":"intimidate"},{"label":"amuse"},{"label":"coax"}]}}
+{"op":"cancel"}
+# --- improvised weapons: a bow swung like a club, a sword thrown; 1d4 and no proficiency
+seed 5
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"fighter","level":3,"name":"Hero","at":[2,5,0,1],"team":1,"choices":{"species":"dwarf","ability_method":"manual","abilities.str":14,"abilities.dex":14,"fighter.fighting_style.feat":"archery","background":"criminal","increase_by_two":"con","increase_by_one":"int"}}
+@ogre {"op":"spawn","monster":"ogre","at":[3,5,0,1],"team":2,"name":"Ogre"}
+{"op":"set","target":"$ogre","property":"hp","value":68}
+@bow {"op":"give_item","target":"$hero","item":"longbow"}
+@sword {"op":"give_item","target":"$hero","item":"longsword"}
+dice 15 3
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$bow","mode":"improvised"}
++ attack {"total":17}
++ damage {"amount":5,"damage_type":"bludgeoning"}
+{"op":"push","target":"$ogre","actor":"$hero","feet":10}
+dice 15 3
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$sword","mode":"thrown"}
++ attack {"total":17}
++ damage {"amount":5,"damage_type":"slashing"}
+{"op":"state"}
+= {"ground_items":[{"id":"$sword","item":"longsword"}]}
+# --- jumps: Strength 14 leaps 14 feet after a run-up of 10, half of that from a standstill; 5 feet up take the run-up
+{"op":"remove","target":"$ogre"}
+{"op":"terrain","terrain":"floor","height":1,"cells":[[10,5,0,1],[10,4,0,1],[10,6,0,1]]}
+{"op":"start_combat"}
+{"op":"move","actor":"$hero","to":[4,5],"jump":true}
+= {"error":{"reason":"cannot_jump_that_far","value":7}}
+{"op":"place","actor":"$hero","at":[9,5,0,1]}
+{"op":"move","actor":"$hero","to":[10,5],"jump":true}
+= {"error":{"reason":"cannot_jump_that_high","value":2}}
+{"op":"place","actor":"$hero","at":[7,5,0,1]}
+{"op":"move","actor":"$hero","to":[9,5]}
+{"op":"move","actor":"$hero","to":[10,5],"jump":true}
++ moved {"to":[10,5,1,1],"cost":5}
+{"op":"end_turn"}
+{"op":"end_combat"}
+{"op":"place","actor":"$hero","at":[2,5,0,1]}
+{"op":"start_combat"}
+{"op":"move","actor":"$hero","to":[4,5]}
+{"op":"move","actor":"$hero","to":[6,5],"jump":true}
++ moved {"to":[6,5,0,1]}
+{"op":"end_combat"}
+# --- carrying capacity: Strength 14 carries 210 pounds; more can only be dragged, at 5 feet, twice as much not at all
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"capacity_lb":210,"speeds":{"walk":30}}}
+@heap {"op":"give_item","target":"$hero","item":"chain_mail","quantity":2}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"speeds":{"walk":5}}}
+{"op":"option","option":"carrying_capacity","value":0}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"speeds":{"walk":30}}}
+{"op":"option","option":"carrying_capacity","value":1}
+@more {"op":"give_item","target":"$hero","item":"chain_mail","quantity":5}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"speeds":{"walk":0}}}
+# --- the revived: one level of Exhaustion less, no attunement, conditions as they were if they still last
+seed 6
+@hero auto {"op":"create_character","class":"fighter","level":3,"name":"Hero","team":1,"choices":{"species":"dwarf"}}
+@ring {"op":"give_item","target":"$hero","item":"ring_of_protection"}
+{"op":"attune","actor":"$hero","item":"$ring","now":1}
+{"op":"apply","target":"$hero","effect":"exhaustion","stacks":3}
+{"op":"apply","target":"$hero","effect":"poisoned","seconds":86400}
+{"op":"apply","target":"$hero","effect":"blinded","seconds":6}
+{"op":"kill","target":"$hero"}
+{"op":"advance_time","seconds":60}
+{"op":"revive","target":"$hero","hp":1}
++ revived {"who":"$hero","hp":1}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"exhaustion":2,"conditions":["exhaustion","poisoned"],"items":[{"item":"ring_of_protection","attuned":false}]}}

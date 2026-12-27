@@ -205,6 +205,46 @@ static void tidy_order(session *s, ent_id just)
     c->current = current;
 }
 
+static void insert_place(combat_state *c, u32 at, ent_id who, bool extra)
+{
+    for (u32 i = c->n; i > at; i--) {
+        c->order[i] = c->order[i - 1];
+        c->extra[i] = c->extra[i - 1];
+    }
+    c->order[at] = who;
+    c->extra[at] = extra;
+    c->n++;
+}
+
+// Ties are settled by people: the creature gets this count and acts first among those who have the same.
+status set_initiative(session *s, ent_id who, i32 total)
+{
+    combat_state *c = &s->w.hdr->combat;
+    ent *e = E(s, who);
+    if (!c->active || e == nullptr || !e->in_combat)
+        return refuse(s, DND_E_STATE, "not_in_combat", 0, who, 0);
+    const ent_id now = current_turn(s);
+    const bool now_extra = c->current < c->n && c->extra[c->current];
+    u32 from = 0;
+    while (from < c->n && (c->order[from] != who || c->extra[from]))
+        from++;
+    for (u32 i = from; i + 1 < c->n; i++) {
+        c->order[i] = c->order[i + 1];
+        c->extra[i] = c->extra[i + 1];
+    }
+    c->n -= from < c->n;
+    e->init = (i16)iclamp(total, -100, 100);
+    u32 at = 0;
+    while (at < c->n && (E(s, c->order[at]) == nullptr || c->extra[at] || E(s, c->order[at])->init > e->init))
+        at++;
+    insert_place(c, at, who, false);
+    for (u32 i = 0; i < c->n; i++) // whoever is acting goes on acting
+        if (c->order[i] == now && c->extra[i] == now_extra)
+            c->current = i;
+    EMIT(s, INITIATIVE, initiative, 0, .who = who, .total = e->init);
+    return ride_along(s, who);
+}
+
 static status insert_combatant(session *s, ent_id who, i32 total, ent_id right_after)
 {
     combat_state *c = &s->w.hdr->combat;
@@ -228,13 +268,7 @@ static status insert_combatant(session *s, ent_id who, i32 total, ent_id right_a
             at++;
         }
     }
-    for (u32 i = c->n; i > at; i--) {
-        c->order[i] = c->order[i - 1];
-        c->extra[i] = c->extra[i - 1];
-    }
-    c->order[at] = who;
-    c->extra[at] = 0;
-    c->n++;
+    insert_place(c, at, who, false);
     if (at <= c->current && c->n > 1 && c->round > 0)
         c->current++; // keep pointing at the same creature
     EMIT(s, INITIATIVE, initiative, 0, .who = who, .total = total, .surprised = e->surprised);
@@ -482,13 +516,7 @@ static void second_turns(session *s)
         u32 at = i + 1;
         while (at < c->n && E(s, c->order[at]) != nullptr && E(s, c->order[at])->init >= init)
             at++;
-        for (u32 k = c->n; k > at; k--) {
-            c->order[k] = c->order[k - 1];
-            c->extra[k] = c->extra[k - 1];
-        }
-        c->order[at] = e->h.id;
-        c->extra[at] = 1;
-        c->n++;
+        insert_place(c, at, e->h.id, true);
     }
 }
 

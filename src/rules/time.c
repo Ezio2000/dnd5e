@@ -295,25 +295,55 @@ status short_rest(session *s, const dnd_command *c)
     return DND_OK;
 }
 
+static i32 night(session *s, ent *e)
+{
+    const i32 hours = option(s, "long_rest_hours");
+    return (i32)HOUR * (has_tagged_effect(s, e, "trance") ? imin(hours, 4) : hours);
+}
+
+// Something interrupts a Long Rest: it is worth a Short Rest if it lasted an hour, and can be resumed at once; finishing it
+// takes an hour longer for every interruption.
+static status break_rest(session *s, ent *e, i32 slept)
+{
+    e->rest_left += (i32)HOUR - slept;
+    e->rest_broken = s->w.hdr->time;
+    note(s, e->h.id, "rest_interrupted", 0, e->rest_left);
+    return slept >= HOUR ? rest_benefits(s, e->h.id) : DND_OK;
+}
+
 status long_rest(session *s, const dnd_command *c)
 {
     ent_id list[64];
     u32 n = 0;
     TRY(rest_party(s, c, list, &n));
     const i64 now = s->w.hdr->time;
+    const bool resumes = c->c != 0;
+    i32 need = 0;
     for (u32 i = 0; i < n; i++) {
-        const ent *e = E(s, list[i]);
-        if (e->last_long_rest > e->created && now - e->last_long_rest < 16 * HOUR)
+        ent *e = E(s, list[i]);
+        if (resumes && (e->rest_left == 0 || now - e->rest_broken > HOUR))
+            return refuse(s, DND_E_STATE, "no_rest_to_resume", 0, list[i], 0);
+        if (!resumes && e->last_long_rest > e->created && now - e->last_long_rest < 16 * HOUR)
             return refuse(s, DND_E_STATE, "rested_too_recently", 0, list[i],
                           (i32)((16 * HOUR - (now - e->last_long_rest)) / 60));
+        if (!resumes)
+            e->rest_left = night(s, e);
+        need = imax(need, e->rest_left);
         EMIT(s, REST, rest, 0, .who = list[i], .kind = "long");
     }
-    TRY(pass_time(s, option(s, "long_rest_hours") * HOUR));
+    const i32 slept = (i32)i64_min((i64)imax(c->a, 0) * HOUR, INT32_MAX);
+    const bool broken = slept > 0 && slept < need;
+    TRY(pass_time(s, broken ? slept : need));
     for (u32 i = 0; i < n; i++) {
         const ent_id who = list[i];
         ent *e = E(s, who);
         if (e == nullptr || e->dead)
             continue;
+        if (broken && slept < e->rest_left) {
+            TRY(break_rest(s, e, slept));
+            continue;
+        }
+        e->rest_left = 0;
         if (has_tagged_effect(s, e, "no_long_rest")) {
             note(s, who, "rest_brings_no_relief", 0, 0);
             continue;
