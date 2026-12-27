@@ -212,16 +212,17 @@ static status start_damage(rctx *c, i64 list, dmg_ctx *d, atk_ctx *atk)
 FN(damage)
 {
     use_ctx *u = own_use(c);
-    if (kept_out(c, a[0]))
+    const ent_id target = aim(c, a[0]);
+    if (kept_out(c, target))
         return DND_OK;
     // Damage to the creature just hit belongs to that attack: it crits and carries riders with it.
-    atk_ctx *atk = u != nullptr && u->attack != nullptr && u->attack->target == (ent_id)a[0] &&
+    atk_ctx *atk = u != nullptr && u->attack != nullptr && u->attack->target == target &&
                            (u->attack->hit || a[2] != 0) && !u->attack->dmg.rolled
                        ? u->attack
                        : nullptr;
     dmg_ctx d;
     TRY(start_damage(c, a[1], &d, atk));
-    d.target = (ent_id)a[0];
+    d.target = target;
     if (atk != nullptr && atk->hit) {
         if (atk->dmg_type == NO_INDEX && d.n > 0)
             atk->dmg_type = d.t[0].type;
@@ -237,7 +238,7 @@ FN(damage)
     TRY(dmg_roll_all(c->s, &d, u));
     if (u != nullptr)
         u->doubles = shows_doubles(&d);
-    TRY(dmg_apply(c->s, &d, (ent_id)a[0], 1, glances_off(c, a[0]) ? 2 : 1, u));
+    TRY(dmg_apply(c->s, &d, target, 1, glances_off(c, target) ? 2 : 1, u));
     *ret = d.dealt;
     return DND_OK;
 }
@@ -567,6 +568,17 @@ FN(dealt_type) // amount of one damage type in the damage at hand
             *ret = c->dmg->t[i].value;
     return DND_OK;
 }
+FN(taken_type) // ... and what got through Resistance and the like
+{
+    *ret = c->dmg->dealt > 0 ? c->dmg->by_type[a[0] & 63] : 0;
+    return DND_OK;
+}
+FN(redirect_attack)
+{
+    if (who(c, a[0]) != nullptr)
+        c->atk->redirected = (ent_id)a[0];
+    return DND_OK;
+}
 FN(has_type)
 {
     for (u32 i = 0; i < c->dmg->n; i++)
@@ -648,6 +660,7 @@ static const builtin TABLE[] = {
     {"fail", CX_TEST, "", fail, "The test fails."},
     {"crit", CX_ATK, "", crit, "This hit is a Critical Hit."},
     {"cancel_crit", CX_ATK, "", cancel_crit, "This hit is an ordinary hit."},
+    {"redirect_attack", CX_ATK, "t:ent", redirect_attack, "The attack just declared is made against another creature."},
     {"redo_attack", CX_ATK | CX_TEST, "-> bool", redo_attack, "Rerolls a missed attack; true if it now hits."},
     {"add_damage", CX_ATK, "d:dmg", add_damage, "Extra damage of this attack; untyped = the weapon's type."},
     {"set_damage_type", CX_ATK, "t:damage", set_damage_type, "Changes the weapon's damage type."},
@@ -659,6 +672,7 @@ static const builtin TABLE[] = {
     {"scale_damage", CX_DMG, "num:int, den:int=1", scale_damage, "Multiplies this damage by a fraction."},
     {"negate", CX_DMG, "", negate, "This damage is not taken."},
     {"dealt_type", CX_DMG, "t:damage -> int", dealt_type, "Amount of one damage type."},
+    {"taken_type", CX_DMG, "t:damage -> int", taken_type, "Amount of one damage type after Resistance and other reductions."},
     {"has_type", CX_DMG, "t:damage -> bool", has_type, "Includes a damage type."},
     {"survive", CX_DMG, "hp:int=1", survive, "Instead of dropping to 0, the creature has this many Hit Points."},
     {"cancel", 0, "", cancel, "Prevents the event: the spell is countered, the effect isn't applied, the fall is safe."},

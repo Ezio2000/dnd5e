@@ -326,9 +326,9 @@ bool action_prop(cc *c, sv key, void *data)
             cc_error(c, "expected 'when'");
         a->edge = cc_expr_code(c, VT_BOOL, CX_USE | CX_ATK | CX_TEST);
     } else if (sv_is(key, "on_hit")) {
-        a->on_hit = cc_block_code(c, cx | CX_ATK | CX_TEST);
+        a->on_hit = cc_block_code(c, cx | CX_ATK | CX_TEST | CX_DMG);
     } else if (sv_is(key, "on_miss")) {
-        a->on_miss = cc_block_code(c, cx | CX_ATK | CX_TEST);
+        a->on_miss = cc_block_code(c, cx | CX_ATK | CX_TEST | CX_DMG);
     } else if (sv_is(key, "props")) {
         a->wprops |= parse_wprops(c);
     } else if (sv_is(key, "multi")) {

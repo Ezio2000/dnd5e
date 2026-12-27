@@ -5,7 +5,8 @@
 FN(apply)
 {
     session *s = c->s;
-    if (glances_off(c, a[0]) || kept_out(c, a[0]))
+    const ent_id target = aim(c, a[0]);
+    if (glances_off(c, target) || kept_out(c, target))
         return DND_OK;
     const effect *f = eff_get(&s->w, c->eff);
     const zone *z = zone_get(&s->w, c->zone);
@@ -16,7 +17,7 @@ FN(apply)
                           .stacks = (i32)a[6], .vars = {a[7]}, .n_vars = a[7] != 0, .no_cast = a[8] != 0,
                           .linked = a[9] != 0, .parent = (eff_id)a[10], .item = c->item};
     eff_id id = 0;
-    TRY(eff_apply(s, (ent_id)a[0], &k, &id));
+    TRY(eff_apply(s, target, &k, &id));
     *ret = id;
     return DND_OK;
 }

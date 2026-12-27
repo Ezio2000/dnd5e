@@ -399,6 +399,13 @@ status attack_roll(session *s, atk_ctx *a)
                                                                .use = a->use, .cancel = &a->cancelled},
                      .observers = true, .reactions = true};
     TRY(fire(s, EV_ATTACK_DECLARED, &all));
+    if (a->redirected != 0) {
+        if (a->use != nullptr) {
+            a->use->diverted_from = a->target;
+            a->use->diverted_to = a->redirected;
+        }
+        a->target = a->test.opponent = a->dmg.target = all.role[1] = a->redirected;
+    }
     ent *e = E(s, a->attacker), *t = E(s, a->target);
     if (a->cancelled || e == nullptr || t == nullptr || t->dead || e->dead) {
         a->hit = false;

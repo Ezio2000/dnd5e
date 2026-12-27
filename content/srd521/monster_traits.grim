@@ -85,6 +85,24 @@ effect festering_poison "Poisoned" { conditions [poisoned]; flag no_heal }
 effect drugged "Drugged" { conditions [poisoned]; grants [fast_asleep] }
 effect emboldened "Emboldened" { on attack_roll { advantage(); end } }
 effect parrying "Parrying" (n) { bonus ac n; on attack_done as target { end } }
+effect distracted_by_pain "Distracted" { on save_roll when vs_concentration { disadvantage() } }
+effect giggling "Fit of Giggles" (sides) {
+  on attack_roll { bonus(-dice(1, sides)) }
+  on check_roll { bonus(-dice(1, sides)) }
+}
+effect in_a_demiplane "Banished to a Demiplane" {
+  conditions [incapacitated]
+  on begin { vanish(self) }
+  on end { come_back(self) }
+}
+effect mummy_rot "Mummy Rot" {
+  tags [curse maximum_stays_reduced]
+  duration dispelled
+  flag no_heal
+  on day { drain_max_hp(self, roll(3d6)) }
+  on death { destroy(self) }
+}
+effect greater_mummy_rot "Mummy Rot" extends mummy_rot { on day { drain_max_hp(self, roll(6d6)) } }
 effect gone_berserk "Berserk" { duration dispelled; on turn_start when !self.bloodied { end } }
 effect in_the_ether "On the Ethereal Plane" { duration dispelled; flags [ethereal incorporeal] }
 
@@ -197,7 +215,6 @@ trait spider_climb "Spider Climb" { flag spider_climb }
 trait web_walker "Web Walker" { tags [web_walker]; text "Ignores webs and knows the location of any other creature touching the same web." }
 trait flyby "Flyby" { flag no_opportunity; active self.flying }
 trait agile "Agile" { flag no_opportunity }
-trait evasion "Evasion" { flag evasion }
 trait siege_monster "Siege Monster" { flag siege }
 trait immutable_form "Immutable Form" { flag no_shapechange }
 trait bloodied_fury "Bloodied Fury" { advantage attack when self.bloodied }

@@ -1,0 +1,1691 @@
+// SRD 5.2.1 stat blocks: Animals.
+
+monster allosaurus "Allosaurus" {
+  size large; type beast [dinosaur]; alignment "Unaligned"
+  ac 13; init +1; hp 51 6d10+18
+  speed 60
+  abilities 19 13 17 2 12 5
+  skills perception 5
+  senses passive 15
+  languages none
+  cr 2 xp 450 pb 2
+  attack bite "Bite" {
+    melee +6 reach 5
+    hit 2d10 + 4 piercing
+  }
+  attack claws "Claws" {
+    melee +6 reach 5
+    hit 1d8 + 4 slashing
+    on_hit { if charged(self) >= 30 && target.size <= large { apply(target, prone); perform(bite, target) } }
+  }
+}
+
+monster ankylosaurus "Ankylosaurus" {
+  size huge; type beast [dinosaur]; alignment "Unaligned"
+  ac 15; init +0; hp 68 8d12+16
+  speed 30
+  abilities 19 11 15 2 12 5
+  saves str 6
+  senses passive 11
+  languages none
+  cr 3 xp 700 pb 2
+  multi tail*2
+  attack tail "Tail" {
+    melee +6 reach 10
+    hit 1d10 + 4 bludgeoning
+    on_hit { if target.size <= huge { apply(target, prone) } }
+  }
+}
+
+monster ape "Ape" {
+  size medium; type beast; alignment "Unaligned"
+  ac 12; init +2; hp 19 3d8+6
+  speed 30 climb 30
+  abilities 16 14 14 6 12 7
+  skills athletics 5 perception 3
+  senses passive 13
+  languages none
+  cr 1/2 xp 100 pb 2
+  multi fist*2
+  attack fist "Fist" {
+    melee +5 reach 5
+    hit 1d4 + 3 bludgeoning
+  }
+  attack rock "Rock" {
+    recharge 6
+    ranged +5 range 25 50
+    hit 2d6 + 3 bludgeoning
+  }
+}
+
+monster archelon "Archelon" {
+  size huge; type beast [dinosaur]; alignment "Unaligned"
+  ac 17; init +3; hp 90 12d12+12
+  speed 20 swim 80
+  abilities 18 16 13 4 14 6
+  skills stealth 5
+  senses passive 12
+  languages none
+  cr 4 xp 1100 pb 2
+  multi bite*2
+  trait amphibious
+  attack bite "Bite" {
+    melee +6 reach 5
+    hit 3d6 + 4 piercing
+  }
+}
+
+monster baboon "Baboon" {
+  size small; type beast; alignment "Unaligned"
+  ac 12; init +2; hp 3 1d6
+  speed 30 climb 30
+  abilities 8 14 11 4 12 6
+  senses passive 11
+  languages none
+  cr 0 xp 10 pb 2
+  trait pack_tactics
+  attack bite "Bite" {
+    melee +1 reach 5
+    hit 1d4 - 1 piercing
+  }
+}
+
+monster badger "Badger" {
+  size tiny; type beast; alignment "Unaligned"
+  ac 11; init +0; hp 5 1d4+3
+  speed 20 burrow 5
+  abilities 10 11 16 2 12 5
+  skills perception 3
+  resist [poison]
+  senses darkvision 30 passive 13
+  languages none
+  cr 0 xp 10 pb 2
+  attack bite "Bite" {
+    melee +2 reach 5
+    hit 1 piercing
+  }
+}
+
+monster bat "Bat" {
+  size tiny; type beast; alignment "Unaligned"
+  ac 12; init +2; hp 1 1d4-1
+  speed 5 fly 30
+  abilities 2 15 8 2 12 4
+  senses blindsight 60 passive 11
+  languages none
+  cr 0 xp 10 pb 2
+  attack bite "Bite" {
+    melee +4 reach 5
+    hit 1 piercing
+  }
+}
+
+monster black_bear "Black Bear" {
+  size medium; type beast; alignment "Unaligned"
+  ac 11; init +1; hp 19 3d8+6
+  speed 30 climb 30 swim 30
+  abilities 15 12 14 2 12 7
+  skills perception 5
+  senses darkvision 60 passive 15
+  languages none
+  cr 1/2 xp 100 pb 2
+  multi rend*2
+  attack rend "Rend" {
+    melee +4 reach 5
+    hit 1d6 + 2 slashing
+  }
+}
+
+monster blood_hawk "Blood Hawk" {
+  size small; type beast; alignment "Unaligned"
+  ac 12; init +2; hp 7 2d6
+  speed 10 fly 60
+  abilities 6 14 10 3 14 5
+  skills perception 6
+  senses passive 16
+  languages none
+  cr 1/8 xp 25 pb 2
+  trait pack_tactics
+  attack beak "Beak" {
+    melee +4 reach 5
+    extra 1d8 + 2 piercing when target.bloodied
+    extra 1d4 + 2 piercing when !(target.bloodied)
+  }
+}
+
+monster boar "Boar" {
+  size medium; type beast; alignment "Unaligned"
+  ac 11; init +0; hp 13 2d8+4
+  speed 40
+  abilities 13 11 14 2 9 5
+  senses passive 9
+  languages none
+  cr 1/4 xp 50 pb 2
+  trait bloodied_fury
+  attack gore "Gore" {
+    melee +3 reach 5
+    hit 1d6 + 1 piercing
+    extra 1d6 piercing when charged(self) >= 20 && target.size <= medium
+    on_hit { if charged(self) >= 20 && target.size <= medium { apply(target, prone) } }
+  }
+}
+
+monster brown_bear "Brown Bear" {
+  size large; type beast; alignment "Unaligned"
+  ac 11; init +1; hp 22 3d10+6
+  speed 40 climb 30
+  abilities 17 12 15 2 13 7
+  skills perception 3
+  senses darkvision 60 passive 13
+  languages none
+  cr 1 xp 200 pb 2
+  multi bite, claw
+  attack bite "Bite" {
+    melee +5 reach 5
+    hit 1d8 + 3 piercing
+  }
+  attack claw "Claw" {
+    melee +5 reach 5
+    hit 1d4 + 3 slashing
+    on_hit { if target.size <= large { apply(target, prone) } }
+  }
+}
+
+monster camel "Camel" {
+  size large; type beast; alignment "Unaligned"
+  ac 10; init -1; hp 17 2d10+6
+  speed 50
+  abilities 15 8 17 2 11 5
+  saves con 5
+  senses darkvision 60 passive 10
+  languages none
+  cr 1/8 xp 25 pb 2
+  attack bite "Bite" {
+    melee +4 reach 5
+    hit 1d4 + 2 bludgeoning
+  }
+}
+
+monster cat "Cat" {
+  size tiny; type beast; alignment "Unaligned"
+  ac 12; init +2; hp 2 1d4
+  speed 40 climb 40
+  abilities 3 15 10 3 12 7
+  saves dex 4
+  skills perception 3 stealth 4
+  senses darkvision 60 passive 13
+  languages none
+  cr 0 xp 10 pb 2
+  trait jumper
+  attack scratch "Scratch" {
+    melee +4 reach 5
+    hit 1 slashing
+  }
+}
+
+monster constrictor_snake "Constrictor Snake" {
+  size large; type beast; alignment "Unaligned"
+  ac 13; init +2; hp 13 2d10+2
+  speed 30 swim 30
+  abilities 15 14 12 1 10 3
+  skills perception 2 stealth 4
+  senses blindsight 10 passive 12
+  languages none
+  cr 1/4 xp 50 pb 2
+  attack bite "Bite" {
+    melee +4 reach 5
+    hit 1d8 + 2 piercing
+  }
+  action constrict "Constrict" {
+    target creature other seen max_size medium
+  range 5
+    dc 12
+    use { each t in save_negates(targets, str, 3d4 bludgeoning) { grapple(t, 12, 5) } }
+  }
+}
+
+monster crab "Crab" {
+  size tiny; type beast; alignment "Unaligned"
+  ac 11; init +0; hp 3 1d4+1
+  speed 20 swim 20
+  abilities 6 11 12 1 8 2
+  skills stealth 2
+  senses blindsight 30 passive 9
+  languages none
+  cr 0 xp 10 pb 2
+  trait amphibious
+  attack claw "Claw" {
+    melee +2 reach 5
+    hit 1 bludgeoning
+  }
+}
+
+monster crocodile "Crocodile" {
+  size large; type beast; alignment "Unaligned"
+  ac 12; init +0; hp 13 2d10+2
+  speed 20 swim 30
+  abilities 15 10 13 2 10 5
+  saves con 3
+  skills stealth 2
+  senses passive 10
+  languages none
+  cr 1/2 xp 100 pb 2
+  trait hold_breath(60)
+  attack bite "Bite" {
+    melee +4 reach 5
+    hit 1d8 + 2 piercing
+    on_hit { if target.size <= medium { restrain_in_grapple(target, 12, 5) } }
+  }
+}
+
+monster deer "Deer" {
+  size medium; type beast; alignment "Unaligned"
+  ac 13; init +3; hp 4 1d8
+  speed 50
+  abilities 11 16 11 2 14 5
+  skills perception 4
+  senses darkvision 60 passive 14
+  languages none
+  cr 0 xp 10 pb 2
+  trait agile
+  attack ram "Ram" {
+    melee +2 reach 5
+    hit 1d4 bludgeoning
+  }
+}
+
+monster dire_wolf "Dire Wolf" {
+  size large; type beast; alignment "Unaligned"
+  ac 14; init +2; hp 22 3d10+6
+  speed 50
+  abilities 17 15 15 3 12 7
+  skills perception 5 stealth 4
+  senses darkvision 60 passive 15
+  languages none
+  cr 1 xp 200 pb 2
+  trait pack_tactics
+  attack bite "Bite" {
+    melee +5 reach 5
+    hit 1d10 + 3 piercing
+    on_hit { if target.size <= large { apply(target, prone) } }
+  }
+}
+
+monster draft_horse "Draft Horse" {
+  size large; type beast; alignment "Unaligned"
+  ac 10; init +0; hp 15 2d10+4
+  speed 40
+  abilities 18 10 15 2 11 7
+  senses passive 10
+  languages none
+  cr 1/4 xp 50 pb 2
+  attack hooves "Hooves" {
+    melee +6 reach 5
+    hit 1d4 + 4 bludgeoning
+  }
+}
+
+monster eagle "Eagle" {
+  size small; type beast; alignment "Unaligned"
+  ac 12; init +2; hp 4 1d6+1
+  speed 10 fly 60
+  abilities 6 15 12 2 14 7
+  skills perception 6
+  senses passive 16
+  languages none
+  cr 0 xp 10 pb 2
+  attack talons "Talons" {
+    melee +4 reach 5
+    hit 1d4 + 2 slashing
+  }
+}
+
+monster elephant "Elephant" {
+  size huge; type beast; alignment "Unaligned"
+  ac 12; init -1; hp 76 8d12+24
+  speed 40
+  abilities 22 9 17 3 11 6
+  senses passive 10
+  languages none
+  cr 4 xp 1100 pb 2
+  multi gore*2
+  attack gore "Gore" {
+    melee +8 reach 5
+    hit 2d8 + 6 piercing
+    on_hit { if charged(self) >= 20 && target.size <= huge { apply(target, prone) } }
+  }
+  bonus_action trample "Trample" {
+    target creature other where has(it, prone)
+  range 5
+    dc 16
+    use { save_half(targets, dex, 2d10 + 6 bludgeoning) }
+  }
+}
+
+monster elk "Elk" {
+  size large; type beast; alignment "Unaligned"
+  ac 10; init +0; hp 11 2d10
+  speed 50
+  abilities 16 10 11 2 10 6
+  skills perception 2
+  senses darkvision 60 passive 12
+  languages none
+  cr 1/4 xp 50 pb 2
+  attack ram "Ram" {
+    melee +5 reach 5
+    hit 1d6 + 3 bludgeoning
+    extra 1d6 bludgeoning when charged(self) >= 20 && target.size <= large
+    on_hit { if charged(self) >= 20 && target.size <= large { apply(target, prone) } }
+  }
+}
+
+monster flying_snake "Flying Snake" {
+  size tiny; type monstrosity; alignment "Unaligned"
+  ac 14; init +2; hp 5 2d4
+  speed 30 fly 60 swim 30
+  abilities 4 15 11 2 12 5
+  senses blindsight 10 passive 11
+  languages none
+  cr 1/8 xp 25 pb 2
+  trait flyby
+  attack bite "Bite" {
+    melee +4 reach 5
+    hit 1 piercing, 2d4 poison
+  }
+}
+
+monster frog "Frog" {
+  size tiny; type beast; alignment "Unaligned"
+  ac 11; init +1; hp 1 1d4-1
+  speed 20 swim 20
+  abilities 1 13 8 1 8 3
+  skills perception 1 stealth 3
+  senses darkvision 30 passive 11
+  languages none
+  cr 0 xp 10 pb 2
+  trait amphibious
+  trait standing_leap(10)
+  attack bite "Bite" {
+    melee +3 reach 5
+    hit 1 piercing
+  }
+}
+
+monster giant_ape "Giant Ape" {
+  size huge; type beast; alignment "Unaligned"
+  ac 12; init +5; hp 168 16d12+64
+  speed 40 climb 40
+  abilities 23 14 18 5 12 7
+  skills athletics 9 perception 4 survival 4
+  senses passive 14
+  languages none
+  cr 7 xp 2900 pb 3
+  multi fist*2
+  attack fist "Fist" {
+    melee +9 reach 10
+    hit 3d10 + 6 bludgeoning
+  }
+  action boulder_toss "Boulder Toss" {
+    recharge 6
+    area sphere 5 seen
+    range 90
+    dc 17
+    use { each t in save_half(targets, dex, 7d6 bludgeoning) { if t.size <= large { apply(t, prone) } } }
+  }
+  bonus_action bounding_leap
+}
+
+monster giant_badger "Giant Badger" {
+  size medium; type beast; alignment "Unaligned"
+  ac 13; init +0; hp 15 2d8+6
+  speed 30 burrow 10
+  abilities 13 10 17 2 12 5
+  skills perception 3
+  resist [poison]
+  senses darkvision 60 passive 13
+  languages none
+  cr 1/4 xp 50 pb 2
+  attack bite "Bite" {
+    melee +3 reach 5
+    hit 2d4 + 1 piercing
+  }
+}
+
+monster giant_bat "Giant Bat" {
+  size large; type beast; alignment "Unaligned"
+  ac 13; init +3; hp 22 4d10
+  speed 10 fly 60
+  abilities 15 16 11 2 12 6
+  senses blindsight 120 passive 11
+  languages none
+  cr 1/4 xp 50 pb 2
+  attack bite "Bite" {
+    melee +5 reach 5
+    hit 1d6 + 3 piercing
+  }
+}
+
+monster giant_boar "Giant Boar" {
+  size large; type beast; alignment "Unaligned"
+  ac 13; init +0; hp 42 5d10+15
+  speed 40
+  abilities 17 10 16 2 7 5
+  saves str 5
+  senses passive 8
+  languages none
+  cr 2 xp 450 pb 2
+  trait bloodied_fury
+  attack gore "Gore" {
+    melee +5 reach 5
+    hit 2d6 + 3 piercing
+    extra 2d6 piercing when charged(self) >= 20 && target.size <= large
+    on_hit { if charged(self) >= 20 && target.size <= large { apply(target, prone) } }
+  }
+}
+
+monster giant_centipede "Giant Centipede" {
+  size small; type beast; alignment "Unaligned"
+  ac 14; init +2; hp 9 2d6+2
+  speed 30 climb 30
+  abilities 5 14 12 1 7 3
+  senses blindsight 30 passive 8
+  languages none
+  cr 1/4 xp 50 pb 2
+  attack bite "Bite" {
+    melee +4 reach 5
+    hit 1d4 + 2 piercing
+    on_hit { apply(target, poisoned, until: start_of(self)) }
+  }
+}
+
+monster giant_constrictor_snake "Giant Constrictor Snake" {
+  size huge; type beast; alignment "Unaligned"
+  ac 12; init +2; hp 60 8d12+8
+  speed 30 swim 30
+  abilities 19 14 12 1 10 3
+  skills perception 2
+  senses blindsight 10 passive 12
+  languages none
+  cr 2 xp 450 pb 2
+  multi bite, constrict
+  attack bite "Bite" {
+    melee +6 reach 10
+    hit 2d6 + 4 piercing
+  }
+  action constrict "Constrict" {
+    target creature other seen max_size large
+  range 10
+    dc 14
+    use { each t in save_negates(targets, str, 2d8 + 4 bludgeoning) { grapple(t, 14, 5) } }
+  }
+}
+
+monster giant_crab "Giant Crab" {
+  size medium; type beast; alignment "Unaligned"
+  ac 15; init +1; hp 13 3d8
+  speed 30 swim 30
+  abilities 13 13 11 1 9 3
+  skills stealth 3
+  senses blindsight 30 passive 9
+  languages none
+  cr 1/8 xp 25 pb 2
+  trait amphibious
+  attack claw "Claw" {
+    melee +3 reach 5
+    hit 1d6 + 1 bludgeoning
+    on_hit { if target.size <= medium { grapple(target, 11, 5) } }
+  }
+}
+
+monster giant_crocodile "Giant Crocodile" {
+  size huge; type beast; alignment "Unaligned"
+  ac 14; init -1; hp 85 9d12+27
+  speed 30 swim 50
+  abilities 21 9 17 2 10 7
+  skills stealth 5
+  senses passive 10
+  languages none
+  cr 5 xp 1800 pb 3
+  multi bite, tail
+  trait hold_breath(60)
+  attack bite "Bite" {
+    melee +8 reach 5
+    hit 3d10 + 5 piercing
+    on_hit { if target.size <= large { restrain_in_grapple(target, 15, 5) } }
+  }
+  attack tail "Tail" {
+    melee +8 reach 10
+    hit 3d8 + 5 bludgeoning
+    on_hit { if target.size <= large { apply(target, prone) } }
+  }
+}
+
+monster giant_eagle "Giant Eagle" {
+  size large; type celestial; alignment "Neutral Good"
+  ac 13; init +3; hp 26 4d10+4
+  speed 10 fly 80
+  abilities 16 17 13 8 14 10
+  skills perception 6
+  resist [necrotic radiant]
+  senses passive 16
+  languages [celestial] understands [common primordial]
+  cr 1 xp 200 pb 2
+  multi rend*2
+  attack rend "Rend" {
+    melee +5 reach 5
+    hit 1d4 + 3 slashing, 1d6 radiant
+  }
+}
+
+monster giant_elk "Giant Elk" {
+  size huge; type celestial; alignment "Neutral Good"
+  ac 14; init +6; hp 42 5d12+10
+  speed 60
+  abilities 19 18 14 7 14 10
+  saves str 6 dex 6
+  skills perception 4
+  resist [necrotic radiant]
+  senses darkvision 90 passive 14
+  languages [celestial] understands [common elvish sylvan]
+  cr 2 xp 450 pb 2
+  attack ram "Ram" {
+    melee +6 reach 10
+    hit 2d6 + 4 bludgeoning, 2d4 radiant
+    extra 2d4 bludgeoning when charged(self) >= 20 && target.size <= huge
+    on_hit { if charged(self) >= 20 && target.size <= huge { apply(target, prone) } }
+  }
+}
+
+monster giant_fire_beetle "Giant Fire Beetle" {
+  size small; type beast; alignment "Unaligned"
+  ac 13; init +0; hp 4 1d6+1
+  speed 30 climb 30
+  abilities 8 10 12 1 7 3
+  resist [fire]
+  senses blindsight 30 passive 8
+  languages none
+  cr 0 xp 10 pb 2
+  trait illumination(10, 10)
+  attack bite "Bite" {
+    melee +1 reach 5
+    hit 1 fire
+  }
+}
+
+monster giant_frog "Giant Frog" {
+  size medium; type beast; alignment "Unaligned"
+  ac 11; init +1; hp 18 4d8
+  speed 30 swim 30
+  abilities 12 13 11 2 10 3
+  skills perception 2 stealth 4
+  senses darkvision 30 passive 12
+  languages none
+  cr 1/4 xp 50 pb 2
+  trait amphibious
+  trait standing_leap(20)
+  attack bite "Bite" {
+    melee +3 reach 5
+    hit 1d6 + 2 piercing
+    on_hit { if target.size <= medium { grapple(target, 11, 5) } }
+  }
+  action swallow "Swallow" {
+    requires count(carried_by(self)) == 0 "already_full"
+    target creature max_size small where has(it, grappled, self)
+    range 5
+    use { remove(target, grappled); apply(target, in_frogs_belly, free: true) }
+  }
+  effect in_frogs_belly "Swallowed" {
+    duration dispelled
+    conditions [blinded restrained]
+    flag inside_source
+    on begin { carry(self, source) }
+    on end { set_down(self) }
+    on turn_end as source { damage(self, 2d4 acid); apply(self, prone, free: true); end }
+    on death as observer when target == source { apply(self, prone, free: true); end }
+  }
+}
+
+monster giant_goat "Giant Goat" {
+  size large; type beast; alignment "Unaligned"
+  ac 11; init +1; hp 19 3d10+3
+  speed 40 climb 30
+  abilities 17 13 12 3 12 6
+  saves str 5
+  skills perception 3
+  senses darkvision 60 passive 13
+  languages none
+  cr 1/2 xp 100 pb 2
+  attack ram "Ram" {
+    melee +5 reach 5
+    hit 1d6 + 3 bludgeoning
+    extra 2d4 bludgeoning when charged(self) >= 20 && target.size <= large
+    on_hit { if charged(self) >= 20 && target.size <= large { apply(target, prone) } }
+  }
+}
+
+monster giant_hyena "Giant Hyena" {
+  size large; type beast; alignment "Unaligned"
+  ac 12; init +2; hp 45 6d10+12
+  speed 50
+  abilities 16 14 14 2 12 7
+  skills perception 3
+  senses darkvision 60 passive 13
+  languages none
+  cr 1 xp 200 pb 2
+  attack bite "Bite" {
+    melee +5 reach 5
+    hit 2d6 + 3 piercing
+  }
+  bonus_action rampage "Rampage" {
+    uses 1 per day
+    trigger damaged as dealer when target != self && !target.is_object && 2 * (target.hp + amount) <= target.max_hp
+    use { reposition(self.speed / 2); perform(bite) }
+  }
+}
+
+monster giant_lizard "Giant Lizard" {
+  size large; type beast; alignment "Unaligned"
+  ac 12; init +1; hp 19 3d10+3
+  speed 40 climb 40
+  abilities 15 12 13 2 10 5
+  saves dex 3
+  senses darkvision 60 passive 10
+  languages none
+  cr 1/4 xp 50 pb 2
+  trait spider_climb
+  attack bite "Bite" {
+    melee +4 reach 5
+    hit 1d8 + 2 piercing
+  }
+}
+
+monster giant_octopus "Giant Octopus" {
+  size large; type beast; alignment "Unaligned"
+  ac 11; init +1; hp 45 7d10+7
+  speed 10 swim 60
+  abilities 17 13 13 5 10 4
+  skills perception 4 stealth 5
+  senses darkvision 60 passive 14
+  languages none
+  cr 1 xp 200 pb 2
+  trait water_breathing "Water Breathing" { flags [breathe_water cant_breathe_air]; set breath 1 hour }
+  attack tentacles "Tentacles" {
+    melee +5 reach 10
+    hit 2d6 + 3 bludgeoning
+    on_hit { if target.size <= medium { restrain_in_grapple(target, 13, 10) } }
+  }
+  reaction ink_cloud "Ink Cloud" {
+    uses 1 per day
+    trigger damaged when self.in_water
+    use { create_zone(ink, dur: 1 minute); reposition(speed_by(swim), safely: true, by: swim) }
+  }
+  zone ink "Ink Cloud" { area cube 10; obscured heavy }
+}
+
+monster giant_owl "Giant Owl" {
+  size large; type celestial; alignment "Neutral"
+  ac 12; init +2; hp 19 3d10+3
+  speed 5 fly 60
+  abilities 13 15 12 10 14 10
+  saves wis 4
+  skills perception 6 stealth 6
+  resist [necrotic radiant]
+  senses darkvision 120 passive 16
+  languages [celestial] understands [common elvish sylvan]
+  cr 1/4 xp 50 pb 2
+  trait flyby
+  attack talons "Talons" {
+    melee +4 reach 5
+    hit 1d10 + 2 slashing
+  }
+  action spellcasting "Spellcasting" {
+    casting wis
+    spells at_will [detect_evil_and_good, detect_magic]
+    spells 1 [clairvoyance]
+  }
+}
+
+monster giant_rat "Giant Rat" {
+  size small; type beast; alignment "Unaligned"
+  ac 13; init +3; hp 7 2d6
+  speed 30 climb 30
+  abilities 7 16 11 2 10 4
+  saves dex 5
+  skills perception 2
+  senses darkvision 60 passive 12
+  languages none
+  cr 1/8 xp 25 pb 2
+  trait pack_tactics
+  attack bite "Bite" {
+    melee +5 reach 5
+    hit 1d4 + 3 piercing
+  }
+}
+
+monster giant_scorpion "Giant Scorpion" {
+  size large; type beast; alignment "Unaligned"
+  ac 15; init +1; hp 52 7d10+14
+  speed 40
+  abilities 16 13 15 1 9 3
+  senses blindsight 60 passive 9
+  languages none
+  cr 3 xp 700 pb 2
+  multi claw*2, sting
+  attack claw "Claw" {
+    melee +5 reach 5
+    hit 1d6 + 3 bludgeoning
+    on_hit { if target.size <= large { grapple(target, 13, 5) } }
+  }
+  attack sting "Sting" {
+    melee +5 reach 5
+    hit 1d8 + 3 piercing, 2d10 poison
+  }
+}
+
+monster giant_seahorse "Giant Seahorse" {
+  size large; type beast; alignment "Unaligned"
+  ac 14; init +1; hp 16 3d10
+  speed 5 swim 40
+  abilities 15 12 11 2 12 5
+  senses passive 11
+  languages none
+  cr 1/2 xp 100 pb 2
+  trait water_breathing
+  attack ram "Ram" {
+    melee +4 reach 5
+    extra 2d8 + 2 bludgeoning when charged(self) >= 20
+    extra 2d6 + 2 bludgeoning when !(charged(self) >= 20)
+  }
+  bonus_action bubble_dash "Bubble Dash" { requires self.in_water "only_underwater"; use { reposition(speed_by(swim) / 2, safely: true, by: swim) } }
+}
+
+monster giant_shark "Giant Shark" {
+  size huge; type beast; alignment "Unaligned"
+  ac 13; init +3; hp 92 8d12+40
+  speed 5 swim 60
+  abilities 23 11 21 1 10 5
+  skills perception 3
+  senses blindsight 60 passive 13
+  languages none
+  cr 5 xp 1800 pb 3
+  multi bite*2
+  trait water_breathing
+  attack bite "Bite" {
+    melee +9 reach 5
+    hit 3d10 + 6 piercing
+    with_advantage when target.hp < target.max_hp
+  }
+}
+
+monster giant_spider "Giant Spider" {
+  size large; type beast; alignment "Unaligned"
+  ac 14; init +3; hp 26 4d10+4
+  speed 30 climb 30
+  abilities 14 16 12 2 11 4
+  skills perception 4 stealth 7
+  senses darkvision 60 passive 14
+  languages none
+  cr 1 xp 200 pb 2
+  trait spider_climb
+  trait web_walker
+  attack bite "Bite" {
+    melee +5 reach 5
+    hit 1d8 + 3 piercing, 2d6 poison
+  }
+  action web "Web" { recharge 5; target creature other seen; range 60; dc 13; use { if !save(target, dex) { apply(target, webbed) } } }
+}
+
+monster giant_toad "Giant Toad" {
+  size large; type beast; alignment "Unaligned"
+  ac 11; init +1; hp 39 6d10+6
+  speed 30 swim 30
+  abilities 15 13 13 2 10 3
+  senses darkvision 60 passive 10
+  languages none
+  cr 1 xp 200 pb 2
+  trait amphibious
+  trait standing_leap(20)
+  attack bite "Bite" {
+    melee +4 reach 5
+    hit 1d6 + 2 piercing, 2d4 poison
+    on_hit { if target.size <= medium { grapple(target, 12, 5) } }
+  }
+  action swallow "Swallow" {
+    requires count(carried_by(self)) == 0 "already_full"
+    target creature max_size medium where has(it, grappled, self)
+    range 5
+    use { remove(target, grappled); apply(target, in_toads_belly, free: true) }
+  }
+  effect in_toads_belly "Swallowed" {
+    duration dispelled
+    conditions [blinded restrained]
+    flag inside_source
+    on begin { carry(self, source) }
+    on end { set_down(self) }
+    on turn_end as source { damage(self, 3d6 acid) }
+    on death as observer when target == source { apply(self, prone, free: true); end }
+  }
+}
+
+monster giant_venomous_snake "Giant Venomous Snake" {
+  size medium; type beast; alignment "Unaligned"
+  ac 14; init +4; hp 11 2d8+2
+  speed 40 swim 40
+  abilities 10 18 13 2 10 3
+  skills perception 2
+  senses blindsight 10 passive 12
+  languages none
+  cr 1/4 xp 50 pb 2
+  attack bite "Bite" {
+    melee +6 reach 10
+    hit 1d4 + 4 piercing, 1d8 poison
+  }
+}
+
+monster giant_vulture "Giant Vulture" {
+  size large; type monstrosity; alignment "Neutral Evil"
+  ac 10; init +0; hp 25 3d10+9
+  speed 10 fly 60
+  abilities 15 10 16 6 12 7
+  skills perception 3
+  resist [necrotic]
+  senses darkvision 60 passive 13
+  languages understands [common]
+  cr 1 xp 200 pb 2
+  trait pack_tactics
+  attack gouge "Gouge" {
+    melee +4 reach 5
+    hit 2d6 + 2 piercing
+    on_hit { apply(target, poisoned, until: end_of(target)) }
+  }
+}
+
+monster giant_wasp "Giant Wasp" {
+  size medium; type beast; alignment "Unaligned"
+  ac 13; init +2; hp 22 5d8
+  speed 10 fly 50
+  abilities 10 14 10 1 10 3
+  senses passive 10
+  languages none
+  cr 1/2 xp 100 pb 2
+  trait flyby
+  attack sting "Sting" {
+    melee +4 reach 5
+    hit 1d6 + 2 piercing, 2d4 poison
+  }
+}
+
+monster giant_weasel "Giant Weasel" {
+  size medium; type beast; alignment "Unaligned"
+  ac 13; init +3; hp 9 2d8
+  speed 40 climb 30
+  abilities 11 17 10 4 12 5
+  skills acrobatics 5 perception 3 stealth 5
+  senses darkvision 60 passive 13
+  languages none
+  cr 1/8 xp 25 pb 2
+  attack bite "Bite" {
+    melee +5 reach 5
+    hit 1d4 + 3 piercing
+  }
+}
+
+monster giant_wolf_spider "Giant Wolf Spider" {
+  size medium; type beast; alignment "Unaligned"
+  ac 13; init +3; hp 11 2d8+2
+  speed 40 climb 40
+  abilities 12 16 13 3 12 4
+  skills perception 3 stealth 7
+  senses blindsight 10 darkvision 60 passive 13
+  languages none
+  cr 1/4 xp 50 pb 2
+  trait spider_climb
+  attack bite "Bite" {
+    melee +5 reach 5
+    hit 1d4 + 3 piercing, 2d4 poison
+  }
+}
+
+monster goat "Goat" {
+  size medium; type beast; alignment "Unaligned"
+  ac 10; init +0; hp 4 1d8
+  speed 40 climb 30
+  abilities 11 10 11 2 10 5
+  saves str 2
+  skills perception 2
+  senses darkvision 60 passive 12
+  languages none
+  cr 0 xp 10 pb 2
+  attack ram "Ram" {
+    melee +2 reach 5
+    extra 1d4 bludgeoning when charged(self) >= 20
+    extra 1 bludgeoning when !(charged(self) >= 20)
+  }
+}
+
+monster hawk "Hawk" {
+  size tiny; type beast; alignment "Unaligned"
+  ac 13; init +3; hp 1 1d4-1
+  speed 10 fly 60
+  abilities 5 16 8 2 14 6
+  skills perception 6
+  senses passive 16
+  languages none
+  cr 0 xp 10 pb 2
+  attack talons "Talons" {
+    melee +5 reach 5
+    hit 1 slashing
+  }
+}
+
+monster hippopotamus "Hippopotamus" {
+  size large; type beast; alignment "Unaligned"
+  ac 14; init -2; hp 82 11d10+22
+  speed 30 swim 30
+  abilities 21 7 15 2 12 4
+  saves str 7
+  skills perception 3
+  senses passive 13
+  languages none
+  cr 4 xp 1100 pb 2
+  multi bite*2
+  trait hold_breath(10)
+  attack bite "Bite" {
+    melee +7 reach 5
+    hit 2d10 + 5 piercing
+  }
+}
+
+monster hunter_shark "Hunter Shark" {
+  size large; type beast; alignment "Unaligned"
+  ac 12; init +2; hp 45 6d10+12
+  speed 5 swim 40
+  abilities 18 14 15 1 10 4
+  skills perception 2
+  senses blindsight 60 passive 12
+  languages none
+  cr 2 xp 450 pb 2
+  trait water_breathing
+  attack bite "Bite" {
+    melee +6 reach 5
+    hit 3d6 + 4 piercing
+    with_advantage when target.hp < target.max_hp
+  }
+}
+
+monster hyena "Hyena" {
+  size medium; type beast; alignment "Unaligned"
+  ac 11; init +1; hp 5 1d8+1
+  speed 50
+  abilities 11 13 12 2 12 5
+  skills perception 3
+  senses darkvision 60 passive 13
+  languages none
+  cr 0 xp 10 pb 2
+  trait pack_tactics
+  attack bite "Bite" {
+    melee +2 reach 5
+    hit 1d6 piercing
+  }
+}
+
+monster jackal "Jackal" {
+  size small; type beast; alignment "Unaligned"
+  ac 12; init +2; hp 3 1d6
+  speed 40
+  abilities 8 15 11 3 12 6
+  skills perception 5 stealth 4
+  senses darkvision 90 passive 15
+  languages none
+  cr 0 xp 10 pb 2
+  attack bite "Bite" {
+    melee +1 reach 5
+    hit 1d4 - 1 piercing
+  }
+}
+
+monster killer_whale "Killer Whale" {
+  size huge; type beast; alignment "Unaligned"
+  ac 12; init +2; hp 90 12d12+12
+  speed 5 swim 60
+  abilities 19 14 13 3 12 7
+  skills perception 3 stealth 4
+  senses blindsight 120 passive 13
+  languages none
+  cr 3 xp 700 pb 2
+  trait hold_breath(30)
+  attack bite "Bite" {
+    melee +6 reach 5
+    hit 5d6 + 4 piercing
+  }
+}
+
+monster lion "Lion" {
+  size large; type beast; alignment "Unaligned"
+  ac 12; init +2; hp 22 4d10
+  speed 50
+  abilities 17 15 11 3 12 8
+  skills perception 3 stealth 4
+  senses darkvision 60 passive 13
+  languages none
+  cr 1 xp 200 pb 2
+  multi (rend|roar), rend
+  trait pack_tactics
+  trait running_leap
+  attack rend "Rend" {
+    melee +5 reach 5
+    hit 1d8 + 3 slashing
+  }
+  action roar "Roar" {
+    target creature other
+  range 15
+    dc 11
+    use { each t in targets { if !save(t, wis) { apply(t, frightened, until: start_of(self)) } } }
+  }
+}
+
+monster lizard "Lizard" {
+  size tiny; type beast; alignment "Unaligned"
+  ac 10; init +0; hp 2 1d4
+  speed 20 climb 20
+  abilities 2 11 10 1 8 3
+  senses darkvision 30 passive 9
+  languages none
+  cr 0 xp 10 pb 2
+  trait spider_climb
+  attack bite "Bite" {
+    melee +2 reach 5
+    hit 1 piercing
+  }
+}
+
+monster mammoth "Mammoth" {
+  size huge; type beast; alignment "Unaligned"
+  ac 13; init +2; hp 126 11d12+55
+  speed 50
+  abilities 24 9 21 3 11 6
+  saves str 10 con 8
+  senses passive 10
+  languages none
+  cr 6 xp 2300 pb 3
+  multi gore*2
+  attack gore "Gore" {
+    melee +10 reach 10
+    hit 2d10 + 7 piercing
+    on_hit { if charged(self) >= 20 && target.size <= huge { apply(target, prone) } }
+  }
+  bonus_action trample "Trample" {
+    target creature other where has(it, prone)
+  range 5
+    dc 18
+    use { save_half(targets, dex, 4d10 + 7 bludgeoning) }
+  }
+}
+
+monster mastiff "Mastiff" {
+  size medium; type beast; alignment "Unaligned"
+  ac 12; init +2; hp 5 1d8+1
+  speed 40
+  abilities 13 14 12 3 12 7
+  saves wis 3
+  skills perception 5
+  senses darkvision 60 passive 15
+  languages none
+  cr 1/8 xp 25 pb 2
+  attack bite "Bite" {
+    melee +3 reach 5
+    hit 1d6 + 1 piercing
+    on_hit { if target.size <= medium { apply(target, prone) } }
+  }
+}
+
+monster mule "Mule" {
+  size medium; type beast; alignment "Unaligned"
+  ac 10; init +0; hp 11 2d8+2
+  speed 40
+  abilities 14 10 13 2 10 5
+  saves str 4
+  senses passive 10
+  languages none
+  cr 1/8 xp 25 pb 2
+  trait beast_of_burden
+  attack hooves "Hooves" {
+    melee +4 reach 5
+    hit 1d4 + 2 bludgeoning
+  }
+}
+
+monster octopus "Octopus" {
+  size small; type beast; alignment "Unaligned"
+  ac 12; init +2; hp 3 1d6
+  speed 5 swim 30
+  abilities 4 15 11 3 10 4
+  skills perception 2 stealth 6
+  senses darkvision 30 passive 12
+  languages none
+  cr 0 xp 10 pb 2
+  trait amorphous
+  trait water_breathing
+  attack tentacles "Tentacles" {
+    melee +4 reach 5
+    hit 1 bludgeoning
+  }
+  reaction ink_cloud "Ink Cloud" {
+    uses 1 per day
+    trigger turn_end as observer when self.in_water && distance(self, who) <= 5 && is_enemy(self, who)
+    use { create_zone(ink, dur: 1 minute); reposition(speed_by(swim), safely: true, by: swim) }
+  }
+  zone ink "Ink Cloud" { area cube 5; obscured heavy }
+}
+
+monster owl "Owl" {
+  size tiny; type beast; alignment "Unaligned"
+  ac 11; init +1; hp 1 1d4-1
+  speed 5 fly 60
+  abilities 3 13 8 2 12 7
+  skills perception 5 stealth 5
+  senses darkvision 120 passive 15
+  languages none
+  cr 0 xp 10 pb 2
+  trait flyby
+  attack talons "Talons" {
+    melee +3 reach 5
+    hit 1 slashing
+  }
+}
+
+monster panther "Panther" {
+  size medium; type beast; alignment "Unaligned"
+  ac 13; init +3; hp 13 3d8
+  speed 50 climb 40
+  abilities 14 16 10 3 14 7
+  skills perception 4 stealth 7
+  senses darkvision 60 passive 14
+  languages none
+  cr 1/4 xp 50 pb 2
+  attack rend "Rend" {
+    melee +5 reach 5
+    hit 1d6 + 3 slashing
+  }
+  bonus_action nimble_escape
+}
+
+monster piranha "Piranha" {
+  size tiny; type beast; alignment "Unaligned"
+  ac 13; init +3; hp 1 1d4-1
+  speed 5 swim 40
+  abilities 2 16 9 1 7 2
+  senses darkvision 60 passive 8
+  languages none
+  cr 0 xp 10 pb 2
+  trait water_breathing
+  attack bite "Bite" {
+    melee +5 reach 5
+    hit 1 piercing
+    with_advantage when target.hp < target.max_hp
+  }
+}
+
+monster plesiosaurus "Plesiosaurus" {
+  size large; type beast [dinosaur]; alignment "Unaligned"
+  ac 13; init +2; hp 68 8d10+24
+  speed 20 swim 40
+  abilities 18 15 16 2 12 5
+  skills perception 3 stealth 4
+  senses passive 13
+  languages none
+  cr 2 xp 450 pb 2
+  trait hold_breath(60)
+  attack bite "Bite" {
+    melee +6 reach 10
+    hit 2d6 + 4 piercing
+  }
+}
+
+monster polar_bear "Polar Bear" {
+  size large; type beast; alignment "Unaligned"
+  ac 12; init +2; hp 42 5d10+15
+  speed 40 swim 40
+  abilities 20 14 16 2 13 7
+  skills perception 5 stealth 4
+  resist [cold]
+  senses darkvision 60 passive 15
+  languages none
+  cr 2 xp 450 pb 2
+  multi rend*2
+  attack rend "Rend" {
+    melee +7 reach 5
+    hit 1d8 + 5 slashing
+  }
+}
+
+monster pony "Pony" {
+  size medium; type beast; alignment "Unaligned"
+  ac 10; init +0; hp 11 2d8+2
+  speed 40
+  abilities 15 10 13 2 11 7
+  saves str 4
+  senses passive 10
+  languages none
+  cr 1/8 xp 25 pb 2
+  attack hooves "Hooves" {
+    melee +4 reach 5
+    hit 1d4 + 2 bludgeoning
+  }
+}
+
+monster pteranodon "Pteranodon" {
+  size medium; type beast [dinosaur]; alignment "Unaligned"
+  ac 13; init +2; hp 13 3d8
+  speed 10 fly 60
+  abilities 12 15 10 2 9 5
+  skills perception 1
+  senses passive 11
+  languages none
+  cr 1/4 xp 50 pb 2
+  trait flyby
+  attack bite "Bite" {
+    melee +4 reach 5
+    hit 1d8 + 2 piercing
+  }
+}
+
+monster rat "Rat" {
+  size tiny; type beast; alignment "Unaligned"
+  ac 10; init +0; hp 1 1d4-1
+  speed 20 climb 20
+  abilities 2 11 9 2 10 4
+  skills perception 2
+  senses darkvision 30 passive 12
+  languages none
+  cr 0 xp 10 pb 2
+  trait agile
+  attack bite "Bite" {
+    melee +2 reach 5
+    hit 1 piercing
+  }
+}
+
+monster raven "Raven" {
+  size tiny; type beast; alignment "Unaligned"
+  ac 12; init +2; hp 2 1d4
+  speed 10 fly 50
+  abilities 2 14 10 5 13 6
+  skills perception 3
+  senses passive 13
+  languages none
+  cr 0 xp 10 pb 2
+  trait mimicry "Mimicry" { text "The raven can mimic simple sounds it has heard, such as a whisper or chitter. A hearer can discern the sounds are imitations with a successful DC 10 Wisdom (Insight) check." }
+  attack beak "Beak" {
+    melee +4 reach 5
+    hit 1 piercing
+  }
+}
+
+monster reef_shark "Reef Shark" {
+  size medium; type beast; alignment "Unaligned"
+  ac 12; init +2; hp 22 4d8+4
+  speed 5 swim 30
+  abilities 14 15 13 1 10 4
+  skills perception 2
+  senses blindsight 30 passive 12
+  languages none
+  cr 1/2 xp 100 pb 2
+  trait pack_tactics
+  trait water_breathing
+  attack bite "Bite" {
+    melee +4 reach 5
+    hit 2d4 + 2 piercing
+  }
+}
+
+monster rhinoceros "Rhinoceros" {
+  size large; type beast; alignment "Unaligned"
+  ac 13; init -1; hp 45 6d10+12
+  speed 40
+  abilities 21 8 15 2 12 6
+  senses passive 11
+  languages none
+  cr 2 xp 450 pb 2
+  attack gore "Gore" {
+    melee +7 reach 5
+    hit 2d8 + 5 piercing
+    extra 2d8 piercing when charged(self) >= 20 && target.size <= large
+    on_hit { if charged(self) >= 20 && target.size <= large { apply(target, prone) } }
+  }
+}
+
+monster riding_horse "Riding Horse" {
+  size large; type beast; alignment "Unaligned"
+  ac 11; init +1; hp 13 2d10+2
+  speed 60
+  abilities 16 13 12 2 11 7
+  senses passive 10
+  languages none
+  cr 1/4 xp 50 pb 2
+  attack hooves "Hooves" {
+    melee +5 reach 5
+    hit 1d8 + 3 bludgeoning
+  }
+}
+
+monster saber_toothed_tiger "Saber-Toothed Tiger" {
+  size large; type beast; alignment "Unaligned"
+  ac 13; init +3; hp 52 7d10+14
+  speed 40
+  abilities 18 17 15 3 12 8
+  saves str 6 dex 5
+  skills perception 5 stealth 7
+  senses darkvision 60 passive 15
+  languages none
+  cr 2 xp 450 pb 2
+  multi rend*2
+  trait running_leap
+  attack rend "Rend" {
+    melee +6 reach 5
+    hit 2d6 + 4 slashing
+  }
+  bonus_action nimble_escape
+}
+
+monster scorpion "Scorpion" {
+  size tiny; type beast; alignment "Unaligned"
+  ac 11; init +0; hp 1 1d4-1
+  speed 10
+  abilities 2 11 8 1 8 2
+  senses blindsight 10 passive 9
+  languages none
+  cr 0 xp 10 pb 2
+  attack sting "Sting" {
+    melee +2 reach 5
+    hit 1 piercing, 1d6 poison
+  }
+}
+
+monster seahorse "Seahorse" {
+  size tiny; type beast; alignment "Unaligned"
+  ac 12; init +1; hp 1 1d4-1
+  speed 5 swim 20
+  abilities 1 12 8 1 10 2
+  skills perception 2 stealth 5
+  senses passive 12
+  languages none
+  cr 0 xp 0 pb 2
+  trait water_breathing
+  action bubble_dash "Bubble Dash" { requires self.in_water "only_underwater"; use { reposition(speed_by(swim), safely: true, by: swim) } }
+}
+
+monster spider "Spider" {
+  size tiny; type beast; alignment "Unaligned"
+  ac 12; init +2; hp 1 1d4-1
+  speed 20 climb 20
+  abilities 2 14 8 1 10 2
+  skills stealth 4
+  senses darkvision 30 passive 10
+  languages none
+  cr 0 xp 10 pb 2
+  trait spider_climb
+  trait web_walker
+  attack bite "Bite" {
+    melee +4 reach 5
+    hit 1 piercing, 1d4 poison
+  }
+}
+
+monster swarm_of_bats "Swarm of Bats" {
+  size large; type beast [swarm]; alignment "Unaligned"
+  ac 12; init +2; hp 11 2d10
+  speed 5 fly 30
+  abilities 5 15 10 2 12 4
+  resist [bludgeoning piercing slashing]
+  immune_condition [charmed frightened grappled paralyzed petrified prone restrained stunned]
+  senses blindsight 60 passive 11
+  languages none
+  cr 1/4 xp 50 pb 2
+  trait swarm
+  attack bites "Bites" {
+    melee +4 reach 5
+    extra 1d4 piercing when self.bloodied
+    extra 2d4 piercing when !(self.bloodied)
+  }
+}
+
+monster swarm_of_insects "Swarm of Insects" {
+  size medium; type beast [swarm]; alignment "Unaligned"
+  ac 11; init +1; hp 19 3d8+6
+  speed 20 climb 20
+  abilities 3 13 14 1 7 1
+  resist [bludgeoning piercing slashing]
+  immune_condition [charmed frightened grappled paralyzed petrified prone restrained stunned]
+  senses blindsight 30 passive 8
+  languages none
+  cr 1/2 xp 100 pb 2
+  trait spider_climb
+  trait swarm
+  attack bites "Bites" {
+    melee +3 reach 5
+    extra 1d4 + 1 poison when self.bloodied
+    extra 2d4 + 1 poison when !(self.bloodied)
+  }
+}
+
+monster swarm_of_piranhas "Swarm of Piranhas" {
+  size medium; type beast [swarm]; alignment "Unaligned"
+  ac 13; init +3; hp 28 8d8-8
+  speed 5 swim 40
+  abilities 13 16 9 1 7 2
+  resist [bludgeoning piercing slashing]
+  immune_condition [charmed frightened grappled paralyzed petrified prone restrained stunned]
+  senses darkvision 60 passive 8
+  languages none
+  cr 1 xp 200 pb 2
+  trait swarm
+  trait water_breathing
+  attack bites "Bites" {
+    melee +5 reach 5
+    extra 1d4 + 3 piercing when self.bloodied
+    extra 2d4 + 3 piercing when !(self.bloodied)
+    with_advantage when target.hp < target.max_hp
+  }
+}
+
+monster swarm_of_rats "Swarm of Rats" {
+  size medium; type beast [swarm]; alignment "Unaligned"
+  ac 10; init +0; hp 14 4d8-4
+  speed 30 climb 30
+  abilities 9 11 9 2 10 3
+  saves dex 2
+  resist [bludgeoning piercing slashing]
+  immune_condition [charmed frightened grappled paralyzed petrified prone restrained stunned]
+  senses darkvision 30 passive 10
+  languages none
+  cr 1/4 xp 50 pb 2
+  trait swarm
+  attack bites "Bites" {
+    melee +2 reach 5
+    extra 1d4 piercing when self.bloodied
+    extra 2d4 piercing when !(self.bloodied)
+  }
+}
+
+monster swarm_of_ravens "Swarm of Ravens" {
+  size medium; type beast [swarm]; alignment "Unaligned"
+  ac 12; init +2; hp 11 2d8+2
+  speed 10 fly 50
+  abilities 6 14 12 5 12 6
+  skills perception 5
+  resist [bludgeoning piercing slashing]
+  immune_condition [charmed frightened grappled paralyzed petrified prone restrained stunned]
+  senses passive 15
+  languages none
+  cr 1/4 xp 50 pb 2
+  trait swarm
+  attack beaks "Beaks" {
+    melee +4 reach 5
+    extra 1d4 piercing when self.bloodied
+    extra 1d6 + 2 piercing when !(self.bloodied)
+  }
+  action cacophony "Cacophony" {
+    recharge 6
+    target creature other where distance(self, it) == 0
+    range 5
+    dc 10
+    use { if !save(target, wis) { apply(target, deafened_by_caws, until: start_of(self)) } }
+  }
+  effect deafened_by_caws "Deafened by Cawing" { conditions [deafened]; disadvantage check; disadvantage attack }
+}
+
+monster swarm_of_venomous_snakes "Swarm of Venomous Snakes" {
+  size medium; type beast [swarm]; alignment "Unaligned"
+  ac 14; init +4; hp 36 8d8
+  speed 30 swim 30
+  abilities 8 18 11 1 10 3
+  resist [bludgeoning piercing slashing]
+  immune_condition [charmed frightened grappled paralyzed petrified prone restrained stunned]
+  senses blindsight 10 passive 10
+  languages none
+  cr 2 xp 450 pb 2
+  trait swarm
+  attack bites "Bites" {
+    melee +6 reach 5
+    hit 3d6 poison
+    extra 1d4 + 4 piercing when self.bloodied
+    extra 1d8 + 4 piercing when !(self.bloodied)
+  }
+}
+
+monster tiger "Tiger" {
+  size large; type beast; alignment "Unaligned"
+  ac 13; init +3; hp 30 4d10+8
+  speed 40
+  abilities 17 16 14 3 12 8
+  skills perception 3 stealth 7
+  senses darkvision 60 passive 13
+  languages none
+  cr 1 xp 200 pb 2
+  attack rend "Rend" {
+    melee +5 reach 5
+    hit 2d6 + 3 slashing
+    on_hit { if target.size <= large { apply(target, prone) } }
+  }
+  bonus_action nimble_escape
+}
+
+monster triceratops "Triceratops" {
+  size huge; type beast [dinosaur]; alignment "Unaligned"
+  ac 14; init -1; hp 114 12d12+36
+  speed 50
+  abilities 22 9 17 2 11 5
+  senses passive 10
+  languages none
+  cr 5 xp 1800 pb 3
+  multi gore*2
+  attack gore "Gore" {
+    melee +9 reach 5
+    hit 2d12 + 6 piercing
+    extra 2d8 piercing when charged(self) >= 20 && target.size <= huge
+    on_hit { if charged(self) >= 20 && target.size <= huge { apply(target, prone) } }
+  }
+}
+
+monster tyrannosaurus_rex "Tyrannosaurus Rex" {
+  size huge; type beast [dinosaur]; alignment "Unaligned"
+  ac 13; init +3; hp 136 13d12+52
+  speed 50
+  abilities 25 10 19 2 12 9
+  saves str 10 wis 4
+  skills perception 4
+  senses passive 14
+  languages none
+  cr 8 xp 3900 pb 3
+  multi bite, tail
+  attack bite "Bite" {
+    melee +10 reach 10
+    hit 4d12 + 7 piercing
+    on_hit { if target.size <= large { restrain_in_grapple(target, 17, 10) } }
+  }
+  attack tail "Tail" {
+    melee +10 reach 15
+    hit 4d8 + 7 bludgeoning
+    on_hit { if target.size <= huge { apply(target, prone) } }
+  }
+}
+
+monster venomous_snake "Venomous Snake" {
+  size tiny; type beast; alignment "Unaligned"
+  ac 12; init +2; hp 5 2d4
+  speed 30 swim 30
+  abilities 2 15 11 1 10 3
+  senses blindsight 10 passive 10
+  languages none
+  cr 1/8 xp 25 pb 2
+  attack bite "Bite" {
+    melee +4 reach 5
+    hit 1d4 + 2 piercing, 1d6 poison
+  }
+}
+
+monster vulture "Vulture" {
+  size medium; type beast; alignment "Unaligned"
+  ac 10; init +0; hp 5 1d8+1
+  speed 10 fly 50
+  abilities 7 10 13 2 12 4
+  skills perception 3
+  senses passive 13
+  languages none
+  cr 0 xp 10 pb 2
+  trait pack_tactics
+  attack beak "Beak" {
+    melee +2 reach 5
+    hit 1d4 piercing
+  }
+}
+
+monster warhorse "Warhorse" {
+  size large; type beast; alignment "Unaligned"
+  ac 11; init +1; hp 19 3d10+3
+  speed 60
+  abilities 18 12 13 2 12 7
+  saves wis 3
+  senses passive 11
+  languages none
+  cr 1/2 xp 100 pb 2
+  attack hooves "Hooves" {
+    melee +6 reach 5
+    hit 2d4 + 4 bludgeoning
+    extra 2d4 bludgeoning when charged(self) >= 20 && target.size <= large
+    on_hit { if charged(self) >= 20 && target.size <= large { apply(target, prone) } }
+  }
+}
+
+monster weasel "Weasel" {
+  size tiny; type beast; alignment "Unaligned"
+  ac 13; init +3; hp 1 1d4-1
+  speed 30 climb 30
+  abilities 3 16 8 2 12 3
+  skills acrobatics 5 perception 3 stealth 5
+  senses darkvision 60 passive 13
+  languages none
+  cr 0 xp 10 pb 2
+  attack bite "Bite" {
+    melee +5 reach 5
+    hit 1 piercing
+  }
+}
+
+monster wolf "Wolf" {
+  size medium; type beast; alignment "Unaligned"
+  ac 12; init +2; hp 11 2d8+2
+  speed 40
+  abilities 14 15 12 3 12 6
+  skills perception 5 stealth 4
+  senses darkvision 60 passive 15
+  languages none
+  cr 1/4 xp 50 pb 2
+  trait pack_tactics
+  attack bite "Bite" {
+    melee +4 reach 5
+    hit 1d6 + 2 piercing
+    on_hit { if target.size <= medium { apply(target, prone) } }
+  }
+}

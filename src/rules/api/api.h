@@ -85,6 +85,14 @@ static inline bool glances_off(rctx *c, i64 target)
     return u != nullptr && u->glancing != 0 && u->glancing == (ent_id)target;
 }
 
+// An attack may have been turned against somebody else since it was aimed.
+static inline ent_id aim(const rctx *c, i64 target)
+{
+    const use_ctx *u = own_use(c);
+    return u != nullptr && u->diverted_to != 0 && u->diverted_from == (ent_id)target ? u->diverted_to
+                                                                                     : (ent_id)target;
+}
+
 // Antimagic, wards and sealed spheres keep the action at work away from this creature.
 static inline bool kept_out(rctx *c, i64 target)
 {

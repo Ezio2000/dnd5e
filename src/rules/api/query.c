@@ -82,10 +82,18 @@ FN(has)
     const def_id d = (def_id)a[1];
     if (e == nullptr)
         return DND_OK;
-    const bool condition = db_def(c->s->db, d)->cat == CAT_CONDITION;
-    *ret = a[2] != 0   ? eff_find(c->s, e, d, (ent_id)a[2]) != 0
-           : condition ? has_cond(c->s, e, d)
-                       : eff_find(c->s, e, d, 0) != 0;
+    if (db_def(c->s->db, d)->cat != CAT_CONDITION) {
+        *ret = eff_find(c->s, e, d, (ent_id)a[2]) != 0;
+        return DND_OK;
+    }
+    if (a[2] == 0) {
+        *ret = has_cond(c->s, e, d);
+        return DND_OK;
+    }
+    effect *f;
+    def_id def;
+    for (eff_iter it = eff_begin(c->s, e); eff_next(&it, &f, &def) != nullptr;)
+        *ret |= def == d && f != nullptr && f->source == (ent_id)a[2]; // imposed directly or by an effect
     return DND_OK;
 }
 FN(effect_on)

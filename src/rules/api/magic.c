@@ -333,6 +333,18 @@ FN(keep_slot)
 FN(release_readied) { return release_ready(c->s, c->self, nullptr, c); }
 
 // --- table -------------------------------------------------------------------------------------
+FN(concentrate)
+{
+    use_ctx *u = own_use(c);
+    if (u == nullptr || u->cast != 0)
+        return DND_OK;
+    u->concentration = true;
+    if (a[0] > 0)
+        u->seconds = a[0];
+    cast_id id;
+    return cast_open(c->s, u, &id);
+}
+
 static const builtin TABLE[] = {
     // resources
     {"left", 0, "r:resource -> int", left, "Uses of a resource remaining."},
@@ -363,6 +375,8 @@ static const builtin TABLE[] = {
     {"regain_legendary", 0, "t:ent, n:int=1", regain_legendary, "Restores legendary action uses."},
     {"inspire", 0, "t:ent -> bool", inspire, "Grants Heroic Inspiration."},
     // spells
+    {"concentrate", 0, "seconds:int=0", concentrate,
+     "The actor must maintain Concentration on what this action brings about."},
     {"cast", 0, "s:spell, level:int=0, t:ent=0, at:point=0", cast, "Casts a spell without slot or components."},
     {"learn", 0, "s:spell", learn, "Adds an always-prepared spell."},
     {"scale_range", CX_USE, "times:int, touch:int=30", scale_range, "Multiplies the spell's range."},

@@ -64,6 +64,7 @@ typedef struct use_ctx {
     ent_id heightened;  // target with Disadvantage on its save
     ent_id glancing;    // Potent Cantrip: avoided the spell, takes half damage and nothing else
     ent_id courier;     // familiar that delivers a touch spell in the caster's place
+    ent_id diverted_from, diverted_to; // the attack was turned against another creature
     bool doubles;       // the damage dice just rolled show some number twice (Chromatic Orb)
     u64 swap_mask;      // damage types replaced by `swap_to`
     u8 swap_to;
