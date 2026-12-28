@@ -546,12 +546,36 @@ typedef struct area_shape_inst {
 [[nodiscard]] u32 area_entities(session *s, const area_inst *a, ent_id *out, u32 cap);
 
 // --- movement ------------------------------------------------------------------------------------
+// path.c
+typedef struct step_info {
+    bool ok;
+    i32 cost;
+    enum move_mode mode; // the speed that pays for the step
+} step_info;
+[[nodiscard]] status step_price(session *s, ent *e, point from, point to, enum move_mode mode, step_info *out);
+[[nodiscard]] enum move_mode way_to(session *s, ent *e, point to, enum move_mode wish); // how it really gets there
+[[nodiscard]] status find_path(session *s, ent *e, point dest, i32 within, enum move_mode *mode, i32 feet, point *out,
+                               u32 cap, u32 *n, i32 *cost); // feet: the most it may take, -1 = whatever it takes
+typedef struct reach_map {
+    i32 x0, y0, wide, deep;
+    i32 *cost; // for each cell the movement it takes to end up there, -1 = out of reach
+    usize bytes;
+} reach_map;
+[[nodiscard]] status survey_reach(session *s, ent *e, enum move_mode mode, i32 feet, reach_map *out);
+void reach_free(session *s, reach_map *r);
+
+// move.c
+[[nodiscard]] i32 movement_left(session *s, ent *e, enum move_mode m);
 [[nodiscard]] status move_along(session *s, ent_id who, const point *path, u32 n,
                                 enum move_mode mode, bool jump);
 [[nodiscard]] status move_to(session *s, ent_id who, point dest, enum move_mode mode);
 [[nodiscard]] bool on_other_plane(session *s, ent *a, ent *b);
 [[nodiscard]] bool in_water(session *s, ent *e);     // wading, swimming or below the surface, not above it
 [[nodiscard]] bool is_underwater(session *s, ent *e); // water over its head
+[[nodiscard]] bool in_the_air(session *s, point p); // above the ground with nothing but air to carry anybody
+[[nodiscard]] bool map_exists(const session *s, u8 map);
+// The level meant by somebody who names a cell but no height: the ground, or the height at which `mover` already is.
+[[nodiscard]] i16 usual_level(session *s, const ent *mover, point p);
 [[nodiscard]] status relocate(session *s, ent_id who, point to, bool forced); // no path, updates zones
 [[nodiscard]] status teleport(session *s, ent_id who, point to);
 [[nodiscard]] status push_entity(session *s, ent_id who, point from, i32 feet, bool toward);
@@ -565,9 +589,6 @@ typedef struct area_shape_inst {
 [[nodiscard]] bool flame_goes_out(session *s, const ent *e, def_id what); // too much wind or rain for it
 [[nodiscard]] status weather_sweep(session *s, u32 map);
 [[nodiscard]] status wind_brings_down(session *s, ent_id who);
-[[nodiscard]] i32 movement_left(session *s, ent *e, enum move_mode m);
-[[nodiscard]] status find_path(session *s, ent *e, point dest, i32 stop_within, enum move_mode mode,
-                               i32 budget, point *out, u32 cap, u32 *n, i32 *cost);
 [[nodiscard]] status leave_mount(session *s, ent_id rider, bool prone);
 // DC 10 Dexterity or the rider falls off; with `gone` the mount is no longer there to stay on.
 [[nodiscard]] status keep_saddle(session *s, ent_id rider, bool gone, bool *stays);

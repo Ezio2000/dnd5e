@@ -101,3 +101,54 @@ dice 1
 + pushed {"who":"$guard","to":[5,5,0,1]}
 {"op":"teleport","target":"$guard","to":[15,15,0,1]}
 + condition {"who":"$guard","condition":"grappled","active":null}
+
+# --- nobody says how: on foot where that will do, through the air where it won't
+seed 5
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+{"op":"terrain","terrain":"floor","height":4,"cells":[[20,0],[20,1],[20,2],[20,3],[20,4],[20,5],[20,6],[20,7],[20,8],[20,9],[20,10],[20,11],[20,12],[20,13],[20,14],[20,15],[20,16],[20,17],[20,18],[20,19]]}
+@dragon {"op":"spawn","monster":"young_red_dragon","at":[10,5],"team":1,"name":"Dragon"}
+@guard {"op":"spawn","monster":"guard","at":[15,10],"team":1,"name":"Guard"}
+{"op":"path","actor":"$dragon","to":[14,5]}
+= {"found":true,"mode":"walk","cost":20}
+# upwards at an angle: three cells away and three levels up are 15 feet
+{"op":"path","actor":"$dragon","to":[13,5,3]}
+= {"found":true,"mode":"fly","cost":15,"path":[[11,5,1],[12,5,2],[13,5,3]]}
+# a cliff across the whole map: over it, if there are wings
+{"op":"path","actor":"$dragon","to":[24,5]}
+= {"found":true,"mode":"fly","cost":70}
+{"op":"path","actor":"$guard","to":[24,5]}
+= {"found":false}
+{"op":"move","actor":"$guard","to":[16,10,3]}
++ moved {"who":"$guard","to":[16,10,0,1],"mode":"walk"}
+# in the air, a cell without a height means: stay as high as you are
+{"op":"move","actor":"$dragon","to":[13,5,3]}
++ moved {"to":[13,5,3,1],"mode":"fly"}
+{"op":"move","actor":"$dragon","to":[16,5]}
++ moved {"to":[16,5,3,1],"mode":"fly"}
+{"op":"move","actor":"$dragon","to":[17,5,0]}
++ moved {"to":[17,5,0,1],"mode":"fly"}
+# in a fight a ghost, slow on foot, floats
+@ghost {"op":"spawn","monster":"ghost","at":[5,15],"team":1,"name":"Ghost"}
+{"op":"start_combat","choices":{}}
+{"op":"path","actor":"$ghost","to":[11,15]}
+= {"found":true,"mode":"fly","cost":30}
+{"op":"end_combat"}
+# --- under water everybody swims, up and down as well, and nobody falls
+seed 6
+{"op":"map","map":1,"width":30,"height":20,"terrain":"floor","light":"bright"}
+{"op":"set","property":"underwater","value":1,"map":1}
+@shark {"op":"spawn","monster":"hunter_shark","at":[5,5,4],"team":2,"name":"Shark"}
+@man {"op":"spawn","monster":"commoner","at":[15,5,2],"team":1,"name":"Man"}
+{"op":"sheet","actor":"$shark"}
+= {"sheet":{"position":[5,5,4,1],"flying":null}}
+{"op":"move","actor":"$shark","to":[9,5,7]}
++ moved {"to":[9,5,7,1],"mode":"swim"}
+- fell {}
+{"op":"path","actor":"$man","to":[17,5,4]}
+= {"found":true,"mode":"swim","cost":20}
+{"op":"apply","target":"$man","effect":"paralyzed"}
+- fell {}
+{"op":"start_combat"}
+{"op":"path","actor":"$shark","to":[17,5]}
+= {"found":true,"mode":"swim","cost":40,"movement_left":40}
+{"op":"end_combat"}

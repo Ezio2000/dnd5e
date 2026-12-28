@@ -14,7 +14,7 @@
 
 **id 与定义。** 生物、物品、效果、区域用数字 id 引用，0 表示“无”；失效的 id 永远不会指向别的东西。规则元素用名字引用：`"fireball"`、`"goblin_warrior"`，嵌套定义形如 `"knight.greatsword"`。
 
-**空间。** 地图由 5 尺格组成。位置是 `[x, y, z, 地图]`，`z` 以 5 尺为一级；体型大的生物以坐标最小的一格定位。距离按格计算，斜向同价。地图编号 0 表示不用网格（“剧场式”）：大家彼此相邻，攻击与法术照常进行。
+**空间。** 地图由 5 尺格组成。位置是 `[x, y, z, 地图]`，`z` 以 5 尺为一级：省略 `z` 即地面，移动时则保持在空中或水中的现有高度；省略地图即该生物所在的地图，没有则为 1 号。体型大的生物以坐标最小的一格定位。距离按格计算，斜向同价。地图编号 0 表示不用网格（“剧场式”）：大家彼此相邻，攻击与法术照常进行。
 
 **命令要么成功，要么什么都不发生。** 不合规则的命令返回负的状态码与原因（如 `out_of_range`、`action_already_used`），局面保持不变。
 
@@ -125,7 +125,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `end_combat` | — | 结束战斗。 |
 | `join_combat` | **target**：生物 | 让新来者掷先攻加入。 |
 | `end_turn` | — | 结束当前回合，进入下一个。 |
-| `move` | **actor**：生物，to：位置，path：位置列表，mode：`walk` / `climb` / `swim` / `fly` / `burrow`，jump：布尔 | 沿最省的路线移动到 `to`，或沿指定的 `path`，或一次跳跃（`jump`）。 |
+| `move` | **actor**：生物，to：位置，path：位置列表，mode：`walk` / `climb` / `swim` / `fly` / `burrow`，jump：布尔 | 沿最省的路线移动到 `to`，或沿指定的 `path`，或一次跳跃（`jump`）。不指明 `mode` 时由生物自行选择：通常步行；身在空中、目标在空中或步行到不了时飞行（须有飞行速度）；水下一律游动。 |
 | `attack` | **actor**：生物，**target**：生物，item：物品，ammunition：物品，mode：`two_handed` / `thrown` / `light` / `improvised`（可为列表） | 用武器攻击；不写 `item` 即徒手打击。`mode` 可以是列表，如 `["thrown","light"]`；`improvised` 表示不按武器本来的用法使用，如抡起弓打人。怪物数据卡上的攻击用 `use`。 |
 | `use` | **actor**：生物，**action**：`action`，target：生物，targets：生物列表，at：位置，direction：方向，item：物品，force：布尔 | 执行动作、附赠动作或自由动作，来源可以是生物自己、它的物品或周围环境。`force` 忽略缺失的触发条件。 |
 | `cast` | **actor**：生物，**spell**：`spell`，level：整数，ritual：布尔，target：生物，targets：生物列表，at：位置，direction：方向，item：物品，force：布尔 | 以 `level` 环法术位施法；给出 `item` 时由物品施放。`force` 免除法术位与成分。 |
@@ -224,8 +224,8 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `sheet` | **actor**：生物 | 一个生物的全部资料。 |
 | `actions` | **actor**：生物 | 现在能做什么，不能做的原因，以及行动经济。 |
 | `attacks` | **actor**：生物 | 每件武器的攻击加值与伤害。 |
-| `path` | **actor**：生物，**to**：位置，within：整数，mode：`walk` / `climb` / `swim` / `fly` / `burrow` | 到某格（或其 `within` 尺内）最省的路线。 |
-| `reachable` | **actor**：生物，mode：`walk` / `climb` / `swim` / `fly` / `burrow`，budget：整数 | 可到达的格子，形如 `[x, y, 花费]`。 |
+| `path` | **actor**：生物，**to**：位置，within：整数，mode：`walk` / `climb` / `swim` / `fly` / `burrow` | 到某格（或其 `within` 尺内）最省的路线，以及所用的移动方式 `mode`。 |
+| `reachable` | **actor**：生物，mode：`walk` / `climb` / `swim` / `fly` / `burrow`，budget：整数 | 可到达的格子，形如 `[x, y, 花费]`；不指明 `mode` 时计入该生物的各种移动方式。 |
 | `targets` | **actor**：生物，action：`action`，spell：`spell`，item：物品 | 某个动作或法术此刻可以指向谁。 |
 | `distance` | **actor**：生物，**target**：生物 | 距离（尺）。 |
 | `can_see` | **actor**：生物，**target**：生物 | 能否看见。 |

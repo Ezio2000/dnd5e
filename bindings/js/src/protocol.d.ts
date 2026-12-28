@@ -211,7 +211,7 @@ export interface EndTurnRequest {
   choices?: Choices;
 }
 
-/** Moves along the cheapest path, along a given one, or in a single jump. */
+/** Moves along the cheapest path, along a given one, or in a single jump. Without a mode a creature goes on foot, or flies if it is in the air, wants to be there or won't get there on foot; under water it swims. */
 export interface MoveRequest {
   op: 'move';
   actor: EntityId;
@@ -810,7 +810,7 @@ export interface AttacksRequest {
   actor: EntityId;
 }
 
-/** The cheapest path to a cell, or to within some feet of it. */
+/** The cheapest path to a cell, or to within some feet of it, and the mode it takes. */
 export interface PathRequest {
   op: 'path';
   actor: EntityId;
@@ -819,7 +819,7 @@ export interface PathRequest {
   mode?: 'walk' | 'climb' | 'swim' | 'fly' | 'burrow';
 }
 
-/** Cells in reach as [x, y, cost]. */
+/** Cells in reach as [x, y, cost], without a mode by whatever means the creature has. */
 export interface ReachableRequest {
   op: 'reachable';
   actor: EntityId;

@@ -482,7 +482,7 @@ dice 20 8
 @prey {"op":"spawn","monster":"ogre","at":[34,18,0,1],"team":1,"name":"Prey"}
 {"op":"apply","target":"$prey","effect":"grappled","actor":"$roc"}
 {"op":"use","actor":"$roc","action":"roc.swoop","choices":{"move_to":[32,18,10]}}
-+ fell {"who":"$prey","feet":50}
++ fell {"who":"$prey","feet":45}
 + damage {"target":"$prey","damage_type":"bludgeoning"}
 @guardian {"op":"spawn","monster":"shield_guardian","at":[5,20,0,1],"team":1,"name":"Guardian"}
 @mage {"op":"spawn","monster":"mage","at":[7,20,0,1],"team":1,"name":"Mage"}

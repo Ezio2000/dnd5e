@@ -76,16 +76,17 @@ FN(add_movement)
 // time it is free but no longer than its Speed.
 typedef struct stride {
     ent_id who;
+    enum move_mode gait; // legs, or whatever keeps it in the air or the water right now
     bool own;
     i16 moved, extra;
 } stride;
 
 static i32 begin_stride(session *s, ent *e, i32 most, stride *k)
 {
-    *k = (stride){.who = e->h.id, .own = e->in_combat && is_turn_of(s, e->h.id), .moved = e->turn.moved,
-                  .extra = e->turn.extra_move};
-    const i32 speed = speed_of(s, e, MM_WALK);
-    const i32 feet = k->own ? movement_left(s, e, MM_WALK) : speed;
+    *k = (stride){.who = e->h.id, .gait = way_to(s, e, e->pos, MM_ANY), .moved = e->turn.moved,
+                  .own = e->in_combat && is_turn_of(s, e->h.id), .extra = e->turn.extra_move};
+    const enum move_mode pays = k->gait == MM_SWIM && speed_of(s, e, MM_SWIM) == 0 ? MM_WALK : k->gait;
+    const i32 feet = k->own ? movement_left(s, e, pays) : speed_of(s, e, pays);
     if (!k->own) {
         e->turn.moved = 0;
         e->turn.extra_move = 0;
@@ -102,6 +103,13 @@ static void end_stride(session *s, const stride *k)
     }
 }
 
+// On foot one keeps to the ground, otherwise to the height one is at.
+static i16 next_height(session *s, const stride *k, point p)
+{
+    const i32 ground = height_at(s, p);
+    return (i16)(k->gait == MM_WALK ? ground : imax(p.z, ground));
+}
+
 static bool fatal(status st) { return st != DND_OK && !is_refusal(st); }
 
 static bool on_grid(const ent *e) { return e != nullptr && e->pos.map != 0 && e->pos.map != MAP_ELSEWHERE; }
@@ -115,12 +123,11 @@ FN(walk_to) // moves with the creature's own legs, provoking as usual: Command, 
     point path[128];
     u32 n = 0;
     i32 cost = 0;
-    TRY(find_path(s, e, point_unpack(a[1]), 5, MM_WALK, -1, path, countof(path), &n, &cost));
     stride k;
     const i32 feet = begin_stride(s, e, (i32)a[2], &k);
-    status st = DND_OK;
-    if (n > 0 && feet >= 5)
-        st = move_along(s, k.who, path, umin(n, (u32)(feet / 5)), MM_WALK, false);
+    status st = find_path(s, e, point_unpack(a[1]), 5, &k.gait, -1, path, countof(path), &n, &cost);
+    if (st == DND_OK && n > 0 && feet >= 5)
+        st = move_along(s, k.who, path, umin(n, (u32)(feet / 5)), k.gait, false);
     end_stride(s, &k);
     return fatal(st) ? st : DND_OK;
 }
@@ -145,7 +152,7 @@ FN(flee) // runs as far from a creature as its movement allows
             point p = e->pos;
             p.x = (i16)(p.x + d % 3 - 1);
             p.y = (i16)(p.y + d / 3 - 1);
-            p.z = (i16)height_at(s, p);
+            p.z = next_height(s, &k, p);
             const i32 v = point_distance(p, o->pos) * 100 + iabs(p.x - o->pos.x) + iabs(p.y - o->pos.y);
             if (v > score && can_stand(s, e, p, false)) {
                 score = v;
@@ -154,7 +161,7 @@ FN(flee) // runs as far from a creature as its movement allows
         }
         if (best.x == e->pos.x && best.y == e->pos.y)
             break;
-        st = move_along(s, k.who, &best, 1, MM_WALK, false);
+        st = move_along(s, k.who, &best, 1, k.gait, false);
     }
     end_stride(s, &k);
     return fatal(st) ? st : DND_OK;
@@ -177,10 +184,10 @@ FN(drive) // walks in a compass direction as far as it can
         point p = e->pos;
         p.x = (i16)(p.x + COMPASS[a[1] & 7][0]);
         p.y = (i16)(p.y + COMPASS[a[1] & 7][1]);
-        p.z = (i16)height_at(s, p);
+        p.z = next_height(s, &k, p);
         if (!can_stand(s, e, p, false))
             break;
-        st = move_along(s, k.who, &p, 1, MM_WALK, false);
+        st = move_along(s, k.who, &p, 1, k.gait, false);
     }
     end_stride(s, &k);
     return fatal(st) ? st : DND_OK;
@@ -247,7 +254,7 @@ FN(hurl_to) // carried to a point by force, even into the air
         return DND_OK;
     EMIT(s, PUSHED, pushed, cause_of(c), .who = e->h.id, .from = {e->pos.x, e->pos.y, e->pos.z, e->pos.map, 0},
          .to = {to.x, to.y, to.z, to.map, 0});
-    e->flying = to.z > height_at(s, to);
+    e->flying = in_the_air(s, to);
     TRY(relocate(s, (ent_id)a[0], to, true));
     e = who(c, a[0]);
     if (e != nullptr && e->kind == ENT_OBJECT)
@@ -263,7 +270,7 @@ FN(lift) // straight up, or down to the ground at most; whether it stays there i
     const i32 ground = height_at(s, e->pos);
     point to = e->pos;
     to.z = (i16)imax(iclamp(e->pos.z + (i32)a[1] / 5, -1'000, 1'000), ground);
-    e->flying = to.z > ground;
+    e->flying = in_the_air(s, to);
     return to.z != e->pos.z ? relocate(s, (ent_id)a[0], to, true) : DND_OK;
 }
 FN(carry_) { return carry(c->s, (ent_id)a[0], (ent_id)a[1]); }
@@ -293,7 +300,7 @@ static status run_lines(rctx *c, ent_id id, i32 feet, enum move_mode mode)
             *p = from;
             p->x = (i16)(from.x + (to.x - from.x) * i / steps);
             p->y = (i16)(from.y + (to.y - from.y) * i / steps);
-            p->z = (i16)(mode == MM_FLY ? imax(from.z, height_at(s, *p)) : height_at(s, *p));
+            p->z = (i16)(mode == MM_FLY || mode == MM_SWIM ? imax(from.z, height_at(s, *p)) : height_at(s, *p));
         }
         e = E(s, id);
         const i16 moved = e->turn.moved, extra = e->turn.extra_move;
@@ -326,7 +333,7 @@ FN(reposition) // moves the actor to a point of its choice within some feet, out
         if (a[1] != 0)
             TRY(eff_apply(s, id, &(apply_args){.def = db_find(s->db, K_EFFECT, "disengage.disengaged"), .source = id,
                                                .no_cast = true}, &calm));
-        TRY(run_lines(c, id, feet, e->flying || a[2] == MM_FLY ? MM_FLY : (enum move_mode)a[2]));
+        TRY(run_lines(c, id, feet, way_to(s, e, e->pos, a[2] == MM_WALK ? MM_ANY : (enum move_mode)a[2])));
         return calm != 0 ? eff_remove(s, calm) : DND_OK;
     }
     const dnd_decision q = {.kind = DND_DECIDE_POINT, .entity = id, .prompt = "move_to", .def = cause_of(c),
@@ -334,12 +341,12 @@ FN(reposition) // moves the actor to a point of its choice within some feet, out
     i64 v[4] = {};
     u32 n = 0, steps = 0;
     TRY(ask(s, &q, v, 4, &n));
-    const enum move_mode mode = e->flying || a[2] == MM_FLY ? MM_FLY : (enum move_mode)a[2];
-    point to = answer_point(s, &q, v, n);
-    to.z = (i16)(mode == MM_FLY ? imax(to.z, height_at(s, to)) : height_at(s, to));
-    point path[128];
+    enum move_mode mode = a[2] == MM_WALK ? MM_ANY : (enum move_mode)a[2];
+    point path[128], to = answer_point(s, &q, v, n);
     i32 cost = 0;
-    TRY(find_path(s, e, to, 0, mode, feet, path, countof(path), &steps, &cost));
+    if (n < 3)
+        to.z = usual_level(s, e, to);
+    TRY(find_path(s, e, to, 0, &mode, feet, path, countof(path), &steps, &cost));
     if (steps == 0)
         return DND_OK;
     eff_id calm = 0; // no Opportunity Attacks
@@ -445,7 +452,7 @@ static status each_ground(rctx *c, i64 at, i64 feet, i32 terrain, i32 depth)
     if (depth <= 0)
         return DND_OK;
     FOR_ROWS(&s->w, TB_ENT, ent, e)
-        if (e->pos.map == p.map && !e->flying && e->pos.z > height_at(s, e->pos))
+        if (e->pos.map == p.map && !e->flying && in_the_air(s, e->pos))
             TRY(settle(s, e->h.id));
     return DND_OK;
 }

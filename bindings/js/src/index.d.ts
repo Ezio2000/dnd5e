@@ -312,6 +312,8 @@ export interface AttacksResponse extends QueryResponse {
 
 export interface PathResponse extends QueryResponse {
   found: boolean;
+  /** How the creature gets there; to be handed on when the path is given to `move`. */
+  mode: 'walk' | 'climb' | 'swim' | 'fly' | 'burrow';
   cost: number;
   movement_left: number;
   path: Array<[x: number, y: number, z: number]>;

@@ -117,9 +117,10 @@ uint32_t dnd_find_path(dnd_session *s, dnd_id creature, dnd_point to, int32_t wi
     point path[256];
     u32 n = 0;
     i32 feet = 0;
-    if (e == nullptr || mode >= MM_COUNT ||
-        find_path(s, e, (point){.x = to.x, .y = to.y, .z = to.z, .map = e->pos.map}, within, (enum move_mode)mode, -1,
-                  path, countof(path), &n, &feet) != DND_OK)
+    enum move_mode m = mode > 0 ? (enum move_mode)(mode - 1) : MM_ANY;
+    if (e == nullptr || mode > MM_COUNT ||
+        find_path(s, e, (point){.x = to.x, .y = to.y, .z = to.z, .map = e->pos.map}, within, &m, -1, path, countof(path),
+                  &n, &feet) != DND_OK)
         n = 0;
     if (cost != nullptr)
         *cost = feet;

@@ -35,11 +35,9 @@ export function playTurn(session, actor, report, decide = quickAnswer) {
     if (enemies.length === 0) break;
     if (me.conditions?.includes('prone')) run({ op: 'stand', actor });
     if (!strike(session, actor, enemies, run)) {
-      const { path, found, cost } = session.call({ op: 'path', actor, to: enemies[0].position, within: 5 });
-      const { economy } = session.call({ op: 'actions', actor });
-      if (!found || cost === 0 || economy.movement_left < 5) break;
-      const reachable = path.slice(0, Math.floor(economy.movement_left / 5));
-      if (reachable.length === 0 || !run({ op: 'move', actor, path: reachable })) break;
+      const way = session.call({ op: 'path', actor, to: enemies[0].position, within: 5 });
+      const reachable = way.path.slice(0, Math.floor(way.movement_left / 5));
+      if (!way.found || reachable.length === 0 || !run({ op: 'move', actor, path: reachable, mode: way.mode })) break;
     }
   }
   run({ op: 'end_turn' });

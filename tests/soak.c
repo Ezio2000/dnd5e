@@ -318,7 +318,8 @@ static dnd_command random_command(player *p, ent *e)
         point path[128];
         u32 n = 0;
         i32 cost = 0;
-        if (find_path(s, e, foe->pos, 5, MM_WALK, movement_left(s, e, MM_WALK), path, countof(path), &n, &cost) == DND_OK && n > 0)
+        enum move_mode mode = chance(p, 50) ? MM_ANY : MM_WALK;
+        if (find_path(s, e, foe->pos, 5, &mode, movement_left(s, e, MM_WALK), path, countof(path), &n, &cost) == DND_OK && n > 0)
             c.point = pub(path[n - 1]);
         c.has_point = true;
     } else if (k < 30) {
@@ -326,7 +327,7 @@ static dnd_command random_command(player *p, ent *e)
         c.point = (dnd_point){(i16)(e->pos.x + (i16)rnd(p, 13) - 6), (i16)(e->pos.y + (i16)rnd(p, 13) - 6),
                           e->flying || chance(p, 10) ? (i16)rnd(p, 5) : e->pos.z, e->pos.map, 0};
         c.has_point = true;
-        c.a = (i32)rnd(p, 5);
+        c.a = (i32)rnd(p, 6);
         c.b = chance(p, 10);
     } else if (k < 50 && foe != nullptr) {
         c.type = DND_CMD_ATTACK;

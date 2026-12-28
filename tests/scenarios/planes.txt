@@ -74,8 +74,10 @@ seed 3
 @ghost {"op":"spawn","monster":"ghost","at":[5,5,0,1],"team":2,"name":"Ghost"}
 {"op":"zone","zone":"wall_of_force.barrier","at":[10,0,0,1],"direction":[0,1]}
 {"op":"use","actor":"$ghost","action":"ghost.etherealness"}
-{"op":"path","actor":"$ghost","to":[15,5]}
+{"op":"path","actor":"$ghost","to":[15,5],"mode":"walk"}
 = {"found":false}
+{"op":"path","actor":"$ghost","to":[15,5]}
+= {"found":true,"mode":"fly","cost":50}
 {"op":"use","actor":"$ghost","action":"ghost.etherealness"}
 {"op":"zone","zone":"forcecage.cage","at":[5,5,0,1],"dc":15}
 dice 1

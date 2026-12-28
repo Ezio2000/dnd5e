@@ -674,6 +674,21 @@ bool in_water(session *s, ent *e)
     return t != nullptr && t->liquid && !e->flying && e->pos.z <= height_at(s, e->pos) && !has_flag(s, e, FL_WATER_WALK);
 }
 
+bool map_exists(const session *s, u8 map) { return map != 0 && map < MAX_MAPS && s->w.hdr->maps[map].used; }
+
+i16 usual_level(session *s, const ent *mover, point p)
+{
+    const i32 ground = height_at(s, p);
+    const bool afloat = mover != nullptr && mover->pos.map == p.map &&
+                        (mover->flying || map_info(&s->w, p.map)->underwater);
+    return (i16)(afloat ? imax(mover->pos.z, ground) : ground);
+}
+
+bool in_the_air(session *s, point p)
+{
+    return p.map != 0 && p.map != MAP_ELSEWHERE && !map_info(&s->w, p.map)->underwater && p.z > height_at(s, p);
+}
+
 bool is_underwater(session *s, ent *e)
 {
     return in_water(s, e) && (map_info(&s->w, e->pos.map)->underwater || terrain_at(s, e->pos)->deep);

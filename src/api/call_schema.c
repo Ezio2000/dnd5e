@@ -40,7 +40,8 @@ static const op_doc COMMANDS[] = {
     {"join_combat", "target:creature!", "Rolls Initiative for a newcomer."},
     {"end_turn", "", "Ends the current turn and starts the next."},
     {"move", "actor:creature! to:point path:points mode:walk|climb|swim|fly|burrow jump:bool",
-     "Moves along the cheapest path, along a given one, or in a single jump."},
+     "Moves along the cheapest path, along a given one, or in a single jump. Without a mode a creature goes on foot, or "
+     "flies if it is in the air, wants to be there or won't get there on foot; under water it swims."},
     {"attack", "actor:creature! target:creature! item:item ammunition:item mode:two_handed|thrown|light|improvised*",
      "Attacks with a weapon, or with an Unarmed Strike when no item is named. Several modes may be given as a list; "
      "improvised = used contrary to its design, such as a bow swung like a club."},
@@ -137,9 +138,9 @@ static const op_doc QUERIES[] = {
     {"actions", "actor:creature!", "What a creature can do now, and why not."},
     {"attacks", "actor:creature!", "Attack bonus and damage with each weapon."},
     {"path", "actor:creature! to:point! within:int mode:walk|climb|swim|fly|burrow",
-     "The cheapest path to a cell, or to within some feet of it."},
+     "The cheapest path to a cell, or to within some feet of it, and the mode it takes."},
     {"reachable", "actor:creature! mode:walk|climb|swim|fly|burrow budget:int",
-     "Cells in reach as [x, y, cost]."},
+     "Cells in reach as [x, y, cost], without a mode by whatever means the creature has."},
     {"targets", "actor:creature! action:@action spell:@spell item:item",
      "Whom an action or a spell could be aimed at right now."},
     {"distance", "actor:creature! target:creature!", "Distance in feet."},

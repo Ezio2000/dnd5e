@@ -74,7 +74,7 @@ status spawn(session *s, const spawn_args *a, ent_id *out)
     e = E(s, who);
     hold_weapon(s, e, melee != 0 ? melee : ranged);
     e->hp = max_hp(s, e);
-    e->flying = e->pos.map != 0 && e->pos.map != MAP_ELSEWHERE && e->pos.z > height_at(s, e->pos);
+    e->flying = in_the_air(s, e->pos);
     reset_turn(s, e);
     if (a->use != nullptr && (a->use->seconds != 0 || a->use->concentration)) {
         cast_id k = 0;

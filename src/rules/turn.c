@@ -259,7 +259,7 @@ static status insert_combatant(session *s, ent_id who, i32 total, ent_id right_a
     ent *e = E(s, who);
     e->init = (i16)total;
     e->in_combat = true;
-    e->flying |= e->pos.z > height_at(s, e->pos);
+    e->flying |= in_the_air(s, e->pos);
     u32 at = 0;
     if (right_after != 0) {
         while (at < c->n && c->order[at] != right_after)

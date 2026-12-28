@@ -82,7 +82,8 @@ enum move_mode : u8 {
 #define X(n, s) MM_##n,
     MOVE_MODE_LIST(X)
 #undef X
-        MM_COUNT
+        MM_COUNT,
+    MM_ANY = MM_COUNT // as the creature likes
 };
 
 // --- numeric / roll statistics that modifiers can target ----------------------------------------

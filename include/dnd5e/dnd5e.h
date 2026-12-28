@@ -124,7 +124,7 @@ typedef struct dnd_point {
     X(END_COMBAT, "end_combat")                                                                    \
     X(JOIN_COMBAT, "join_combat")       /* target */                                               \
     X(END_TURN, "end_turn")                                                                        \
-    X(MOVE, "move")                     /* actor, point or path, a=mode, b=jump */                 \
+    X(MOVE, "move")                     /* actor, point or path, a=mode (dnd_find_path), b=jump */ \
     X(ATTACK, "attack")                 /* actor, target, item or def, b=ammo item, a=mode         \
                                            bits: 1 two-handed 2 thrown 4 light 8 improvised */     \
     X(USE, "use")                       /* actor, def=action, targets, point, dir, item */         \
@@ -527,7 +527,8 @@ typedef struct dnd_spell_info {
 // Both return the number of entries there are, which may exceed the capacity.
 DND_API uint32_t dnd_list_actions(dnd_session *s, dnd_id creature, dnd_action_info *out, uint32_t capacity);
 DND_API uint32_t dnd_list_spells(dnd_session *s, dnd_id creature, dnd_spell_info *out, uint32_t capacity);
-// The cheapest way to a cell, or to within some feet of it. mode: 0 walk, 1 climb, 2 swim, 3 fly, 4 burrow.
+// The cheapest way to a cell, or to within some feet of it. mode: 1 walk, 2 climb, 3 swim, 4 fly, 5 burrow, 0 as the
+// creature likes: on foot, or through the air if it is there, wants to be there or has no other way.
 // Returns the number of steps, 0 if there is no way; *cost is the movement it takes in feet.
 DND_API uint32_t dnd_find_path(dnd_session *s, dnd_id creature, dnd_point to, int32_t within, uint32_t mode,
                                dnd_point *out, uint32_t capacity, int32_t *cost);

@@ -649,6 +649,95 @@ static void test_lists(void) // the structured queries say the same as the JSON 
     dnd_session_destroy(s);
 }
 
+// --- paths -------------------------------------------------------------------------------------------------------------
+static i32 movement_spent(dnd_session *s, dnd_id who, dnd_point *at, bool *fell)
+{
+    i32 feet = 0;
+    dnd_event ev;
+    *fell = false;
+    while (dnd_next_event(s, &ev))
+        if (ev.type == DND_EV_MOVED && ev.u.moved.who == who) {
+            feet += ev.u.moved.cost;
+            *at = ev.u.moved.to;
+            *fell |= strcmp(ev.u.moved.mode, "fall") == 0;
+        }
+    return feet;
+}
+
+static u32 below(rng *dice, u32 n) { return rng_u32(dice) % n; }
+
+static dnd_session *wilderness(u32 seed, rng *dice) // hills, water and trees, with all sorts of creatures between them
+{
+    static const char *const grounds[] = {"wall", "rubble", "deep_water", "shallow_water", "tree", "ladder", "floor"};
+    static const char *const kinds[] = {"ogre", "giant_spider", "cat", "crocodile", "giant_eagle", "ghost", "roc", "hunter_shark"};
+    dnd_content *c = srd_content();
+    dnd_session *s = nullptr;
+    CHECK(dnd_session_create(c, &(dnd_config){.seed = seed}, &s) == DND_OK);
+    (void)dnd_submit(s, &(dnd_command){.type = DND_CMD_MAP, .point.map = 1, .a = 24, .b = 20});
+    for (u32 i = 0; i < 120; i++) {
+        const dnd_point p = {(i16)below(dice, 24), (i16)below(dice, 20), 0, 1, 0};
+        (void)dnd_submit(s, &(dnd_command){.type = DND_CMD_TERRAIN, .path = &p, .path_count = 1, .a = (i32)below(dice, 4),
+                                           .def = dnd_content_find(c, "terrain", grounds[i % countof(grounds)])});
+    }
+    if (seed % 3 == 0)
+        (void)dnd_submit(s, &(dnd_command){.type = DND_CMD_SET, .text = "underwater", .a = 1, .point.map = 1});
+    for (u32 i = 0; i < countof(kinds); i++)
+        (void)dnd_submit(s, &(dnd_command){.type = DND_CMD_SPAWN, .def = dnd_content_find(c, "monster", kinds[i]), .a = i % 2,
+                                           .point = {(i16)below(dice, 24), (i16)below(dice, 20), 0, 1, 0}});
+    return s;
+}
+
+static void test_paths(void) // what a way is said to cost is what it costs to go there
+{
+    u32 found = 0;
+    for (u32 seed = 1; seed <= 4; seed++) {
+        rng dice;
+        rng_seed(&dice, seed, 0);
+        dnd_session *s = wilderness(seed, &dice);
+        for (u32 i = 0; i < 25; i++) {
+            const dnd_id who = 1 + below(&dice, 8);
+            const u32 mode = below(&dice, MM_COUNT + 1);
+            const dnd_point to = {(i16)below(&dice, 24), (i16)below(&dice, 20), (i16)below(&dice, 7), 1, 0};
+            dnd_point path[256], at = {};
+            i32 cost = 0;
+            const u32 n = dnd_find_path(s, who, to, 0, mode, path, countof(path), &cost);
+            const dnd_status st = dnd_submit(s, &(dnd_command){.type = DND_CMD_MOVE, .actor = who, .point = to, .a = (i32)mode});
+            bool fell = false;
+            const i32 spent = movement_spent(s, who, &at, &fell);
+            if (st == DND_OK && !fell) {
+                found++;
+                CHECK(n > 0 && spent == cost && at.x == to.x && at.y == to.y && at.z == path[n - 1].z);
+            } else {
+                CHECK(n == 0 || fell || mode == MM_FLY + 1); // some can't fly
+            }
+            (void)dnd_submit(s, &(dnd_command){.type = DND_CMD_SET, .target = who, .text = "hp", .a = 40});
+            (void)dnd_submit(s, &(dnd_command){.type = DND_CMD_UNAPPLY, .target = who, .def = s->db->wk.prone});
+        }
+        for (dnd_id who = 1; who <= 8; who++) { // the survey of all cells finds what a search for each of them does
+            ent *e = E(s, who);
+            const enum move_mode mode = way_to(s, e, e->pos, MM_ANY);
+            reach_map around;
+            CHECK(survey_reach(s, e, mode, 30, &around) == DND_OK && around.cost != nullptr);
+            for (i32 y = 0; y < around.deep; y++)
+                for (i32 x = 0; x < around.wide; x++) {
+                    point path[64], to = {.x = (i16)(around.x0 + x), .y = (i16)(around.y0 + y), .map = 1};
+                    if ((x + 2 * y + (i32)who) % 7 != 0)
+                        continue; // a sample will do
+                    to.z = usual_level(s, e, to);
+                    enum move_mode how = mode;
+                    u32 n = 0;
+                    i32 cost = 0;
+                    CHECK(find_path(s, e, to, 0, &how, 30, path, countof(path), &n, &cost) == DND_OK);
+                    if (to.x != e->pos.x || to.y != e->pos.y)
+                        CHECK(around.cost[y * around.wide + x] == (n > 0 ? cost : -1));
+                }
+            reach_free(s, &around);
+        }
+        dnd_session_destroy(s);
+    }
+    CHECK(found > 30);
+}
+
 int main(int argc, char **argv)
 {
     static const struct {
@@ -657,7 +746,7 @@ int main(int argc, char **argv)
     } tests[] = {{"arithmetic", test_arithmetic}, {"random_numbers", test_random_numbers}, {"dice", test_dice},
                  {"json", test_json}, {"containers", test_containers}, {"scripts", test_scripts},
                  {"diagnostics", test_diagnostics}, {"patches", test_patches}, {"memory", test_memory}, {"much_memory", test_much_memory},
-                 {"schema", test_schema}, {"api", test_api}, {"lists", test_lists}};
+                 {"schema", test_schema}, {"api", test_api}, {"lists", test_lists}, {"paths", test_paths}};
     for (u32 i = 0; i < countof(tests); i++) {
         bool wanted = argc < 2;
         for (int k = 1; k < argc; k++)

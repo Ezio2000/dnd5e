@@ -37,11 +37,20 @@ bool parse_dice(const char *text, dice_t *out)
     return true;
 }
 
+// Without a map, a place is on that of the creature concerned, or on the first one.
 static point to_point(session *s, dnd_point p, ent_id near)
 {
     const ent *e = E(s, near);
+    const bool placed = e != nullptr && e->pos.map != 0 && e->pos.map != MAP_ELSEWHERE;
     return (point){.x = p.x, .y = p.y, .z = p.z, .corner = p.corner,
-                   .map = p.map != 0 ? p.map : e != nullptr ? e->pos.map : 1};
+                   .map = p.map != 0 ? p.map : placed ? e->pos.map : 1};
+}
+
+static status need_map(session *s, point p)
+{
+    return map_exists(s, p.map) || p.map == MAP_ELSEWHERE
+               ? DND_OK
+               : refuse(s, DND_E_NOT_FOUND, "no_such_map", 0, 0, p.map);
 }
 
 static status need_entity(session *s, ent_id id, ent **out)
@@ -149,9 +158,11 @@ static status set_property(session *s, const dnd_command *c)
 
 static status spawn_command(session *s, const dnd_command *c)
 {
-    const spawn_args a = {.monster = c->def, .name = sv_from(c->text), .team = (u16)c->a,
-                          .controller = (u16)c->b, .level = c->c,
-                          .at = {.x = c->point.x, .y = c->point.y, .z = c->point.z, .map = c->point.map}};
+    spawn_args a = {.monster = c->def, .name = sv_from(c->text), .team = (u16)c->a, .controller = (u16)c->b, .level = c->c};
+    if (c->has_point || c->point.map != 0) {
+        a.at = to_point(s, c->point, 0);
+        TRY(need_map(s, a.at));
+    }
     ent_id id = 0;
     TRY(spawn(s, &a, &id));
     return DND_OK;
@@ -166,6 +177,8 @@ static status zone_command(session *s, const dnd_command *c)
     const zone_args a = {.def = c->def, .at = to_point(s, c->point, c->actor), .dir_x = c->dir_x,
                          .dir_y = c->dir_y, .use = &u, .seconds = c->a, .source = c->actor,
                          .host = c->target};
+    if (c->target == 0)
+        TRY(need_map(s, a.at));
     zone_id id = 0;
     return zone_create(s, &a, &id);
 }
@@ -218,7 +231,7 @@ static status move_command(session *s, const dnd_command *c)
         TRY(need_entity(s, e->mount, &e));
         TRY(need_turn(s, e));
     }
-    const enum move_mode mode = (enum move_mode)iclamp(c->a, 0, MM_COUNT - 1);
+    const enum move_mode mode = c->a > 0 && c->a <= MM_COUNT ? (enum move_mode)(c->a - 1) : MM_ANY;
     if (c->b != 0)
         return jump(s, e, to_point(s, c->point, e->h.id));
     if (c->path_count == 0)
@@ -482,10 +495,11 @@ static status dispatch(session *s, const dnd_command *c)
     case DND_CMD_PLACE: {
         TRY(need_entity(s, c->actor != 0 ? c->actor : c->target, &e));
         point p = to_point(s, c->point, e->h.id);
+        TRY(need_map(s, p));
         p.z = (i16)imax(p.z, height_at(s, p));
         if (!can_stand(s, e, p, false))
             return refuse(s, DND_E_BLOCKED, "space_is_occupied", 0, e->h.id, 0);
-        e->flying = p.z > height_at(s, p);
+        e->flying = in_the_air(s, p);
         if (e->pos.map != MAP_ELSEWHERE)
             EMIT(s, MOVED, moved, 0, .who = e->h.id, .from = {e->pos.x, e->pos.y, e->pos.z, e->pos.map, 0},
                  .to = {p.x, p.y, p.z, p.map, 0}, .mode = "placed");
@@ -589,6 +603,7 @@ static status dispatch(session *s, const dnd_command *c)
         return revive_entity(s, c->target, imax(c->a, 1));
     case DND_CMD_TELEPORT:
         TRY(need_entity(s, c->target, &e));
+        TRY(need_map(s, to_point(s, c->point, c->target)));
         return teleport(s, c->target, to_point(s, c->point, c->target));
     case DND_CMD_PUSH:
         TRY(need_entity(s, c->target, &e));

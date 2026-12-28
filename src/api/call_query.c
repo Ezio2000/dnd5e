@@ -685,23 +685,23 @@ static enum move_mode mode_param(const json *req)
     for (u32 i = 0; i < MM_COUNT; i++)
         if (sv_is(m, MODES[i]))
             return (enum move_mode)i;
-    return MM_WALK;
+    return MM_ANY;
 }
 
 static status query_path(session *s, ent *e, const json *req, jw *w)
 {
-    const json *to = json_get(req, "to");
-    if (to == nullptr || to->type != J_ARR || to->count < 2)
+    dnd_point to;
+    if (!point_param(json_get(req, "to"), &to))
         return refuse(s, DND_E_ARG, "bad_point", 0, 0, 0);
-    point dest = {.x = (i16)to->child->num, .y = (i16)to->child->next->num, .map = e->pos.map};
-    if (to->count > 2)
-        dest.z = (i16)to->child->next->next->num;
+    fill_level(s, e, true, &to);
+    const point dest = {.x = to.x, .y = to.y, .z = to.z, .map = to.map != 0 ? to.map : e->pos.map};
     point path[256];
     u32 n = 0;
     i32 cost = 0;
-    const enum move_mode m = mode_param(req);
-    TRY(find_path(s, e, dest, (i32)json_int(req, "within", 0), m, -1, path, countof(path), &n, &cost));
+    enum move_mode m = mode_param(req);
+    TRY(find_path(s, e, dest, (i32)json_int(req, "within", 0), &m, -1, path, countof(path), &n, &cost));
     JW_BOOL(w, "found", n > 0);
+    JW_STR(w, "mode", MODES[m]);
     JW_INT(w, "cost", cost);
     JW_INT(w, "movement_left", movement_left(s, e, m));
     jw_key(w, "path");
@@ -717,28 +717,36 @@ static status query_path(session *s, ent *e, const json *req, jw *w)
     return DND_OK;
 }
 
+static i32 reach_cost(const reach_map *r, i32 x, i32 y)
+{
+    const bool inside = r->cost != nullptr && x >= r->x0 && x < r->x0 + r->wide && y >= r->y0 && y < r->y0 + r->deep;
+    return inside ? r->cost[(y - r->y0) * r->wide + (x - r->x0)] : -1;
+}
+
 static status query_reachable(session *s, ent *e, const json *req, jw *w)
 {
     // Every cell the creature can end its move in, with the movement it costs.
-    const enum move_mode m = mode_param(req);
-    const i32 budget = (i32)json_int(req, "budget", s->w.hdr->combat.active && e->in_combat
-                                                        ? movement_left(s, e, m)
-                                                        : speed_of(s, e, m));
     if (e->pos.map == 0 || e->pos.map == MAP_ELSEWHERE)
         return refuse(s, DND_E_STATE, "not_on_a_map", 0, e->h.id, 0);
+    const enum move_mode wish = mode_param(req), first = way_to(s, e, e->pos, wish);
+    const bool counts = s->w.hdr->combat.active && e->in_combat;
+    reach_map by[2] = {}; // on foot and, for those who may choose and can, by air
+    status st = DND_OK;
+    for (u32 i = 0; i < 2 && st == DND_OK; i++) {
+        const enum move_mode m = i == 0 ? first : MM_FLY;
+        const enum move_mode pays = m == MM_SWIM && speed_of(s, e, m) == 0 ? MM_WALK : m;
+        if (i == 0 || (wish == MM_ANY && first == MM_WALK && speed_of(s, e, MM_FLY) > 0))
+            st = survey_reach(s, e, m, (i32)json_int(req, "budget", counts ? movement_left(s, e, pays) : speed_of(s, e, pays)),
+                              &by[i]);
+    }
     jw_key(w, "cells");
     jw_open(w, '[');
-    const i32 r = budget / 5;
-    for (i32 y = e->pos.y - r; y <= e->pos.y + r; y++)
-        for (i32 x = e->pos.x - r; x <= e->pos.x + r; x++) {
-            const point p = {.x = (i16)x, .y = (i16)y, .z = e->pos.z, .map = e->pos.map};
-            if (map_cell(&s->w, p.map, x, y) == nullptr || (x == e->pos.x && y == e->pos.y))
-                continue;
-            point path[64];
-            u32 n = 0;
-            i32 cost = 0;
-            TRY(find_path(s, e, p, 0, m, budget, path, countof(path), &n, &cost));
-            if (n == 0)
+    const map_rec *map = map_info(&s->w, e->pos.map);
+    for (i32 y = 0; y < map->h && st == DND_OK; y++)
+        for (i32 x = 0; x < map->w; x++) {
+            const i32 a = reach_cost(&by[0], x, y), b = reach_cost(&by[1], x, y);
+            const i32 cost = a < 0 ? b : b < 0 ? a : imin(a, b);
+            if (cost < 0 || (x == e->pos.x && y == e->pos.y))
                 continue;
             jw_open(w, '[');
             jw_int(w, x);
@@ -747,7 +755,9 @@ static status query_reachable(session *s, ent *e, const json *req, jw *w)
             jw_close(w, ']');
         }
     jw_close(w, ']');
-    return DND_OK;
+    reach_free(s, &by[0]);
+    reach_free(s, &by[1]);
+    return st;
 }
 
 static status query_map(session *s, const json *req, jw *w)

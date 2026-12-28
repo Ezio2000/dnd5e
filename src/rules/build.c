@@ -989,9 +989,13 @@ status create_character(session *s, const dnd_command *c)
     TRY(starting_equipment(s, who, k->equipment.p, k->equipment.n, "class_equipment", cls));
     TRY(starting_equipment(s, who, b->equipment.p, b->equipment.n, "background_equipment", bg));
     e = E(s, who);
-    e->pos = (point){.x = c->point.x, .y = c->point.y, .z = c->point.z, .map = c->point.map};
-    if (e->pos.map != 0)
-        e->pos = nearest_free(s, e, e->pos);
+    e->pos = (point){};
+    if (c->has_point || c->point.map != 0) {
+        const point p = {.x = c->point.x, .y = c->point.y, .z = c->point.z, .map = c->point.map != 0 ? c->point.map : 1};
+        if (!map_exists(s, p.map))
+            return refuse(s, DND_E_NOT_FOUND, "no_such_map", 0, 0, p.map);
+        e->pos = nearest_free(s, e, p);
+    }
     TRY(wear_gear(s, who));
     e = E(s, who);
     e->hp = max_hp(s, e);

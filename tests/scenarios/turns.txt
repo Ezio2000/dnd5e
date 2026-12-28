@@ -117,6 +117,9 @@ dice 20 1
 
 # --- the fight goes on without whoever dies or vanishes on its own turn
 seed 1
+{"op":"spawn","monster":"guard","at":[5,5,0,1]}
+= {"status":"not_found","error":{"reason":"no_such_map","value":1}}
+{"op":"map","map":1,"width":30,"height":10,"terrain":"floor","light":"bright"}
 @ann {"op":"spawn","monster":"guard","at":[5,5,0,1],"team":1,"name":"Ann"}
 @bob {"op":"spawn","monster":"bandit","at":[8,5,0,1],"team":2,"name":"Bob"}
 @cat {"op":"spawn","monster":"ogre","at":[12,5,0,1],"team":2,"name":"Cat"}

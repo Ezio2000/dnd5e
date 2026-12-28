@@ -48,9 +48,9 @@ static const struct {
 } WORDS[] = {
     {DND_CMD_ATTACK, "mode", "two_handed", FA, 1, true}, {DND_CMD_ATTACK, "mode", "thrown", FA, 2, true},
     {DND_CMD_ATTACK, "mode", "light", FA, 4, true}, {DND_CMD_ATTACK, "mode", "improvised", FA, 8, true},
-    {DND_CMD_MOVE, "mode", "walk", FA, MM_WALK, false}, {DND_CMD_MOVE, "mode", "climb", FA, MM_CLIMB, false},
-    {DND_CMD_MOVE, "mode", "swim", FA, MM_SWIM, false}, {DND_CMD_MOVE, "mode", "fly", FA, MM_FLY, false},
-    {DND_CMD_MOVE, "mode", "burrow", FA, MM_BURROW, false},
+    {DND_CMD_MOVE, "mode", "walk", FA, MM_WALK + 1, false}, {DND_CMD_MOVE, "mode", "climb", FA, MM_CLIMB + 1, false},
+    {DND_CMD_MOVE, "mode", "swim", FA, MM_SWIM + 1, false}, {DND_CMD_MOVE, "mode", "fly", FA, MM_FLY + 1, false},
+    {DND_CMD_MOVE, "mode", "burrow", FA, MM_BURROW + 1, false},
     {DND_CMD_TRAVEL, "pace", "slow", FA, 0, false}, {DND_CMD_TRAVEL, "pace", "normal", FA, 1, false},
     {DND_CMD_TRAVEL, "pace", "fast", FA, 2, false},
     {DND_CMD_MAP, "light", "dark", FC, 1, false}, {DND_CMD_MAP, "light", "dim", FC, 2, false},
@@ -122,9 +122,11 @@ static bool def_param(session *s, const json *v, def_kind k, def_id *out)
     return *out != 0;
 }
 
-static bool point_param(const json *v, dnd_point *p)
+constexpr i16 NO_LEVEL = INT16_MIN; // of a point given without its height, until it is known where that is
+
+bool point_param(const json *v, dnd_point *p)
 {
-    i32 n[5] = {};
+    i32 n[5] = {0, 0, NO_LEVEL};
     if (v->type == J_ARR) {
         u32 i = 0;
         for (const json *e = v->child; e != nullptr && i < 5; e = e->next)
@@ -134,7 +136,7 @@ static bool point_param(const json *v, dnd_point *p)
     } else if (v->type == J_OBJ) {
         n[0] = (i32)json_int(v, "x", 0);
         n[1] = (i32)json_int(v, "y", 0);
-        n[2] = (i32)json_int(v, "z", 0);
+        n[2] = (i32)json_int(v, "z", NO_LEVEL);
         n[3] = (i32)json_int(v, "map", 0);
         n[4] = (i32)json_int(v, "corner", 0);
     } else {
@@ -200,9 +202,19 @@ status refuse_param(session *s, sv name, const char *reason)
     return st;
 }
 
+void fill_level(session *s, const ent *who, bool moves, dnd_point *p)
+{
+    if (p->z != NO_LEVEL)
+        return;
+    const bool placed = who != nullptr && who->pos.map != 0 && who->pos.map != MAP_ELSEWHERE;
+    const point q = {.x = p->x, .y = p->y, .map = p->map != 0 ? p->map : placed ? who->pos.map : 1};
+    p->z = map_exists(s, q.map) ? usual_level(s, moves ? who : nullptr, q) : 0;
+}
+
 static status build_command(session *s, const json *req, u32 cmd, dnd_command *c)
 {
     *c = (dnd_command){.type = cmd, .a = cmd == DND_CMD_TRAVEL}; // a Normal pace unless something else is said
+    dnd_point *places = nullptr;
     for (const json *v = req->child; v != nullptr; v = v->next) {
         const sv k = v->key;
         if (sv_is(k, "op") || v->type == J_NULL)
@@ -245,13 +257,13 @@ static status build_command(session *s, const json *req, u32 cmd, dnd_command *c
             continue;
         }
         if (sv_is(k, "path") || sv_is(k, "cells")) {
-            dnd_point *path = arena_array(&s->tmp, dnd_point, v->count + 1);
-            if (path == nullptr)
+            places = arena_array(&s->tmp, dnd_point, v->count + 1);
+            if (places == nullptr)
                 return DND_E_NOMEM;
             for (const json *e = v->child; e != nullptr; e = e->next)
-                if (!point_param(e, &path[c->path_count++]))
+                if (!point_param(e, &places[c->path_count++]))
                     return refuse_param(s, k, "bad_path");
-            c->path = path;
+            c->path = places;
             continue;
         }
         if (sv_is(k, "targets") || sv_is(k, "spells") || sv_is(k, "dice_results")) {
@@ -319,6 +331,11 @@ static status build_command(session *s, const json *req, u32 cmd, dnd_command *c
         if (!done)
             return refuse_param(s, k, "unknown_parameter");
     }
+    const ent *who = E(s, c->actor != 0 ? c->actor : c->target);
+    const bool moves = cmd == DND_CMD_MOVE || cmd == DND_CMD_TRIGGER_READY;
+    fill_level(s, who, moves, &c->point);
+    for (u32 i = 0; i < c->path_count; i++)
+        fill_level(s, who, moves, &places[i]);
     return DND_OK;
 }
 

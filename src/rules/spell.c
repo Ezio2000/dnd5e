@@ -786,7 +786,7 @@ status release_ready(session *s, ent_id who, const dnd_command *cmd, rctx *trigg
         const i16 used = e->turn.moved;
         e->turn.moved = 0;
         TRY(move_to(s, who, (point){.x = cmd->point.x, .y = cmd->point.y, .z = cmd->point.z, .map = e->pos.map},
-                    MM_WALK));
+                    MM_ANY));
         e = E(s, who);
         if (e != nullptr)
             e->turn.moved = used;
