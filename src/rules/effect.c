@@ -244,6 +244,26 @@ static status enforce_conditions(session *s, ent_id who, u64 before)
 }
 
 // --- applying ------------------------------------------------------------------------------------------------------
+// A creature that has just grown needs a larger space: one that includes where it stood, if possible.
+static status make_room(session *s, ent_id who, def_id cause)
+{
+    ent *e = E(s, who);
+    if (e == nullptr || e->dead || e->pos.map == 0 || e->pos.map == MAP_ELSEWHERE || e->carrier != 0 || e->mount != 0 ||
+        can_stand(s, e, e->pos, false))
+        return DND_OK;
+    const point here = e->pos;
+    point to = nearest_free(s, e, here);
+    const i32 n = space_of(s, e);
+    for (i32 i = n * n - 1; i >= 0; i--) {
+        const point p = {.x = (i16)(here.x - i % n), .y = (i16)(here.y - i / n), .z = here.z, .map = here.map};
+        if (can_stand(s, e, p, false))
+            to = p;
+    }
+    EMIT(s, PUSHED, pushed, cause, .who = who, .from = {here.x, here.y, here.z, here.map, 0},
+         .to = {to.x, to.y, to.z, to.map, 0});
+    return relocate(s, who, to, true);
+}
+
 static void link_effect(session *s, ent *e, effect *f)
 {
     e->null_magic += flag_in(db_effect(s->db, f->def)->flags, FL_ANTIMAGIC);
@@ -462,6 +482,8 @@ status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out)
     }
     TRY(run_effect_hooks(s, id, hook_id(EV_BEGIN, 0), &c));
     TRY(enforce_conditions(s, target, before));
+    if (d->stats.w[ST_SIZE / 64] & bit64((u32)ST_SIZE % 64))
+        TRY(make_room(s, target, a->def));
     if (eff_get(&s->w, id) != nullptr && !(a->state & EFS_PERMANENT)) {
         fire_args fa = {.role = {target, source}, .ctx = {.s = s, .that = id}, .observers = true,
                         .reactions = true};

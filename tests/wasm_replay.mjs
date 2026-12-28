@@ -11,6 +11,7 @@ for (const file of process.argv.slice(2)) {
   const lines = readFileSync(file, 'utf8').split('\n');
   let session = null;
   let engine = srd;
+  let marked = null;
   for (let i = 0; i < lines.length && failures < 5; i++) {
     const line = lines[i];
     if (line === '') continue;
@@ -20,6 +21,10 @@ for (const file of process.argv.slice(2)) {
     } else if (line.startsWith('seed ')) {
       session?.dispose();
       session = engine.createSession({ seed: BigInt(line.slice(5)) });
+    } else if (line === 'mark') {
+      marked = session.save();
+    } else if (line === 'back') {
+      session.load(marked);
     } else if (line === 'reload') {
       const copy = engine.createSession({ seed: 99 });
       copy.load(session.save());

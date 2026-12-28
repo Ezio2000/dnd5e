@@ -1,0 +1,3262 @@
+# Every spell of the SRD cast once by a stat block that knows them all (save DC 25, +20 to hit), with what can be seen of
+# it: the cast, one round, whatever it lets the caster do, the end of Concentration. Written by a script from output that
+# was compared with the text of each spell; the finer points are in the other files.
+| monster spellbook "Living Spellbook" {
+|   size medium; type humanoid; alignment "Neutral"
+|   ac 12; init +20; hp 200 16d8+128
+|   speed 30
+|   abilities 10 14 18 20 12 10
+|   senses passive 11
+|   languages [common]
+|   cr 12 xp 8400 pb 4
+|   action everything "Everything" {
+|     casting int dc 25 attack 20
+|     spells at_will [
+|       acid_arrow acid_splash aid alarm alter_self animal_friendship animal_messenger animal_shapes animate_dead
+|       animate_objects antilife_shell antimagic_field antipathy_sympathy arcane_eye arcane_hand arcane_lock
+|       arcane_sword arcanists_magic_aura astral_projection augury aura_of_life awaken bane banishment barkskin
+|       beacon_of_hope befuddlement bestow_curse black_tentacles blade_barrier bless blight blindness_deafness blink
+|       blur burning_hands call_lightning calm_emotions chain_lightning charm_monster charm_person chill_touch
+|       chromatic_orb circle_of_death clairvoyance clone cloudkill color_spray command commune commune_with_nature
+|       comprehend_languages compulsion cone_of_cold confusion conjure_animals conjure_celestial conjure_elemental
+|       conjure_fey conjure_minor_elementals conjure_woodland_beings contact_other_plane contagion contingency
+|       continual_flame control_water control_weather counterspell create_food_and_water create_or_destroy_water
+|       create_undead creation cure_wounds dancing_lights darkness darkvision daylight death_ward
+|       delayed_blast_fireball demiplane detect_evil_and_good detect_magic detect_poison_and_disease detect_thoughts
+|       dimension_door disguise_self disintegrate dispel_evil_and_good dispel_magic dissonant_whispers divination
+|       divine_favor divine_smite divine_word dominate_beast dominate_monster dominate_person dragons_breath dream
+|       druidcraft earthquake eldritch_blast elementalism enhance_ability enlarge_reduce ensnaring_strike entangle
+|       enthrall etherealness expeditious_retreat eyebite fabricate faerie_fire faithful_hound false_life fear
+|       feather_fall find_familiar find_steed find_the_path find_traps finger_of_death fire_bolt fire_shield
+|       fire_storm fireball flame_blade flame_strike flaming_sphere flesh_to_stone floating_disk fly fog_cloud
+|       forbiddance forcecage foresight freedom_of_movement freezing_sphere gaseous_form gate geas gentle_repose
+|       giant_insect glibness globe_of_invulnerability glyph_of_warding goodberry grease greater_invisibility
+|       greater_restoration guardian_of_faith guards_and_wards guidance guiding_bolt gust_of_wind hallow
+|       hallucinatory_terrain harm haste heal healing_word heat_metal hellish_rebuke heroes_feast heroism hex
+|       hideous_laughter hold_monster hold_person holy_aura hunters_mark hypnotic_pattern ice_knife ice_storm
+|       identify illusory_script imprisonment incendiary_cloud inflict_wounds insect_plague instant_summons
+|       invisibility irresistible_dance jump knock legend_lore lesser_restoration levitate light lightning_bolt
+|       locate_animals_or_plants locate_creature locate_object longstrider mage_armor mage_hand magic_circle
+|       magic_jar magic_missile magic_mouth magic_weapon magnificent_mansion major_image mass_cure_wounds mass_heal
+|       mass_healing_word mass_suggestion maze meld_into_stone mending message meteor_swarm mind_blank mind_spike
+|       minor_illusion mirage_arcane mirror_image mislead misty_step modify_memory moonbeam move_earth nondetection
+|       pass_without_trace passwall phantasmal_force phantasmal_killer phantom_steed planar_ally planar_binding
+|       plane_shift plant_growth poison_spray polymorph power_word_heal power_word_kill power_word_stun
+|       prayer_of_healing prestidigitation prismatic_spray prismatic_wall private_sanctum produce_flame
+|       programmed_illusion project_image protection_from_energy protection_from_evil_and_good protection_from_poison
+|       purify_food_and_drink raise_dead ray_of_enfeeblement ray_of_frost ray_of_sickness regenerate reincarnate
+|       remove_curse resilient_sphere resistance resurrection reverse_gravity revivify rope_trick sacred_flame
+|       sanctuary scorching_ray scrying searing_smite secret_chest see_invisibility seeming sending sequester
+|       shapechange shatter shield shield_of_faith shillelagh shining_smite shocking_grasp silence silent_image
+|       simulacrum sleep sleet_storm slow sorcerous_burst spare_the_dying speak_with_animals speak_with_dead
+|       speak_with_plants spider_climb spike_growth spirit_guardians spiritual_weapon starry_wisp stinking_cloud
+|       stone_shape stoneskin storm_of_vengeance suggestion summon_dragon sunbeam sunburst symbol telekinesis
+|       telepathic_bond teleport teleportation_circle thaumaturgy thunderwave time_stop tiny_hut tongues
+|       transport_via_plants tree_stride true_polymorph true_resurrection true_seeing true_strike tsunami
+|       unseen_servant vampiric_touch vicious_mockery vitriolic_sphere wall_of_fire wall_of_force wall_of_ice
+|       wall_of_stone wall_of_thorns warding_bond water_breathing water_walk web weird wind_walk wind_wall wish
+|       word_of_recall zone_of_truth
+|     ]
+|   }
+| }
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+{"op":"option","option":"strict_hands","value":0}
+{"op":"option","option":"strict_materials","value":0}
+{"op":"set","property":"time","value":72000}
+@me {"op":"spawn","monster":"spellbook","at":[20,20,0,1],"team":1,"name":"Spellbook"}
+@ogre {"op":"spawn","monster":"ogre","at":[23,20,0,1],"team":2,"name":"Ogre"}
+@guard {"op":"spawn","monster":"guard","at":[19,20,0,1],"team":1,"name":"Guard"}
+@wolf {"op":"spawn","monster":"wolf","at":[22,18,0,1],"team":2,"name":"Wolf"}
+@zombie {"op":"spawn","monster":"zombie","at":[23,22,0,1],"team":2,"name":"Zombie"}
+@body {"op":"spawn","monster":"commoner","at":[19,19,0,1],"team":1,"name":"Body"}
+{"op":"kill","target":"$body"}
+{"op":"damage","target":"$guard","dice":"5","type":"cold"}
+{"op":"damage","target":"$me","dice":"30","type":"cold"}
+mark
+# Acid Arrow
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"acid_arrow","target":"$ogre"}
++ d20_test {"kind":"attack","who":"$me","ability":"int","target_number":11}
++ damage {"target":"$ogre","damage_type":"acid"}
++ effect_gained {"who":"$ogre","effect":"acid_arrow.lingering_acid"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ damage {"target":"$ogre","damage_type":"acid"}
++ effect_lost {"who":"$ogre","effect":"acid_arrow.lingering_acid"}
+# Acid Splash
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"acid_splash","at":[23,20,0,1]}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"acid"}
+# Aid
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"aid","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"aid.bolstered","seconds":28800}
++ healing {"target":"$guard"}
+# Alarm
+back
+auto {"op":"cast","actor":"$me","spell":"alarm","at":[23,20,0,1]}
++ zone_added {"zone_type":"alarm.ward"}
+auto {"op":"start_combat"}
+# Alter Self
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"alter_self","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$me","effect":"alter_self.gills","seconds":3600}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"alter_self.gills.change","target":"$ogre"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"alter_self.gills"}
+# Animal Friendship
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"animal_friendship","target":"$wolf"}
++ d20_test {"kind":"save","who":"$wolf","ability":"wis","target_number":25}
++ effect_gained {"who":"$wolf","effect":"charmed_until_harmed","seconds":86400}
++ condition {"who":"$wolf","condition":"charmed","active":true}
+# Animal Shapes
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"animal_shapes","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"animal_shapes.beast_form","seconds":86400}
++ form_changed {"who":"$guard"}
++ temp_hp {"target":"$guard"}
++ effect_gained {"who":"$me","effect":"animal_shapes.shaping","seconds":86400}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"animal_shapes.shaping.reshape","target":"$guard"}
+# Animate Dead
+back
+auto {"op":"cast","actor":"$me","spell":"animate_dead","target":"$body"}
++ entity_added {"name":"Skeleton"}
++ teleported {"who":"$body"}
++ effect_gained {"who":"$me","effect":"commander","seconds":86400}
+auto {"op":"start_combat"}
+# Animate Objects
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"animate_objects","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ entity_added {"name":"Animated Object (Medium)"}
++ effect_gained {"who":"$me","effect":"commander","seconds":60}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Antilife Shell
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"antilife_shell","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"antilife_shell.shell"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Antimagic Field
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"antimagic_field","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"antimagic_field.null_magic"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Antipathy/Sympathy
+back
+auto {"op":"cast","actor":"$me","spell":"antipathy_sympathy","target":"$ogre"}
++ effect_gained {"who":"$ogre","effect":"antipathy_sympathy.marked","seconds":864000}
++ zone_added {"zone_type":"antipathy_sympathy.repulsion"}
+auto {"op":"start_combat"}
+# Arcane Eye
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"arcane_eye","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"arcane_eye.eye"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"arcane_eye.eye.move_eye","target":"$ogre"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Arcane Hand
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"arcane_hand","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ entity_added {"name":"Arcane Hand"}
++ effect_gained {"who":"$me","effect":"arcane_hand.guiding","seconds":60}
++ d20_test {"kind":"attack","who":"$me","ability":"int","target_number":11}
++ damage {"target":"$ogre","damage_type":"force"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"arcane_hand.guiding.direct_hand","target":"$ogre"}
++ d20_test {"kind":"attack","who":"$me","ability":"int","target_number":16}
++ damage {"target":"$guard","damage_type":"force"}
++ died {"who":"$guard"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"arcane_hand.guiding"}
+# Arcane Lock
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"arcane_lock","target":"$ogre"}
++ effect_gained {"who":"$me","effect":"described"}
++ narrative {"rule":"arcane_lock"}
+# Arcane Sword
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"arcane_sword","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$me","effect":"arcane_sword.spectral_sword","seconds":60}
++ d20_test {"kind":"attack","who":"$me","ability":"int","target_number":11}
++ damage {"target":"$ogre","damage_type":"force"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"arcane_sword.spectral_sword.strike_again","target":"$ogre"}
++ d20_test {"kind":"attack","who":"$me","ability":"int","target_number":11}
++ damage {"target":"$ogre","damage_type":"force"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"arcane_sword.spectral_sword"}
+# Arcanist's Magic Aura
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"arcanists_magic_aura","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"arcanists_magic_aura.masked","seconds":86400}
+# Astral Projection
+back
+auto {"op":"cast","actor":"$me","spell":"astral_projection","target":"$ogre"}
++ effect_gained {"who":"$me","effect":"astral_projection.projecting"}
++ condition {"who":"$me","condition":"incapacitated","active":true}
++ condition {"who":"$me","condition":"prone","active":true}
++ condition {"who":"$me","condition":"unconscious","active":true}
+auto {"op":"start_combat"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"astral_projection.projecting.return_to_body","target":"$ogre"}
++ effect_gained {"who":"$me","effect":"prone"}
++ effect_lost {"who":"$me","effect":"astral_projection.projecting"}
++ condition {"who":"$me","condition":"incapacitated","active":false}
++ condition {"who":"$me","condition":"unconscious","active":false}
+# Augury
+back
+auto {"op":"cast","actor":"$me","spell":"augury","target":"$ogre"}
++ note {"key":"augury"}
++ effect_gained {"who":"$me","effect":"divination_fatigue"}
++ narrative {"rule":"augury"}
+auto {"op":"start_combat"}
+# Aura of Life
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"aura_of_life","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"aura_of_life.aura"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Bane
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"bane","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"cha","target_number":25}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$ogre","effect":"bane.baned","seconds":60}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$ogre","effect":"bane.baned"}
+# Banishment
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"banishment","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"cha","target_number":25}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$ogre","effect":"banishment.banished","seconds":60}
++ condition {"who":"$ogre","condition":"incapacitated","active":true}
++ teleported {"who":"$ogre"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ teleported {"who":"$ogre"}
++ effect_lost {"who":"$ogre","effect":"banishment.banished"}
++ condition {"who":"$ogre","condition":"incapacitated","active":false}
+# Barkskin
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"barkskin","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"barkskin.barky","seconds":3600}
+# Beacon of Hope
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"beacon_of_hope","target":"$guard"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$guard","effect":"beacon_of_hope.hopeful","seconds":60}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$guard","effect":"beacon_of_hope.hopeful"}
+# Befuddlement
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"befuddlement","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"int","target_number":25}
++ damage {"target":"$ogre","damage_type":"psychic"}
++ effect_gained {"who":"$ogre","effect":"befuddlement.befuddled"}
+# Bestow Curse
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"bestow_curse","target":"$guard"}
++ d20_test {"kind":"save","who":"$guard","ability":"wis","target_number":25}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$guard","effect":"bestow_curse.feeble","seconds":60}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$guard","effect":"bestow_curse.feeble"}
+# Black Tentacles
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"black_tentacles","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"black_tentacles.tentacles"}
++ d20_test {"kind":"save","who":"$ogre","ability":"str","target_number":25}
++ damage {"target":"$ogre","damage_type":"bludgeoning"}
++ effect_gained {"who":"$ogre","effect":"black_tentacles.grasped"}
++ condition {"who":"$ogre","condition":"restrained","active":true}
++ d20_test {"kind":"save","who":"$zombie","ability":"str","target_number":25}
++ damage {"target":"$zombie","damage_type":"bludgeoning"}
++ effect_gained {"who":"$zombie","effect":"black_tentacles.grasped"}
++ condition {"who":"$zombie","condition":"restrained","active":true}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"str","target_number":25}
++ damage {"target":"$ogre","damage_type":"bludgeoning"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$zombie","ability":"str","target_number":25}
++ damage {"target":"$zombie","damage_type":"bludgeoning"}
++ d20_test {"kind":"save","who":"$zombie","ability":"con","target_number":20}
++ died {"who":"$zombie"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$ogre","effect":"black_tentacles.grasped"}
++ condition {"who":"$ogre","condition":"restrained","active":false}
++ effect_lost {"who":"$zombie","effect":"black_tentacles.grasped"}
++ condition {"who":"$zombie","condition":"restrained","active":false}
+# Blade Barrier
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"blade_barrier","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"blade_barrier.blades"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"force"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"force"}
++ died {"who":"$ogre"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Bless
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"bless","target":"$guard"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$guard","effect":"bless.blessed","seconds":60}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$guard","effect":"bless.blessed"}
+# Blight
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"blight","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
++ damage {"target":"$ogre","damage_type":"necrotic"}
+# Blindness/Deafness
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"blindness_deafness","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
++ effect_gained {"who":"$ogre","effect":"blindness_deafness.sightless","seconds":60}
++ condition {"who":"$ogre","condition":"blinded","active":true}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
+# Blink
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"blink","target":"$ogre"}
++ effect_gained {"who":"$me","effect":"blink.blinking","seconds":60}
+auto {"op":"end_turn"}
++ effect_gained {"who":"$me","effect":"blink.ethereal_step"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ teleported {"who":"$me"}
++ effect_lost {"who":"$me","effect":"blink.ethereal_step"}
+# Blur
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"blur","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$me","effect":"blur.blurred","seconds":60}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"blur.blurred"}
+# Burning Hands
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"burning_hands","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"fire"}
+# Call Lightning
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"call_lightning","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"call_lightning.cloud"}
++ effect_gained {"who":"$me","effect":"call_lightning.calling","seconds":600}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"lightning"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"call_lightning.calling.call_bolt","target":"$ogre"}
++ d20_test {"kind":"save","who":"$me","ability":"dex","target_number":25}
++ damage {"target":"$me","damage_type":"lightning"}
++ d20_test {"kind":"save","who":"$me","ability":"con","target_number":10}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"call_lightning.calling"}
++ d20_test {"kind":"save","who":"$guard","ability":"dex","target_number":25}
+# Calm Emotions
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"calm_emotions","at":[23,20,0,1]}
++ d20_test {"kind":"save","who":"$me","ability":"cha","target_number":25}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$me","effect":"calm_emotions.soothed","seconds":60}
++ d20_test {"kind":"save","who":"$guard","ability":"cha","target_number":25}
++ effect_gained {"who":"$guard","effect":"calm_emotions.soothed","seconds":60}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"calm_emotions.soothed"}
++ effect_lost {"who":"$guard","effect":"calm_emotions.soothed"}
+# Chain Lightning
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"chain_lightning","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"lightning"}
+# Charm Monster
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"charm_monster","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25,"advantage":1}
++ effect_gained {"who":"$ogre","effect":"charmed_until_harmed","seconds":3600}
++ condition {"who":"$ogre","condition":"charmed","active":true}
+# Charm Person
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"charm_person","target":"$guard"}
++ d20_test {"kind":"save","who":"$guard","ability":"wis","target_number":25}
++ effect_gained {"who":"$guard","effect":"charmed_until_harmed","seconds":3600}
++ condition {"who":"$guard","condition":"charmed","active":true}
+# Chill Touch
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"chill_touch","target":"$guard"}
++ d20_test {"kind":"attack","who":"$me","ability":"int","target_number":16}
++ damage {"target":"$guard","damage_type":"necrotic"}
++ died {"who":"$guard"}
+# Chromatic Orb
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"chromatic_orb","target":"$ogre"}
++ d20_test {"kind":"attack","who":"$me","ability":"int","target_number":11}
++ damage {"target":"$ogre","damage_type":"acid"}
+# Circle of Death
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"circle_of_death","at":[23,20,0,1]}
++ d20_test {"kind":"save","who":"$me","ability":"con","target_number":25}
++ damage {"target":"$me","damage_type":"necrotic"}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
++ damage {"target":"$ogre","damage_type":"necrotic"}
++ d20_test {"kind":"save","who":"$guard","ability":"con","target_number":25}
++ damage {"target":"$guard","damage_type":"necrotic"}
++ died {"who":"$guard"}
++ d20_test {"kind":"save","who":"$wolf","ability":"con","target_number":25}
++ damage {"target":"$wolf","damage_type":"necrotic"}
++ died {"who":"$wolf"}
+# Clairvoyance
+back
+auto {"op":"cast","actor":"$me","spell":"clairvoyance","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"clairvoyance.sensor"}
+auto {"op":"start_combat"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Clone
+back
+auto {"op":"cast","actor":"$me","spell":"clone","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"clone.spare_body"}
+auto {"op":"start_combat"}
+# Cloudkill
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"cloudkill","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"cloudkill.fog"}
++ d20_test {"kind":"save","who":"$me","ability":"con","target_number":25}
++ damage {"target":"$me","damage_type":"poison"}
++ d20_test {"kind":"save","who":"$me","ability":"con","target_number":10}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
++ damage {"target":"$ogre","damage_type":"poison"}
++ d20_test {"kind":"save","who":"$guard","ability":"con","target_number":25}
++ damage {"target":"$guard","damage_type":"poison"}
++ died {"who":"$guard"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
++ damage {"target":"$ogre","damage_type":"poison"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$zombie","ability":"con","target_number":25}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Color Spray
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"color_spray","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
++ effect_gained {"who":"$ogre","effect":"blinded"}
++ condition {"who":"$ogre","condition":"blinded","active":true}
+# Command
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"command","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25}
++ effect_gained {"who":"$ogre","effect":"command.approaching"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ effect_gained {"who":"$ogre","effect":"turn_over"}
+auto {"op":"end_turn"}
++ effect_lost {"who":"$ogre","effect":"command.approaching"}
++ effect_lost {"who":"$ogre","effect":"turn_over"}
+# Commune
+back
+auto {"op":"cast","actor":"$me","spell":"commune","target":"$ogre"}
++ note {"key":"commune"}
++ effect_gained {"who":"$me","effect":"divination_fatigue"}
++ effect_gained {"who":"$me","effect":"described","seconds":60}
++ narrative {"rule":"commune"}
+auto {"op":"start_combat"}
+# Commune with Nature
+back
+auto {"op":"cast","actor":"$me","spell":"commune_with_nature","target":"$ogre"}
++ narrative {"rule":"commune_with_nature"}
+auto {"op":"start_combat"}
+# Comprehend Languages
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"comprehend_languages","target":"$ogre"}
++ effect_gained {"who":"$me","effect":"comprehend_languages.comprehending","seconds":3600}
+# Compulsion
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"compulsion","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$ogre","effect":"compulsion.compelled","seconds":60}
++ condition {"who":"$ogre","condition":"charmed","active":true}
++ effect_gained {"who":"$me","effect":"compulsion.compelling","seconds":60}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"compulsion.compelling.point_the_way","target":"$ogre"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$ogre","effect":"compulsion.compelled"}
++ condition {"who":"$ogre","condition":"charmed","active":false}
++ effect_lost {"who":"$me","effect":"compulsion.compelling"}
+# Cone of Cold
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"cone_of_cold","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
++ damage {"target":"$ogre","damage_type":"cold"}
+# Confusion
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"confusion","at":[23,20,0,1]}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$ogre","effect":"confusion.confused","seconds":60}
++ d20_test {"kind":"save","who":"$zombie","ability":"wis","target_number":25}
++ effect_gained {"who":"$zombie","effect":"confusion.confused","seconds":60}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ effect_gained {"who":"$ogre","effect":"turn_over"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25}
++ effect_lost {"who":"$ogre","effect":"turn_over"}
++ effect_gained {"who":"$zombie","effect":"turn_over"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$zombie","ability":"wis","target_number":25}
++ effect_lost {"who":"$zombie","effect":"turn_over"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$ogre","effect":"confusion.confused"}
++ effect_lost {"who":"$zombie","effect":"confusion.confused"}
+# Conjure Animals
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"conjure_animals","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"conjure_animals.pack"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"slashing"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$zombie","ability":"dex","target_number":25}
++ damage {"target":"$zombie","damage_type":"slashing"}
++ d20_test {"kind":"save","who":"$zombie","ability":"con","target_number":23}
++ died {"who":"$zombie"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Conjure Celestial
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"conjure_celestial","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"conjure_celestial.pillar"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"radiant"}
++ d20_test {"kind":"save","who":"$zombie","ability":"dex","target_number":25}
++ damage {"target":"$zombie","damage_type":"radiant"}
++ died {"who":"$zombie"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"radiant"}
++ died {"who":"$ogre"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Conjure Elemental
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"conjure_elemental","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"conjure_elemental.spirit"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"lightning"}
++ effect_gained {"who":"$ogre","effect":"conjure_elemental.gripped"}
++ condition {"who":"$ogre","condition":"restrained","active":true}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$ogre","effect":"conjure_elemental.gripped"}
++ condition {"who":"$ogre","condition":"restrained","active":false}
+# Conjure Fey
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"conjure_fey","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$me","effect":"conjure_fey.fey_companion","seconds":600}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"conjure_fey.fey_companion.strike_again","target":"$ogre"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"conjure_fey.fey_companion"}
+# Conjure Minor Elementals
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"conjure_minor_elementals","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"conjure_minor_elementals.swirl"}
++ effect_gained {"who":"$me","effect":"conjure_minor_elementals.elemental_fury","seconds":600}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"conjure_minor_elementals.elemental_fury"}
+# Conjure Woodland Beings
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"conjure_woodland_beings","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"conjure_woodland_beings.spirits"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$wolf","ability":"wis","target_number":25}
++ damage {"target":"$wolf","damage_type":"force"}
++ died {"who":"$wolf"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"conjure_woodland_beings.spirits.slip_away","target":"$ogre"}
++ effect_gained {"who":"$me","effect":"disengage.disengaged"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Contact Other Plane
+back
+auto {"op":"cast","actor":"$me","spell":"contact_other_plane","target":"$ogre"}
++ d20_test {"kind":"save","who":"$me","ability":"int","target_number":15}
++ damage {"target":"$me","damage_type":"psychic"}
++ effect_gained {"who":"$me","effect":"contact_other_plane.shattered_mind"}
++ condition {"who":"$me","condition":"incapacitated","active":true}
++ effect_gained {"who":"$me","effect":"described","seconds":60}
++ narrative {"rule":"contact_other_plane"}
+auto {"op":"start_combat"}
+# Contagion
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"contagion","target":"$guard"}
++ d20_test {"kind":"save","who":"$guard","ability":"con","target_number":25}
++ damage {"target":"$guard","damage_type":"necrotic"}
++ died {"who":"$guard"}
+# Contingency
+back
+auto {"op":"cast","actor":"$me","spell":"contingency","target":"$ogre"}
+auto {"op":"start_combat"}
+# Continual Flame
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"continual_flame","target":"$guard"}
++ zone_added {"zone_type":"continual_flame.flame"}
+# Control Water
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"control_water","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"control_water.controlled_water"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"control_water.controlled_water.whirl","target":"$ogre"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Control Weather
+back
+auto {"op":"cast","actor":"$me","spell":"control_weather","target":"$ogre"}
++ note {"key":"weather_changes_in_minutes"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$me","effect":"control_weather.weather_maker","seconds":28800}
+auto {"op":"start_combat"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"control_weather.weather_maker"}
+# Counterspell
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"counterspell","target":"$ogre","force":true}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
+# Create Food and Water
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"create_food_and_water","at":[23,20,0,1]}
++ narrative {"rule":"create_food_and_water"}
+# Create or Destroy Water
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"create_or_destroy_water","at":[23,20,0,1]}
++ narrative {"rule":"create_or_destroy_water"}
+# Create Undead
+back
+auto {"op":"cast","actor":"$me","spell":"create_undead","target":"$body"}
++ entity_added {"name":"Ghoul"}
++ teleported {"who":"$body"}
++ effect_gained {"who":"$me","effect":"commander","seconds":86400}
+auto {"op":"start_combat"}
+# Creation
+back
+auto {"op":"cast","actor":"$me","spell":"creation","at":[23,20,0,1]}
++ effect_gained {"who":"$me","effect":"described"}
++ narrative {"rule":"creation"}
+auto {"op":"start_combat"}
+# Cure Wounds
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"cure_wounds","target":"$guard"}
++ healing {"target":"$guard"}
+# Dancing Lights
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"dancing_lights","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"dancing_lights.lights"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"dancing_lights.lights.move_lights","target":"$ogre"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Darkness
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"darkness","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"darkness.dark"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Darkvision
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"darkvision","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"darkvision.dark_eyes","seconds":28800}
+# Daylight
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"daylight","at":[23,20,0,1]}
++ zone_added {"zone_type":"daylight.sun"}
+# Death Ward
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"death_ward","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"death_ward.warded","seconds":28800}
+# Delayed Blast Fireball
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"delayed_blast_fireball","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"delayed_blast_fireball.bead"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ d20_test {"kind":"save","who":"$me","ability":"dex","target_number":25}
++ damage {"target":"$me","damage_type":"fire"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"fire"}
++ d20_test {"kind":"save","who":"$guard","ability":"dex","target_number":25}
+# Demiplane
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"demiplane","at":[23,20,0,1]}
++ effect_gained {"who":"$me","effect":"described","seconds":3600}
++ narrative {"rule":"demiplane"}
+# Detect Evil and Good
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"detect_evil_and_good","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$me","effect":"detect_evil_and_good.sensing_outsiders","seconds":600}
++ note {"key":"creature_sensed"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ note {"key":"creature_sensed"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"detect_evil_and_good.sensing_outsiders"}
+# Detect Magic
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"detect_magic","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$me","effect":"detect_magic.sensing_magic","seconds":600}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"detect_magic.sensing_magic.see_auras","target":"$ogre"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"detect_magic.sensing_magic"}
+# Detect Poison and Disease
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"detect_poison_and_disease","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$me","effect":"detect_poison_and_disease.sensing_poison","seconds":600}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"detect_poison_and_disease.sensing_poison"}
+# Detect Thoughts
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"detect_thoughts","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$me","effect":"detect_thoughts.reading_minds","seconds":60}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"detect_thoughts.reading_minds.sense_thoughts","target":"$ogre"}
++ note {"key":"mind_sensed"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"detect_thoughts.reading_minds"}
+# Dimension Door
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"dimension_door","at":[23,20,0,1]}
++ damage {"target":"$me","damage_type":"force"}
+# Disguise Self
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"disguise_self","target":"$ogre"}
++ effect_gained {"who":"$me","effect":"disguise_self.disguised","seconds":3600}
+# Disintegrate
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"disintegrate","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"force"}
++ died {"who":"$ogre"}
++ note {"key":"body_destroyed"}
++ teleported {"who":"$ogre"}
+# Dispel Evil and Good
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"dispel_evil_and_good","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$me","effect":"dispel_evil_and_good.forbidding","seconds":60}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"dispel_evil_and_good.forbidding.break_enchantment","target":"$guard"}
++ effect_lost {"who":"$me","effect":"dispel_evil_and_good.forbidding"}
++ concentration {"who":"$me","active":false}
+# Dispel Magic
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"dispel_magic","target":"$ogre"}
+# Dissonant Whispers
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"dissonant_whispers","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25}
++ damage {"target":"$ogre","damage_type":"psychic"}
+# Divination
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"divination","target":"$ogre"}
++ note {"key":"divination"}
++ effect_gained {"who":"$me","effect":"divination_fatigue"}
++ narrative {"rule":"divination"}
+# Divine Favor
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"divine_favor","target":"$ogre"}
++ effect_gained {"who":"$me","effect":"divine_favor.favored","seconds":60}
+# Divine Word
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"divine_word","target":"$ogre"}
+# Dominate Beast
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"dominate_beast","target":"$wolf"}
++ d20_test {"kind":"save","who":"$wolf","ability":"wis","target_number":25,"advantage":1}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$wolf","effect":"dominated","seconds":60}
++ condition {"who":"$wolf","condition":"charmed","active":true}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$wolf","effect":"dominated"}
++ condition {"who":"$wolf","condition":"charmed","active":false}
+# Dominate Monster
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"dominate_monster","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25,"advantage":1}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$ogre","effect":"dominated","seconds":3600}
++ condition {"who":"$ogre","condition":"charmed","active":true}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$ogre","effect":"dominated"}
++ condition {"who":"$ogre","condition":"charmed","active":false}
+# Dominate Person
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"dominate_person","target":"$guard"}
++ d20_test {"kind":"save","who":"$guard","ability":"wis","target_number":25}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$guard","effect":"dominated","seconds":60}
++ condition {"who":"$guard","condition":"charmed","active":true}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$guard","effect":"dominated"}
++ condition {"who":"$guard","condition":"charmed","active":false}
+# Dragon's Breath
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"dragons_breath","target":"$guard"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$guard","effect":"dragons_breath.breathing","seconds":60}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$guard","effect":"dragons_breath.breathing"}
+# Dream
+back
+auto {"op":"cast","actor":"$me","spell":"dream","target":"$ogre"}
++ note {"key":"dream_messenger"}
+auto {"op":"start_combat"}
+# Druidcraft
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"druidcraft","at":[23,20,0,1]}
++ narrative {"rule":"druidcraft"}
+# Earthquake
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"earthquake","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"earthquake.tremor"}
++ d20_test {"kind":"save","who":"$me","ability":"dex","target_number":25}
++ effect_gained {"who":"$me","effect":"prone"}
++ condition {"who":"$me","condition":"prone","active":true}
++ concentration {"who":"$me","active":false}
+# Eldritch Blast
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"eldritch_blast","target":"$ogre"}
++ d20_test {"kind":"attack","who":"$me","ability":"int","target_number":11}
++ damage {"target":"$ogre","damage_type":"force"}
+# Elementalism
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"elementalism","at":[23,20,0,1]}
++ narrative {"rule":"elementalism"}
+# Enhance Ability
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"enhance_ability","target":"$guard"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$guard","effect":"enhance_ability.enhanced","seconds":3600}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$guard","effect":"enhance_ability.enhanced"}
+# Enlarge/Reduce
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"enlarge_reduce","target":"$guard"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$guard","effect":"enlarge_reduce.enlarged","seconds":60}
++ pushed {"who":"$guard"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$guard","effect":"enlarge_reduce.enlarged"}
+# Entangle
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"entangle","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"entangle.vines"}
++ d20_test {"kind":"save","who":"$ogre","ability":"str","target_number":25}
++ effect_gained {"who":"$ogre","effect":"entangle.rooted"}
++ condition {"who":"$ogre","condition":"restrained","active":true}
++ d20_test {"kind":"save","who":"$zombie","ability":"str","target_number":25}
++ effect_gained {"who":"$zombie","effect":"entangle.rooted"}
++ condition {"who":"$zombie","condition":"restrained","active":true}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$ogre","effect":"entangle.rooted"}
++ condition {"who":"$ogre","condition":"restrained","active":false}
++ effect_lost {"who":"$zombie","effect":"entangle.rooted"}
++ condition {"who":"$zombie","condition":"restrained","active":false}
+# Enthrall
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"enthrall","target":"$ogre"}
+# Etherealness
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"etherealness","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"etherealness.border_ethereal","seconds":28800}
+# Expeditious Retreat
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"expeditious_retreat","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$me","effect":"expeditious_retreat.swift","seconds":600}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"expeditious_retreat.swift.dash_again","target":"$ogre"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"expeditious_retreat.swift"}
+# Eyebite
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"eyebite","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$me","effect":"eyebite.inky_eyes","seconds":60}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25}
++ effect_gained {"who":"$ogre","effect":"eyebite.asleep","seconds":60}
++ condition {"who":"$ogre","condition":"incapacitated","active":true}
++ condition {"who":"$ogre","condition":"prone","active":true}
++ condition {"who":"$ogre","condition":"unconscious","active":true}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"eyebite.inky_eyes.gaze_again","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"eyebite.inky_eyes"}
++ effect_gained {"who":"$ogre","effect":"prone"}
++ effect_lost {"who":"$ogre","effect":"eyebite.asleep"}
++ condition {"who":"$ogre","condition":"incapacitated","active":false}
++ condition {"who":"$ogre","condition":"unconscious","active":false}
+# Fabricate
+back
+auto {"op":"cast","actor":"$me","spell":"fabricate","at":[23,20,0,1]}
++ narrative {"rule":"fabricate"}
+auto {"op":"start_combat"}
+# Faerie Fire
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"faerie_fire","at":[23,20,0,1]}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$ogre","effect":"faerie_fire.outlined","seconds":60}
++ d20_test {"kind":"save","who":"$zombie","ability":"dex","target_number":25}
++ effect_gained {"who":"$zombie","effect":"faerie_fire.outlined","seconds":60}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$ogre","effect":"faerie_fire.outlined"}
++ effect_lost {"who":"$zombie","effect":"faerie_fire.outlined"}
+# Faithful Hound
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"faithful_hound","at":[23,20,0,1]}
++ zone_added {"zone_type":"faithful_hound.hound"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"force"}
+auto {"op":"use","actor":"$me","action":"faithful_hound.hound.move_hound","target":"$ogre"}
+# False Life
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"false_life","target":"$ogre"}
++ temp_hp {"target":"$me"}
+# Fear
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"fear","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$ogre","effect":"fear.terrified","seconds":60}
++ condition {"who":"$ogre","condition":"frightened","active":true}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$ogre","effect":"fear.terrified"}
++ condition {"who":"$ogre","condition":"frightened","active":false}
+# Feather Fall
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"feather_fall","target":"$ogre","force":true}
++ effect_gained {"who":"$ogre","effect":"feather_fall.drifting","seconds":60}
+# Find Familiar
+back
+auto {"op":"cast","actor":"$me","spell":"find_familiar","direction":[1,0]}
++ entity_added {"name":"Baboon"}
++ effect_gained {"who":"$me","effect":"find_familiar.master"}
+auto {"op":"start_combat"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"find_familiar.master.share_senses","target":"$ogre"}
+auto {"op":"use","actor":"$me","action":"find_familiar.master.send_away_pet","target":"$ogre"}
+# Find Steed
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"find_steed","at":[23,20,0,1]}
++ entity_added {"name":"Celestial Steed"}
+# Find the Path
+back
+auto {"op":"cast","actor":"$me","spell":"find_the_path","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$me","effect":"described","seconds":86400}
++ narrative {"rule":"find_the_path"}
+auto {"op":"start_combat"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"described"}
+# Find Traps
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"find_traps","target":"$ogre"}
++ narrative {"rule":"find_traps"}
+# Finger of Death
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"finger_of_death","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
++ damage {"target":"$ogre","damage_type":"necrotic"}
+# Fire Bolt
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"fire_bolt","target":"$ogre"}
++ d20_test {"kind":"attack","who":"$me","ability":"int","target_number":11}
++ damage {"target":"$ogre","damage_type":"fire"}
+# Fire Shield
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"fire_shield","target":"$ogre"}
++ effect_gained {"who":"$me","effect":"fire_shield.warm_shield","seconds":600}
+# Fire Storm
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"fire_storm","at":[23,20,0,1]}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"fire"}
+# Fireball
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"fireball","at":[23,20,0,1]}
++ d20_test {"kind":"save","who":"$me","ability":"dex","target_number":25}
++ damage {"target":"$me","damage_type":"fire"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"fire"}
++ d20_test {"kind":"save","who":"$guard","ability":"dex","target_number":25}
++ damage {"target":"$guard","damage_type":"fire"}
++ died {"who":"$guard"}
++ d20_test {"kind":"save","who":"$wolf","ability":"dex","target_number":25}
++ damage {"target":"$wolf","damage_type":"fire"}
++ died {"who":"$wolf"}
+# Flame Blade
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"flame_blade","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$me","effect":"flame_blade.blade","seconds":600}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"flame_blade.blade.slash","target":"$guard"}
++ d20_test {"kind":"attack","who":"$me","ability":"int","target_number":16}
++ damage {"target":"$guard","damage_type":"fire"}
++ died {"who":"$guard"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"flame_blade.blade"}
+# Flame Strike
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"flame_strike","at":[23,20,0,1]}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"fire"}
++ damage {"target":"$ogre","damage_type":"radiant"}
++ d20_test {"kind":"save","who":"$zombie","ability":"dex","target_number":25}
++ damage {"target":"$zombie","damage_type":"fire"}
++ damage {"target":"$zombie","damage_type":"radiant"}
++ died {"who":"$zombie"}
+# Flaming Sphere
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"flaming_sphere","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"flaming_sphere.ball"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"fire"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$zombie","ability":"dex","target_number":25}
++ damage {"target":"$zombie","damage_type":"fire"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"flaming_sphere.ball.roll","target":"$ogre"}
++ d20_test {"kind":"save","who":"$me","ability":"dex","target_number":25}
++ damage {"target":"$me","damage_type":"fire"}
++ d20_test {"kind":"save","who":"$me","ability":"con","target_number":10}
++ concentration {"who":"$me","active":false}
+# Flesh to Stone
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"flesh_to_stone","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$ogre","effect":"flesh_to_stone.hardening","seconds":60}
++ condition {"who":"$ogre","condition":"restrained","active":true}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$ogre","effect":"flesh_to_stone.hardening"}
++ condition {"who":"$ogre","condition":"restrained","active":false}
+# Floating Disk
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"floating_disk","at":[23,20,0,1]}
++ zone_added {"zone_type":"floating_disk.disk"}
+# Fly
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"fly","target":"$guard"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$guard","effect":"fly.aloft","seconds":600}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$guard","effect":"fly.aloft"}
+# Fog Cloud
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"fog_cloud","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"fog_cloud.fog"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Forbiddance
+back
+auto {"op":"cast","actor":"$me","spell":"forbiddance","at":[23,20,0,1]}
++ zone_added {"zone_type":"forbiddance.ward"}
+auto {"op":"start_combat"}
+# Forcecage
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"forcecage","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"forcecage.cage"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Foresight
+back
+auto {"op":"cast","actor":"$me","spell":"foresight","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"foresight.farsighted","seconds":28800}
+auto {"op":"start_combat"}
+# Freedom of Movement
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"freedom_of_movement","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"freedom_of_movement.unbound","seconds":3600}
+# Freezing Sphere
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"freezing_sphere","at":[23,20,0,1]}
++ d20_test {"kind":"save","who":"$me","ability":"con","target_number":25}
++ damage {"target":"$me","damage_type":"cold"}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
++ damage {"target":"$ogre","damage_type":"cold"}
++ d20_test {"kind":"save","who":"$guard","ability":"con","target_number":25}
++ damage {"target":"$guard","damage_type":"cold"}
++ died {"who":"$guard"}
++ d20_test {"kind":"save","who":"$wolf","ability":"con","target_number":25}
++ damage {"target":"$wolf","damage_type":"cold"}
++ died {"who":"$wolf"}
+# Gaseous Form
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"gaseous_form","target":"$guard"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$guard","effect":"gaseous_form.misty","seconds":3600}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$guard","effect":"gaseous_form.misty"}
+# Gate
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"gate","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"gate.portal"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Geas
+back
+auto {"op":"cast","actor":"$me","spell":"geas","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25}
++ effect_gained {"who":"$ogre","effect":"geas.sworn","seconds":2592000}
++ condition {"who":"$ogre","condition":"charmed","active":true}
+auto {"op":"start_combat"}
+# Gentle Repose
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"gentle_repose","target":"$body"}
++ effect_gained {"who":"$body","effect":"gentle_repose.preserved","seconds":864000}
+# Giant Insect
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"giant_insect","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ entity_added {"name":"Giant Centipede Spirit"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Glibness
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"glibness","target":"$ogre"}
++ effect_gained {"who":"$me","effect":"glibness.silver_tongue","seconds":3600}
+# Globe of Invulnerability
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"globe_of_invulnerability","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"globe_of_invulnerability.globe"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Glyph of Warding
+back
+auto {"op":"cast","actor":"$me","spell":"glyph_of_warding","direction":[1,0]}
++ zone_added {"zone_type":"glyph_of_warding.rune"}
+auto {"op":"start_combat"}
+# Goodberry
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"goodberry","target":"$ogre"}
++ item_gained {"who":"$me","item_type":"enchanted_berry"}
++ effect_gained {"who":"$me","effect":"goodberry.berries","seconds":86400}
+# Grease
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"grease","at":[23,20,0,1]}
++ zone_added {"zone_type":"grease.slick"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ effect_gained {"who":"$ogre","effect":"prone"}
++ condition {"who":"$ogre","condition":"prone","active":true}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
+# Greater Invisibility
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"greater_invisibility","target":"$guard"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$guard","effect":"greater_invisibility.unseen_form","seconds":60}
++ condition {"who":"$guard","condition":"invisible","active":true}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$guard","effect":"greater_invisibility.unseen_form"}
++ condition {"who":"$guard","condition":"invisible","active":false}
+# Greater Restoration
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"greater_restoration","target":"$guard"}
+# Guardian of Faith
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"guardian_of_faith","at":[23,20,0,1]}
++ zone_added {"zone_type":"guardian_of_faith.guardian"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"radiant"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$zombie","ability":"dex","target_number":25}
++ damage {"target":"$zombie","damage_type":"radiant"}
++ died {"who":"$zombie"}
+# Guards and Wards
+back
+auto {"op":"cast","actor":"$me","spell":"guards_and_wards","at":[23,20,0,1]}
++ zone_added {"zone_type":"guards_and_wards.warded_halls"}
+auto {"op":"start_combat"}
+# Guidance
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"guidance","target":"$guard"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$guard","effect":"guidance.guided","seconds":60}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$guard","effect":"guidance.guided"}
+# Guiding Bolt
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"guiding_bolt","target":"$ogre"}
++ d20_test {"kind":"attack","who":"$me","ability":"int","target_number":11}
++ damage {"target":"$ogre","damage_type":"radiant"}
++ effect_gained {"who":"$ogre","effect":"guiding_bolt.glittering"}
+# Gust of Wind
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"gust_of_wind","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"gust_of_wind.gust"}
++ d20_test {"kind":"save","who":"$ogre","ability":"str","target_number":25}
++ pushed {"who":"$ogre"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"str","target_number":25}
++ pushed {"who":"$ogre"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"gust_of_wind.gust.turn_wind","target":"$ogre"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Hallow
+back
+auto {"op":"cast","actor":"$me","spell":"hallow","direction":[1,0]}
++ zone_added {"zone_type":"hallow.warded"}
++ zone_added {"zone_type":"hallow.courage"}
+auto {"op":"start_combat"}
+# Hallucinatory Terrain
+back
+auto {"op":"cast","actor":"$me","spell":"hallucinatory_terrain","at":[23,20,0,1]}
++ effect_gained {"who":"$me","effect":"described","seconds":86400}
++ narrative {"rule":"hallucinatory_terrain"}
+auto {"op":"start_combat"}
+# Harm
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"harm","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
++ damage {"target":"$ogre","damage_type":"necrotic"}
++ note {"key":"hit_point_maximum_reduced"}
+# Haste
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"haste","target":"$guard"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$guard","effect":"haste.hasted","seconds":60}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_gained {"who":"$guard","effect":"haste.lethargic"}
++ condition {"who":"$guard","condition":"incapacitated","active":true}
++ effect_lost {"who":"$guard","effect":"haste.hasted"}
+# Heal
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"heal","target":"$guard"}
++ healing {"target":"$guard"}
+# Healing Word
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"healing_word","target":"$guard"}
++ healing {"target":"$guard"}
+# Heat Metal
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"heat_metal","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$ogre","effect":"heat_metal.red_hot","seconds":60}
++ effect_gained {"who":"$me","effect":"heat_metal.heating","seconds":60}
++ damage {"target":"$ogre","damage_type":"fire"}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
++ effect_lost {"who":"$ogre","effect":"heat_metal.red_hot"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"heat_metal.heating"}
+# Hellish Rebuke
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"hellish_rebuke","target":"$ogre","force":true}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"fire"}
+# Heroes' Feast
+back
+auto {"op":"cast","actor":"$me","spell":"heroes_feast","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"heroes_feast.feasted","seconds":86400}
++ healing {"target":"$guard"}
+auto {"op":"start_combat"}
+# Heroism
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"heroism","target":"$guard"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$guard","effect":"heroism.brave","seconds":60}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ temp_hp {"target":"$guard"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$guard","effect":"heroism.brave"}
+# Hex
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"hex","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$ogre","effect":"hex.hexed","seconds":3600}
++ effect_gained {"who":"$me","effect":"hex.hexing","seconds":3600}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$ogre","effect":"hex.hexed"}
++ effect_lost {"who":"$me","effect":"hex.hexing"}
+# Hideous Laughter
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"hideous_laughter","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$ogre","effect":"hideous_laughter.laughing","seconds":60}
++ condition {"who":"$ogre","condition":"incapacitated","active":true}
++ condition {"who":"$ogre","condition":"prone","active":true}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$ogre","effect":"hideous_laughter.laughing"}
++ condition {"who":"$ogre","condition":"incapacitated","active":false}
++ condition {"who":"$ogre","condition":"prone","active":false}
+# Hold Monster
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"hold_monster","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$ogre","effect":"held_fast","seconds":60}
++ condition {"who":"$ogre","condition":"incapacitated","active":true}
++ condition {"who":"$ogre","condition":"paralyzed","active":true}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$ogre","effect":"held_fast"}
++ condition {"who":"$ogre","condition":"incapacitated","active":false}
++ condition {"who":"$ogre","condition":"paralyzed","active":false}
+# Hold Person
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"hold_person","target":"$guard"}
++ d20_test {"kind":"save","who":"$guard","ability":"wis","target_number":25}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$guard","effect":"held_fast","seconds":60}
++ condition {"who":"$guard","condition":"incapacitated","active":true}
++ condition {"who":"$guard","condition":"paralyzed","active":true}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$guard","ability":"wis","target_number":25}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$guard","effect":"held_fast"}
++ condition {"who":"$guard","condition":"incapacitated","active":false}
++ condition {"who":"$guard","condition":"paralyzed","active":false}
+# Holy Aura
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"holy_aura","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"holy_aura.aura"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Hunter's Mark
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"hunters_mark","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$ogre","effect":"hunters_mark.marked","seconds":3600}
++ effect_gained {"who":"$me","effect":"hunters_mark.hunting","seconds":3600}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$ogre","effect":"hunters_mark.marked"}
++ effect_lost {"who":"$me","effect":"hunters_mark.hunting"}
+# Hypnotic Pattern
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"hypnotic_pattern","at":[23,20,0,1]}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$ogre","effect":"hypnotic_pattern.entranced","seconds":60}
++ condition {"who":"$ogre","condition":"charmed","active":true}
++ condition {"who":"$ogre","condition":"incapacitated","active":true}
++ d20_test {"kind":"save","who":"$zombie","ability":"wis","target_number":25}
++ effect_gained {"who":"$zombie","effect":"hypnotic_pattern.entranced","seconds":60}
++ condition {"who":"$zombie","condition":"charmed","active":true}
++ condition {"who":"$zombie","condition":"incapacitated","active":true}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$ogre","effect":"hypnotic_pattern.entranced"}
++ condition {"who":"$ogre","condition":"charmed","active":false}
++ condition {"who":"$ogre","condition":"incapacitated","active":false}
++ effect_lost {"who":"$zombie","effect":"hypnotic_pattern.entranced"}
++ condition {"who":"$zombie","condition":"charmed","active":false}
+# Ice Knife
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"ice_knife","target":"$ogre"}
++ d20_test {"kind":"attack","who":"$me","ability":"int","target_number":11}
++ damage {"target":"$ogre","damage_type":"piercing"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"cold"}
+# Ice Storm
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"ice_storm","at":[23,20,0,1]}
++ d20_test {"kind":"save","who":"$me","ability":"dex","target_number":25}
++ damage {"target":"$me","damage_type":"bludgeoning"}
++ damage {"target":"$me","damage_type":"cold"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"bludgeoning"}
++ damage {"target":"$ogre","damage_type":"cold"}
++ d20_test {"kind":"save","who":"$guard","ability":"dex","target_number":25}
++ damage {"target":"$guard","damage_type":"bludgeoning"}
++ damage {"target":"$guard","damage_type":"cold"}
++ died {"who":"$guard"}
+# Identify
+back
+auto {"op":"cast","actor":"$me","spell":"identify","target":"$ogre"}
+auto {"op":"start_combat"}
+# Illusory Script
+back
+auto {"op":"cast","actor":"$me","spell":"illusory_script","target":"$ogre"}
++ effect_gained {"who":"$me","effect":"described","seconds":864000}
++ narrative {"rule":"illusory_script"}
+auto {"op":"start_combat"}
+# Imprisonment
+back
+auto {"op":"cast","actor":"$me","spell":"imprisonment","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25}
++ effect_gained {"who":"$ogre","effect":"imprisonment.buried"}
++ teleported {"who":"$ogre"}
+auto {"op":"start_combat"}
+# Incendiary Cloud
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"incendiary_cloud","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"incendiary_cloud.cloud"}
++ d20_test {"kind":"save","who":"$me","ability":"dex","target_number":25}
++ damage {"target":"$me","damage_type":"fire"}
++ d20_test {"kind":"save","who":"$me","ability":"con","target_number":20}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"fire"}
++ d20_test {"kind":"save","who":"$guard","ability":"dex","target_number":25}
++ damage {"target":"$guard","damage_type":"fire"}
++ died {"who":"$guard"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"fire"}
++ died {"who":"$ogre"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Inflict Wounds
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"inflict_wounds","target":"$guard"}
++ d20_test {"kind":"save","who":"$guard","ability":"con","target_number":25}
++ damage {"target":"$guard","damage_type":"necrotic"}
++ died {"who":"$guard"}
+# Insect Plague
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"insect_plague","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"insect_plague.swarm"}
++ d20_test {"kind":"save","who":"$me","ability":"con","target_number":25}
++ damage {"target":"$me","damage_type":"piercing"}
++ d20_test {"kind":"save","who":"$me","ability":"con","target_number":11}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
++ damage {"target":"$ogre","damage_type":"piercing"}
++ d20_test {"kind":"save","who":"$guard","ability":"con","target_number":25}
++ damage {"target":"$guard","damage_type":"piercing"}
++ died {"who":"$guard"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
++ damage {"target":"$ogre","damage_type":"piercing"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Instant Summons
+back
+auto {"op":"cast","actor":"$me","spell":"instant_summons","target":"$ogre"}
++ effect_gained {"who":"$me","effect":"instant_summons.bound_object"}
+auto {"op":"start_combat"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"instant_summons.bound_object.crush_sapphire","target":"$ogre"}
++ effect_lost {"who":"$me","effect":"instant_summons.bound_object"}
+# Invisibility
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"invisibility","target":"$guard"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$guard","effect":"invisibility.transparent","seconds":3600}
++ condition {"who":"$guard","condition":"invisible","active":true}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$guard","effect":"invisibility.transparent"}
++ condition {"who":"$guard","condition":"invisible","active":false}
+# Irresistible Dance
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"irresistible_dance","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$ogre","effect":"irresistible_dance.dancing","seconds":60}
++ condition {"who":"$ogre","condition":"charmed","active":true}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$ogre","effect":"irresistible_dance.dancing"}
++ condition {"who":"$ogre","condition":"charmed","active":false}
+# Jump
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"jump","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"jump.springy","seconds":60}
+# Knock
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"knock","at":[23,20,0,1]}
++ narrative {"rule":"knock"}
+# Legend Lore
+back
+auto {"op":"cast","actor":"$me","spell":"legend_lore","target":"$ogre"}
++ narrative {"rule":"legend_lore"}
+auto {"op":"start_combat"}
+# Lesser Restoration
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"lesser_restoration","target":"$guard"}
+# Levitate
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"levitate","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$ogre","effect":"levitate.floating","seconds":600}
++ effect_gained {"who":"$me","effect":"levitate.steering","seconds":600}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"levitate.steering.raise_or_lower","target":"$ogre"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$ogre","effect":"levitate.floating"}
++ effect_lost {"who":"$me","effect":"levitate.steering"}
+# Light
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"light","target":"$guard"}
++ zone_added {"zone_type":"light.glow"}
+# Lightning Bolt
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"lightning_bolt","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"lightning"}
+# Locate Animals or Plants
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"locate_animals_or_plants","target":"$ogre"}
++ narrative {"rule":"locate_animals_or_plants"}
+# Locate Creature
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"locate_creature","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$me","effect":"described","seconds":3600}
++ narrative {"rule":"locate_creature"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"described"}
+# Locate Object
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"locate_object","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$me","effect":"described","seconds":600}
++ narrative {"rule":"locate_object"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"described"}
+# Longstrider
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"longstrider","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"longstrider.striding","seconds":3600}
+# Mage Armor
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"mage_armor","target":"$me"}
++ effect_gained {"who":"$me","effect":"mage_armor.protected","seconds":28800}
+# Mage Hand
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"mage_hand","at":[23,20,0,1]}
++ zone_added {"zone_type":"mage_hand.hand"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"mage_hand.hand.control_hand","target":"$ogre"}
+# Magic Circle
+back
+auto {"op":"cast","actor":"$me","spell":"magic_circle","direction":[1,0]}
++ zone_added {"zone_type":"magic_circle.outward"}
++ zone_added {"zone_type":"magic_circle.haven"}
+auto {"op":"start_combat"}
+# Magic Jar
+back
+auto {"op":"cast","actor":"$me","spell":"magic_jar","target":"$ogre"}
++ effect_gained {"who":"$me","effect":"magic_jar.disembodied"}
+auto {"op":"start_combat"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"magic_jar.disembodied.return_to_body","target":"$ogre"}
++ effect_lost {"who":"$me","effect":"magic_jar.disembodied"}
+# Magic Missile
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"magic_missile","target":"$ogre"}
++ damage {"target":"$ogre","damage_type":"force"}
+# Magic Mouth
+back
+auto {"op":"cast","actor":"$me","spell":"magic_mouth","at":[23,20,0,1]}
++ effect_gained {"who":"$me","effect":"described"}
++ narrative {"rule":"magic_mouth"}
+auto {"op":"start_combat"}
+# Magic Weapon
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"magic_weapon","target":"$guard"}
++ effect_gained {"who":"$me","effect":"magic_weapon.honing","seconds":3600}
+# Magnificent Mansion
+back
+auto {"op":"cast","actor":"$me","spell":"magnificent_mansion","at":[23,20,0,1]}
++ effect_gained {"who":"$me","effect":"described","seconds":86400}
++ narrative {"rule":"magnificent_mansion"}
+auto {"op":"start_combat"}
+# Major Image
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"major_image","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"major_image.image"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"major_image.image.move_image","target":"$ogre"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Mass Cure Wounds
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"mass_cure_wounds","at":[23,20,0,1]}
+# Mass Heal
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"mass_heal","target":"$ogre"}
+# Mass Healing Word
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"mass_healing_word"}
++ healing {"target":"$me"}
+# Mass Suggestion
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"mass_suggestion","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25}
++ effect_gained {"who":"$ogre","effect":"suggested","seconds":86400}
++ condition {"who":"$ogre","condition":"charmed","active":true}
+# Maze
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"maze","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$ogre","effect":"maze.lost","seconds":600}
++ teleported {"who":"$ogre"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ teleported {"who":"$ogre"}
++ effect_lost {"who":"$ogre","effect":"maze.lost"}
+# Meld Into Stone
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"meld_into_stone","target":"$ogre"}
++ effect_gained {"who":"$me","effect":"meld_into_stone.melded","seconds":28800}
++ teleported {"who":"$me"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"meld_into_stone.melded.step_out","target":"$ogre"}
++ teleported {"who":"$me"}
++ effect_lost {"who":"$me","effect":"meld_into_stone.melded"}
+# Mending
+back
+auto {"op":"cast","actor":"$me","spell":"mending","target":"$ogre"}
++ narrative {"rule":"mending"}
+auto {"op":"start_combat"}
+# Message
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"message","target":"$ogre"}
++ effect_gained {"who":"$me","effect":"described","seconds":6}
++ narrative {"rule":"message"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ effect_lost {"who":"$me","effect":"described"}
+# Meteor Swarm
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"meteor_swarm","at":[23,20,0,1]}
++ d20_test {"kind":"save","who":"$me","ability":"dex","target_number":25}
++ damage {"target":"$me","damage_type":"bludgeoning"}
++ damage {"target":"$me","damage_type":"fire"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"bludgeoning"}
++ damage {"target":"$ogre","damage_type":"fire"}
++ died {"who":"$ogre"}
++ d20_test {"kind":"save","who":"$guard","ability":"dex","target_number":25}
++ damage {"target":"$guard","damage_type":"bludgeoning"}
++ damage {"target":"$guard","damage_type":"fire"}
+# Mind Blank
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"mind_blank","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"mind_blank.shielded_mind","seconds":86400}
+# Mind Spike
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"mind_spike","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25}
++ damage {"target":"$ogre","damage_type":"psychic"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$ogre","effect":"mind_spike.spiked","seconds":3600}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$ogre","effect":"mind_spike.spiked"}
+# Minor Illusion
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"minor_illusion","at":[23,20,0,1]}
++ zone_added {"zone_type":"minor_illusion.illusion"}
+# Mirage Arcane
+back
+auto {"op":"cast","actor":"$me","spell":"mirage_arcane","at":[23,20,0,1]}
++ effect_gained {"who":"$me","effect":"described","seconds":864000}
++ narrative {"rule":"mirage_arcane"}
+auto {"op":"start_combat"}
+# Mirror Image
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"mirror_image","target":"$ogre"}
++ effect_gained {"who":"$me","effect":"mirror_image.duplicates","seconds":60}
+# Mislead
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"mislead","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$me","effect":"mislead.slipped_away","seconds":3600}
++ condition {"who":"$me","condition":"invisible","active":true}
++ zone_added {"zone_type":"mislead.double"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"mislead.double.move_double","target":"$ogre"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"mislead.slipped_away"}
++ condition {"who":"$me","condition":"invisible","active":false}
+# Misty Step
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"misty_step","at":[23,20,0,1]}
++ teleported {"who":"$me"}
+# Modify Memory
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"modify_memory","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25,"advantage":1}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$ogre","effect":"modify_memory.entranced","seconds":60}
++ condition {"who":"$ogre","condition":"charmed","active":true}
++ condition {"who":"$ogre","condition":"incapacitated","active":true}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$ogre","effect":"modify_memory.entranced"}
++ condition {"who":"$ogre","condition":"charmed","active":false}
++ condition {"who":"$ogre","condition":"incapacitated","active":false}
+# Moonbeam
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"moonbeam","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"moonbeam.beam"}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
++ damage {"target":"$ogre","damage_type":"radiant"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
++ damage {"target":"$ogre","damage_type":"radiant"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"moonbeam.beam.move_beam","target":"$ogre"}
++ d20_test {"kind":"save","who":"$me","ability":"con","target_number":25}
++ damage {"target":"$me","damage_type":"radiant"}
++ d20_test {"kind":"save","who":"$me","ability":"con","target_number":10}
++ concentration {"who":"$me","active":false}
+# Move Earth
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"move_earth","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$me","effect":"described","seconds":7200}
++ narrative {"rule":"move_earth"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"described"}
+# Nondetection
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"nondetection","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"nondetection.undetectable","seconds":28800}
+# Pass Without Trace
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"pass_without_trace","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"pass_without_trace.hush"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Passwall
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"passwall","at":[23,20,0,1]}
++ effect_gained {"who":"$me","effect":"described","seconds":3600}
++ narrative {"rule":"passwall"}
+# Phantasmal Force
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"phantasmal_force","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"int","target_number":25}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$ogre","effect":"phantasmal_force.phantasm","seconds":60}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$ogre","effect":"phantasmal_force.phantasm"}
+# Phantasmal Killer
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"phantasmal_killer","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25}
++ damage {"target":"$ogre","damage_type":"psychic"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$ogre","effect":"phantasmal_killer.haunted","seconds":60}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25}
++ damage {"target":"$ogre","damage_type":"psychic"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$ogre","effect":"phantasmal_killer.haunted"}
+# Phantom Steed
+back
+auto {"op":"cast","actor":"$me","spell":"phantom_steed","at":[23,20,0,1]}
++ entity_added {"name":"Phantom Steed"}
+auto {"op":"start_combat"}
+# Planar Ally
+back
+auto {"op":"cast","actor":"$me","spell":"planar_ally","at":[23,20,0,1]}
++ narrative {"rule":"planar_ally"}
+auto {"op":"start_combat"}
+# Plane Shift
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"plane_shift","target":"$ogre"}
++ note {"key":"leaves_the_scene"}
++ teleported {"who":"$me"}
++ narrative {"rule":"plane_shift"}
+# Plant Growth
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"plant_growth","at":[23,20,0,1]}
++ zone_added {"zone_type":"plant_growth.thicket"}
+# Poison Spray
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"poison_spray","target":"$ogre"}
++ d20_test {"kind":"attack","who":"$me","ability":"int","target_number":11}
++ damage {"target":"$ogre","damage_type":"poison"}
+# Polymorph
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"polymorph","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$ogre","effect":"polymorph.new_shape","seconds":3600}
++ form_changed {"who":"$ogre"}
++ temp_hp {"target":"$ogre"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ form_changed {"who":"$ogre"}
++ effect_lost {"who":"$ogre","effect":"polymorph.new_shape"}
+# Power Word Heal
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"power_word_heal","target":"$guard"}
++ healing {"target":"$guard"}
+# Power Word Kill
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"power_word_kill","target":"$ogre"}
++ died {"who":"$ogre"}
+# Power Word Stun
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"power_word_stun","target":"$ogre"}
++ effect_gained {"who":"$ogre","effect":"power_word_stun.overwhelmed"}
++ condition {"who":"$ogre","condition":"incapacitated","active":true}
++ condition {"who":"$ogre","condition":"stunned","active":true}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
+# Prayer of Healing
+back
+auto {"op":"cast","actor":"$me","spell":"prayer_of_healing","target":"$ogre"}
++ effect_gained {"who":"$ogre","effect":"prayer_of_healing.prayed_for"}
+auto {"op":"start_combat"}
+# Prestidigitation
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"prestidigitation","direction":[1,0]}
++ effect_gained {"who":"$me","effect":"described","seconds":3600}
++ narrative {"rule":"prestidigitation"}
+# Prismatic Spray
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"prismatic_spray","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ effect_gained {"who":"$ogre","effect":"prismatic_spray.violet"}
++ condition {"who":"$ogre","condition":"blinded","active":true}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25}
++ note {"key":"leaves_the_scene"}
++ teleported {"who":"$ogre"}
++ effect_lost {"who":"$ogre","effect":"prismatic_spray.violet"}
++ condition {"who":"$ogre","condition":"blinded","active":false}
+# Prismatic Wall
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"prismatic_wall","at":[23,20,0,1]}
++ zone_added {"zone_type":"prismatic_wall.wall"}
++ zone_added {"zone_type":"prismatic_wall.glare"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
++ effect_gained {"who":"$ogre","effect":"blinded","seconds":60}
++ condition {"who":"$ogre","condition":"blinded","active":true}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$zombie","ability":"con","target_number":25}
++ effect_gained {"who":"$zombie","effect":"blinded","seconds":60}
++ condition {"who":"$zombie","condition":"blinded","active":true}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"prismatic_wall.wall.lose_layer","target":"$ogre"}
+# Private Sanctum
+back
+auto {"op":"cast","actor":"$me","spell":"private_sanctum","at":[23,20,0,1]}
++ zone_added {"zone_type":"private_sanctum.sanctum"}
+auto {"op":"start_combat"}
+# Produce Flame
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"produce_flame","target":"$ogre"}
++ effect_gained {"who":"$me","effect":"produce_flame.flame","seconds":600}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"produce_flame.flame.hurl_flame","target":"$ogre"}
++ d20_test {"kind":"attack","who":"$me","ability":"int","target_number":11}
++ damage {"target":"$ogre","damage_type":"fire"}
+# Programmed Illusion
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"programmed_illusion","at":[23,20,0,1]}
++ effect_gained {"who":"$me","effect":"described"}
++ narrative {"rule":"programmed_illusion"}
+# Project Image
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"project_image","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$me","effect":"described","seconds":86400}
++ narrative {"rule":"project_image"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"described"}
+# Protection from Energy
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"protection_from_energy","target":"$guard"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$guard","effect":"protection_from_energy.insulated","seconds":3600}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$guard","effect":"protection_from_energy.insulated"}
+# Protection from Evil and Good
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"protection_from_evil_and_good","target":"$guard"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$guard","effect":"protection_from_evil_and_good.sheltered","seconds":600}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$guard","effect":"protection_from_evil_and_good.sheltered"}
+# Protection from Poison
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"protection_from_poison","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"protection_from_poison.steeled","seconds":3600}
+# Purify Food and Drink
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"purify_food_and_drink","direction":[1,0]}
++ narrative {"rule":"purify_food_and_drink"}
+# Raise Dead
+back
+auto {"op":"cast","actor":"$me","spell":"raise_dead","target":"$body"}
++ revived {"who":"$body"}
++ effect_gained {"who":"$body","effect":"ordeal"}
+auto {"op":"start_combat"}
+# Ray of Enfeeblement
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"ray_of_enfeeblement","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$ogre","effect":"ray_of_enfeeblement.enfeebled","seconds":60}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$ogre","effect":"ray_of_enfeeblement.enfeebled"}
+# Ray of Frost
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"ray_of_frost","target":"$ogre"}
++ d20_test {"kind":"attack","who":"$me","ability":"int","target_number":11}
++ damage {"target":"$ogre","damage_type":"cold"}
++ effect_gained {"who":"$ogre","effect":"ray_of_frost.chilled"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ effect_lost {"who":"$ogre","effect":"ray_of_frost.chilled"}
+# Ray of Sickness
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"ray_of_sickness","target":"$ogre"}
++ d20_test {"kind":"attack","who":"$me","ability":"int","target_number":11}
++ damage {"target":"$ogre","damage_type":"poison"}
++ effect_gained {"who":"$ogre","effect":"poisoned"}
++ condition {"who":"$ogre","condition":"poisoned","active":true}
+# Regenerate
+back
+auto {"op":"cast","actor":"$me","spell":"regenerate","target":"$guard"}
++ healing {"target":"$guard"}
++ effect_gained {"who":"$guard","effect":"regenerate.regrowing","seconds":3600}
+auto {"op":"start_combat"}
+# Reincarnate
+back
+auto {"op":"cast","actor":"$me","spell":"reincarnate","target":"$body"}
++ revived {"who":"$body"}
+auto {"op":"start_combat"}
+# Remove Curse
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"remove_curse","target":"$guard"}
+# Resilient Sphere
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"resilient_sphere","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$ogre","effect":"resilient_sphere.enclosed","seconds":60}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$ogre","effect":"resilient_sphere.enclosed"}
+# Resistance
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"resistance","target":"$guard"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$guard","effect":"resistance.guarded","seconds":60}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$guard","effect":"resistance.guarded"}
+# Resurrection
+back
+auto {"op":"cast","actor":"$me","spell":"resurrection","target":"$body"}
++ revived {"who":"$body"}
++ effect_gained {"who":"$body","effect":"ordeal"}
+auto {"op":"start_combat"}
+# Reverse Gravity
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"reverse_gravity","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"reverse_gravity.inversion"}
++ d20_test {"kind":"save","who":"$me","ability":"dex","target_number":25}
++ effect_gained {"who":"$me","effect":"reverse_gravity.upended"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ effect_gained {"who":"$ogre","effect":"reverse_gravity.upended"}
++ d20_test {"kind":"save","who":"$guard","ability":"dex","target_number":25}
++ effect_gained {"who":"$guard","effect":"reverse_gravity.upended"}
++ d20_test {"kind":"save","who":"$wolf","ability":"dex","target_number":25}
++ effect_gained {"who":"$wolf","effect":"reverse_gravity.upended"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"reverse_gravity.upended"}
++ fell {"who":"$me"}
++ effect_gained {"who":"$me","effect":"feather_fall.drifting","seconds":60}
++ effect_lost {"who":"$ogre","effect":"reverse_gravity.upended"}
++ fell {"who":"$ogre"}
+# Revivify
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"revivify","target":"$body"}
++ revived {"who":"$body"}
+# Rope Trick
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"rope_trick","direction":[1,0]}
++ effect_gained {"who":"$me","effect":"described","seconds":3600}
++ narrative {"rule":"rope_trick"}
+# Sacred Flame
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"sacred_flame","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"radiant"}
+# Sanctuary
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"sanctuary","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"sanctuary.inviolate","seconds":60}
+# Scorching Ray
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"scorching_ray","target":"$ogre"}
++ d20_test {"kind":"attack","who":"$me","ability":"int","target_number":11}
++ damage {"target":"$ogre","damage_type":"fire"}
+# Scrying
+back
+auto {"op":"cast","actor":"$me","spell":"scrying","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":20}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$ogre","effect":"scrying.watched","seconds":600}
+auto {"op":"start_combat"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$ogre","effect":"scrying.watched"}
+# Secret Chest
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"secret_chest","target":"$ogre"}
++ effect_gained {"who":"$me","effect":"described"}
++ narrative {"rule":"secret_chest"}
+# See Invisibility
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"see_invisibility","target":"$ogre"}
++ effect_gained {"who":"$me","effect":"see_invisibility.seeing","seconds":3600}
+# Seeming
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"seeming","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"cha","target_number":25}
++ effect_gained {"who":"$ogre","effect":"seeming.glamoured","seconds":28800}
+# Sending
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"sending","target":"$ogre"}
++ narrative {"rule":"sending"}
+# Sequester
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"sequester","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"sequester.hidden_away"}
++ condition {"who":"$guard","condition":"incapacitated","active":true}
++ condition {"who":"$guard","condition":"invisible","active":true}
++ condition {"who":"$guard","condition":"prone","active":true}
++ condition {"who":"$guard","condition":"unconscious","active":true}
+# Shapechange
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"shapechange","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$me","effect":"shapechange.new_form","seconds":3600}
++ form_changed {"who":"$me"}
++ temp_hp {"target":"$me"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"shapechange.new_form.change_again","target":"$ogre"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ form_changed {"who":"$me"}
++ effect_lost {"who":"$me","effect":"shapechange.new_form"}
+# Shatter
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"shatter","at":[23,20,0,1]}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
++ damage {"target":"$ogre","damage_type":"thunder"}
++ d20_test {"kind":"save","who":"$zombie","ability":"con","target_number":25}
++ damage {"target":"$zombie","damage_type":"thunder"}
++ d20_test {"kind":"save","who":"$zombie","ability":"con","target_number":21}
++ note {"key":"stays_standing"}
+# Shield
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"shield","target":"$ogre","force":true}
++ effect_gained {"who":"$me","effect":"shield.shielded"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ effect_lost {"who":"$me","effect":"shield.shielded"}
+# Shield of Faith
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"shield_of_faith","target":"$guard"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$guard","effect":"shield_of_faith.shimmering","seconds":600}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$guard","effect":"shield_of_faith.shimmering"}
+# Shocking Grasp
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"shocking_grasp","target":"$guard"}
++ d20_test {"kind":"attack","who":"$me","ability":"int","target_number":16}
++ damage {"target":"$guard","damage_type":"lightning"}
++ died {"who":"$guard"}
+# Silence
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"silence","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"silence.hush"}
++ condition {"who":"$me","condition":"deafened","active":true}
++ condition {"who":"$ogre","condition":"deafened","active":true}
++ condition {"who":"$guard","condition":"deafened","active":true}
++ condition {"who":"$wolf","condition":"deafened","active":true}
++ condition {"who":"$zombie","condition":"deafened","active":true}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ condition {"who":"$me","condition":"deafened","active":false}
++ condition {"who":"$ogre","condition":"deafened","active":false}
++ condition {"who":"$guard","condition":"deafened","active":false}
++ condition {"who":"$wolf","condition":"deafened","active":false}
++ condition {"who":"$zombie","condition":"deafened","active":false}
+# Silent Image
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"silent_image","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"silent_image.image"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"silent_image.image.move_image","target":"$ogre"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Simulacrum
+back
+auto {"op":"cast","actor":"$me","spell":"simulacrum","target":"$wolf"}
++ entity_added {"name":"Wolf"}
+auto {"op":"start_combat"}
+# Sleep
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"sleep","at":[23,20,0,1]}
+# Sleet Storm
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"sleet_storm","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"sleet_storm.sleet"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$wolf","ability":"dex","target_number":25}
++ effect_gained {"who":"$wolf","effect":"prone"}
++ condition {"who":"$wolf","condition":"prone","active":true}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ effect_gained {"who":"$ogre","effect":"prone"}
++ condition {"who":"$ogre","condition":"prone","active":true}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$zombie","ability":"dex","target_number":25}
++ effect_gained {"who":"$zombie","effect":"prone"}
++ condition {"who":"$zombie","condition":"prone","active":true}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$guard","ability":"dex","target_number":25}
++ effect_gained {"who":"$guard","effect":"prone"}
++ condition {"who":"$guard","condition":"prone","active":true}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$me","ability":"dex","target_number":25}
++ effect_gained {"who":"$me","effect":"prone"}
++ condition {"who":"$me","condition":"prone","active":true}
++ concentration {"who":"$me","active":false}
+# Slow
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"slow","at":[23,20,0,1]}
+# Sorcerous Burst
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"sorcerous_burst","target":"$ogre"}
++ d20_test {"kind":"attack","who":"$me","ability":"int","target_number":11}
++ damage {"target":"$ogre","damage_type":"acid"}
+# Speak with Animals
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"speak_with_animals","target":"$ogre"}
++ effect_gained {"who":"$me","effect":"speak_with_animals.beast_tongue","seconds":600}
+# Speak with Dead
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"speak_with_dead","target":"$body"}
++ effect_gained {"who":"$body","effect":"speak_with_dead.questioned","seconds":864000}
+# Speak with Plants
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"speak_with_plants","target":"$ogre"}
++ effect_gained {"who":"$me","effect":"described","seconds":600}
++ narrative {"rule":"speak_with_plants"}
+# Spider Climb
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"spider_climb","target":"$guard"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$guard","effect":"spider_climb.clinging","seconds":3600}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$guard","effect":"spider_climb.clinging"}
+# Spike Growth
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"spike_growth","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"spike_growth.spikes"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Spirit Guardians
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"spirit_guardians","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"spirit_guardians.guardians"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$wolf","ability":"wis","target_number":25}
++ damage {"target":"$wolf","damage_type":"radiant"}
++ died {"who":"$wolf"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25}
++ damage {"target":"$ogre","damage_type":"radiant"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$zombie","ability":"wis","target_number":25}
++ damage {"target":"$zombie","damage_type":"radiant"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Spiritual Weapon
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"spiritual_weapon","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$me","effect":"spiritual_weapon.floating_weapon","seconds":60}
++ d20_test {"kind":"attack","who":"$me","ability":"int","target_number":11}
++ damage {"target":"$ogre","damage_type":"force"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"spiritual_weapon.floating_weapon.strike_again","target":"$ogre"}
++ d20_test {"kind":"attack","who":"$me","ability":"int","target_number":11}
++ damage {"target":"$ogre","damage_type":"force"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"spiritual_weapon.floating_weapon"}
+# Starry Wisp
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"starry_wisp","target":"$ogre"}
++ d20_test {"kind":"attack","who":"$me","ability":"int","target_number":11}
++ damage {"target":"$ogre","damage_type":"radiant"}
++ effect_gained {"who":"$ogre","effect":"starry_wisp.starlit"}
+# Stinking Cloud
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"stinking_cloud","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"stinking_cloud.gas"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$wolf","ability":"con","target_number":25}
++ effect_gained {"who":"$wolf","effect":"stinking_cloud.retching"}
++ condition {"who":"$wolf","condition":"poisoned","active":true}
+auto {"op":"end_turn"}
++ effect_lost {"who":"$wolf","effect":"stinking_cloud.retching"}
++ condition {"who":"$wolf","condition":"poisoned","active":false}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
++ effect_gained {"who":"$ogre","effect":"stinking_cloud.retching"}
++ condition {"who":"$ogre","condition":"poisoned","active":true}
+auto {"op":"end_turn"}
++ effect_lost {"who":"$ogre","effect":"stinking_cloud.retching"}
++ condition {"who":"$ogre","condition":"poisoned","active":false}
++ d20_test {"kind":"save","who":"$zombie","ability":"con","target_number":25}
++ effect_gained {"who":"$zombie","effect":"stinking_cloud.retching"}
+auto {"op":"end_turn"}
++ effect_lost {"who":"$zombie","effect":"stinking_cloud.retching"}
++ d20_test {"kind":"save","who":"$guard","ability":"con","target_number":25}
++ effect_gained {"who":"$guard","effect":"stinking_cloud.retching"}
++ condition {"who":"$guard","condition":"poisoned","active":true}
+auto {"op":"end_turn"}
++ effect_lost {"who":"$guard","effect":"stinking_cloud.retching"}
++ condition {"who":"$guard","condition":"poisoned","active":false}
++ d20_test {"kind":"save","who":"$me","ability":"con","target_number":25}
++ effect_gained {"who":"$me","effect":"stinking_cloud.retching"}
++ condition {"who":"$me","condition":"poisoned","active":true}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"stinking_cloud.retching"}
++ condition {"who":"$me","condition":"poisoned","active":false}
+# Stone Shape
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"stone_shape","direction":[1,0]}
++ narrative {"rule":"stone_shape"}
+# Stoneskin
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"stoneskin","target":"$guard"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$guard","effect":"stoneskin.stony","seconds":3600}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$guard","effect":"stoneskin.stony"}
+# Storm of Vengeance
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"storm_of_vengeance","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"storm_of_vengeance.storm"}
++ d20_test {"kind":"save","who":"$me","ability":"con","target_number":25}
++ damage {"target":"$me","damage_type":"thunder"}
++ d20_test {"kind":"save","who":"$me","ability":"con","target_number":10}
++ effect_gained {"who":"$me","effect":"storm_of_vengeance.deafened_by_thunder"}
++ condition {"who":"$me","condition":"deafened","active":true}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
++ damage {"target":"$ogre","damage_type":"thunder"}
++ effect_gained {"who":"$ogre","effect":"storm_of_vengeance.deafened_by_thunder"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ damage {"target":"$me","damage_type":"acid"}
++ d20_test {"kind":"save","who":"$me","ability":"con","target_number":10}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"storm_of_vengeance.deafened_by_thunder"}
++ condition {"who":"$me","condition":"deafened","active":false}
++ effect_lost {"who":"$ogre","effect":"storm_of_vengeance.deafened_by_thunder"}
+# Suggestion
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"suggestion","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$ogre","effect":"suggested","seconds":28800}
++ condition {"who":"$ogre","condition":"charmed","active":true}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$ogre","effect":"suggested"}
++ condition {"who":"$ogre","condition":"charmed","active":false}
+# Summon Dragon
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"summon_dragon","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ entity_added {"name":"Draconic Spirit"}
++ effect_gained {"who":"$me","effect":"summon_dragon.shared_resistance","seconds":3600}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"summon_dragon.shared_resistance"}
+# Sunbeam
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"sunbeam","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$me","effect":"sunbeam.radiant_mote","seconds":60}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
++ damage {"target":"$ogre","damage_type":"radiant"}
++ effect_gained {"who":"$ogre","effect":"blinded"}
++ condition {"who":"$ogre","condition":"blinded","active":true}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ effect_lost {"who":"$ogre","effect":"blinded"}
++ condition {"who":"$ogre","condition":"blinded","active":false}
+auto {"op":"use","actor":"$me","action":"sunbeam.radiant_mote.beam_again","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
++ damage {"target":"$ogre","damage_type":"radiant"}
++ effect_gained {"who":"$ogre","effect":"blinded"}
++ condition {"who":"$ogre","condition":"blinded","active":true}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"sunbeam.radiant_mote"}
++ effect_lost {"who":"$ogre","effect":"blinded"}
++ condition {"who":"$ogre","condition":"blinded","active":false}
+# Sunburst
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"sunburst","at":[23,20,0,1]}
++ d20_test {"kind":"save","who":"$me","ability":"con","target_number":25}
++ damage {"target":"$me","damage_type":"radiant"}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
++ damage {"target":"$ogre","damage_type":"radiant"}
++ d20_test {"kind":"save","who":"$guard","ability":"con","target_number":25}
++ damage {"target":"$guard","damage_type":"radiant"}
++ died {"who":"$guard"}
++ d20_test {"kind":"save","who":"$wolf","ability":"con","target_number":25}
++ damage {"target":"$wolf","damage_type":"radiant"}
++ died {"who":"$wolf"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$me","ability":"con","target_number":25}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
+# Symbol
+back
+auto {"op":"cast","actor":"$me","spell":"symbol","direction":[1,0]}
++ zone_added {"zone_type":"symbol.glyph"}
+auto {"op":"start_combat"}
+# Telekinesis
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"telekinesis","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$me","effect":"telekinesis.exerting","seconds":600}
++ d20_test {"kind":"save","who":"$ogre","ability":"str","target_number":25}
++ effect_gained {"who":"$ogre","effect":"telekinesis.gripped"}
++ condition {"who":"$ogre","condition":"restrained","active":true}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"telekinesis.exerting.exert_again","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"str","target_number":25}
++ effect_lost {"who":"$ogre","effect":"telekinesis.gripped"}
++ condition {"who":"$ogre","condition":"restrained","active":false}
++ effect_gained {"who":"$ogre","effect":"telekinesis.gripped"}
++ condition {"who":"$ogre","condition":"restrained","active":true}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"telekinesis.exerting"}
++ effect_lost {"who":"$ogre","effect":"telekinesis.gripped"}
++ condition {"who":"$ogre","condition":"restrained","active":false}
+# Telepathic Bond
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"telepathic_bond","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"telepathic_bond.linked_minds","seconds":3600}
+# Teleport
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"teleport","target":"$ogre"}
++ note {"key":"arrived_on_target"}
++ note {"key":"leaves_the_scene"}
++ teleported {"who":"$me"}
+# Teleportation Circle
+back
+auto {"op":"cast","actor":"$me","spell":"teleportation_circle","direction":[1,0]}
++ zone_added {"zone_type":"teleportation_circle.portal"}
+auto {"op":"start_combat"}
+# Thaumaturgy
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"thaumaturgy","target":"$ogre"}
++ effect_gained {"who":"$me","effect":"thaumaturgy.booming","seconds":60}
++ narrative {"rule":"thaumaturgy"}
+# Thunderwave
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"thunderwave","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
++ damage {"target":"$ogre","damage_type":"thunder"}
++ pushed {"who":"$ogre"}
+# Time Stop
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"time_stop","target":"$ogre"}
++ effect_gained {"who":"$me","effect":"time_stop.outside_time"}
+# Tiny Hut
+back
+auto {"op":"cast","actor":"$me","spell":"tiny_hut","target":"$ogre"}
++ zone_added {"zone_type":"tiny_hut.hut"}
+auto {"op":"start_combat"}
+# Tongues
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"tongues","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"tongues.eloquent","seconds":3600}
+# Transport Via Plants
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"transport_via_plants","direction":[1,0]}
++ effect_gained {"who":"$me","effect":"described","seconds":60}
++ narrative {"rule":"transport_via_plants"}
+# Tree Stride
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"tree_stride","target":"$ogre"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$me","effect":"tree_stride.striding","seconds":60}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"tree_stride.striding.stride","target":"$ogre"}
++ teleported {"who":"$me"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"tree_stride.striding"}
+# True Polymorph
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"true_polymorph","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$ogre","effect":"true_polymorph.other_creature","seconds":3600}
++ form_changed {"who":"$ogre"}
++ temp_hp {"target":"$ogre"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ form_changed {"who":"$ogre"}
++ effect_lost {"who":"$ogre","effect":"true_polymorph.other_creature"}
+# True Resurrection
+back
+auto {"op":"cast","actor":"$me","spell":"true_resurrection","target":"$body"}
++ revived {"who":"$body"}
+auto {"op":"start_combat"}
+# True Seeing
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"true_seeing","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"true_seeing.clear_sight","seconds":3600}
+# Tsunami
+back
+auto {"op":"cast","actor":"$me","spell":"tsunami","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"tsunami.wave"}
++ d20_test {"kind":"save","who":"$ogre","ability":"str","target_number":25}
++ damage {"target":"$ogre","damage_type":"bludgeoning"}
++ d20_test {"kind":"save","who":"$zombie","ability":"str","target_number":25}
++ damage {"target":"$zombie","damage_type":"bludgeoning"}
++ d20_test {"kind":"save","who":"$zombie","ability":"con","target_number":33}
++ died {"who":"$zombie"}
+auto {"op":"start_combat"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Unseen Servant
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"unseen_servant","at":[23,20,0,1]}
++ zone_added {"zone_type":"unseen_servant.servant"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"unseen_servant.servant.command_servant","target":"$ogre"}
+# Vampiric Touch
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"vampiric_touch","target":"$guard"}
++ concentration {"who":"$me","active":true}
++ effect_gained {"who":"$me","effect":"vampiric_touch.siphoning","seconds":60}
++ d20_test {"kind":"attack","who":"$me","ability":"int","target_number":16}
++ damage {"target":"$guard","damage_type":"necrotic"}
++ died {"who":"$guard"}
++ healing {"target":"$me"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"vampiric_touch.siphoning.siphon_again","target":"$me"}
++ d20_test {"kind":"attack","who":"$me","ability":"int","target_number":12}
++ damage {"target":"$me","damage_type":"necrotic"}
++ d20_test {"kind":"save","who":"$me","ability":"con","target_number":10}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$me","effect":"vampiric_touch.siphoning"}
++ healing {"target":"$me"}
+# Vicious Mockery
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"vicious_mockery","target":"$ogre"}
++ d20_test {"kind":"save","who":"$ogre","ability":"wis","target_number":25}
++ damage {"target":"$ogre","damage_type":"psychic"}
++ effect_gained {"who":"$ogre","effect":"vicious_mockery.rattled"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ effect_lost {"who":"$ogre","effect":"vicious_mockery.rattled"}
+# Vitriolic Sphere
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"vitriolic_sphere","at":[23,20,0,1]}
++ d20_test {"kind":"save","who":"$me","ability":"dex","target_number":25}
++ damage {"target":"$me","damage_type":"acid"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"acid"}
++ d20_test {"kind":"save","who":"$guard","ability":"dex","target_number":25}
++ damage {"target":"$guard","damage_type":"acid"}
++ died {"who":"$guard"}
++ d20_test {"kind":"save","who":"$wolf","ability":"dex","target_number":25}
++ damage {"target":"$wolf","damage_type":"acid"}
++ died {"who":"$wolf"}
+auto {"op":"end_turn"}
++ damage {"target":"$me","damage_type":"acid"}
++ effect_lost {"who":"$me","effect":"vitriolic_sphere.corroding"}
+auto {"op":"end_turn"}
++ damage {"target":"$ogre","damage_type":"acid"}
++ effect_lost {"who":"$ogre","effect":"vitriolic_sphere.corroding"}
+# Wall of Fire
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"wall_of_fire","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"wall_of_fire.flames"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"fire"}
++ zone_added {"zone_type":"wall_of_fire.heat"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ damage {"target":"$ogre","damage_type":"fire"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Wall of Force
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"wall_of_force","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"wall_of_force.barrier"}
++ pushed {"who":"$ogre"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Wall of Ice
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"wall_of_ice","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"wall_of_ice.barrier"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"cold"}
++ pushed {"who":"$ogre"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"wall_of_ice.barrier.breach","target":"$ogre"}
++ zone_added {"zone_type":"wall_of_ice.frigid_air"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Wall of Stone
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"wall_of_stone","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"wall_of_stone.barrier"}
++ pushed {"who":"$ogre"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Wall of Thorns
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"wall_of_thorns","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"wall_of_thorns.brush"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"piercing"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ damage {"target":"$ogre","damage_type":"slashing"}
++ died {"who":"$ogre"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Warding Bond
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"warding_bond","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"warding_bond.bonded","seconds":3600}
+# Water Breathing
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"water_breathing","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"water_breathing.amphibious","seconds":86400}
+# Water Walk
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"water_walk","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"water_walk.light_footed","seconds":3600}
+# Web
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"web","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"web.webs"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
++ effect_gained {"who":"$ogre","effect":"web.stuck"}
++ condition {"who":"$ogre","condition":"restrained","active":true}
+auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$zombie","ability":"dex","target_number":25}
++ effect_gained {"who":"$zombie","effect":"web.stuck"}
++ condition {"who":"$zombie","condition":"restrained","active":true}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
++ effect_lost {"who":"$ogre","effect":"web.stuck"}
++ condition {"who":"$ogre","condition":"restrained","active":false}
++ effect_lost {"who":"$zombie","effect":"web.stuck"}
++ condition {"who":"$zombie","condition":"restrained","active":false}
+# Weird
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"weird","at":[23,20,0,1]}
+# Wind Walk
+back
+auto {"op":"cast","actor":"$me","spell":"wind_walk","target":"$ogre"}
++ effect_gained {"who":"$me","effect":"wind_walk.wisp","seconds":28800}
+auto {"op":"start_combat"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"wind_walk.wisp.take_shape","target":"$ogre"}
++ effect_gained {"who":"$me","effect":"wind_walk.condensing","seconds":60}
++ condition {"who":"$me","condition":"incapacitated","active":true}
++ condition {"who":"$me","condition":"stunned","active":true}
++ effect_lost {"who":"$me","effect":"wind_walk.wisp"}
+# Wind Wall
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"wind_wall","at":[23,20,0,1]}
++ concentration {"who":"$me","active":true}
++ zone_added {"zone_type":"wind_wall.gale"}
++ d20_test {"kind":"save","who":"$ogre","ability":"str","target_number":25}
++ damage {"target":"$ogre","damage_type":"bludgeoning"}
+auto {"op":"end_concentration","actor":"$me"}
++ concentration {"who":"$me","active":false}
+# Wish
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"wish","target":"$ogre"}
++ d20_test {"kind":"attack","who":"$me","ability":"int","target_number":12}
++ damage {"target":"$me","damage_type":"acid"}
++ effect_gained {"who":"$me","effect":"acid_arrow.lingering_acid"}
+auto {"op":"end_turn"}
++ damage {"target":"$me","damage_type":"acid"}
++ effect_lost {"who":"$me","effect":"acid_arrow.lingering_acid"}
+# Word of Recall
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"word_of_recall","target":"$ogre"}
++ note {"key":"leaves_the_scene"}
++ teleported {"who":"$me"}
++ narrative {"rule":"word_of_recall"}
+# Zone of Truth
+back
+auto {"op":"start_combat"}
+auto {"op":"cast","actor":"$me","spell":"zone_of_truth","at":[23,20,0,1]}
++ zone_added {"zone_type":"zone_of_truth.candor"}
++ d20_test {"kind":"save","who":"$me","ability":"cha","target_number":25}
++ note {"key":"zone_of_truth_save"}
++ effect_gained {"who":"$me","effect":"zone_of_truth.compelled_honesty"}
++ d20_test {"kind":"save","who":"$ogre","ability":"cha","target_number":25}
++ effect_gained {"who":"$ogre","effect":"zone_of_truth.compelled_honesty"}
++ d20_test {"kind":"save","who":"$wolf","ability":"cha","target_number":25}
++ effect_gained {"who":"$wolf","effect":"zone_of_truth.compelled_honesty"}
++ d20_test {"kind":"save","who":"$zombie","ability":"cha","target_number":25}
++ effect_gained {"who":"$zombie","effect":"zone_of_truth.compelled_honesty"}

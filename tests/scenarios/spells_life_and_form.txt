@@ -208,3 +208,18 @@ dice 1
 - entity_removed {}
 {"op":"sheet","actor":"$medusa"}
 = {"sheet":{"monster":"medusa","team":1}}
+# --- Enlarge: the larger space includes the old one and nobody is trodden on
+seed 11
+{"op":"map","map":1,"width":40,"height":30,"terrain":"floor","light":"bright"}
+@mage {"op":"spawn","monster":"mage","at":[11,10,0,1],"team":1,"name":"Mage"}
+@guard {"op":"spawn","monster":"guard","at":[10,10,0,1],"team":1,"name":"Guard"}
+@other {"op":"spawn","monster":"guard","at":[10,11,0,1],"team":1,"name":"Other"}
+@scroll {"op":"give_item","target":"$mage","item":"spell_scroll","spell":"enlarge_reduce"}
+{"op":"option","option":"strict_hands","value":0}
+{"op":"cast","actor":"$mage","spell":"enlarge_reduce","item":"$scroll","target":"$guard","choices":{"enlarge_reduce":"enlarge"}}
++ pushed {"who":"$guard","to":[9,9,0,1]}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"size":"large","position":[9,9,0,1]}}
+{"op":"end_concentration","actor":"$mage"}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"size":"medium"}}

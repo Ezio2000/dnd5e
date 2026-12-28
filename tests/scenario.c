@@ -11,6 +11,7 @@
 //   auto {"op":...}               open questions get the first possible answer ("no" to yes/no)
 //   dice 15 4 3                   results of the next dice, instead of any that are left over
 //   reload                        saves the game and goes on in a new session that loaded it
+//   mark, back                    remembers this moment, returns to it as often as one likes
 //   = {...}                       the last response contains this (objects may have more members)
 //   + type {...}                  the last response has an event of this type with these members
 //   - type {...}                  ... has no such event
@@ -37,6 +38,8 @@ typedef struct runner {
     variable vars[128];
     u32 n_vars;
     char *response; // copy of the last one
+    void *marked;   // saved game to go back to
+    usize marked_len;
     bool unchecked; // it failed and nobody has said that this was expected
     arena mem;
     const json *last;
@@ -337,6 +340,31 @@ static void reload(runner *r)
     r->last = r->response != nullptr ? json_parse(&r->mem, r->response, strlen(r->response)) : nullptr;
 }
 
+static void mark(runner *r)
+{
+    settle_last(r);
+    usize need = 0;
+    if (dnd_save(r->s, nullptr, 0, &need) != DND_OK && need == 0)
+        exit(2);
+    free(r->marked);
+    r->marked = malloc(need);
+    if (r->marked == nullptr || dnd_save(r->s, r->marked, need, &r->marked_len) != DND_OK)
+        failed(r, "cannot save the game", "");
+    if (r->transcript != nullptr)
+        fprintf(r->transcript, "mark\n");
+}
+
+static void back(runner *r)
+{
+    settle_last(r);
+    if (r->marked == nullptr || dnd_load(r->s, r->marked, r->marked_len) != DND_OK)
+        failed(r, "nothing to go back to", "");
+    r->last = nullptr;
+    r->n_earlier = 0;
+    if (r->transcript != nullptr)
+        fprintf(r->transcript, "back\n");
+}
+
 static void expect(runner *r, const char *text)
 {
     const char sign = text[0];
@@ -449,6 +477,10 @@ static void run_file(runner *r, const char *path)
             reload(r);
             continue;
         }
+        if (strcmp(p, "mark") == 0 || strcmp(p, "back") == 0) {
+            (*p == 'm' ? mark : back)(r);
+            continue;
+        }
         if (!expand(r, p, line, sizeof line))
             continue;
         p = line;
@@ -521,6 +553,7 @@ int main(int argc, char **argv)
     dnd_session_destroy(r.s);
     dnd_content_destroy(db);
     free(r.response);
+    free(r.marked);
     printf("%d checks, %d failures\n", r.checks, r.failures);
     return r.failures == 0 ? 0 : 1;
 }
