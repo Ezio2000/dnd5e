@@ -2,7 +2,7 @@
 #include "api/call.h"
 
 // --- requests to commands -------------------------------------------------------------------------------
-enum field : u8 { FA, FB, FC, FD, FTEXT, FDEF2, FACTOR, FTARGET, FITEM };
+enum field : u8 { FA, FB, FC, FD, FTEXT, FDEF2, FACTOR, FTARGET, FITEM, FDIR_X, FDIR_Y };
 
 // Friendly parameter names. cmd 0 applies to every command.
 static const struct {
@@ -16,7 +16,7 @@ static const struct {
     {DND_CMD_MAP, "width", FA}, {DND_CMD_MAP, "height", FB}, {DND_CMD_MAP, "light", FC},
     {DND_CMD_TERRAIN, "height", FA}, {DND_CMD_TERRAIN, "light", FB},
     {DND_CMD_ZONE, "seconds", FA}, {DND_CMD_ZONE, "dc", FB}, {DND_CMD_ZONE, "level", FC},
-    {DND_CMD_SPAWN, "level", FC}, {DND_CMD_CREATE_CHARACTER, "level", FC},
+    {DND_CMD_SPAWN, "level", FC}, {DND_CMD_CREATE_CHARACTER, "level", FC}, {DND_CMD_CREATE_CHARACTER, "wealth", FDIR_X},
     {DND_CMD_SET, "property", FTEXT}, {DND_CMD_SET, "value", FA},
     {DND_CMD_OPTION, "option", FTEXT}, {DND_CMD_OPTION, "value", FA},
     {DND_CMD_ATTACK, "ammunition", FB}, {DND_CMD_MOVE, "jump", FB}, {DND_CMD_CAST, "level", FA}, {DND_CMD_CAST, "ritual", FB},
@@ -30,6 +30,7 @@ static const struct {
     {DND_CMD_CRAFT, "keep_time", FC}, {DND_CMD_SCRIBE, "keep_time", FC},
     {DND_CMD_LONG_REST, "review", FB}, {DND_CMD_LONG_REST, "hours", FA}, {DND_CMD_LONG_REST, "resume", FC}, {DND_CMD_ADVANCE_TIME, "seconds", FA},
     {DND_CMD_TRAVEL, "hours", FB}, {DND_CMD_TRAVEL, "road", FC}, {DND_CMD_TRAVEL, "forage", FD},
+    {DND_CMD_TRAVEL, "speed", FDIR_X}, {DND_CMD_TRAVEL, "gallop", FDIR_Y},
     {DND_CMD_CONSUME, "food", FA}, {DND_CMD_CONSUME, "water", FB},
     {DND_CMD_AWARD_XP, "amount", FA}, {DND_CMD_LEVEL_UP, "force", FA},
     {DND_CMD_CHECK, "skill", FTEXT}, {DND_CMD_CHECK, "dc", FA}, {DND_CMD_CHECK, "advantage", FB},
@@ -59,6 +60,16 @@ static const struct {
     {DND_CMD_READY, "when", "manual", FB, 0, false}, {DND_CMD_READY, "when", "approach", FB, 1, false},
     {DND_CMD_READY, "when", "attack", FB, 2, false}, {DND_CMD_READY, "when", "cast", FB, 3, false},
     {DND_CMD_READY, "when", "move", FB, 4, false},
+    {DND_CMD_CREATE_CHARACTER, "alignment", "unaligned", FD, 0, false},
+    {DND_CMD_CREATE_CHARACTER, "alignment", "lawful_good", FD, 1, false},
+    {DND_CMD_CREATE_CHARACTER, "alignment", "neutral_good", FD, 2, false},
+    {DND_CMD_CREATE_CHARACTER, "alignment", "chaotic_good", FD, 3, false},
+    {DND_CMD_CREATE_CHARACTER, "alignment", "lawful_neutral", FD, 4, false},
+    {DND_CMD_CREATE_CHARACTER, "alignment", "neutral", FD, 5, false},
+    {DND_CMD_CREATE_CHARACTER, "alignment", "chaotic_neutral", FD, 6, false},
+    {DND_CMD_CREATE_CHARACTER, "alignment", "lawful_evil", FD, 7, false},
+    {DND_CMD_CREATE_CHARACTER, "alignment", "neutral_evil", FD, 8, false},
+    {DND_CMD_CREATE_CHARACTER, "alignment", "chaotic_evil", FD, 9, false},
 #define X(n, s) {DND_CMD_EQUIP, "slot", s, FA, SLOT_##n, false},
     SLOT_LIST(X)
 #undef X
@@ -81,6 +92,8 @@ static void set_field(dnd_command *c, enum field f, i32 v, bool add)
     case FACTOR: c->actor = (u32)v; break;
     case FTARGET: c->target = (u32)v; break;
     case FITEM: c->item = (u32)v; break;
+    case FDIR_X: c->dir_x = v; break;
+    case FDIR_Y: c->dir_y = v; break;
     default: break;
     }
 }
@@ -198,7 +211,7 @@ static def_kind default_kind(u32 cmd)
 
 static status build_command(session *s, const json *req, u32 cmd, dnd_command *c)
 {
-    *c = (dnd_command){.type = cmd};
+    *c = (dnd_command){.type = cmd, .a = cmd == DND_CMD_TRAVEL}; // a Normal pace unless something else is said
     for (const json *v = req->child; v != nullptr; v = v->next) {
         const sv k = v->key;
         if (sv_is(k, "op") || v->type == J_NULL)
@@ -214,8 +227,9 @@ static status build_command(session *s, const json *req, u32 cmd, dnd_command *c
                 return bad(s, k, "unknown_definition");
             continue;
         }
-        if (sv_is(k, "base") || (sv_is(k, "species") && cmd == DND_CMD_CREATE_CHARACTER)) {
-            if (!def_param(s, v, sv_is(k, "base") ? K_ITEM : K_SPECIES, &c->def2))
+        if (sv_is(k, "base") || (sv_is(k, "species") && cmd == DND_CMD_CREATE_CHARACTER) ||
+            (sv_is(k, "vehicle") && cmd == DND_CMD_TRAVEL)) {
+            if (!def_param(s, v, sv_is(k, "base") ? K_ITEM : sv_is(k, "vehicle") ? K_VEHICLE : K_SPECIES, &c->def2))
                 return bad(s, k, "unknown_definition");
             continue;
         }

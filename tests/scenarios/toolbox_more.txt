@@ -1,0 +1,93 @@
+# The rest of the Gameplay Toolbox: poisons, deep water, snow and sand, a trap of one's own, venom from a live snake.
+{"op":"map","map":1,"width":40,"height":30,"terrain":"floor","light":"bright"}
+@knight {"op":"spawn","monster":"knight","at":[20,20,0,1],"team":2,"name":"Knight"}
+# --- Crawler Mucus: poisoned and paralyzed, a save at the end of every turn
+dice 1
+{"op":"expose","target":"$knight","effect":"crawler_mucus"}
++ d20_test {"who":"$knight","ability":"con","target_number":13}
++ condition {"condition":"paralyzed","active":true}
+{"op":"start_combat","targets":["$knight"]}
+dice 20
+{"op":"end_turn"}
++ condition {"condition":"paralyzed","active":false}
++ condition {"condition":"poisoned","active":false}
+{"op":"end_combat"}
+# --- Oil of Taggit: unconscious for a day, or until hurt
+dice 1
+{"op":"expose","target":"$knight","effect":"oil_of_taggit"}
++ condition {"condition":"unconscious","active":true}
+{"op":"advance_time","seconds":43200}
+{"op":"sheet","actor":"$knight"}
+= {"sheet":{"conditions":["unconscious","poisoned"]}}
+{"op":"damage","target":"$knight","dice":"1","type":"cold"}
++ condition {"condition":"unconscious","active":false}
+# --- Purple Worm Poison: 10d6, half on a success
+dice 6 6 6 6 6 6 6 6 6 6 20
+{"op":"set","target":"$knight","property":"hp","value":52}
+{"op":"expose","target":"$knight","effect":"purple_worm_poison"}
++ damage {"damage_type":"poison","amount":30}
+# --- Truth Serum: poisoned for an hour
+dice 1
+{"op":"expose","target":"$knight","effect":"truth_serum"}
++ effect_gained {"effect":"truth_serum","seconds":3600}
+{"op":"advance_time","seconds":3600}
++ effect_lost {"effect":"truth_serum"}
+# --- deep water tires those without a Swim Speed every hour
+{"op":"map","map":2,"width":20,"height":20,"terrain":"deep_water","light":"bright"}
+{"op":"zone","zone":"deep_water","at":[5,5,0,2]}
+{"op":"place","actor":"$knight","at":[5,5,0,2]}
+dice 1
+{"op":"advance_time","seconds":3600}
++ d20_test {"who":"$knight","ability":"con","target_number":10}
++ effect_gained {"who":"$knight","effect":"exhaustion"}
+{"op":"unapply","target":"$knight","effect":"exhaustion"}
+# --- snow and sand: Disadvantage on Perception
+{"op":"map","map":3,"width":20,"height":20,"terrain":"floor","light":"bright"}
+{"op":"zone","zone":"heavy_snowfall","at":[5,5,0,3]}
+{"op":"place","actor":"$knight","at":[5,5,0,3]}
+{"op":"check","actor":"$knight","skill":"perception","dc":10}
++ d20_test {"skill":"perception","advantage":-1}
+{"op":"zone","zone":"sandstorm","at":[5,5,0,1]}
+{"op":"place","actor":"$knight","at":[25,20,0,1]}
+{"op":"check","actor":"$knight","skill":"perception","dc":10}
++ d20_test {"skill":"perception","advantage":-1}
+{"op":"dismiss","zone_id":"$last"}
+# --- a falling net set by hand: thieves' tools, a net, ten minutes and a DC 13 check
+@hero auto {"op":"create_character","class":"rogue","name":"Hero","at":[10,10,0,1],"team":1,"choices":{"species":"dwarf","background":"criminal"}}
+{"op":"use","actor":"$hero","action":"set_falling_net","at":[11,10,0,1]}
+= {"error":{"reason":"needs_thieves_tools_and_a_net"}}
+{"op":"give_item","target":"$hero","item":"net"}
+{"op":"give_item","target":"$hero","item":"thieves_tools"}
+dice 20
+{"op":"use","actor":"$hero","action":"set_falling_net","at":[11,10,0,1]}
++ time_passed {"seconds":600}
++ zone_added {"zone_type":"falling_net"}
++ item_lost {"item_type":"net"}
+{"op":"place","actor":"$knight","at":[13,10,0,1]}
+dice 1
+{"op":"move","actor":"$knight","to":[11,10]}
++ note {"key":"trap_sprung"}
++ condition {"who":"$knight","condition":"restrained","active":true}
+{"op":"unapply","target":"$knight","effect":"netted"}
+# --- venom from a live but helpless snake
+@snake {"op":"spawn","monster":"venomous_snake","at":[10,12,0,1],"team":2,"name":"Snake"}
+{"op":"give_item","target":"$hero","item":"poisoners_kit"}
+{"op":"place","actor":"$hero","at":[10,11,0,1]}
+{"op":"use","actor":"$hero","action":"milk_venom","target":"$snake"}
+= {"status":"invalid_target"}
+{"op":"apply","target":"$snake","effect":"incapacitated"}
+dice 20
+{"op":"use","actor":"$hero","action":"milk_venom","target":"$snake"}
++ item_gained {"item_type":"serpent_venom"}
+{"op":"use","actor":"$hero","action":"milk_venom","target":"$snake"}
+= {"status":"invalid_target"}
+# --- recuperating for three days helps against a contagion; an herbalist makes ointment in an hour
+dice 1
+{"op":"expose","target":"$knight","effect":"sewer_plague"}
++ effect_gained {"effect":"sewer_plague"}
+{"op":"use","actor":"$hero","action":"brew_ointment"}
+= {"error":{"reason":"needs_an_herbalism_kit_and_proficiency"}}
+{"op":"use","actor":"$hero","action":"recuperate"}
+= {"error":{"reason":"not_infected"}}
+{"op":"use","actor":"$knight","action":"recuperate"}
++ time_passed {"seconds":259200}

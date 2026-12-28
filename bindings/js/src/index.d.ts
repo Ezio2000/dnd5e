@@ -190,6 +190,7 @@ export interface ItemSummary {
 export interface Sheet extends EntitySummary {
   species?: DefinitionId;
   background?: DefinitionId;
+  alignment?: string;
   creature_type: DefinitionId;
   level: number;
   proficiency_bonus: number;

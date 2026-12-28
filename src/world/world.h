@@ -47,6 +47,7 @@ typedef struct class_level {
     def_id cls, sub;
     u8 level;
     u8 hd_used;
+    bool exchanged; // has replaced a prepared spell since the last Long Rest
 } class_level;
 
 // Facts recomputed from a creature's effects whenever these change.

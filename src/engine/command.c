@@ -407,10 +407,18 @@ static status apply_command(session *s, const dnd_command *c)
 
 static status dismiss(session *s, const dnd_command *c)
 {
+    const bool master = c->actor == 0; // the game master may end anything
+    if (!master) {
+        ent *e;
+        TRY(need_entity(s, c->actor, &e));
+        if (has_flag(s, e, FL_CANT_ACT))
+            return refuse(s, DND_E_INCAPACITATED, "incapacitated", 0, c->actor, 0);
+    }
     const effect *f = c->a == 0 ? eff_get(&s->w, c->item) : nullptr;
     if (f != nullptr) {
-        const bool master = c->actor == 0; // the game master may end anything
-        if ((!master && f->source != c->actor) || (f->state & (EFS_PERMANENT | EFS_ITEM)))
+        // One may end spells one has cast, and what one has laid upon oneself.
+        if ((!master && (f->source != c->actor || (f->cast == 0 && f->owner != c->actor))) ||
+            (f->state & (EFS_PERMANENT | EFS_ITEM)))
             return refuse(s, DND_E_REQUIREMENT, "not_yours_to_end", f->def, c->actor, 0);
         return f->cast != 0 ? cast_end(s, f->cast) : eff_remove(s, c->item);
     }

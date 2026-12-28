@@ -944,6 +944,7 @@ status create_character(session *s, const dnd_command *c)
     e->pc = true;
     e->team = (u16)c->a;
     e->controller = (u16)c->b;
+    e->alignment = (u8)iclamp(c->d, 0, 9);
     e->size = SZ_MEDIUM;
     memset(e->ability, 10, sizeof e->ability);
     e->created = s->w.hdr->time;
@@ -996,6 +997,12 @@ status create_character(session *s, const dnd_command *c)
     e = E(s, who);
     e->hp = max_hp(s, e);
     const i32 start = imax(c->c, 1);
+    if (c->dir_x != 0 && start >= 5) { // a generous game master: "Starting Equipment at Higher Levels"
+        i32 roll = 0;
+        TRY(roll_die(s, who, "starting_wealth", 10, &roll));
+        const i32 gold = start >= 17 ? 20'000 + 250 * roll : start >= 11 ? 5'000 + 250 * roll : 500 + 25 * roll;
+        TRY(change_money(s, who, (i64)gold * 100));
+    }
     for (i32 lv = 2; lv <= imin(start, 20); lv++) {
         E(s, who)->xp = xp_for_level(lv);
         TRY(advance(s, who, cls));

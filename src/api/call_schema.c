@@ -22,7 +22,10 @@ static const op_doc COMMANDS[] = {
     {"spawn", "monster:@monster! at:point name:text team:int controller:int level:int",
      "Brings in a creature or object from a stat block. level = level of the spell for scaling stat blocks."},
     {"create_character", "class:@class! name:text at:point team:int controller:int species:@species level:int "
-     "choices:choices", "Creates a character; whatever `choices` leaves open is asked."},
+     "alignment:lawful_good|neutral_good|chaotic_good|lawful_neutral|neutral|chaotic_neutral|lawful_evil|neutral_evil|"
+     "chaotic_evil|unaligned wealth:bool choices:choices",
+     "Creates a character; whatever `choices` leaves open is asked. wealth = extra money for starting at level 5 or "
+     "higher."},
     {"place", "actor:creature! at:point!", "Puts a creature somewhere without moving it there."},
     {"remove", "target:creature!", "Takes a creature out of the game."},
     {"set", "property:text! value:int! target:creature map:int",
@@ -84,7 +87,9 @@ static const op_doc COMMANDS[] = {
      "about picks that may change, such as Weapon Mastery."},
     {"advance_time", "seconds:int!", "Lets time pass outside combat."},
     {"travel", "targets:creatures! biome:@biome! pace:slow|normal|fast hours:int actor:creature road:bool "
-     "forage:bool", "Travels overland. actor = who navigates and forages."},
+     "forage:bool gallop:bool speed:int vehicle:@vehicle",
+     "Travels overland. actor = who navigates and forages; gallop = mounts cover twice the distance in the first hour; "
+     "speed = Speed of special movement such as Wind Walk; vehicle = the ship that carries everybody."},
     {"consume", "actor:creature! food:int water:int",
      "Eats and drinks, in tenths of a pound and tenths of a gallon."},
     {"award_xp", "targets:creatures! amount:int!", "Splits Experience Points."},

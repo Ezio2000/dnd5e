@@ -961,8 +961,15 @@ status prepare_spells(session *s, const dnd_command *c)
         return refuse(s, DND_E_LIMIT, "too_many_spells", c->def, c->actor, limit);
     if (cantrips > 0 && cantrips != had)
         return refuse(s, DND_E_LIMIT, "wrong_number_of_cantrips", c->def, c->actor, had);
-    if (option(s, "strict_preparation") != 0 && ((k->prepare_one && changed > 1) || new_cantrips > 1))
+    class_level *cl = nullptr;
+    for (u32 i = 0; i < e->n_cls; i++)
+        if (e->cls[i].cls == c->def)
+            cl = &e->cls[i];
+    const bool once = k->prepare_one && (changed > 1 || (changed > 0 && cl != nullptr && cl->exchanged));
+    if (option(s, "strict_preparation") != 0 && (once || new_cantrips > 1))
         return refuse(s, DND_E_LIMIT, "only_one_spell_may_change", c->def, c->actor, changed);
+    if (cl != nullptr)
+        cl->exchanged |= changed > 0;
     forget_spells(s, e, c->def, 0, (u8)(KN_PREPARED | (cantrips > 0 ? KN_CANTRIP : 0)));
     for (u32 i = 0; i < c->target_count; i++)
         TRY(learn_spell(s, c->actor, c->targets[i], c->def,

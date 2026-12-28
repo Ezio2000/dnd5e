@@ -109,7 +109,10 @@ typedef struct dnd_point {
     X(MAP, "map")                       /* point.map, a=width, b=height, def=terrain, c=light */   \
     X(TERRAIN, "terrain")               /* def=terrain, path=cells, a=height */                    \
     X(SPAWN, "spawn")                   /* def=monster, point, text=name, a=team, b=controller */  \
-    X(CREATE_CHARACTER, "create_character") /* def=class, text=name, presets answer the choices */ \
+    X(CREATE_CHARACTER, "create_character") /* def=class, def2=species, text=name, point, a=team,  \
+                                           b=controller, c=level, d=alignment (1..9: LG NG CG LN   \
+                                           N CN LE NE CE), dir_x=extra wealth; presets answer the  \
+                                           choices */                                              \
     X(PLACE, "place")                   /* actor, point */                                         \
     X(REMOVE, "remove")                 /* target */                                               \
     X(SET, "set")                       /* target, text=property, a=value */                       \
@@ -153,7 +156,8 @@ typedef struct dnd_point {
     X(SHORT_REST, "short_rest")         /* targets */                                              \
     X(LONG_REST, "long_rest")           /* targets */                                              \
     X(ADVANCE_TIME, "advance_time")     /* a=seconds */                                            \
-    X(TRAVEL, "travel")                 /* targets, def=biome, a=pace, b=hours */                  \
+    X(TRAVEL, "travel")                 /* targets, def=biome, a=pace, b=hours, c=road, d=forage,  \
+                                           def2=vehicle, dir_x=special speed, dir_y=gallop */      \
     X(CONSUME, "consume")               /* actor, a=food tenths of a pound, b=water tenths */      \
     /* character growth */                                                                         \
     X(AWARD_XP, "award_xp")             /* targets, a=amount (split) */                            \

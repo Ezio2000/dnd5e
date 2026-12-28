@@ -178,7 +178,8 @@ static bool creature_sound(const checker *c, const ent *e)
         return false;
     for (u32 i = 0; i < e->n_cls; i++)
         if (e->cls[i].cls == 0 || !of_kind(c, e->cls[i].cls, K_CLASS) || !of_kind(c, e->cls[i].sub, K_SUBCLASS) ||
-            e->cls[i].level < 1 || e->cls[i].level > 20 || e->cls[i].hd_used > e->cls[i].level)
+            e->cls[i].level < 1 || e->cls[i].level > 20 || e->cls[i].hd_used > e->cls[i].level ||
+            !bools(&e->cls[i], &(const u16){offsetof(class_level, exchanged)}, 1))
             return false;
     const ent *m = ent_get(c->w, e->mount), *r = ent_get(c->w, e->rider);
     return (e->mount == 0 || (m != nullptr && m->rider == e->h.id)) &&

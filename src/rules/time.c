@@ -356,8 +356,10 @@ status long_rest(session *s, const dnd_command *c)
         const i32 lost = max_hp(s, e) - e->hp;
         mark_dirty(s, e);
         e->temp_hp = 0;
-        for (u32 k = 0; k < e->n_cls; k++)
+        for (u32 k = 0; k < e->n_cls; k++) {
             e->cls[k].hd_used = 0;
+            e->cls[k].exchanged = false;
+        }
         e->monster_hd_used = 0;
         memset(e->slots_used, 0, sizeof e->slots_used);
         memset(e->slots_extra, 0, sizeof e->slots_extra);
@@ -394,19 +396,21 @@ status long_rest(session *s, const dnd_command *c)
 status travel(session *s, const dnd_command *c)
 {
     static const char *const names[] = {"slow", "normal", "fast"};
-    static const i32 mph10[] = {20, 30, 40};
+    static const i32 thirds[] = {2, 3, 4};
+    const vehicle_def *v = db_def(s->db, c->def2)->kind == K_VEHICLE ? DB_GET(s->db, vehicle, c->def2) : nullptr;
+    const bool special = c->dir_x > 0; // Wind Walk, a Carpet of Flying: no terrain slows it down
     if (db_def(s->db, c->def)->kind != K_BIOME || c->target_count == 0)
         return refuse(s, DND_E_ARG, "needs_terrain_and_travelers", c->def, 0, 0);
     if (s->w.hdr->combat.active)
         return refuse(s, DND_E_STATE, "not_during_combat", 0, 0, 0);
     const biome_def *b = DB_GET(s->db, biome, c->def);
-    i32 limit = imin(b->pace + (c->c != 0 ? 1 : 0), 2); // a good road quickens the pace
+    i32 limit = special ? 2 : imin(b->pace + (c->c != 0 ? 1 : 0), 2); // a good road quickens the pace
     for (u32 i = 0; i < c->target_count; i++) {
         ent *e = E(s, c->targets[i]);
         if (e == nullptr || e->dead)
             return refuse(s, DND_E_TARGET, "cannot_travel", 0, c->targets[i], 0);
         const i32 base = e->species != 0 ? DB_GET(s->db, species, e->species)->speed : speed_of(s, e, MM_WALK);
-        if (speed_of(s, e, MM_WALK) * 2 <= base)
+        if (speed_of(s, e, MM_WALK) * 2 <= base && !special)
             limit = 0; // the slowest traveler sets the pace
     }
     const i32 pace = iclamp(c->a, 0, limit), hours = iclamp(c->b, 1, 24);
@@ -421,7 +425,7 @@ status travel(session *s, const dnd_command *c)
         TRY(pass_time(s, HOUR));
         for (u32 i = 0; i < c->target_count; i++) {
             ent *e = E(s, c->targets[i]);
-            if (e == nullptr || e->dead)
+            if (e == nullptr || e->dead || v != nullptr) // passengers don't tire
                 continue;
             const bool thin_air = has_tagged_effect(s, e, "thin_air"); // each hour counts as two
             e->travel_hours = (u8)imin(e->travel_hours + (thin_air ? 2 : 1), 200);
@@ -443,8 +447,11 @@ status travel(session *s, const dnd_command *c)
     i32 feet = 0;
     TRY(roll_dice(s, 0, "encounter_distance", b->distance, &feet));
     note(s, c->actor, "encounter_distance", c->def, feet * 10);
-    EMIT(s, TRAVELED, traveled, c->def, .miles_tenths = mph10[pace] * hours, .hours = hours,
-         .pace = names[pace], .lost = lost);
+    // On foot 3 miles an hour; by special movement a tenth of the Speed; vehicles have their own speed and no pace.
+    const i32 mph10 = v != nullptr ? v->speed10 : (special ? c->dir_x : 30) * thirds[pace] / 3;
+    const i32 gallop = c->dir_y != 0 && v == nullptr ? 1 : 0; // mounts cover twice the distance for one hour
+    EMIT(s, TRAVELED, traveled, c->def, .miles_tenths = mph10 * (hours + gallop), .hours = hours,
+         .pace = v != nullptr ? "vehicle" : names[pace], .lost = lost);
     return DND_OK;
 }
 

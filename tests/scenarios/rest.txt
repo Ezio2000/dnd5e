@@ -67,3 +67,32 @@ auto {"op":"level_up","actor":"$old","force":1,"choices":{"bonus_feat.feat":"boo
 + feature_gained {"feature":"boon_of_irresistible_offense"}
 {"op":"sheet","actor":"$old"}
 = {"sheet":{"xp":415000,"xp_for_next_level":445000}}
+
+# Mounts, magic and ships travel at speeds of their own.
+seed 1
+@hero auto {"op":"create_character","class":"fighter","name":"Hero","team":1}
+{"op":"travel","targets":["$hero"],"biome":"grassland","hours":1,"gallop":1}
++ traveled {"miles_tenths":60,"pace":"normal"}
+{"op":"travel","targets":["$hero"],"biome":"mountain","pace":"fast","hours":2,"speed":300}
++ traveled {"miles_tenths":800,"pace":"fast"}
+{"op":"travel","targets":["$hero"],"biome":"mountain","pace":"fast","hours":1}
++ traveled {"miles_tenths":20,"pace":"slow"}
+{"op":"travel","targets":["$hero"],"biome":"waterborne","hours":24,"vehicle":"longship"}
++ traveled {"miles_tenths":720,"pace":"vehicle"}
+- d20_test {"kind":"save"}
+# The incapacitated can't dismiss their spells, and nobody ends what others laid on somebody else.
+@mage {"op":"spawn","monster":"mage","team":1,"name":"Mage"}
+{"op":"cast","actor":"$mage","spell":"mage_armor","target":"$mage"}
+{"op":"apply","target":"$mage","effect":"stunned"}
+{"op":"dismiss","actor":"$mage","effect_id":"$last"}
+= {"error":{"reason":"incapacitated"}}
+
+# Starting at a higher level: alignment, and money by the table (500 GP + 1d10 x 25 GP at levels 5 to 10); a trinket.
+seed 2
+dice 4
+@hero auto {"op":"create_character","class":"fighter","level":6,"name":"Hero","team":1,"alignment":"chaotic_good","wealth":1,"choices":{"species":"dwarf","ability_method":"standard_array","class_equipment":"c","background_equipment":"b"}}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"alignment":"chaotic_good","money_cp":80500}}
+dice 32
+{"op":"roll_table","actor":"$hero","table":"trinkets"}
++ table_rolled {"result":32,"text":"A knife that belonged to a relative"}

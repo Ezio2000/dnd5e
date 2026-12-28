@@ -367,6 +367,11 @@ static status query_sheet(session *s, ent *e, jw *w)
     entity_summary(w, s, e);
     write_def(w, s, "species", e->species);
     write_def(w, s, "background", e->background);
+    static const char *const alignments[] = {"unaligned", "lawful_good", "neutral_good", "chaotic_good",
+                                             "lawful_neutral", "neutral", "chaotic_neutral", "lawful_evil",
+                                             "neutral_evil", "chaotic_evil"};
+    if (e->alignment > 0 && e->alignment < countof(alignments))
+        JW_STR(w, "alignment", alignments[e->alignment]);
     write_def(w, s, "creature_type", db->enum_def[K_CTYPE][type_of(s, e)]);
     JW_INT(w, "level", e->level);
     JW_INT(w, "proficiency_bonus", prof_bonus(s, e));
