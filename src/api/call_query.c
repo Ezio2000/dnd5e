@@ -618,7 +618,10 @@ static status query_actions(session *s, ent *e, jw *w)
             JW_INT(w, "uses_left", imax(max - uses_spent(s, holder, counter, key), 0));
             JW_INT(w, "uses_maximum", max);
         }
-        write_target_spec(w, aimed_as(s, a));
+        const action_def *aim = aimed_as(s, a);
+        write_target_spec(w, aim);
+        if (aim->range.code.at != 0) // as far as this very creature can jump
+            JW_INT(w, "range", num_now(s, e->h.id, src[i].via, aim->range));
         write_missing_target(w, s, e, &src[i], 0);
         jw_close(w, '}');
     }
@@ -740,15 +743,24 @@ static enum move_mode mode_param(const json *req)
 static status query_path(session *s, ent *e, const json *req, jw *w)
 {
     dnd_point to;
-    if (!point_param(json_get(req, "to"), &to))
-        return refuse(s, DND_E_ARG, "bad_point", 0, 0, 0);
-    fill_level(s, e, true, &to);
-    const point dest = {.x = to.x, .y = to.y, .z = to.z, .map = to.map != 0 ? to.map : e->pos.map};
+    goal g = {.within = (i32)json_int(req, "within", 0)};
+    if (json_get(req, "target") != nullptr) {
+        ent *t = E(s, (ent_id)json_int(req, "target", 0));
+        if (t == nullptr)
+            return refuse(s, DND_E_NOT_FOUND, "no_such_creature", 0, 0, 0);
+        g = (goal){.at = t->pos, .within = imax(g.within, 5), .n = space_of(s, t)};
+    } else {
+        const json *place = json_get(req, "to");
+        if (place == nullptr || !point_param(place, &to))
+            return refuse(s, DND_E_ARG, "bad_point", 0, 0, 0);
+        fill_level(s, e, true, &to);
+        g.at = (point){.x = to.x, .y = to.y, .z = to.z, .map = to.map != 0 ? to.map : e->pos.map};
+    }
     point path[256];
     u32 n = 0;
     i32 cost = 0;
     enum move_mode m = mode_param(req);
-    TRY(find_path(s, e, dest, (i32)json_int(req, "within", 0), &m, -1, path, countof(path), &n, &cost));
+    TRY(find_path(s, e, g, &m, -1, path, countof(path), &n, &cost));
     JW_BOOL(w, "found", n > 0);
     JW_STR(w, "mode", MODES[m]);
     JW_INT(w, "cost", cost);

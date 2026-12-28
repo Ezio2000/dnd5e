@@ -1,13 +1,15 @@
 // Runs scenario files: games written down as JSON requests with expectations in between.
 //
-//   scenario [--transcript OUT] [-v] [--on hex|hex_flat|free] FILE...
+//   scenario [--transcript OUT] [-v] [--on hex|hex_flat|free] [--crpg] FILE...
 //
 // With --on, maps of squares become maps of hexagons, or free ones five times as large. Many a distance is another one
-// there, so nobody looks at the expectations; but no script may fail, whatever comes of the requests.
+// there, so nobody looks at the expectations; but no script may fail, whatever comes of the requests. The same goes for
+// --crpg, which plays the files by the bundled house rules.
 //
 // Each file starts from a fresh session, and every request has to leave a sound state behind. Lines are
 //   # comment
-//   | monster ...                 content of the file's own, on top of the SRD; before anything else
+//   rules crpg                    the bundled house rules hold in this file; before anything else
+//   | monster ...                 content of the file's own, on top of all that; before the first request
 //   seed N                        start over with other dice
 //   {"op":...}                    a request; it must succeed unless an expectation follows
 //   @name {"op":"spawn",...}      the same, and $name stands for the creature or item it added
@@ -39,6 +41,8 @@ typedef struct runner {
     int line, checks, failures;
     bool verbose, keep_going;
     const char *grid; // --on
+    bool crpg;        // --crpg
+    bool loose;       // either of them: the expectations don't count
     jw wider;         // the request as it is made there
     FILE *transcript;
     variable vars[128];
@@ -56,7 +60,7 @@ typedef struct runner {
 
 static void failed(runner *r, const char *what, const char *detail)
 {
-    if (r->grid != nullptr && !r->serious)
+    if (r->loose && !r->serious)
         return;
     r->failures++;
     fprintf(stderr, "%s:%d: %s: %s\n", r->file, r->line, what, detail);
@@ -302,9 +306,9 @@ static void judge(runner *r)
     r->serious = true;
     if (fault != nullptr)
         failed(r, "the state is broken", fault);
-    if (r->grid != nullptr && r->last != nullptr && sv_is(json_str(r->last, "status"), "script_error"))
+    if (r->loose && r->last != nullptr && sv_is(json_str(r->last, "status"), "script_error"))
         failed(r, "script error", "");
-    const json *error = r->grid != nullptr && r->last != nullptr ? json_get(r->last, "error") : nullptr;
+    const json *error = r->loose && r->last != nullptr ? json_get(r->last, "error") : nullptr;
     if (error != nullptr && sv_is(json_str(error, "reason"), "no_such_map") && r->checks == 0)
         failed(r, "there is no map", "");
     r->serious = false;
@@ -313,7 +317,7 @@ static void judge(runner *r)
 static void send(runner *r, const char *text, bool same)
 {
     settle_last(r);
-    for (u32 i = 0; r->grid != nullptr && !same && pending(r) && i < 500; i++)
+    for (u32 i = 0; r->loose && !same && pending(r) && i < 500; i++)
         default_answer(r, true); // the answers in the file may be about something else
     if (r->grid != nullptr)
         text = on_other_grid(r, text);
@@ -517,11 +521,12 @@ static void expect(runner *r, const char *text)
     arena_free(&mem);
 }
 
-// The SRD and, if there is any, the content that comes with the file.
-static dnd_content *compile(const char *name, const char *pack, usize len)
+// The SRD, the house rules if they are wanted and, if there is any, the content that comes with the file.
+static dnd_content *compile(const char *name, bool crpg, const char *pack, usize len)
 {
     dnd_content *db = nullptr;
     if (dnd_content_create(nullptr, &db) != DND_OK || dnd_content_add_srd(db) != DND_OK ||
+        (crpg && dnd_content_add_crpg(db) != DND_OK) ||
         (len > 0 && dnd_content_add(db, name, pack, len) != DND_OK) || dnd_content_link(db) != DND_OK) {
         for (uint32_t i = 0; i < dnd_content_diagnostic_count(db); i++) {
             const dnd_diagnostic d = dnd_content_diagnostic(db, i);
@@ -532,8 +537,8 @@ static dnd_content *compile(const char *name, const char *pack, usize len)
     return db;
 }
 
-// Lines that start with "| ", without that.
-static char *read_pack(FILE *f, usize *len)
+// Lines that start with "| ", without that, and whether the house rules are asked for.
+static char *read_pack(FILE *f, usize *len, bool *crpg)
 {
     static char line[16'384];
     char *pack = nullptr;
@@ -542,6 +547,10 @@ static char *read_pack(FILE *f, usize *len)
         const usize n = strlen(line);
         if (line[0] == '#' || line[0] == '\n' || line[0] == '\r')
             continue;
+        if (strncmp(line, "rules crpg", 10) == 0) {
+            *crpg = true;
+            continue;
+        }
         if (line[0] != '|')
             break;
         const usize skip = line[1] == ' ' ? 2 : 1;
@@ -565,12 +574,15 @@ static void run_file(runner *r, const char *path)
     r->file = path;
     r->line = 0;
     usize pack_len = 0;
-    char *pack = read_pack(f, &pack_len);
+    bool crpg = r->crpg;
+    char *pack = read_pack(f, &pack_len, &crpg);
     const dnd_content *usual = r->db;
     const char *name = strrchr(path, '/') != nullptr ? strrchr(path, '/') + 1 : path;
-    dnd_content *own = pack != nullptr ? compile(name, pack, pack_len) : nullptr;
+    dnd_content *own = pack != nullptr || crpg != r->crpg ? compile(name, crpg, pack, pack_len) : nullptr;
     if (own != nullptr) {
         r->db = own;
+        if (r->transcript != nullptr && crpg)
+            fprintf(r->transcript, "rules crpg\n");
         if (r->transcript != nullptr) {
             jw w = {.alloc = &r->s->alloc};
             jw_str(&w, (sv){pack, (u32)pack_len});
@@ -588,7 +600,7 @@ static void run_file(runner *r, const char *path)
         const char *p = raw;
         while (*p == ' ' || *p == '\t')
             p++;
-        if (*p == '\0' || *p == '#' || *p == '|')
+        if (*p == '\0' || *p == '#' || *p == '|' || strncmp(p, "rules ", 6) == 0)
             continue;
         if (strncmp(p, "seed ", 5) == 0) {
             restart(r, strtoull(p + 5, nullptr, 10));
@@ -649,8 +661,11 @@ static void run_file(runner *r, const char *path)
 
 int main(int argc, char **argv)
 {
-    dnd_content *db = compile("", nullptr, 0);
-    runner r = {.db = db};
+    bool crpg = false;
+    for (int i = 1; i < argc; i++)
+        crpg |= strcmp(argv[i], "--crpg") == 0;
+    dnd_content *db = compile("", crpg, nullptr, 0);
+    runner r = {.db = db, .crpg = crpg, .loose = crpg};
     const dnd_config cfg = {.seed = 1};
     if (dnd_session_create(db, &cfg, &r.s) != DND_OK)
         return 2;
@@ -662,6 +677,9 @@ int main(int argc, char **argv)
             r.keep_going = true;
         } else if (strcmp(argv[i], "--on") == 0 && i + 1 < argc) {
             r.grid = argv[++i];
+            r.loose = true;
+        } else if (strcmp(argv[i], "--crpg") == 0) {
+            continue;
         } else if (strcmp(argv[i], "--transcript") == 0 && i + 1 < argc) {
             r.transcript = fopen(argv[++i], "wb");
         } else {

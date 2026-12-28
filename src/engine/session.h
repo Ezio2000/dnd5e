@@ -51,6 +51,7 @@ typedef struct use_ctx {
     bool concentration;
     bool readied;
     bool from_item;
+    bool spilled;       // whoever broke the item sees to it that it's gone
     bool self_only;
     const item_cast *how; // the spell as an item casts it, else null
     enum cost_kind cost;
@@ -590,8 +591,13 @@ typedef struct step_info {
 [[nodiscard]] status step_price(session *s, ent *e, point from, point to, enum move_mode mode, i32 length,
                                 step_info *out);
 [[nodiscard]] enum move_mode way_to(session *s, ent *e, point to, enum move_mode wish); // how it really gets there
-[[nodiscard]] status find_path(session *s, ent *e, point dest, i32 within, enum move_mode *mode, i32 feet, point *out,
-                               u32 cap, u32 *n, i32 *cost); // feet: the most it may take, -1 = whatever it takes
+typedef struct goal {
+    point at;
+    i32 within; // feet that may be left, 0 = none
+    i32 n;      // the space of whoever is there, 0 = nobody
+} goal;
+[[nodiscard]] status find_path(session *s, ent *e, goal to, enum move_mode *mode, i32 feet, point *out, u32 cap, u32 *n,
+                               i32 *cost); // feet: the most it may take, -1 = whatever it takes
 typedef struct reach_map {
     i32 x0, y0, wide, deep;
     i32 *cost; // for each cell the movement it takes to end up there, -1 = out of reach

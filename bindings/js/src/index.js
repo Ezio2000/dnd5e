@@ -48,20 +48,22 @@ export class Engine {
    * @param {object} [options]
    * @param options.wasm where the module comes from; by default dnd5e.wasm next to this package
    * @param options.srd  false leaves out the bundled SRD 5.2.1 content
+   * @param options.rules 'crpg' adds the bundled house rules for games that play like a computer role-playing game
    * @param options.packs more content, as { name: text } or [{ name, text }]; later packs may patch earlier ones
    * @param options.functions functions callable from scripts: { name: { signature: 'a:int -> int', call } }
    */
-  static async create({ wasm = '../dnd5e.wasm', srd = true, packs, functions } = {}) {
+  static async create({ wasm = '../dnd5e.wasm', srd = true, rules = 'srd', packs, functions } = {}) {
+    if (rules !== 'srd' && rules !== 'crpg') throw new TypeError(`there are no rules called '${rules}'`);
     const engine = new Engine();
     const instance = await WebAssembly.instantiate(await compile(wasm), {
       dnd5e: { host_call: (...args) => engine.#hostCall(...args) },
     });
     engine.#x = instance.exports;
-    engine.#link(srd, nameAndText(packs), Object.entries(functions ?? {}));
+    engine.#link(srd, rules, nameAndText(packs), Object.entries(functions ?? {}));
     return engine;
   }
 
-  #link(srd, packs, functions) {
+  #link(srd, rules, packs, functions) {
     const x = this.#x;
     this.#content = x.content_create();
     const texts = []; // must stay in place until everything is linked
@@ -71,6 +73,7 @@ export class Engine {
     };
     try {
       if (srd) check(x.dnd_content_add_srd(this.#content));
+      if (rules === 'crpg') check(x.dnd_content_add_crpg(this.#content));
       functions.forEach(([name, { signature, call }], id) => {
         this.#functions[id] = call;
         const args = [this.#put(encoder.encode(`${name}\0`)), this.#put(encoder.encode(`${signature}\0`))];

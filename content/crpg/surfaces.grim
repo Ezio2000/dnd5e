@@ -1,0 +1,134 @@
+// What covers the ground, what hangs in the air, and what they do to each other.
+
+// --- liquids ---------------------------------------------------------------------------------------------------------
+zone water_surface "Water" {
+  surface; area sphere 10; element water; lasts 10 rounds
+  text "Whoever stands in it is Wet. It conducts lightning, freezes, and puts out fire."
+  reacts lightning -> electrified_water spreads for 2 rounds
+  reacts cold -> ice_surface
+  reacts fire -> none releases steam_cloud
+  on appear|enter|start_inside { drench(who) }
+}
+zone electrified_water "Electrified Water" {
+  surface; hazard; area sphere 10; element charge; lasts 2 rounds; leaves water_surface
+  light 5 5
+  reacts cold -> ice_surface
+  on appear|enter|start_inside { drench(who); if !save(who, con, 12) { damage(who, 1d4 lightning) } }
+}
+zone blood_surface "Blood" {
+  surface; area sphere 5; element blood; lasts 10 rounds
+  reacts lightning -> electrified_blood spreads for 2 rounds
+  reacts cold -> ice_surface
+}
+zone electrified_blood "Electrified Blood" {
+  surface; hazard; area sphere 5; element charge; lasts 2 rounds; leaves blood_surface
+  on appear|enter|start_inside { if !save(who, con, 12) { damage(who, 1d4 lightning) } }
+}
+zone oil_surface "Oil" {
+  surface; area sphere 10; element oil; difficult; lasts 1 hour
+  text "Slippery, and goes up in flames all at once."
+  reacts fire -> burning_surface spreads
+}
+zone alcohol_surface "Strong Spirits" {
+  surface; area sphere 10; element alcohol; lasts 10 minutes
+  reacts fire -> burning_surface spreads
+}
+zone grease_surface "Grease" {
+  surface; area sphere 10; element grease; difficult; lasts 10 rounds
+  reacts fire -> burning_surface spreads
+  on appear|enter|start_inside { slip(who, 12) }
+}
+zone acid_surface "Acid" {
+  surface; hazard; area sphere 10; element acid; lasts 3 rounds
+  text "Eats away at armor: Armor Class is reduced by 2."
+  reacts water -> none
+  on appear|enter|start_inside { apply(who, corroded, free: true) }
+}
+zone poison_surface "Poison" {
+  surface; hazard; area sphere 10; element poison; lasts 5 rounds
+  reacts water -> none
+  on appear|enter|start_inside { sicken(who) }
+}
+zone mud_surface "Mud" { surface; area sphere 10; element mud; difficult 3; lasts 10 rounds; reacts fire -> none }
+
+// --- solids ----------------------------------------------------------------------------------------------------------
+zone ice_surface "Ice" {
+  surface; area sphere 10; element ice; difficult; lasts 10 rounds
+  reacts fire -> water_surface
+  on appear|enter|step_inside|start_inside { slip(who, 12) }
+}
+zone web_surface "Webs" {
+  surface; area sphere 10; element web; difficult; lasts 10 rounds
+  reacts fire -> burning_surface spreads for 1 round
+  on appear|enter|start_inside { if !save(who, dex, 12) { apply(who, stuck_fast, free: true) } }
+}
+zone powder_surface "Black Powder" {
+  surface; area sphere 5; element powder; lasts 1 hour
+  text "Blows up when it meets fire or lightning, all of it at once."
+  reacts [fire lightning] -> none spreads { save_half(creatures_in(zone), dex, 4d6 fire, dc: 13) }
+}
+zone caltrop_surface "Caltrops" {
+  surface; hazard; area sphere 5; difficult; lasts 1 hour
+  on enter|step_inside { damage(who, 1d4 piercing) }
+}
+
+// --- fire ------------------------------------------------------------------------------------------------------------
+zone burning_surface "Fire" {
+  surface; hazard; area sphere 10; element fire; lasts 2 rounds
+  tags [open_flame]
+  light 10 10
+  reacts water -> none releases steam_cloud
+  reacts cold -> none
+  on appear|enter|start_inside { damage(who, 1d4 fire); set_alight(who) }
+}
+
+fn sicken(t: ent) {
+  if !save(t, con, 12) { damage(t, 1d4 poison); apply(t, poisoned, dur: 1 round, free: true) }
+}
+
+// Dexterity or down.
+fn slip(t: ent, how: int) {
+  if !t.flying && !has(t, prone) && !tagged(t, "ice_walk") && !save(t, dex, how) { apply(t, prone, free: true) }
+}
+
+// --- clouds ----------------------------------------------------------------------------------------------------------
+zone steam_cloud "Steam" {
+  area sphere 15; element water; obscured light; lasts 3 rounds
+  tags [wind_disperses]
+  reacts lightning -> electrified_steam for 2 rounds
+  reacts [wind cold] -> none
+  on appear|enter|start_inside { drench(who) }
+}
+zone electrified_steam "Electrified Steam" {
+  area sphere 15; obscured light; lasts 2 rounds; leaves steam_cloud
+  tags [wind_disperses]
+  reacts wind -> none
+  on appear|enter|start_inside { if !save(who, con, 12) { damage(who, 1d4 lightning) } }
+}
+zone poison_gas "Poisonous Fumes" {
+  area sphere 15; element gas; obscured light; hazard; lasts 5 rounds
+  tags [wind_disperses]
+  text "Explodes when it meets fire."
+  reacts fire -> none { save_half(creatures_in(zone), dex, 3d6 fire, dc: 13); strike_ground(zone.point, "fire", 15) }
+  reacts wind -> none
+  on appear|enter|start_inside { sicken(who) }
+}
+zone choking_smoke "Smoke" { area sphere 10; obscured heavy; lasts 3 rounds; tags [wind_disperses]; reacts wind -> none }
+
+// --- terrain that is made of such things -----------------------------------------------------------------------------
+// The water of a pond behaves like any other, but there is always more of it.
+zone natural_water "Water" {
+  surface; area sphere 5; element water
+  reacts lightning -> electrified_water spreads for 2 rounds
+  reacts cold -> ice_surface
+}
+patch terrain shallow_water { surface natural_water }
+patch terrain deep_water { surface natural_water }
+patch terrain running_water { surface natural_water }
+terrain lava "Lava" { difficult; surface natural_lava }
+zone natural_lava "Lava" { surface; area sphere 5; element fire }
+terrain chasm "Chasm" { bottomless }
+
+// --- what the equipment list already knows ---------------------------------------------------------------------------
+patch zone oil_slick { surface; element oil; difficult; reacts fire -> burning_surface spreads }
+patch zone burning_oil { surface; hazard; element fire; reacts water -> none releases steam_cloud; on enter { set_alight(who) } }

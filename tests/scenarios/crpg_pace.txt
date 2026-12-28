@@ -1,0 +1,82 @@
+# The bundled house rules: a fight in which friends act together, and what comes after it.
+rules crpg
+{"op":"map","map":1,"width":24,"height":12}
+@ann auto {"op":"create_character","class":"fighter","level":1,"name":"Ann","at":[3,3],"team":1,"choices":{"species":"dwarf","background":"soldier","ability_method":"manual","abilities.str":16,"abilities.dex":12,"abilities.con":14,"abilities.int":10,"abilities.wis":10,"abilities.cha":10,"increase_by_two":"con","increase_by_one":"dex"}}
+@wim auto {"op":"create_character","class":"wizard","level":3,"name":"Wim","at":[3,5],"team":1,"choices":{"species":"dwarf","background":"soldier","ability_method":"manual","abilities.str":10,"abilities.dex":12,"abilities.con":14,"abilities.int":16,"abilities.wis":10,"abilities.cha":10,"increase_by_two":"con","increase_by_one":"dex"}}
+@one {"op":"spawn","monster":"goblin_warrior","at":[8,3],"team":2}
+@two {"op":"spawn","monster":"goblin_warrior","at":[8,5],"team":2}
+{"op":"set","target":"$one","property":"max_hp","value":100}
+{"op":"set","target":"$two","property":"max_hp","value":100}
+
+# --- a small die for Initiative; whoever was surprised sits the first round out
+{"op":"set","target":"$one","property":"surprised","value":1}
+{"op":"set","target":"$two","property":"surprised","value":1}
+dice 4 4 1 1
+{"op":"start_combat"}
++ turn_started {"who":"$ann"}
++ turn_started {"who":"$wim"}
+{"op":"state"}
+= {"combat":{"sharing":["$ann","$wim"]}}
+
+# --- Bonus Actions: a shove and then two spells of level 1 in one turn, with an attack in between by somebody else
+{"op":"preview","command":{"op":"use","actor":"$ann","action":"shove","target":"$one"}}
+= {"error":{"reason":"out_of_range"}}
+{"op":"move","actor":"$ann","to":[7,3]}
+{"op":"preview","command":{"op":"use","actor":"$ann","action":"shove","target":"$one"}}
++ pushed {"who":"$one"}
+= {"chances":[{"kind":"check","who":"$ann","percent":"40..95"}]}
+dice 15
+{"op":"use","actor":"$ann","action":"shove","target":"$one"}
++ pushed {"who":"$one","from":[8,3,0,1]}
+# back and forth between friends, and more than one spell of a level a turn
+@staff {"op":"give_item","target":"$wim","item":"spell_scroll","spell":"cure_wounds"}
+{"op":"damage","target":"$ann","dice":"5"}
+{"op":"move","actor":"$wim","to":[6,4]}
+{"op":"cast","actor":"$wim","spell":"cure_wounds","item":"$staff","target":"$ann"}
++ healing {"target":"$ann"}
+{"op":"end_turn","actor":"$wim"}
+{"op":"end_turn","actor":"$ann"}
++ turn_started {"round":1}
++ note {"key":"surprised"}
+{"op":"end_turn"}
+{"op":"end_turn"}
++ round_started {"round":2}
+
+# --- whoever falls loses its spell and the rest of its turn
+{"op":"apply","target":"$wim","effect":"prone"}
+{"op":"stand","actor":"$wim"}
+= {"status":"no_movement"}
+{"op":"use","actor":"$wim","action":"dash"}
+= {"error":{"reason":"action_already_used"}}
+{"op":"end_turn","actor":"$wim"}
+{"op":"end_turn","actor":"$ann"}
+{"op":"end_turn"}
+{"op":"end_turn"}
++ turn_started {"who":"$wim","round":3}
+{"op":"stand","actor":"$wim"}
+{"op":"end_combat"}
+# a ritual takes no slot and, with no enemy around, no time to speak of
+{"op":"cast","actor":"$wim","spell":"detect_magic","ritual":true}
++ spell_cast {"spell":"detect_magic","ritual":true}
+- time_passed {}
+
+# --- rests: two short ones, each worth half of one's Hit Points, and a long one for those who have brought supplies
+{"op":"damage","target":"$ann","dice":"10"}
+auto {"op":"short_rest","targets":["$ann","$wim"]}
++ healing {"target":"$ann"}
+- time_passed {}
+auto {"op":"short_rest","targets":["$ann","$wim"]}
+auto {"op":"short_rest","targets":["$ann","$wim"]}
+= {"error":{"reason":"no_short_rest_left"}}
+# without enough to eat it's only half a rest
+{"op":"option","option":"rest_supplies","value":1000}
+auto {"op":"long_rest","targets":["$ann","$wim"]}
++ rest {"kind":"partial"}
+- item_lost {}
+{"op":"option","option":"rest_supplies","value":10}
+@food {"op":"give_item","target":"$ann","item":"camp_supplies"}
+auto {"op":"long_rest","targets":["$ann","$wim"]}
++ rest {"kind":"long","finished":true}
++ item_lost {"who":"$ann"}
+auto {"op":"short_rest","targets":["$ann","$wim"]}
++ rest {"kind":"short","finished":true}

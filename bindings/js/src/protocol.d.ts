@@ -847,11 +847,12 @@ export interface AttacksRequest {
   actor: EntityId;
 }
 
-/** The cheapest path to a cell, or to within some feet of it, and the mode it takes. */
+/** The cheapest path to a cell, or to within some feet of it, and the mode it takes; or up to a creature, near enough to touch it unless `within` says otherwise. */
 export interface PathRequest {
   op: 'path';
   actor: EntityId;
-  to: Point;
+  to?: Point;
+  target?: EntityId;
   within?: number;
   mode?: 'walk' | 'climb' | 'swim' | 'fly' | 'burrow';
 }

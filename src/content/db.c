@@ -230,6 +230,8 @@ status db_scan(dnd_content *db, u32 file)
         }
         const bool starts = at_start || c.tok.nl_before;
         at_start = false;
+        if (depth == 0 && starts)
+            top = 0; // a patch without a body, `patch option x = 1`, leaves nothing behind
         if (!starts || c.tok.kind != TK_ID) {
             if (depth == 0 && starts)
                 cc_error(&c, "expected a definition but found '%v'", c.tok.text);

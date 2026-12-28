@@ -187,6 +187,7 @@ typedef struct target_spec {
     bool unlimited;      // any number of targets
     bool optional;       // nobody at all will do as well
     bool or_point;       // a point in space will do as well
+    bool exact;          // that very point, even if something is in the way
     bool ground;         // points: on a surface
     bool include_self;   // areas: the actor may be affected
     bool not_self;       // somebody else, besides what `rel` demands

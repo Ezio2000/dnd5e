@@ -123,6 +123,7 @@ option attunement = 1            // 0: magic items work for everybody at once
 option count_ammunition = 1      // 0: nobody runs out of ordinary arrows
 option free_weapon_swaps = 0     // 1: changing weapons and shields costs nothing
 option free_off_hand = 0         // 1: the attack with a second Light weapon needs no attack with the first one
+option jumps_in_moves = 1        // 0: jumping takes an action of its own, which a pack has to bring along
 option one_slot_per_turn = 1     // 0: several spells of level 1 or higher in one turn
 option ritual_minutes = 10       // how much longer a ritual takes
 option open_scrolls = 0          // 1: anybody can cast from any Spell Scroll

@@ -654,6 +654,10 @@ static void test_lists(void) // the structured queries say the same as the JSON 
     int32_t cost = 0;
     CHECK(dnd_find_path(s, 1, (dnd_point){8, 3, 0, 1, 0}, 0, 0, path, countof(path), &cost) == 5 && cost == 25);
     CHECK(dnd_find_path(s, 1, (dnd_point){99, 3, 0, 1, 0}, 0, 0, path, countof(path), &cost) == 0);
+    CHECK(dnd_find_path_to(s, 1, 999, 5, 0, path, countof(path), &cost) == 0);
+    (void)query(s, &mem, "{\"op\":\"spawn\",\"monster\":\"ogre\",\"at\":[9,3,0,1]}");
+    CHECK(dnd_find_path_to(s, 1, 2, 0, 0, path, countof(path), &cost) == 5 && cost == 25);
+    CHECK(dnd_find_path_to(s, 2, 1, 10, 0, path, countof(path), &cost) == 4 && cost == 20);
     CHECK(dnd_list_actions(s, 5, actions, 1) == 0);
     arena_free(&mem);
     dnd_session_destroy(s);
@@ -743,7 +747,7 @@ static void test_paths(void) // what a way is said to cost is what it costs to g
                     enum move_mode how = mode;
                     u32 n = 0;
                     i32 cost = 0;
-                    CHECK(find_path(s, e, to, 0, &how, 30, path, countof(path), &n, &cost) == DND_OK);
+                    CHECK(find_path(s, e, (goal){.at = to}, &how, 30, path, countof(path), &n, &cost) == DND_OK);
                     if (to.x != e->pos.x || to.y != e->pos.y)
                         CHECK(around.cost[y * around.wide + x] == (n > 0 ? cost : -1));
                 }
@@ -922,7 +926,7 @@ static void test_roaming(void) // hills, cliffs, water and walls: what a way is 
                     enum move_mode how = mode;
                     u32 n = 0;
                     i32 cost = 0;
-                    CHECK(find_path(s, e, to, 0, &how, 32, path, countof(path), &n, &cost) == DND_OK);
+                    CHECK(find_path(s, e, (goal){.at = to}, &how, 32, path, countof(path), &n, &cost) == DND_OK);
                     const i32 said = around.cost[y * around.wide + x];
                     if (said > 0 && mode == MM_WALK) {
                         CHECK(n > 0 && iabs(said - cost) <= 1);

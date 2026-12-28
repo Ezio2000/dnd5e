@@ -1,0 +1,210 @@
+# The bundled house rules: heights, shoving, leaping, throwing, dipping, helping, hiding and the special moves of weapons.
+rules crpg
+{"op":"map","map":1,"width":24,"height":12}
+{"op":"terrain","map":1,"terrain":"floor","from":[0,0],"to":[5,11],"height":2}
+{"op":"terrain","map":1,"terrain":"chasm","from":[20,0],"to":[23,11]}
+{"op":"terrain","map":1,"terrain":"shallow_water","from":[10,8],"to":[14,11]}
+@ann auto {"op":"create_character","class":"fighter","level":1,"name":"Ann","at":[5,2],"team":1,"choices":{"species":"dwarf","background":"soldier","ability_method":"manual","abilities.str":16,"abilities.dex":12,"abilities.con":14,"abilities.int":10,"abilities.wis":10,"abilities.cha":10,"increase_by_two":"con","increase_by_one":"dex"}}
+@bow {"op":"give_item","target":"$ann","item":"longbow"}
+@sword {"op":"give_item","target":"$ann","item":"longsword"}
+{"op":"equip","actor":"$ann","item":"$sword"}
+@gob {"op":"spawn","monster":"goblin_warrior","at":[8,2],"team":2}
+{"op":"set","target":"$gob","property":"max_hp","value":100}
+{"op":"set","target":"$ann","property":"max_hp","value":100}
+
+# --- from above one hits more easily, from below less so
+{"op":"preview","command":{"op":"attack","actor":"$ann","target":"$gob","item":"$bow"}}
++ attack {"terms":[{"from":"high_ground","value":2}]}
+{"op":"preview","command":{"op":"use","actor":"$gob","action":"goblin_warrior.shortbow","target":"$ann"}}
++ attack {"terms":[{"from":"high_ground","value":-2}]}
+
+# --- leaping: a Bonus Action, not a part of moving about; up only so high, down as far as one dares
+{"op":"move","actor":"$ann","to":[7,2],"jump":true}
+= {"status":"requirement_not_met","error":{"reason":"jumping_takes_an_action"}}
+{"op":"teleport","target":"$gob","to":[7,3]}
+{"op":"use","actor":"$gob","action":"leap","at":[5,3]}
+= {"error":{"reason":"cannot_jump_that_high"}}
+{"op":"use","actor":"$ann","action":"leap","at":[7,2]}
++ moved {"who":"$ann","from":[6,2,2,1],"to":[7,2,0,1],"mode":"jump"}
+- fell {}
+{"op":"use","actor":"$ann","action":"leap","at":[12,2]}
+= {"error":{"reason":"out_of_range"}}
+
+# --- shoving: Athletics against a passive score; the lighter somebody is the further they go
+dice 5
+{"op":"use","actor":"$ann","action":"shove","target":"$gob"}
++ d20_test {"kind":"check","who":"$ann","skill":"athletics","success":false}
+- pushed {}
+dice 15
+{"op":"use","actor":"$ann","action":"shove","target":"$gob"}
++ pushed {"who":"$gob","from":[7,3,0,1]}
++ note {"key":"shoved","value":"15..30"}
+# friends don't mind, and nobody comes back from the depths
+@pal {"op":"spawn","monster":"commoner","at":[18,2],"team":1}
+{"op":"teleport","target":"$ann","to":[17,2]}
+{"op":"use","actor":"$ann","action":"shove","target":"$pal"}
+- d20_test {}
++ note {"key":"lost_in_the_depths","who":"$pal"}
++ died {"who":"$pal"}
+
+# --- throwing: potions break and work on everybody close by, even on those who are down
+@pal {"op":"spawn","monster":"commoner","at":[9,4],"team":1}
+{"op":"set","target":"$pal","property":"treat_as_character","value":1}
+@cat {"op":"spawn","monster":"commoner","at":[10,5],"team":1}
+{"op":"damage","target":"$pal","dice":"4"}
+{"op":"damage","target":"$cat","dice":"2"}
+{"op":"teleport","target":"$ann","to":[7,6]}
+{"op":"teleport","target":"$gob","to":[15,2]}
+@potion {"op":"give_item","target":"$ann","item":"healing_potion","quantity":2}
+{"op":"use","actor":"$ann","action":"throw_item","item":"$potion","at":[10,4]}
++ item_lost {"who":"$ann","quantity":1}
++ healing {"target":"$pal"}
++ healing {"target":"$cat"}
+# anything else hits whom it is thrown at, or lies where it lands
+@dagger {"op":"give_item","target":"$ann","item":"dagger"}
+@rock {"op":"give_item","target":"$ann","item":"lamp"}
+dice 15 15 3
+{"op":"use","actor":"$ann","action":"throw_item","item":"$dagger","target":"$gob"}
++ attack {"attacker":"$ann","target":"$gob","weapon":"$dagger","hit":true}
+{"op":"use","actor":"$ann","action":"throw_item","item":"$rock","at":[9,8]}
++ item_lost {"who":"$ann","lost":"$rock"}
+{"op":"state"}
+= {"ground_items":[{"id":"$dagger","position":[15,2,0,1]},{"id":"$rock","position":[9,8,0,1]}]}
+# what is too heavy goes nowhere
+@anvil {"op":"give_item","target":"$ann","item":"plate_armor"}
+{"op":"use","actor":"$ann","action":"throw_item","item":"$anvil","at":[12,4]}
+= {"error":{"reason":"too_heavy_to_throw_that_far"}}
+
+# --- hurling: enemies may resist; where to is a question unless the command says so
+{"op":"teleport","target":"$ann","to":[16,5]}
+{"op":"teleport","target":"$gob","to":[17,5]}
+{"op":"terrain","map":1,"terrain":"floor","from":[20,4],"to":[23,4]}
+@rat {"op":"spawn","monster":"commoner","at":[14,4],"team":2}
+dice 15
+{"op":"use","actor":"$ann","action":"hurl","target":"$gob","at":[14,4]}
++ d20_test {"who":"$gob","success":true}
+- pushed {}
+dice 1
+{"op":"use","actor":"$ann","action":"hurl","target":"$gob","at":[4,4]}
+= {"error":{"reason":"out_of_range"}}
+{"op":"force_dice","dice_results":[]}
+dice 1 3 2
+{"op":"use","actor":"$ann","action":"hurl","target":"$gob","at":[14,4]}
++ pushed {"who":"$gob","from":[17,5,0,1]}
++ damage {"target":"$rat","damage_type":"bludgeoning"}
++ damage {"target":"$gob","damage_type":"bludgeoning"}
++ condition {"who":"$gob","condition":"prone"}
+{"op":"stand","actor":"$gob"}
+# an object doesn't resist, and what is in it runs out where it breaks
+@barrel {"op":"spawn","monster":"water_barrel","at":[17,5]}
+{"op":"use","actor":"$ann","action":"hurl","target":"$barrel","at":[14,7]}
++ pushed {"who":"$barrel"}
+{"op":"advance_time","seconds":60}
+{"op":"advance_time","seconds":60}
+
+# --- dipping: what clings to the weapon comes off in water
+{"op":"teleport","target":"$ann","to":[8,8]}
+{"op":"teleport","target":"$gob","to":[7,8]}
+{"op":"teleport","target":"$rat","to":[23,4]}
+{"op":"use","actor":"$ann","action":"dip","at":[9,8]}
+= {"error":{"reason":"nothing_to_dip_into"}}
+@brazier {"op":"spawn","monster":"brazier","at":[8,9]}
+{"op":"use","actor":"$ann","action":"dip","at":[8,9]}
++ effect_gained {"who":"$ann","effect":"blade_on_fire"}
+dice 15 4 3
+{"op":"attack","actor":"$ann","target":"$gob","item":"$sword"}
++ damage {"target":"$gob","damage_type":"slashing"}
++ damage {"target":"$gob","damage_type":"fire"}
+{"op":"move","actor":"$ann","to":[10,8]}
++ effect_gained {"who":"$ann","effect":"wet"}
++ effect_lost {"who":"$ann","effect":"blade_on_fire"}
+
+# --- helping: up from death's door, out of the dirt; or an enemy is distracted
+{"op":"apply","target":"$pal","effect":"prone"}
+{"op":"damage","target":"$pal","dice":"8"}
++ condition {"who":"$pal","condition":"unconscious"}
+{"op":"teleport","target":"$ann","to":[8,4]}
+{"op":"use","actor":"$ann","action":"help","target":"$pal"}
++ healing {"target":"$pal","amount":1}
++ condition {"who":"$pal","condition":"prone","active":false}
+{"op":"teleport","target":"$gob","to":[7,4]}
+{"op":"use","actor":"$ann","action":"help","target":"$gob"}
++ effect_gained {"who":"$gob","effect":"help.distracted"}
+
+# --- hiding: nobody hides under somebody's eyes, but behind their back it's easy
+{"op":"teleport","target":"$ann","to":[12,4]}
+{"op":"teleport","target":"$pal","to":[2,10]}
+{"op":"teleport","target":"$cat","to":[2,9]}
+{"op":"face","actor":"$gob","at":[12,4]}
+{"op":"use","actor":"$ann","action":"hide"}
+= {"error":{"reason":"in_plain_sight"}}
+{"op":"face","actor":"$gob","at":[2,4]}
+dice 3
+{"op":"use","actor":"$ann","action":"hide"}
++ effect_gained {"who":"$ann","effect":"hidden"}
+# moving about behind it is safe, until it turns around
+{"op":"move","actor":"$ann","to":[10,4]}
+- effect_lost {"effect":"hidden"}
+{"op":"face","actor":"$gob","at":[10,4]}
++ turned {"who":"$gob"}
++ note {"key":"spotted","who":"$ann"}
++ effect_lost {"who":"$ann","effect":"hidden"}
+
+# --- picking pockets
+{"op":"face","actor":"$gob","at":[2,4]}
+{"op":"teleport","target":"$ann","to":[8,4]}
+@gem {"op":"give_item","target":"$gob","item":"healing_potion"}
+dice 2 15
+{"op":"use","actor":"$ann","action":"pick_pocket","target":"$gob"}
+= {"decision":{"kind":"option","prompt":"item"}}
+{"op":"answer","value":"healing_potion"}
++ d20_test {"skill":"sleight_of_hand","success":true,"advantage":1}
++ item_gained {"who":"$ann","item_type":"healing_potion"}
+
+# --- special moves come with the weapon in hand, for those who are trained with it, once until the next rest
+{"op":"actions","actor":"$ann"}
+= {"actions":[{"action":"gash","item":"$sword","available":true,"uses_left":1},{"action":"pommel_blow","cost":"bonus"},{"action":"rushing_strike"}]}
+{"op":"set","target":"$gob","property":"hp","value":100}
+dice 15 5 3
+{"op":"use","actor":"$ann","action":"gash","target":"$gob"}
++ damage {"target":"$gob","damage_type":"slashing"}
++ d20_test {"kind":"save","who":"$gob","ability":"con","success":false}
++ effect_gained {"who":"$gob","effect":"bleeding"}
+{"op":"use","actor":"$ann","action":"gash","target":"$gob"}
+= {"error":{"reason":"no_uses_left"}}
+@other {"op":"give_item","target":"$ann","item":"longsword"}
+{"op":"equip","actor":"$ann","item":"$other"}
+{"op":"use","actor":"$ann","action":"gash","target":"$gob"}
+= {"error":{"reason":"no_uses_left"}}
+# a magic sword is a sword
+@magic {"op":"give_item","target":"$ann","item":"weapon_1","base":"longsword"}
+{"op":"equip","actor":"$ann","item":"$magic"}
+dice 4 3
+{"op":"use","actor":"$ann","action":"pommel_blow","target":"$gob"}
++ damage {"target":"$gob","damage_type":"bludgeoning"}
++ effect_gained {"who":"$gob","effect":"dazed"}
+{"op":"short_rest","targets":["$ann"]}
+{"op":"use","actor":"$ann","action":"gash","target":"$gob"}
++ action {"action":"gash"}
+# runs up to somebody first
+{"op":"teleport","target":"$gob","to":[14,4]}
+dice 15 4 2
+{"op":"use","actor":"$ann","action":"rushing_strike","target":"$gob"}
++ moved {"who":"$ann","to":[13,4,0,1]}
++ attack {"target":"$gob","hit":true}
++ effect_gained {"who":"$gob","effect":"unsteady"}
+# bad luck with something heavy still hurts
+@maul {"op":"give_item","target":"$ann","item":"maul"}
+{"op":"equip","actor":"$ann","item":"$maul"}
+{"op":"unapply","target":"$gob","effect":"unsteady"}
+dice 2
+{"op":"attack","actor":"$ann","target":"$gob","item":"$maul"}
+= {"decision":{"kind":"option","prompt":"react","rule":"stubborn_swing"}}
+{"op":"answer","value":"stubborn_swing"}
++ damage {"target":"$gob","damage_type":"bludgeoning","amount":3}
+# a wizard knows nothing about such things
+@wiz auto {"op":"create_character","class":"wizard","level":3,"name":"Wim","at":[13,6],"team":1,"choices":{"species":"dwarf","background":"soldier"}}
+@gsword {"op":"give_item","target":"$wiz","item":"greatsword"}
+{"op":"equip","actor":"$wiz","item":"$gsword"}
+{"op":"use","actor":"$wiz","action":"sweep","target":"$gob"}
+= {"error":{"reason":"not_trained"}}

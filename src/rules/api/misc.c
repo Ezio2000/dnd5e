@@ -68,7 +68,9 @@ FN(break_curses)
 FN(put_down)
 {
     const item *i = item_get(&c->s->w, (item_id)a[0]);
-    return i != nullptr && i->owner != 0 ? drop_item(c->s, (item_id)a[0], point_unpack(a[1]), i->qty) : DND_OK;
+    if (i == nullptr || i->owner == 0)
+        return DND_OK;
+    return drop_item(c->s, (item_id)a[0], point_unpack(a[1]), a[2] > 0 ? (i32)a[2] : i->qty);
 }
 FN(hand_over)
 {
@@ -299,7 +301,8 @@ static const builtin TABLE[] = {
     {"spent_ammunition", 0, "t:ent -> int", spent_ammunition_,
      "Pieces of ammunition it has shot and not searched for."},
     {"gather_ammunition", 0, "t:ent", gather_ammunition_, "Recovers half of them; the rest is lost."},
-    {"put_down", 0, "i:item, at:point", put_down, "The item leaves its owner and lies there."},
+    {"put_down", 0, "i:item, at:point, n:int=0", put_down,
+     "The item leaves its owner and lies there; of a stack, n pieces or all of it."},
     {"lose_belongings", 0, "t:ent, magic:bool", lose_belongings,
      "All magic items of a creature vanish, or else its money and everything nonmagical."},
     {"hand_over", 0, "i:item, t:ent", hand_over, "The item changes hands."},

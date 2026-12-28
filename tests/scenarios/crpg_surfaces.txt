@@ -1,0 +1,228 @@
+# The bundled house rules: what covers the ground, what hangs in the air, and what spells and flasks do to it.
+rules crpg
+| monster caster "Caster" {
+|   size medium; type humanoid; alignment "Neutral"
+|   ac 12; init +2; hp 200 16d8+128
+|   speed 30
+|   abilities 10 14 18 20 12 10
+|   senses passive 11
+|   languages [common]
+|   cr 12 xp 8400 pb 4
+|   action everything "Everything" {
+|     casting int dc 30 attack 9
+|     spells at_will [grease fire_bolt create_or_destroy_water lightning_bolt ray_of_frost fireball web stinking_cloud
+|       gust_of_wind ice_storm acid_splash entangle fog_cloud cone_of_cold burning_hands shocking_grasp cloudkill]
+|   }
+| }
+{"op":"map","map":1,"width":30,"height":16}
+{"op":"terrain","map":1,"terrain":"shallow_water","from":[0,12],"to":[8,15]}
+{"op":"terrain","map":1,"terrain":"lava","from":[26,12],"to":[29,15]}
+@wiz {"op":"spawn","monster":"caster","at":[7,5],"team":1}
+@a {"op":"spawn","monster":"commoner","at":[12,5],"team":2}
+@b {"op":"spawn","monster":"commoner","at":[13,5],"team":2}
+{"op":"set","target":"$a","property":"max_hp","value":200}
+{"op":"set","target":"$b","property":"max_hp","value":200}
+
+# --- grease burns
+{"op":"cast","actor":"$wiz","spell":"grease","at":[12,5]}
++ zone_added {"zone_type":"grease.slick"}
++ surface {"zone_type":"grease.slick"}
+{"op":"cast","actor":"$wiz","spell":"fire_bolt","at":[12,5]}
++ zone_added {"zone_type":"burning_surface"}
++ damage {"target":"$a","damage_type":"fire"}
++ effect_gained {"who":"$a","effect":"burning"}
+{"op":"advance_time","seconds":60}
+{"op":"state"}
+= {"zones":[]}
+
+# --- water: puts out flames, soaks, conducts, freezes and melts again
+{"op":"expose","target":"$a","effect":"burning"}
+{"op":"cast","actor":"$wiz","spell":"create_or_destroy_water","at":[12,5],"choices":{"create_or_destroy_water":"create"}}
++ effect_gained {"who":"$a","effect":"wet"}
++ effect_lost {"who":"$a","effect":"burning"}
++ surface {"zone_type":"water_surface"}
+# whoever is wet takes twice as much from lightning, and all of the water passes it on
+dice 6 6 6 6 6 6 6 6
+{"op":"cast","actor":"$wiz","spell":"lightning_bolt","direction":[1,0]}
++ zone_added {"zone_type":"electrified_water"}
++ damage {"target":"$a","damage_type":"lightning","amount":96}
+{"op":"advance_time","seconds":12}
++ surface {"zone_type":"water_surface"}
+{"op":"cast","actor":"$wiz","spell":"ray_of_frost","at":[12,5]}
++ zone_added {"zone_type":"ice_surface"}
+# one slips on the ice
+{"op":"heal","target":"$a","dice":"200"}
+{"op":"stand","actor":"$a"}
+{"op":"stand","actor":"$b"}
+dice 2
+{"op":"move","actor":"$a","to":[12,4]}
++ d20_test {"kind":"save","who":"$a","ability":"dex","success":false}
++ effect_gained {"who":"$a","effect":"prone"}
+{"op":"cast","actor":"$wiz","spell":"fireball","at":[12,5]}
++ zone_removed {"cause":"ice_surface"}
++ zone_added {"zone_type":"water_surface"}
+- zone_added {"zone_type":"burning_surface"}
+# fire turns it into steam, which soaks as well
+{"op":"cast","actor":"$wiz","spell":"fireball","at":[12,5]}
++ zone_added {"zone_type":"steam_cloud"}
+- effect_gained {"effect":"burning"}
+{"op":"cast","actor":"$wiz","spell":"gust_of_wind","direction":[1,0]}
++ zone_removed {"cause":"steam_cloud"}
+{"op":"end_concentration","actor":"$wiz"}
+{"op":"advance_time","seconds":60}
+{"op":"state"}
+= {"zones":[]}
+
+# --- webs and fumes: both catch fire, fumes with a bang
+{"op":"heal","target":"$a","dice":"200"}
+{"op":"heal","target":"$b","dice":"200"}
+{"op":"teleport","target":"$a","to":[12,5]}
+{"op":"teleport","target":"$b","to":[13,5]}
+{"op":"cast","actor":"$wiz","spell":"web","at":[12,5]}
++ zone_added {"zone_type":"web.webs"}
+{"op":"cast","actor":"$wiz","spell":"fire_bolt","target":"$a"}
++ zone_removed {"cause":"web.webs"}
++ damage {"target":"$b","damage_type":"fire"}
+{"op":"cast","actor":"$wiz","spell":"stinking_cloud","at":[12,5]}
+{"op":"cast","actor":"$wiz","spell":"fire_bolt","at":[12,5]}
++ zone_removed {"cause":"stinking_cloud.gas"}
++ damage {"target":"$b","damage_type":"fire"}
+{"op":"cast","actor":"$wiz","spell":"entangle","at":[12,5]}
++ surface {"zone_type":"entangle.vines"}
+{"op":"cast","actor":"$wiz","spell":"burning_hands","direction":[1,0]}
+{"op":"cast","actor":"$wiz","spell":"fire_bolt","at":[12,5]}
++ zone_added {"zone_type":"burning_surface"}
+{"op":"advance_time","seconds":60}
+
+# --- a hail of ice leaves ice behind, acid eats at armor until water washes it off
+{"op":"cast","actor":"$wiz","spell":"ice_storm","at":[12,5]}
+{"op":"advance_time","seconds":6}
++ zone_added {"zone_type":"ice_surface"}
+{"op":"advance_time","seconds":60}
+{"op":"cast","actor":"$wiz","spell":"acid_splash","at":[12,5]}
++ zone_added {"zone_type":"acid_surface"}
++ effect_gained {"who":"$a","effect":"corroded"}
+{"op":"sheet","actor":"$a"}
+= {"sheet":{"ac":8}}
+{"op":"cast","actor":"$wiz","spell":"create_or_destroy_water","at":[12,5],"choices":{"create_or_destroy_water":"create"}}
++ effect_lost {"who":"$a","effect":"corroded"}
+- surface {"zone_type":"acid_surface"}
+{"op":"cast","actor":"$wiz","spell":"create_or_destroy_water","at":[12,5],"choices":{"create_or_destroy_water":"destroy"}}
++ zone_removed {"cause":"water_surface"}
+{"op":"state"}
+= {"zones":[]}
+
+# --- barrels: one arrow is enough, and one keg sets off the next
+{"op":"heal","target":"$a","dice":"200"}
+{"op":"heal","target":"$b","dice":"200"}
+{"op":"teleport","target":"$a","to":[20,3]}
+{"op":"teleport","target":"$b","to":[24,3]}
+@oil {"op":"spawn","monster":"oil_barrel","at":[18,3]}
+@keg {"op":"spawn","monster":"powder_barrel","at":[21,3]}
+@keg2 {"op":"spawn","monster":"powder_barrel","at":[23,3]}
+# broken open, the oil runs out
+{"op":"damage","target":"$oil","dice":"20","type":"piercing"}
++ died {"who":"$oil"}
++ surface {"zone_type":"oil_surface"}
+- zone_added {"zone_type":"burning_surface"}
+{"op":"cast","actor":"$wiz","spell":"fire_bolt","at":[17,3]}
++ zone_added {"zone_type":"burning_surface"}
++ entity_removed {"who":"$keg"}
++ entity_removed {"who":"$keg2"}
++ damage {"target":"$b","damage_type":"fire"}
++ pushed {"who":"$b"}
+{"op":"advance_time","seconds":60}
+{"op":"state"}
+= {"zones":[]}
+# a keg that is smashed leaves powder on the ground
+@keg {"op":"spawn","monster":"powder_barrel","at":[20,6]}
+{"op":"damage","target":"$keg","dice":"20","type":"bludgeoning"}
++ surface {"zone_type":"powder_surface"}
+{"op":"teleport","target":"$a","to":[20,6]}
+{"op":"cast","actor":"$wiz","spell":"fire_bolt","at":[21,6]}
++ zone_removed {"cause":"powder_surface"}
++ damage {"target":"$a","damage_type":"fire"}
+{"op":"advance_time","seconds":60}
+# a brazier knocked over sets fire to what is spilled around it
+@fire {"op":"spawn","monster":"brazier","at":[14,8]}
+@oil {"op":"spawn","monster":"oil_barrel","at":[16,8]}
+{"op":"damage","target":"$oil","dice":"20","type":"piercing"}
+{"op":"damage","target":"$fire","dice":"60","type":"piercing"}
++ died {"who":"$fire"}
++ zone_removed {"cause":"oil_surface"}
+{"op":"advance_time","seconds":60}
+
+# --- flasks: thrown at somebody or to a place
+@flask {"op":"give_item","target":"$wiz","item":"oil"}
+@fire {"op":"give_item","target":"$wiz","item":"alchemists_fire"}
+@wet {"op":"give_item","target":"$wiz","item":"water_flask"}
+@acid {"op":"give_item","target":"$wiz","item":"acid_vial"}
+@bomb {"op":"give_item","target":"$wiz","item":"powder_bomb"}
+@frost {"op":"give_item","target":"$wiz","item":"frost_flask"}
+@spark {"op":"give_item","target":"$wiz","item":"spark_flask"}
+@smoke {"op":"give_item","target":"$wiz","item":"smoke_flask"}
+{"op":"teleport","target":"$a","to":[14,8]}
+{"op":"use","actor":"$wiz","action":"oil.throw","item":"$flask","target":"$a"}
++ surface {"zone_type":"oil_surface"}
+{"op":"use","actor":"$wiz","action":"alchemists_fire.throw","item":"$fire","at":[15,8]}
++ zone_added {"zone_type":"burning_surface"}
++ effect_gained {"who":"$a","effect":"burning"}
+{"op":"use","actor":"$wiz","action":"water_flask.throw","item":"$wet","target":"$a"}
++ zone_added {"zone_type":"steam_cloud"}
++ effect_lost {"who":"$a","effect":"burning"}
+{"op":"use","actor":"$wiz","action":"spark_flask.throw","item":"$spark","at":[14,8]}
++ zone_added {"zone_type":"electrified_steam"}
+{"op":"advance_time","seconds":60}
+{"op":"use","actor":"$wiz","action":"acid_vial.throw","item":"$acid","at":[14,8]}
++ effect_gained {"who":"$a","effect":"corroded"}
+{"op":"use","actor":"$wiz","action":"frost_flask.throw","item":"$frost","at":[14,8]}
++ surface {"zone_type":"ice_surface"}
+{"op":"use","actor":"$wiz","action":"powder_bomb.throw","item":"$bomb","at":[14,8]}
++ damage {"target":"$a","damage_type":"fire"}
+{"op":"use","actor":"$wiz","action":"smoke_flask.throw","item":"$smoke","at":[17,8]}
++ zone_added {"zone_type":"choking_smoke"}
+{"op":"advance_time","seconds":60}
+
+# --- ponds and lava
+{"op":"teleport","target":"$a","to":[4,11]}
+{"op":"teleport","target":"$b","to":[6,13]}
++ effect_gained {"who":"$b","effect":"wet"}
+{"op":"teleport","target":"$wiz","to":[4,9]}
+{"op":"cast","actor":"$wiz","spell":"lightning_bolt","direction":[0,1]}
++ zone_added {"zone_type":"electrified_water"}
++ damage {"target":"$b","damage_type":"lightning"}
+{"op":"advance_time","seconds":12}
++ zone_removed {"cause":"electrified_water"}
+{"op":"stand","actor":"$a"}
+{"op":"path","actor":"$a","to":[4,14]}
+= {"cost":30}
+{"op":"heal","target":"$b","dice":"200"}
+{"op":"teleport","target":"$b","to":[25,13]}
+{"op":"advance_time","seconds":60}
+{"op":"push","target":"$b","at":[24,13],"feet":5}
++ damage {"target":"$b","damage_type":"fire"}
++ effect_gained {"who":"$b","effect":"burning"}
+
+# --- fires that stand around: water puts them out, a blow knocks them over; and what hangs may come down
+@fire {"op":"spawn","monster":"standing_torch","at":[20,13]}
+{"op":"sheet","actor":"$fire"}
+= {"sheet":{"effects":[{"effect":"open_fire"}]}}
+@wet {"op":"give_item","target":"$wiz","item":"water_flask"}
+{"op":"teleport","target":"$wiz","to":[16,13]}
+{"op":"use","actor":"$wiz","action":"water_flask.throw","item":"$wet","at":[20,13]}
++ note {"who":"$fire","key":"went_out"}
+{"op":"advance_time","seconds":60}
+@lamp {"op":"spawn","monster":"chandelier","at":[20,8,3]}
+- fell {}
+{"op":"teleport","target":"$a","to":[20,8]}
+{"op":"damage","target":"$lamp","dice":"10","type":"slashing"}
++ died {"who":"$lamp"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
++ surface {"zone_type":"burning_surface"}
+# blood is spilled, and conducts
+{"op":"advance_time","seconds":60}
+{"op":"teleport","target":"$a","to":[20,13]}
+{"op":"damage","target":"$a","dice":"300","type":"slashing"}
++ surface {"zone_type":"blood_surface"}
+{"op":"cast","actor":"$wiz","spell":"lightning_bolt","direction":[1,0]}
++ zone_added {"zone_type":"electrified_blood"}

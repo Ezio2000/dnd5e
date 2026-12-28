@@ -4,6 +4,7 @@
 
 - **完整。** 12 个职业 1–20 级、9 个种族、339 个法术、330 张怪物与动物数据卡、全部魔法物品，以及战斗、施法、探索、休息、旅行、制作、陷阱、环境、骑乘等规则。逐章清单见[覆盖情况](docs/coverage.md)。
 - **可扩展。** 内核只懂机制，全部内容都用配套的 Grimoire 语言写成，包括 SRD 自身。增加、修改、替换任何内容都不必改动 C 代码；也可以完全不用 SRD，写一套自己的规则。
+- **桌面与电脑两种玩法。** 默认按 SRD 裁决；启用内置的 `crpg` 规则包，就是《博德之门 3》那类游戏的玩法：盟友共享回合，附赠动作推撞与跳跃，高地优势，油会起火、水会导电，投掷、涂抹、潜行与武器技，营地补给。见[电脑角色扮演式玩法](docs/crpg.md)。
 - **网格自选，也可以没有网格。** 每张地图可以是方格、尖顶或平顶的六边形，也可以是以尺计量、地形高低起伏、任意走位的自由地图，同一局里可以混用；移动、占位、掩护、范围与寻路都随之计算。
 - **与前端解耦。** 只有命令、查询、事件、问题四个概念。C 接口与 JSON 接口能力相同，接口能描述自己，TypeScript 类型由此生成。
 - **确定性。** 相同的种子与命令得到相同的对局，可重放、可回滚、可联机校验；任何时刻都能存档，包括等待玩家决定的时候。
@@ -17,7 +18,7 @@ JavaScript / TypeScript（浏览器、Node、任何有 WebAssembly 的地方）�
 ```js
 import { Engine } from './bindings/js/src/index.js';
 
-const engine = await Engine.create();
+const engine = await Engine.create();                                                   // { rules: 'crpg' } 则是另一种玩法
 const game = engine.createSession({ seed: 42 });
 
 game.call({ op: 'map', map: 1, width: 20, height: 12, light: 'bright' });              // grid: 'hex' 则为六边形，'free' 则不分格子
@@ -91,6 +92,7 @@ echo '{"op":"definition","kind":"spell","id":"fireball"}' | build/release/dnd5e-
 ## 文档
 
 - [接口](docs/api.md)：命令、查询、事件、问题、可选规则、存档
+- [电脑角色扮演式玩法](docs/crpg.md)：`crpg` 规则包有什么，前端怎么接
 - [编写内容](docs/content-authoring.md)：从第一个法术到职业、怪物、陷阱
 - [语言参考](docs/language-reference.md)：全部事件、字段、数值、函数
 - [架构](docs/architecture.md)：引擎如何工作，如何保证一致
@@ -99,4 +101,4 @@ echo '{"op":"definition","kind":"spell","id":"fireball"}' | build/release/dnd5e-
 
 ## 许可
 
-`content/srd521/` 取材于 Wizards of the Coast LLC 的《System Reference Document 5.2.1》，按 [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/legalcode) 使用，署名见 [NOTICE.md](NOTICE.md)。使用本引擎的产品如包含这些内容，也需要保留该署名。本项目与 Wizards of the Coast 无关，也未获其认可。
+`content/srd521/` 取材于 Wizards of the Coast LLC 的《System Reference Document 5.2.1》，按 [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/legalcode) 使用，署名见 [NOTICE.md](NOTICE.md)。使用本引擎的产品如包含这些内容，也需要保留该署名。本项目与 Wizards of the Coast、Larian Studios 无关，也未获其认可。

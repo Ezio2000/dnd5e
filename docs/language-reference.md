@@ -52,6 +52,8 @@
 | `moved` | `mover` `observer` | movement | ✓ |
 | `move_end` | `mover` `observer` | movement | ✓ |
 | `fall` | `mover` `observer` | movement | ✓ |
+| `turned` | `mover` `observer` | movement | ✓ |
+| `displaced` | `mover` `observer` | movement | ✓ |
 | `appear` | `zone` | who |  |
 | `enter` | `zone` | who |  |
 | `leave` | `zone` | who |  |
@@ -332,8 +334,10 @@
 | `metal_gear(t:ent, worn:bool=0) -> bool` | Holds a metal weapon or, if worn is true, wears metal armor. |
 | `weapon_is(w:item, prop:str) -> bool` | Weapon property test. |
 | `item_is(i:item, d:itemdef) -> bool` | Item is of this type. |
+| `item_weight(i:item) -> int` | Pounds that one piece of it weighs. |
 | `held(t:ent=0, off:bool=0) -> item` | Weapon in the main hand, or the one in the other hand. |
 | `owns(t:ent, d:itemdef) -> item` | An item of this type the creature carries. |
+| `skilled_with(t:ent, w:item) -> bool` | Is proficient with this very weapon. |
 | `proficient_with(t:ent, d:itemdef) -> bool` | Proficiency with a tool, weapon or armor. |
 | `rule(o:option) -> int` | Value of a rules option. |
 | `light_level(t:ent) -> int` | 0 magical darkness, 1 dark, 2 dim, 3 bright. |
@@ -352,6 +356,7 @@
 | `tool_check(t:ent, tool:itemdef, dc:int, s:skill=255) -> bool` | Ability check with a tool; a skill that goes with it as well gives Advantage. |
 | `best_skill(t:ent, a:skill, b:skill) -> skill` | The better of two skills. |
 | `best_save(t:ent, a:ability, b:ability) -> ability` | The better of two saves. |
+| `passive(t:ent, s:skill) -> int` | The passive score with a skill: 10 and whatever helps or hinders. |
 | `spell_attack(t:ent, melee:bool=0, adv:int=0) -> bool` | Spell attack roll; damage() on the target then belongs to it.（需要上下文：use） |
 | `was_crit() -> bool` | The latest spell attack was a Critical Hit.（需要上下文：use） |
 | `rolled_doubles() -> bool` | The latest damage roll showed a number more than once.（需要上下文：use） |
@@ -359,6 +364,7 @@
 | `can_strike(who:ent, t:ent, with:item=0) -> bool` | Whether strike() could be made: in range, not behind Total Cover... |
 | `unarmed_strike(who:ent, t:ent) -> bool` | A full Unarmed Strike. |
 | `drink(potion:item, potency:int=0) -> bool` | The actor drinks a potion they carry; potency in halves (1 = half, 4 = twice the effect), 255 = for good. |
+| `splash(potion:item, on:ents) -> bool` | Breaks a potion of the actor over some creatures, who get what drinking it would do; false if it is no drink. |
 | `perform(a:action, t:ent=0) -> bool` | Uses another action of the actor at no cost; false if it wasn't possible. |
 | `damage(t:ent, d:dmgs, always:bool=0) -> int` | Deals damage; returns the amount taken. |
 | `damage_all(t:ents, d:dmgs) -> int` | Rolls once, damages everyone. |
@@ -464,10 +470,13 @@
 | `lose_turn(t:ent)` | If it is the creature's turn, it can neither act nor move any more. |
 | `leap_range(t:ent, feet:int) -> int` | How far a jump of so many feet gets with everything that changes how far the creature jumps. |
 | `height_over(a:ent, b:ent) -> int` | Feet by which one stands higher than the other. |
+| `ground_below(p:point) -> point` | Where something that fell from there would hit the ground. |
+| `elevation(p:point) -> int` | Feet by which a point lies above the zero plane of its map. |
 | `body_weight(t:ent) -> int` | Pounds that a creature or object weighs, with all it carries. |
 | `watches(viewer:ent, t:ent) -> int` | How well a creature could be made out, hidden or not: 0 not at all, 1 dimly, 2 clearly. With the option sight_cones only what lies in front of the viewer counts. |
 | `turn_to(t:ent, p:point)` | The creature looks toward a point. |
 | `walk_to(t:ent, p:point, feet:int=0)` | Moves on its own feet next to a point. On its turn this uses its movement, otherwise it is free, up to its Speed. |
+| `walk_up_to(t:ent, to:ent, within:int=5, feet:int=0)` | Moves until it is within some feet of another creature, by the same rules. |
 | `flee(t:ent, from:ent)` | Runs away by the same rules. |
 | `drive(t:ent, dir:int)` | Walks in a compass direction (0 north, clockwise to 7) by the same rules. |
 | `leap_to(t:ent, p:point)` | Jumps in a straight line at no further cost. |
@@ -608,7 +617,7 @@
 | `retrieve(i:item)` | An item lying anywhere comes to the actor. |
 | `spent_ammunition(t:ent) -> int` | Pieces of ammunition it has shot and not searched for. |
 | `gather_ammunition(t:ent)` | Recovers half of them; the rest is lost. |
-| `put_down(i:item, at:point)` | The item leaves its owner and lies there. |
+| `put_down(i:item, at:point, n:int=0)` | The item leaves its owner and lies there; of a stack, n pieces or all of it. |
 | `lose_belongings(t:ent, magic:bool)` | All magic items of a creature vanish, or else its money and everything nonmagical. |
 | `hand_over(i:item, t:ent)` | The item changes hands. |
 | `turn_into(i:item, d:itemdef, n:int=1) -> item` | Some items of a stack become others; a generic magic item takes the old item as its base. |

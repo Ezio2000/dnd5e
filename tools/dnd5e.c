@@ -1,7 +1,9 @@
 // dnd5e — drives a session over standard input and output: one JSON request per line in, one JSON
 // response per line out. Any frontend that can start a process can use the engine this way.
 //
-//   dnd5e [--seed N] [--pack file.grim]... [--bare] [--load save.bin] [--echo]
+//   dnd5e [--seed N] [--crpg] [--pack file.grim]... [--bare] [--load save.bin] [--echo]
+//
+// --crpg adds the bundled house rules, --bare leaves out all that is bundled.
 #include <string.h>
 
 #include "dnd5e/dnd5e.h"
@@ -47,7 +49,7 @@ static char *read_line(FILE *in, char **buf, size_t *cap, size_t *len)
 int main(int argc, char **argv)
 {
     dnd_config cfg = {.seed = 1};
-    bool bare = false, echo = false;
+    bool bare = false, crpg = false, echo = false;
     const char *load = nullptr;
     char *texts[64] = {};
     int n_texts = 0, exit_code = 0;
@@ -57,11 +59,13 @@ int main(int argc, char **argv)
         return fail("content", "out of memory");
     for (int i = 1; i < argc; i++)
         bare |= strcmp(argv[i], "--bare") == 0;
-    if (!bare && dnd_content_add_srd(content) != DND_OK)
+    for (int i = 1; i < argc; i++)
+        crpg |= strcmp(argv[i], "--crpg") == 0;
+    if (!bare && (dnd_content_add_srd(content) != DND_OK || (crpg && dnd_content_add_crpg(content) != DND_OK)))
         exit_code = fail("srd", "cannot load the bundled content");
     for (int i = 1; i < argc && exit_code == 0; i++) {
         const char *next = i + 1 < argc ? argv[i + 1] : "";
-        if (strcmp(argv[i], "--bare") == 0) {
+        if (strcmp(argv[i], "--bare") == 0 || strcmp(argv[i], "--crpg") == 0) {
         } else if (strcmp(argv[i], "--echo") == 0) {
             echo = true;
         } else if (strcmp(argv[i], "--seed") == 0) {

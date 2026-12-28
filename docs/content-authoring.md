@@ -102,7 +102,7 @@ action whirling_blade "Whirling Blade" {
 ```
 
 **目标**：`target none | self | creature | object | any | corpse | point | item`，后面可以加
-`count N`、`any_number`、`optional`（一个都不选也行）、`ally`、`enemy`、`other`、`willing`、`seen`、`held_inside`（也够得着被怪物吞没、裹住的生物）、`max_size large`、`within 30`（彼此距离）、`where 条件`（候选者为 `it`）。
+`count N`、`any_number`、`optional`（一个都不选也行）、`ally`、`enemy`、`other`、`willing`、`seen`、`held_inside`（也够得着被怪物吞没、裹住的生物）、`max_size large`、`within 30`（彼此距离）、`where 条件`（候选者为 `it`）、`or_point`（选地点也行，此时 `target` 为 `none`）。`point` 后面写 `exact` 则必须正好是那一点，否则中途有遮挡时会落在遮挡物的近侧。
 
 几个动作共用同一份次数时，写在一个动作里，其余的写 `shares 那个动作`。`cost object` 是摆弄一件东西：每回合第一次免费，之后算“运用”动作。
 

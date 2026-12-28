@@ -52,6 +52,8 @@ static bool target_word(cc *c, target_spec *t)
         t->count = cc_num(c, CX_USE);
     } else if (cc_accept_id(c, "or_point")) {
         t->or_point = true;
+    } else if (cc_accept_id(c, "exact")) {
+        t->exact = true;
     } else if (cc_accept_id(c, "any_number")) {
         t->unlimited = true;
     } else if (cc_accept_id(c, "optional")) {

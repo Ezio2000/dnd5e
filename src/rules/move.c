@@ -189,6 +189,16 @@ static void taken_along(session *s, ent *e, point to)
 }
 
 // Those who follow the events know where everybody is: a change of place that nobody has told about is told here.
+// Pushed, hurled, fallen or brought by magic: it is somewhere else without having walked there.
+static status hear_of_arrival(session *s, ent_id who, point from)
+{
+    const ent *e = E(s, who);
+    if (e == nullptr || e->pos.map == 0 || e->pos.map == MAP_ELSEWHERE || same_place(e->pos, pub(from)))
+        return DND_OK;
+    fire_args a = {.role = {who}, .ctx = {.s = s, .mover = who}};
+    return fire(s, EV_DISPLACED, &a);
+}
+
 status relocate(session *s, ent_id who, point to, bool forced)
 {
     ent *e = E(s, who);
@@ -228,7 +238,7 @@ status relocate(session *s, ent_id who, point to, bool forced)
                 TRY(zones_after_move(s, o->h.id, from));
     if (forced)
         TRY(check_grapples(s, who));
-    return DND_OK;
+    return forced && s->shoving == 0 ? hear_of_arrival(s, who, from) : DND_OK;
 }
 
 // --- opportunity attacks ---------------------------------------------------------------------------------------------
@@ -432,9 +442,10 @@ static status follow(session *s, ent_id who, const point *path, u32 n, enum move
             break;
         const i32 no = (i32)c.at - (c.done == 0); // the point it leads to
         const bool fly = mode == MM_FLY, climb = mode == MM_CLIMB;
+        point take_off = jump && roams ? to : from; // a leap may end far below
+        take_off.z = jump ? to.z : from.z;
         step_info st;
-        TRY(step_price(s, e, jump && roams ? to : from, to, fly || jump ? MM_FLY : climb ? MM_CLIMB : MM_WALK, length,
-                       &st));
+        TRY(step_price(s, e, take_off, to, fly || jump ? MM_FLY : climb ? MM_CLIMB : MM_WALK, length, &st));
         if (climb && to.z > height_at(s, to) && !has_hold(s, e, to))
             return refuse(s, DND_E_BLOCKED, "nothing_to_climb", 0, who, no);
         if (!st.ok)
@@ -527,7 +538,7 @@ status move_to(session *s, ent_id who, point dest, enum move_mode mode)
     ent *e = E(s, who);
     if (e == nullptr)
         return refuse(s, DND_E_NOT_FOUND, "no_such_creature", 0, who, 0);
-    TRY(find_path(s, e, dest, 0, &mode, -1, path, countof(path), &n, &cost));
+    TRY(find_path(s, e, (goal){.at = dest}, &mode, -1, path, countof(path), &n, &cost));
     if (n == 0)
         return refuse(s, DND_E_BLOCKED, "no_path", 0, who, 0);
     return move_along(s, who, path, n, mode, false);
@@ -647,11 +658,13 @@ status push_entity(session *s, ent_id who, point from, i32 feet, bool toward)
         }
     }
     const enum grid_kind g = grid_of(&s->w, from.map);
+    const point before = e->pos;
     if (g == GRID_FREE) {
         stretch_begins(s);
         const status st = shove_freely(s, who, from, feet, toward);
         stretch_ends(s);
         TRY(st);
+        TRY(hear_of_arrival(s, who, before));
         return settle(s, who);
     }
     point start = e->pos, to = start; // where its way begins, where it has got
@@ -683,6 +696,7 @@ status push_entity(session *s, ent_id who, point from, i32 feet, bool toward)
         if (!e->flying && e->pos.z > height_at(s, e->pos))
             break; // over the edge
     }
+    TRY(hear_of_arrival(s, who, before));
     return settle(s, who);
 }
 

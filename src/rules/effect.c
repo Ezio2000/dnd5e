@@ -843,8 +843,11 @@ status eff_expire_time(session *s)
         if (g->until >= UNTIL_TURN_START && g->until <= UNTIL_THIS_TURN)
             TRY(eff_remove(s, g->h.id));
     FOR_ROWS(&s->w, TB_ZONE, zone, k)
-        if (k->until >= UNTIL_TURN_START && k->until <= UNTIL_THIS_TURN)
-            TRY(zone_remove(s, k->h.id));
+        if (k->until >= UNTIL_TURN_START && k->until <= UNTIL_THIS_TURN) {
+            const zone_id id = k->h.id;
+            TRY(surface_fades(s, id));
+            TRY(zone_remove(s, id));
+        }
     return DND_OK;
 }
 

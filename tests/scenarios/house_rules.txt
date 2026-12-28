@@ -1,7 +1,7 @@
 # Options that change how the game is played, looking ahead, looking around, and falling without end.
 | item trail_ration "Trail Ration" { cost 1 sp; weight 1; stackable; supplies 5 }
 | item feast "Feast" { cost 1 gp; weight 5; stackable; supplies 20 }
-| terrain chasm "Chasm" { bottomless }
+| terrain abyss "Abyss" { bottomless }
 | action look_around "Look Around" {
 |   universal; cost free; target creature; range 300
 |   use { note("seen", watches(self, target)); note("higher", height_over(self, target)); note("pounds", body_weight(target)) }
@@ -190,7 +190,7 @@ auto {"op":"long_rest","targets":["$a"]}
 + item_lost {"item_type":"longbow"}
 {"op":"use","actor":"$a","action":"hold_up","item":"$bow"}
 = {"error":{"reason":"no_such_item"}}
-{"op":"terrain","terrain":"chasm","from":[12,1],"to":[14,8],"height":-10}
+{"op":"terrain","terrain":"abyss","from":[12,1],"to":[14,8],"height":-10}
 {"op":"path","actor":"$foe","to":[17,3]}
 = {"found":true}
 {"op":"place","actor":"$ally","at":[9,3]}

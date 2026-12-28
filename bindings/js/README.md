@@ -58,7 +58,7 @@ const engine = await Engine.create({
 });
 ```
 
-内容有误时抛出 `ContentError`，`diagnostics` 列出文件、行、列与原因。`srd: false` 则不载入内置规则。宿主函数须只依赖参数，因为命令在每次回答后会重放。
+内容有误时抛出 `ContentError`，`diagnostics` 列出文件、行、列与原因。`rules: 'crpg'` 在 SRD 之上启用内置的[电脑角色扮演式玩法](../../docs/crpg.md)，`srd: false` 则不载入任何内置规则。宿主函数须只依赖参数，因为命令在每次回答后会重放。
 
 ### 存档
 

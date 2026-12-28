@@ -3,7 +3,7 @@
 // commands that changed something, saves that don't round-trip and replays that don't repeat themselves.
 //
 //   soak [--games N] [--seed S] [--steps N] [--log] [--stats] [--monster ID] [--class ID] [--item ID]
-//        [--grid 0|1|2|3]
+//        [--grid 0|1|2|3] [--crpg]
 #include "engine/session.h"
 
 // The engine's point and the public one have the same layout.
@@ -16,7 +16,7 @@ static dnd_point pub(point p) { return (dnd_point){p.x, p.y, p.z, p.map, p.corne
 static struct {
     u64 seed;
     int games, steps, grid;
-    bool log, stats;
+    bool log, stats, crpg;
     const char *monster, *class, *item;
 } opt = {.seed = 1, .games = 20, .steps = 400, .grid = -1};
 
@@ -315,7 +315,7 @@ static dnd_command random_command(player *p, ent *e)
     session *s = p->s;
     dnd_command c = {.actor = e->h.id};
     const u32 k = rnd(p, 100);
-    const ent *foe = E(s, random_foe(p, e));
+    ent *foe = E(s, random_foe(p, e));
     if (k < 25 && foe != nullptr) { // close in
         c.type = DND_CMD_MOVE;
         c.point = pub(foe->pos);
@@ -323,7 +323,7 @@ static dnd_command random_command(player *p, ent *e)
         u32 n = 0;
         i32 cost = 0;
         enum move_mode mode = chance(p, 50) ? MM_ANY : MM_WALK;
-        if (find_path(s, e, foe->pos, 5, &mode, movement_left(s, e, MM_WALK), path, countof(path), &n,
+        if (find_path(s, e, (goal){.at = foe->pos, .within = 5, .n = space_of(s, foe)}, &mode, movement_left(s, e, MM_WALK), path, countof(path), &n,
                       &cost) == DND_OK && n > 0)
             c.point = pub(path[n - 1]);
         c.has_point = true;
@@ -628,6 +628,10 @@ int main(int argc, char **argv)
             opt.stats = true;
             continue;
         }
+        if (strcmp(argv[i], "--crpg") == 0) {
+            opt.crpg = true;
+            continue;
+        }
         if (strcmp(argv[i], "--games") == 0)
             opt.games = atoi(v);
         else if (strcmp(argv[i], "--steps") == 0)
@@ -646,7 +650,7 @@ int main(int argc, char **argv)
     }
     dnd_content *db = nullptr;
     if (dnd_content_create(nullptr, &db) != DND_OK || dnd_content_add_srd(db) != DND_OK ||
-        dnd_content_link(db) != DND_OK)
+        (opt.crpg && dnd_content_add_crpg(db) != DND_OK) || dnd_content_link(db) != DND_OK)
         broken("content", "doesn't link");
     u64 commands = 0;
     for (int i = 0; i < opt.games; i++) {

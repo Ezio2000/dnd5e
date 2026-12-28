@@ -152,3 +152,18 @@ seed 6
 {"op":"path","actor":"$shark","to":[17,5]}
 = {"found":true,"mode":"swim","cost":40,"movement_left":40}
 {"op":"end_combat"}
+
+# --- a way up to somebody: near enough to strike, however large they are
+{"op":"map","map":9,"width":30,"height":20}
+@walker {"op":"spawn","monster":"guard","at":[2,2,0,9],"team":1}
+@giant {"op":"spawn","monster":"hill_giant","at":[12,2,0,9],"team":2}
+{"op":"path","actor":"$walker","target":"$giant"}
+= {"found":true,"cost":45,"path":[[3,2,0],[11,2,0]]}
+{"op":"path","actor":"$giant","target":"$walker"}
+= {"found":true,"cost":45,"path":[[3,2,0]]}
+{"op":"path","actor":"$walker","target":"$giant","within":30}
+= {"found":true,"cost":20}
+{"op":"path","actor":"$walker","target":999}
+= {"status":"not_found","error":{"reason":"no_such_creature"}}
+{"op":"path","actor":"$walker"}
+= {"error":{"reason":"bad_point"}}

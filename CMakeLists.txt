@@ -34,13 +34,13 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 file(GLOB DND_CORE_SOURCES CONFIGURE_DEPENDS
   src/base/*.c src/lang/*.c src/content/*.c src/world/*.c src/rules/*.c src/rules/api/*.c src/engine/*.c src/api/*.c)
-file(GLOB DND_CONTENT CONFIGURE_DEPENDS content/srd521/*.grim)
+file(GLOB DND_CONTENT CONFIGURE_DEPENDS content/srd521/*.grim content/crpg/*.grim)
 
 add_library(dnd5e_objects OBJECT ${DND_CORE_SOURCES})
 target_include_directories(dnd5e_objects PUBLIC include PRIVATE src)
 set_target_properties(dnd5e_objects PROPERTIES POSITION_INDEPENDENT_CODE ${DND_HOSTED} C_VISIBILITY_PRESET hidden)
 # The packs are pulled in with #embed; recompile when they change.
-set_source_files_properties(src/api/srd.c PROPERTIES OBJECT_DEPENDS "${DND_CONTENT}"
+set_source_files_properties(src/api/srd.c src/api/crpg.c PROPERTIES OBJECT_DEPENDS "${DND_CONTENT}"
   INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/content")
 target_compile_options(dnd5e_objects PRIVATE "--embed-dir=${CMAKE_CURRENT_SOURCE_DIR}/content")
 

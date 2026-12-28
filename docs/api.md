@@ -103,6 +103,7 @@
 dnd_content *content;
 dnd_content_create(NULL, &content);        // NULL：默认分配器
 dnd_content_add_srd(content);              // 内置的 SRD 5.2.1
+dnd_content_add_crpg(content);             // 可选：内置的电脑角色扮演式玩法
 dnd_content_add(content, "my.grim", text, length);
 if (dnd_content_link(content) != DND_OK)   // 逐条查看诊断
     for (uint32_t i = 0; i < dnd_content_diagnostic_count(content); i++) {
@@ -299,7 +300,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `sheet` | **actor**：生物 | 一个生物的全部资料。 |
 | `actions` | **actor**：生物 | 现在能做什么，不能做的原因，以及行动经济。 |
 | `attacks` | **actor**：生物 | 每件武器的攻击加值与伤害。 |
-| `path` | **actor**：生物，**to**：位置，within：整数，mode：`walk` / `climb` / `swim` / `fly` / `burrow` | 到某格（或其 `within` 尺内）最省的路线，以及所用的移动方式 `mode`。 |
+| `path` | **actor**：生物，to：位置，target：生物，within：整数，mode：`walk` / `climb` / `swim` / `fly` / `burrow` | 到某格（或其 `within` 尺内）最省的路线，以及所用的移动方式 `mode`。写 `target` 则走到那个生物身边，近得够得着它（或在 `within` 尺内）。能绕开火焰、酸液之类的地面时会绕开。 |
 | `reachable` | **actor**：生物，mode：`walk` / `climb` / `swim` / `fly` / `burrow`，budget：整数 | 可到达的格子，形如 `[x, y, 花费]`；不指明 `mode` 时计入该生物的各种移动方式。 |
 | `targets` | **actor**：生物，action：`action`，spell：`spell`，item：物品 | 某个动作或法术此刻可以指向谁。 |
 | `distance` | **actor**：生物，**target**：生物 | 距离（尺）。 |
@@ -313,7 +314,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `version` | — | 引擎版本。 |
 | `schema` | — | 接口的自描述，类型定义由此生成。 |
 
-`actions` 的每一项带有 `available` 与 `reason`（不可用的原因）、`target`、`range`、`area` 等，足以生成菜单；`no_target` 表示附近没有合适的目标，`triggered` 表示它是对某事的反应，引擎会在时机到来时询问。
+`actions` 的每一项带有 `available` 与 `reason`（不可用的原因）、`target`、`range`、`area` 等，足以生成菜单；`or_point` 表示选生物或选地点都可以，`no_target` 表示附近没有合适的目标，`triggered` 表示它是对某事的反应，引擎会在时机到来时询问。
 
 `definition` 与 `definitions` 就是图鉴：法术、怪物、物品、职业等的全部机械数据，`kind` 可取：`ability` `skill` `damage_type` `school` `creature_type` `language` `mastery` `terrain` `tag` `resource` `effect` `action` `zone` `spell` `item` `monster` `class` `subclass` `species` `background` `table` `option` `fn` `service` `vehicle` `biome`。
 
@@ -425,7 +426,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 
 ## 可选规则
 
-用 `option` 命令修改，随存档保存。
+用 `option` 命令修改，随存档保存。内置的 `crpg` 规则包给其中许多项换了默认值，见[电脑角色扮演式玩法](crpg.md)。
 
 | 名称 | 默认 | 含义 |
 |---|---|---|
@@ -456,6 +457,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `count_ammunition` | 1 | 0：普通箭矢取之不尽；魔法弹药用 `ammunition` 指明，仍会消耗 |
 | `free_weapon_swaps` | 0 | 1：更换武器与盾牌不花任何东西 |
 | `free_off_hand` | 0 | 1：副手武器的附赠攻击不必先用主手攻击 |
+| `jumps_in_moves` | 1 | 0：跳跃不能作为移动的一部分（`move` 的 `jump`），须由内容包提供单独的动作 |
 | `one_slot_per_turn` | 1 | 0：一个回合里可以施放多个 1 环以上的法术 |
 | `ritual_minutes` | 10 | 仪式施法多花几分钟；0：战斗之外立即完成 |
 | `open_scrolls` | 0 | 1：任何人都能使用任何法术卷轴 |

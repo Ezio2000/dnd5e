@@ -61,6 +61,6 @@ typedef struct stretch {
 [[nodiscard]] point stretch_at(const stretch *t, i32 i);  // after so many steps
 [[nodiscard]] i32 stretch_step(const stretch *t, i32 i);  // what the i-th one adds to the length
 
-[[nodiscard]] status roam_search(session *s, ent *e, point dest, i32 within, enum move_mode mode, i32 feet, bool wary,
-                                 point *out, u32 cap, u32 *n, i32 *cost);
+[[nodiscard]] status roam_search(session *s, ent *e, goal to, enum move_mode mode, i32 feet, bool wary, point *out,
+                                 u32 cap, u32 *n, i32 *cost);
 [[nodiscard]] status roam_reach(session *s, ent *e, enum move_mode mode, i32 feet, reach_map *out);

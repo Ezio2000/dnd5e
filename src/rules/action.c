@@ -38,10 +38,10 @@ u32 list_actions(session *s, ent *e, action_src *out, u32 cap)
     }
     for (item_id id = e->item_first; id != 0;) {
         const item *i = item_get(&s->w, id);
-        const item_def *q = db_item(db, i->def);
-        for (u32 k = 0; k < q->actions.n; k++)
-            if (item_works(s, i))
-                add_src(out, &n, cap, (action_src){.action = q->actions.p[k], .item = id});
+        const bool works = item_works(s, i);
+        for (def_id def = i->def; works && def != 0; def = def == i->base ? 0 : i->base) // +1 or not, it's a sword
+            for (u32 k = 0; k < db_item(db, def)->actions.n; k++)
+                add_src(out, &n, cap, (action_src){.action = db_item(db, def)->actions.p[k], .item = id});
         id = i->next;
     }
     FOR_ROWS(&s->w, TB_ENT, ent, o)
@@ -583,7 +583,7 @@ static status pick_place(session *s, use_ctx *u, const dnd_command *cmd, bool di
         return refuse(s, DND_E_NO_SIGHT, "cannot_see_point", cause, u->actor, 0);
     // Placed beyond an obstruction, the origin comes into being on the near side. A door or a wall itself may be meant.
     const bool surface = g->kind == TGT_POINT && faces(s, a->pos, u->point, false);
-    if (u->range != RANGE_UNLIMITED && !surface && !line_clear(s, a->pos, u->point, false)) {
+    if (u->range != RANGE_UNLIMITED && !g->exact && !surface && !line_clear(s, a->pos, u->point, false)) {
         const enum grid_kind grid = grid_of(&s->w, a->pos.map);
         const i32 steps = cells_apart(grid, a->pos, u->point);
         point last = a->pos;
@@ -794,7 +794,7 @@ static status resolve(session *s, use_ctx *u)
 static status finish_item(session *s, use_ctx *u)
 {
     const item *i = item_get(&s->w, u->item);
-    if (i == nullptr || !u->from_item)
+    if (i == nullptr || !u->from_item || u->spilled)
         return DND_OK;
     return db_item(s->db, i->def)->consumable ? take_item(s, u->item, 1) : DND_OK;
 }

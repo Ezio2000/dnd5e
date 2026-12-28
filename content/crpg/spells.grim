@@ -1,0 +1,84 @@
+// Spells that leave something on the ground, and those that do something to what is there already. Areas of fire, cold or
+// lightning do that by themselves.
+
+// --- something remains -----------------------------------------------------------------------------------------------
+patch zone grease.slick {
+  surface; element grease
+  reacts fire -> burning_surface spreads
+}
+patch zone web.webs { element web; reacts fire -> none { strike_with_fire(zone) } }
+patch zone sleet_storm.sleet { element cold }
+patch zone ice_storm.hail { element cold; surface; leaves ice_surface }
+patch zone spike_growth.spikes { surface; hazard }
+patch zone entangle.vines { surface; element plants; reacts fire -> burning_surface spreads for 1 round }
+patch zone wall_of_fire.flames { element fire }
+patch zone wall_of_fire.ring_of_flames { element fire }
+patch zone incendiary_cloud.cloud { element fire }
+patch zone flaming_sphere.ball { element fire }
+patch zone fog_cloud.fog { reacts wind -> none }
+patch zone stinking_cloud.gas { element gas; reacts fire -> none { strike_with_fire(zone) }; reacts wind -> none }
+patch zone cloudkill.fog { element gas; reacts wind -> none }
+patch zone gust_of_wind.gust { element wind }
+fn strike_with_fire(z: zone) { save_half(creatures_in(z), dex, 2d6 fire, dc: 13); strike_ground(z.point, "fire", 10) }
+
+// --- water ----------------------------------------------------------------------------------------------------------
+override spell create_or_destroy_water "Create or Destroy Water" {
+  level 1; school transmutation; classes [cleric druid]
+  components V S M "a mix of water and sand"
+  range 30
+  target point
+  use {
+    choose "create_or_destroy_water" {
+      "create" {
+        each t in creatures_at(point, 15) { drench(t) }
+        create_zone(water_surface, at: point, size: 15, dur: 1 minute)
+        strike_ground(point, "water", 15)
+      }
+      "destroy" { end_zones(point, 15 + 5 * up, "wind_disperses"); clean_ground(point, 15 + 5 * up) }
+    }
+  }
+}
+
+// --- bolts that can be aimed at the ground --------------------------------------------------------------------------
+patch spell fire_bolt {
+  target any or_point
+  use {
+    if target == none { strike_ground(point, "fire") }
+    else if spell_attack(target) { damage(target, (tier)d10 fire); if target.is_object { set_alight(target) } }
+  }
+}
+patch spell ray_of_frost {
+  target any or_point
+  use {
+    if target == none { strike_ground(point, "cold", 5) }
+    else if spell_attack(target) { damage(target, (tier)d8 cold); apply(target, ray_of_frost.chilled, until: start_of(self)) }
+  }
+}
+patch action produce_flame.flame.hurl_flame {
+  target any or_point
+  use {
+    if target == none { strike_ground(point, "fire") }
+    else if spell_attack(target) { damage(target, (tier)d8 fire) }
+  }
+}
+
+// --- acid that stays --------------------------------------------------------------------------------------------------
+patch spell acid_splash {
+  use { save_negates(targets, dex, (tier)d6 acid); create_zone(acid_surface, at: point, size: 5) }
+}
+patch spell acid_arrow {
+  use {
+    if spell_attack(target) {
+      damage(target, (4 + up)d4 acid)
+      apply(target, acid_arrow.lingering_acid, until: end_of(target))
+    }
+    else { damage(target, half((4 + up)d4 acid)) }
+    create_zone(acid_surface, at: target.point, size: 5)
+  }
+}
+patch spell vitriolic_sphere {
+  use {
+    each t in save_half(targets, dex, (10 + 2 * up)d4 acid) { apply(t, vitriolic_sphere.corroding, until: end_of(t)) }
+    create_zone(acid_surface, at: point, size: 20)
+  }
+}

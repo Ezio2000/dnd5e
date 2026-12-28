@@ -1,0 +1,112 @@
+// A faster game, the way computer role-playing games like to play it: heights matter, the ground burns, freezes and
+// conducts, allies act together, bonus actions shove and leap, and a night's rest takes supplies.
+//
+// Everything here sits on top of the SRD: options are set, some conditions and actions are patched, others are new. It
+// describes how such games work in general, in words of its own. docs/crpg.md tells what there is.
+
+pack crpg "Computer Role-Playing Rules" { license "CC-BY-4.0" }
+
+// --- the pace of the game --------------------------------------------------------------------------------------------
+patch option initiative_die = 4          // small differences, so that allies often act side by side
+patch option shared_turns = 1
+patch option surprise_costs_a_turn = 1
+patch option natural_checks = 1
+patch option cover = 0                   // one is behind something or one isn't
+patch option attunement = 0
+patch option count_ammunition = 0
+patch option free_weapon_swaps = 1
+patch option free_off_hand = 1
+patch option jumps_in_moves = 0          // see `leap`
+patch option one_slot_per_turn = 0
+patch option strict_hands = 0
+patch option strict_materials = 0
+patch option strict_preparation = 0
+patch option ritual_minutes = 0
+patch option open_scrolls = 1
+patch option massive_damage = 0
+patch option ask_to_fail_saves = 0
+patch option short_rest_minutes = 0
+patch option short_rest_heals = 50
+patch option short_rests = 2
+patch option long_rest_wait = 0
+patch option rest_supplies = 10          // for each of the party
+patch option sight_cones = 120
+
+// --- rules of the world ----------------------------------------------------------------------------------------------
+// From above one hits more easily, from below less so.
+effect high_ground "High Ground" {
+  innate
+  bonus attack 2 when height_over(self, target) >= 8
+  bonus attack -2 when height_over(self, target) <= -8
+}
+
+// Water clings to whoever wades through it, lava doesn't wait that long, and flames are carried along.
+effect at_the_mercy_of_the_elements "Elements" {
+  innate; secret
+  on moved|displaced|turn_start when self.in_water && !self.flying { drench(self) }
+  on moved|displaced|turn_start when on_terrain(self, lava) && !self.flying { damage(self, 6d6 fire); set_alight(self) }
+}
+
+// Whoever has blood in them leaves some behind.
+effect flesh_and_blood "Flesh and Blood" {
+  innate; secret
+  on zero_hp when (has_type(slashing) || has_type(piercing)) && !self.is_object && surface_at(self.point) == none {
+    if !(self.type in [construct elemental ooze plant undead]) { create_zone(blood_surface, at: self.point) }
+  }
+}
+
+// Whoever goes down loses the rest of its turn and whatever it was concentrating on.
+patch condition prone {
+  on begin { end_concentration(self); lose_turn(self) }
+}
+
+// --- states ----------------------------------------------------------------------------------------------------------
+effect wet "Wet" {
+  duration 3 rounds
+  text "Fire does half as much and doesn't catch; cold and lightning do twice as much."
+  resist fire
+  vulnerable [cold lightning]
+  on begin { remove(self, burning); remove_tagged(self, "washes_off") }
+}
+fn drench(t: ent) { apply(t, wet, dur: 3 rounds, free: true) }
+
+patch hazard burning {
+  duration 3 rounds
+  on begin when has(self, wet) { end }
+  on moved { strike_ground_under(self, "fire") } // sets fire to what it runs through
+}
+fn set_alight(t: ent) { if !has(t, wet) && !immune_to(t, fire) { apply(t, burning, dur: 3 rounds, free: true) } }
+
+effect bleeding "Bleeding" {
+  duration 2 rounds
+  tags [stanchable]
+  on turn_start { damage(self, 1d4 slashing); create_zone(blood_surface, at: self.point) }
+  on healed { end }
+}
+effect dazed "Dazed" {
+  duration 2 rounds
+  text "It reacts to nothing and is easier to fool and to hit."
+  flag no_reaction
+  disadvantage save.wis
+  penalty ac 2
+}
+effect unsteady "Unsteady" {
+  duration 2 rounds
+  text "The next attack against it has Advantage, and it is easily moved."
+  disadvantage check[athletics acrobatics]
+  on attack_roll as target { advantage(); end }
+}
+effect weak_grip "Weak Grip" { duration 2 rounds; disadvantage attack.weapon }
+effect hobbled "Hobbled" { duration 2 rounds; mult speed 1/2 }
+effect open_wound "Open Wound" {
+  duration 2 rounds
+  on damaged when with_weapon && amount > 0 && !falling { end; damage(self, 1d4 piercing) }
+}
+effect corroded "Corroded" { duration 3 rounds; tags [washes_off]; penalty ac 2 }
+effect stuck_fast "Stuck Fast" {
+  while restrained
+  tags [stuck]
+  action tear_free "Tear Free" {
+    use { if check(self, best_skill(self, athletics, acrobatics), 12) { remove(self, stuck_fast) } }
+  }
+}

@@ -85,6 +85,12 @@ FN(best_skill) // the better of two skills, as "Athletics or Acrobatics"
     *ret = check_bonus(c->s, e, ax, x, 0, nullptr) >= check_bonus(c->s, e, ay, y, 0, nullptr) ? x : y;
     return DND_OK;
 }
+FN(passive)
+{
+    ent *e = who(c, a[0]);
+    *ret = e != nullptr ? passive_score(c->s, e, (u32)a[1]) : 0;
+    return DND_OK;
+}
 FN(best_save)
 {
     ent *e = who(c, a[0]);
@@ -211,6 +217,37 @@ FN(drink)
         return is_refusal(st) ? DND_OK : st;
     }
     return DND_OK;
+}
+// A flask breaks over some creatures: what it does to somebody who drinks it, it does to each of them. The actor gives
+// it to them, unless it is of no use to anybody but its drinker.
+FN(splash)
+{
+    session *s = c->s;
+    const ent_id me = actor_of(c);
+    const item *i = item_get(&s->w, (item_id)a[0]);
+    if (i == nullptr || i->owner != me)
+        return DND_OK;
+    const item_def *d = db_item(s->db, i->def);
+    const i64 *list;
+    ent_id wet[MAX_TARGETS];
+    const u32 n = umin(list_get(s, a[1], &list), countof(wet));
+    for (u32 k = 0; k < n; k++)
+        wet[k] = (ent_id)list[k];
+    for (u32 k = 0; k < d->actions.n && d->consumable && *ret == 0; k++) {
+        const action_def *act = db_action(s->db, d->actions.p[k]);
+        if (act->cost != COST_BONUS)
+            continue;
+        *ret = true;
+        for (u32 j = 0; j < n; j++) {
+            use_ctx u = {.actor = act->tgt.kind == TGT_CREATURE ? me : wet[j], .action = d->actions.p[k], .act = act,
+                         .item = (item_id)a[0], .from_item = true, .spilled = true, .ability = act->cast_ability,
+                         .cost = COST_FREE, .readied = true, .targets = {wet[j]}, .n = 1};
+            const status st = E(s, wet[j]) != nullptr ? perform(s, &u, nullptr) : DND_OK;
+            if (!is_refusal(st))
+                TRY(st);
+        }
+    }
+    return *ret != 0 ? take_item(s, (item_id)a[0], 1) : DND_OK;
 }
 // A stat block attack or ability used as part of something else (legendary actions).
 FN(perform_action)
@@ -689,6 +726,8 @@ static const builtin TABLE[] = {
      "Ability check with a tool; a skill that goes with it as well gives Advantage."},
     {"best_skill", 0, "t:ent, a:skill, b:skill -> skill", best_skill, "The better of two skills."},
     {"best_save", 0, "t:ent, a:ability, b:ability -> ability", best_save, "The better of two saves."},
+    {"passive", 0, "t:ent, s:skill -> int", passive,
+     "The passive score with a skill: 10 and whatever helps or hinders."},
     // attacks
     {"spell_attack", CX_USE, "t:ent, melee:bool=0, adv:int=0 -> bool", spell_attack,
      "Spell attack roll; damage() on the target then belongs to it."},
@@ -703,6 +742,8 @@ static const builtin TABLE[] = {
     {"unarmed_strike", 0, "who:ent, t:ent -> bool", unarmed_strike, "A full Unarmed Strike."},
     {"drink", 0, "potion:item, potency:int=0 -> bool", drink,
      "The actor drinks a potion they carry; potency in halves (1 = half, 4 = twice the effect), 255 = for good."},
+    {"splash", 0, "potion:item, on:ents -> bool", splash,
+     "Breaks a potion of the actor over some creatures, who get what drinking it would do; false if it is no drink."},
     {"perform", 0, "a:action, t:ent=0 -> bool", perform_action,
      "Uses another action of the actor at no cost; false if it wasn't possible."},
     // damage and healing

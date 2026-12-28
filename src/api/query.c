@@ -114,25 +114,36 @@ uint32_t dnd_list_spells(dnd_session *s, dnd_id creature, dnd_spell_info *out, u
     return n;
 }
 
-uint32_t dnd_find_path(dnd_session *s, dnd_id creature, dnd_point to, int32_t within, uint32_t mode, dnd_point *out,
-                       uint32_t capacity, int32_t *cost)
+static u32 path_to(session *s, ent *e, goal to, u32 mode, dnd_point *out, u32 capacity, i32 *cost)
 {
-    refuel(s);
-    ent *e = E(s, creature);
     point path[256];
     u32 n = 0;
     i32 feet = 0;
     enum move_mode m = mode > 0 ? (enum move_mode)(mode - 1) : MM_ANY;
-    if (e == nullptr || mode > MM_COUNT ||
-        find_path(s, e, (point){.x = to.x, .y = to.y, .z = to.z, .map = e->pos.map}, within, &m, -1, path,
-                  countof(path),
-                  &n, &feet) != DND_OK)
+    if (e == nullptr || mode > MM_COUNT || find_path(s, e, to, &m, -1, path, countof(path), &n, &feet) != DND_OK)
         n = 0;
     if (cost != nullptr)
         *cost = feet;
     for (u32 i = 0; i < n && i < capacity && out != nullptr; i++)
         out[i] = (dnd_point){path[i].x, path[i].y, path[i].z, path[i].map, 0};
     return n;
+}
+
+uint32_t dnd_find_path(dnd_session *s, dnd_id creature, dnd_point to, int32_t within, uint32_t mode, dnd_point *out,
+                       uint32_t capacity, int32_t *cost)
+{
+    refuel(s);
+    const goal g = {.at = {.x = to.x, .y = to.y, .z = to.z}, .within = within};
+    return path_to(s, E(s, creature), g, mode, out, capacity, cost);
+}
+
+uint32_t dnd_find_path_to(dnd_session *s, dnd_id creature, dnd_id target, int32_t within, uint32_t mode,
+                          dnd_point *out, uint32_t capacity, int32_t *cost)
+{
+    refuel(s);
+    ent *t = E(s, target);
+    const goal g = t != nullptr ? (goal){.at = t->pos, .within = imax(within, 5), .n = space_of(s, t)} : (goal){};
+    return path_to(s, t != nullptr ? E(s, creature) : nullptr, g, mode, out, capacity, cost);
 }
 
 // --- hashing and saving ----------------------------------------------------------------------------------------------

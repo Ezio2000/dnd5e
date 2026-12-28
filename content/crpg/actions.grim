@@ -1,0 +1,190 @@
+// What everybody can do in a fight besides striking: shove, leap, throw, dip a blade into fire, help a friend up, and
+// slip out of sight.
+
+// Friends and those who can't help it let anything be done to them.
+fn helpless(t: ent) -> bool = t.is_object || is_ally(self, t) || has(t, incapacitated)
+fn footing(t: ent) -> skill = best_skill(t, athletics, acrobatics)
+fn strong_dc() -> int = 8 + pb + mod(str)
+
+// --- shoving ---------------------------------------------------------------------------------------------------------
+// The stronger the arm and the lighter the victim, the further it goes.
+fn shove_feet(t: ent) -> int = max(5, min(30, score(str) * 150 / max(body_weight(t), 1)))
+
+action shove "Shove" {
+  universal; cost bonus
+  text "Pushes somebody or something away. Edges, flames and pools make good destinations."
+  target any other where it.size <= self.size + 1
+  range touch
+  use {
+    // Who doesn't see it coming is easier to push.
+    let edge = can_see(target, self) ? 0 : 1
+    if helpless(target) || check(self, athletics, passive(target, footing(target)), edge, against: target) {
+      note("shoved", push(target, shove_feet(target), self), target)
+    }
+  }
+}
+patch action unarmed_shove { hidden } // it's still what `any_unarmed_strike` offers
+
+// --- leaping ---------------------------------------------------------------------------------------------------------
+fn leap_feet() -> int = leap_range(self, 5 + self.str)
+
+action leap "Jump" {
+  universal; cost bonus
+  text "Ten feet of movement carry one further than that, over gaps, flames and heads. Whoever jumps far down gets hurt."
+  requires self.speed > 0 && !has(self, prone) "cannot_jump"
+  target point exact
+  range leap_feet()
+  use {
+    let from_height = elevation(self.point)
+    if elevation(point) - from_height > leap_feet() / 2 { refuse("cannot_jump_that_high") }
+    if !spend_movement(self, 10) { refuse("not_enough_movement") }
+    leap_to(self, point)
+    let down = from_height - elevation(self.point)
+    if down > 15 && !self.flying { fall(self, down - 10) }
+  }
+}
+
+// --- throwing --------------------------------------------------------------------------------------------------------
+// How far something so heavy can be thrown; what weighs more than ten times one's Strength stays where it is.
+fn throw_feet(pounds: int) -> int = pounds > self.str * 10 ? 0 : max(10, min(60, self.str * 60 / max(pounds, 10)))
+
+action throw_item "Throw an Item" {
+  universal
+  text "Whatever is at hand, at somebody or to a place. Potions break and work on everybody close by."
+  target any other or_point
+  range 60
+  use {
+    let what = item != none ? item : pick_item()
+    if what == none { refuse("nothing_to_throw") }
+    let at = target != none ? target.point : point
+    if distance_to(self, at) > throw_feet(item_weight(what)) { refuse("too_heavy_to_throw_that_far") }
+    if !splash(what, creatures_at(at, 5) where !it.is_object) {
+      if target != none { strike(self, target, with: what, hurled: true) } else { put_down(what, at, 1) }
+    }
+  }
+}
+
+// Heaving a barrel, a goblin or a friend.
+action hurl "Hurl Somebody or Something" {
+  universal
+  text "It lands where it is thrown and hurts whoever is there. Enemies may resist."
+  target any other where throw_feet(body_weight(it)) > 0 && it.size <= self.size
+  range touch
+  use {
+    if !helpless(target) && check(target, footing(target), strong_dc()) { note("kept_its_feet", 0, target) }
+    else {
+      let goal = pick_point(throw_feet(body_weight(target)))
+      let hit = creatures_at(goal, 2) where it != target && it != self
+      let pain = (1 + body_weight(target) / 100)d4 bludgeoning
+      let friend = is_ally(self, target)
+      hurl_to(target, goal)
+      each t in hit { damage(t, pain); if !t.is_object && !save(t, dex, strong_dc()) { apply(t, prone, free: true) } }
+      if target.is_object || !friend { damage(target, pain) }
+      if !target.is_object && !friend && !target.dead { apply(target, prone, free: true) }
+    }
+  }
+}
+
+// --- blades and arrows -----------------------------------------------------------------------------------------------
+fn burns_at(p: point) -> bool =
+  ground_is(p, "fire") || count(creatures_at(p, 2) where tagged(it, "on_fire") || has(it, burning)) > 0
+
+action dip "Dip a Weapon" {
+  universal; cost bonus
+  text "Into fire, poison or acid close by. It clings to what is in hand until water washes it off."
+  requires held(self) != none "needs_a_weapon"
+  target point
+  range 5
+  use {
+    let fire = burns_at(point)
+    let venom = ground_is(point, "poison")
+    if !fire && !venom && !ground_is(point, "acid") { refuse("nothing_to_dip_into") }
+    remove_tagged(self, "coating")
+    coat(held(self), fire, venom)
+    if held(self, true) != none { coat(held(self, true), fire, venom) }
+  }
+}
+fn coat(blade: item, fire: bool, venom: bool) {
+  if fire { apply(self, blade_on_fire, var: blade, free: true) }
+  else if venom { apply(self, blade_with_poison, var: blade, free: true) }
+  else { apply(self, blade_with_acid, var: blade, free: true) }
+}
+effect blade_on_fire "Weapon on Fire" (blade) {
+  multi; duration 5 rounds; tags [coating washes_off]; light 5 10
+  on damage_roll when weapon == blade { add_damage(1d4 fire) }
+}
+effect blade_with_poison "Poisoned Weapon" (blade) {
+  multi; duration 5 rounds; tags [coating washes_off]
+  on damage_roll when weapon == blade { add_damage(1d4 poison) }
+}
+effect blade_with_acid "Weapon Dripping with Acid" (blade) {
+  multi; duration 5 rounds; tags [coating washes_off]
+  on damage_roll when weapon == blade { add_damage(1d4 acid) }
+}
+
+action set_ablaze "Set on Fire" {
+  universal; cost bonus
+  text "Holds a torch or a burning weapon to the ground, or to something that stands there."
+  requires carries_flame(self) || has(self, blade_on_fire) "needs_a_flame"
+  target point
+  range 5
+  use { strike_ground(point, "fire"); each t in creatures_at(point, 0) where it.is_object { damage(t, 1 fire) } }
+}
+
+// --- helping ---------------------------------------------------------------------------------------------------------
+patch action help {
+  text "Gets somebody back on their feet: from death's door, out of flames, webs, sleep and dirt. Or distracts an enemy."
+  target creature other
+  range touch
+  use {
+    if is_enemy(self, target) { apply(target, distracted, until: start_of(self)) }
+    else {
+      if target.hp == 0 { heal(target, 1) }
+      remove(target, burning)
+      remove(target, prone)
+      remove(target, stuck_fast)
+      remove(target, knocked_out)
+      remove_tagged(target, "shaken_awake")
+      remove_tagged(target, "stanchable")
+    }
+  }
+}
+
+// --- hiding and stealing ---------------------------------------------------------------------------------------------
+// Nobody hides in plain view. In the half-dark it depends on how sharp the eyes are; in the dark, behind a corner or
+// behind their backs one simply isn't seen.
+fn noticed(me: ent, total: int) -> bool {
+  each e in enemies_near(me, 120) where !it.is_object {
+    let how = watches(e, me)
+    if how == 2 || (how == 1 && passive(e, perception) >= total) { return true }
+  }
+  return false
+}
+patch action hide {
+  cost bonus
+  text "Whoever stays out of sight isn't found. Enemies watch what is in front of them."
+  requires !noticed(self, 1000) "in_plain_sight"
+  use {
+    let total = check_total(self, stealth)
+    if noticed(self, total) { note("spotted", total) } else { hide(self, total) }
+  }
+}
+patch effect hidden {
+  on moved|displaced|turn_start when noticed(self, effect.dc) { note("spotted"); end }
+  on moved|turned as observer when is_enemy(self, mover) && noticed(self, effect.dc) { note("spotted"); end }
+}
+
+action pick_pocket "Pick a Pocket" {
+  universal
+  text "Takes something from somebody who isn't looking, or doesn't notice."
+  target creature other where carried(it) > 0 && !it.dead
+  range touch
+  use {
+    let what = pick_item(0, target)
+    if what == none { refuse("nothing_to_take") }
+    if what.equipped { refuse("it_is_in_use") }
+    let edge = watches(target, self) == 0 ? 1 : -1
+    if check(self, sleight_of_hand, passive(target, perception), edge, against: target) { hand_over(what, self) }
+    else { note("caught_stealing", 0, target) }
+  }
+}

@@ -315,6 +315,8 @@ static status move_command(session *s, const dnd_command *c)
         TRY(need_turn(s, e));
     }
     const enum move_mode mode = c->a > 0 && c->a <= MM_COUNT ? (enum move_mode)(c->a - 1) : MM_ANY;
+    if (c->b != 0 && option(s, "jumps_in_moves") == 0)
+        return refuse(s, DND_E_REQUIREMENT, "jumping_takes_an_action", 0, e->h.id, 0);
     if (c->b != 0)
         return jump(s, e, to_point(s, c->point, e->h.id));
     if (c->path_count == 0)
@@ -423,7 +425,8 @@ static status face_command(session *s, const dnd_command *c)
                           : is_hex(g)        ? angle_of(way.x * 1'000, way.y * 577)
                                              : angle_of(way.x, way.y));
     EMIT(s, TURNED, turned, 0, .who = c->actor, .degrees = e->facing * 360 / FULL_TURN);
-    return DND_OK;
+    fire_args a = {.role = {c->actor}, .ctx = {.s = s, .mover = c->actor}}; // it may catch sight of somebody
+    return fire(s, EV_TURNED, &a);
 }
 
 // --- adjudication ----------------------------------------------------------------------------------------------------

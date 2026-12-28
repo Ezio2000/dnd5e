@@ -12,13 +12,17 @@ for (const file of process.argv.slice(2)) {
   const lines = readFileSync(file, 'utf8').split('\n');
   let session = null;
   let engine = srd;
+  let rules = 'srd';
   let marked = null;
   for (let i = 0; i < lines.length && failures < 5; i++) {
     const line = lines[i];
     if (line === '') continue;
-    if (line.startsWith('pack ')) {
+    if (line.startsWith('rules ')) {
+      rules = line.slice(6);
+    } else if (line.startsWith('pack ')) {
       const text = JSON.parse(line.slice(5));
-      engine = await Engine.create({ wasm: process.env.DND_WASM, packs: [{ name: basename(file), text }] });
+      const packs = text === '' ? [] : [{ name: basename(file), text }];
+      engine = await Engine.create({ wasm: process.env.DND_WASM, rules, packs });
     } else if (line.startsWith('seed ')) {
       session?.dispose();
       session = engine.createSession({ seed: BigInt(line.slice(5)) });

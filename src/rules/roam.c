@@ -236,14 +236,9 @@ static i32 climb_over(roam *v, point a, point b)
 }
 
 // --- searching -------------------------------------------------------------------------------------------------------
-typedef struct goal {
-    point at;
-    i32 within; // feet
-} goal;
-
 static bool there(const roam *v, point p, const goal *g)
 {
-    return g->within > 0 ? steps_between(GRID_FREE, p, v->w.n, g->at, 0) <= g->within
+    return g->within > 0 ? steps_between(GRID_FREE, p, v->w.n, g->at, g->n) <= g->within
                          : p.x == g->at.x && p.y == g->at.y;
 }
 
@@ -252,7 +247,7 @@ static i32 still_to_go(const roam *v, point p, const goal *g) // at least
     if (g == nullptr)
         return 0;
     const i64 dx = g->at.x - p.x, dy = g->at.y - p.y;
-    const i32 spared = g->within > 0 ? (g->within + 1) * FINE + GIRTH[v->w.n] * FINE / 2 : 0;
+    const i32 spared = g->within > 0 ? (g->within + 1) * FINE + (GIRTH[v->w.n] + GIRTH[g->n]) * FINE / 2 : 0;
     return imax((i32)isqrt64((u64)(dx * dx + dy * dy) * FINE * FINE) - spared, 0);
 }
 
@@ -425,7 +420,7 @@ static status glide(session *s, ent *e, const goal *g, enum move_mode mode, i32 
             const stretch line = stretch_to(e->pos, g->at, false);
             i32 i = 1;
             for (; g->within > 0 && i < line.steps; i++) // no further than need be
-                if (steps_apart(GRID_FREE, stretch_at(&line, i), v.w.n, g->at, 0) <= g->within &&
+                if (steps_apart(GRID_FREE, stretch_at(&line, i), v.w.n, g->at, g->n) <= g->within &&
                     can_stand(s, e, stretch_at(&line, i), false))
                     break;
             const point stop = g->within > 0 ? stretch_at(&line, i) : g->at;
@@ -459,24 +454,23 @@ static status glide(session *s, ent *e, const goal *g, enum move_mode mode, i32 
     return DND_OK;
 }
 
-status roam_search(session *s, ent *e, point dest, i32 within, enum move_mode mode, i32 feet, bool wary, point *out,
-                   u32 cap, u32 *n, i32 *cost)
+status roam_search(session *s, ent *e, goal to, enum move_mode mode, i32 feet, bool wary, point *out, u32 cap, u32 *n,
+                   i32 *cost)
 {
     *n = 0;
     *cost = 0;
     feet = imin(feet, FARTHEST);
-    if (within == 0 && mode != MM_FLY && mode != MM_CLIMB && !map_info(&s->w, e->pos.map)->underwater)
-        dest.z = (i16)height_at(s, dest); // whoever walks gets no higher
-    const goal g = {.at = dest, .within = within};
+    if (to.within == 0 && mode != MM_FLY && mode != MM_CLIMB && !map_info(&s->w, e->pos.map)->underwater)
+        to.at.z = (i16)height_at(s, to.at); // whoever walks gets no higher
     const i32 most = feet >= 0 ? feet * FINE : INT32_MAX / 2;
-    const i32 away = cells_apart(GRID_FREE, e->pos, dest), far = feet >= 0 ? feet : 2 * away + AMPLE;
+    const i32 away = cells_apart(GRID_FREE, e->pos, to.at), far = feet >= 0 ? feet : 2 * away + AMPLE;
     const bool afloat = mode == MM_FLY || (map_info(&s->w, e->pos.map)->underwater && mode != MM_BURROW);
-    if ((feet >= 0 && away - within - GIRTH[4] > feet) || (away == 0 && e->pos.z == dest.z) ||
-        (within == 0 && !can_stand(s, e, dest, false)) ||
-        (within > 0 && steps_apart(GRID_FREE, e->pos, space_of(s, e), dest, 0) <= within))
+    if ((feet >= 0 && away - to.within - 2 * GIRTH[4] > feet) || (away == 0 && e->pos.z == to.at.z) ||
+        (to.within == 0 && !can_stand(s, e, to.at, false)) ||
+        (to.within > 0 && steps_apart(GRID_FREE, e->pos, space_of(s, e), to.at, to.n) <= to.within))
         return DND_OK; // too far away, no room, or there already
     trail t;
-    TRY(afloat ? glide(s, e, &g, mode, most, far, wary, &t) : walk(s, e, &g, mode, most, far, wary, &t));
+    TRY(afloat ? glide(s, e, &to, mode, most, far, wary, &t) : walk(s, e, &to, mode, most, far, wary, &t));
     if (t.n < 2 || t.n - 1 > cap || t.cost > most)
         return DND_OK;
     copy_bytes(out, t.at + 1, (t.n - 1) * sizeof *out);

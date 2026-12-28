@@ -152,8 +152,9 @@ static const op_doc QUERIES[] = {
     {"sheet", "actor:creature!", "Everything about a creature."},
     {"actions", "actor:creature!", "What a creature can do now, and why not."},
     {"attacks", "actor:creature!", "Attack bonus and damage with each weapon."},
-    {"path", "actor:creature! to:point! within:int mode:walk|climb|swim|fly|burrow",
-     "The cheapest path to a cell, or to within some feet of it, and the mode it takes."},
+    {"path", "actor:creature! to:point target:creature within:int mode:walk|climb|swim|fly|burrow",
+     "The cheapest path to a cell, or to within some feet of it, and the mode it takes; or up to a creature, near enough "
+     "to touch it unless `within` says otherwise."},
     {"reachable", "actor:creature! mode:walk|climb|swim|fly|burrow budget:int",
      "Cells in reach as [x, y, cost], without a mode by whatever means the creature has."},
     {"targets", "actor:creature! action:@action spell:@spell item:item",

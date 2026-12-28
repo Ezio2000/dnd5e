@@ -198,11 +198,6 @@ constexpr i32 HEADROOM = 4;   // how much higher than everything else a flight m
 constexpr i32 MAX_LAYERS = 320;
 constexpr i32 DETOUR = 32;    // cells by which a flight or a climb may stray from the direct way
 
-typedef struct goal {
-    point at;
-    i32 within; // cells
-} goal;
-
 typedef struct survey {
     session *s;
     ent *e;
@@ -333,11 +328,11 @@ static i32 steps_left(const survey *v, point p, const goal *g)
 {
     if (g == nullptr)
         return 0;
-    const i32 n = g->within > 0 ? v->w.n : 1;
-    i32 gap = steps_between(v->w.grid, p, n, g->at, 1);
+    const i32 n = g->within > 0 ? v->w.n : 1, room = imax(g->n, 1);
+    i32 gap = steps_between(v->w.grid, p, n, g->at, room);
     if (v->layered)
-        gap = imax(gap, gap_between(p.z, n, g->at.z, 1));
-    return imax(gap - g->within, 0);
+        gap = imax(gap, gap_between(p.z, n, g->at.z, room));
+    return imax(gap - g->within / STEP, 0);
 }
 
 // What makes a step less straight than another one that is just as long: on squares every diagonal, on hexagons, where
@@ -417,18 +412,17 @@ static bool on_a_map(session *s, const ent *e)
     return e->pos.map != 0 && e->pos.map != MAP_ELSEWHERE && map_cell(&s->w, e->pos.map, e->pos.x, e->pos.y) != nullptr;
 }
 
-static status search(session *s, ent *e, point dest, i32 within, enum move_mode mode, i32 feet, bool wary, point *out,
-                     u32 cap, u32 *n, i32 *cost)
+static status search(session *s, ent *e, const goal *g, enum move_mode mode, i32 feet, bool wary, point *out, u32 cap,
+                     u32 *n, i32 *cost)
 {
     *n = 0;
     *cost = 0;
     if (grid_of(&s->w, e->pos.map) == GRID_FREE)
-        return roam_search(s, e, dest, within, mode, feet, wary, out, cap, n, cost);
+        return roam_search(s, e, *g, mode, feet, wary, out, cap, n, cost);
     survey v;
-    TRY(survey_open(s, e, &dest, mode, feet, &v));
+    TRY(survey_open(s, e, &g->at, mode, feet, &v));
     v.w.wary = wary;
-    const goal g = {.at = dest, .within = within / STEP};
-    const u32 end = explore(&v, &g, feet);
+    const u32 end = explore(&v, g, feet);
     if (end != v.nodes) {
         u32 len = 0;
         for (u32 pass = 0; pass < 2 && len <= cap; pass++) { // count the steps, then write them down
@@ -454,40 +448,38 @@ static status search(session *s, ent *e, point dest, i32 within, enum move_mode 
 }
 
 // Around fire and acid if there is a way around them, else right through.
-static status wary_search(session *s, ent *e, point dest, i32 within, enum move_mode mode, i32 feet, point *out,
-                          u32 cap, u32 *n, i32 *cost)
+static status wary_search(session *s, ent *e, const goal *g, enum move_mode mode, i32 feet, point *out, u32 cap,
+                          u32 *n, i32 *cost)
 {
     bool hazards = false;
     FOR_ROWS(&s->w, TB_ZONE, zone, z)
         hazards |= db_zone(s->db, z->def)->hazard && z->pos.map == e->pos.map;
     if (hazards)
-        TRY(search(s, e, dest, within, mode, feet, true, out, cap, n, cost));
-    return *n > 0 ? DND_OK : search(s, e, dest, within, mode, feet, false, out, cap, n, cost);
+        TRY(search(s, e, g, mode, feet, true, out, cap, n, cost));
+    return *n > 0 ? DND_OK : search(s, e, g, mode, feet, false, out, cap, n, cost);
 }
 
 // The cheapest way to a place, or to within some feet of it. Left to itself (MM_ANY), a creature takes to the air where
 // its legs won't get it there; `mode` then says so.
-status find_path(session *s, ent *e, point dest, i32 within, enum move_mode *mode, i32 feet, point *out, u32 cap,
-                 u32 *n,
-                 i32 *cost)
+status find_path(session *s, ent *e, goal to, enum move_mode *mode, i32 feet, point *out, u32 cap, u32 *n, i32 *cost)
 {
     *n = 0;
     *cost = 0;
     const bool free = *mode == MM_ANY;
-    if (!on_a_map(s, e) || (dest.map != 0 && dest.map != e->pos.map))
+    if (!on_a_map(s, e) || (to.at.map != 0 && to.at.map != e->pos.map))
         return DND_OK;
-    dest.map = e->pos.map;
-    dest.z = (i16)imax(dest.z, height_at(s, dest));
-    *mode = way_to(s, e, dest, *mode);
+    to.at.map = e->pos.map;
+    to.at.z = (i16)imax(to.at.z, height_at(s, to.at));
+    *mode = way_to(s, e, to.at, *mode);
     if ((*mode == MM_FLY || *mode == MM_BURROW) && speed_of(s, e, *mode) == 0)
         return DND_OK; // these can't be done with one's legs
-    TRY(wary_search(s, e, dest, within, *mode, feet, out, cap, n, cost));
+    TRY(wary_search(s, e, &to, *mode, feet, out, cap, n, cost));
     const bool counts = s->w.hdr->combat.active && e->in_combat && feet < 0;
     if (!free || *mode != MM_WALK || (*n > 0 && (!counts || *cost <= movement_left(s, e, MM_WALK))) ||
         speed_of(s, e, MM_FLY) <= (*n > 0 ? speed_of(s, e, MM_WALK) : 0))
         return DND_OK;
     *mode = MM_FLY;
-    return wary_search(s, e, dest, within, MM_FLY, feet, out, cap, n, cost);
+    return wary_search(s, e, &to, MM_FLY, feet, out, cap, n, cost);
 }
 
 // The movement it takes to end up in each cell around the creature, at its own height or on the ground; -1 = out of

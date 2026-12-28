@@ -1,0 +1,157 @@
+// Things that stand around in a scene, and things to throw.
+
+// --- barrels ---------------------------------------------------------------------------------------------------------
+// What they hold spills when they break. Whatever broke them reaches it as well: an arrow lets oil run out, fire doesn't
+// stop at that.
+object oil_barrel "Barrel of Oil" {
+  size small; ac 5; hp 6 1d12; speed 0; weight 120
+  abilities 1 1 10 1 1 1
+  trait full_of_oil "Full of Oil" { on death { create_zone(oil_surface, at: self.point, size: 15) } }
+}
+object water_barrel "Barrel of Water" {
+  size small; ac 5; hp 6 1d12; speed 0; weight 150
+  abilities 1 1 10 1 1 1
+  trait full_of_water "Full of Water" { on death { create_zone(water_surface, at: self.point, size: 15) } }
+}
+object spirits_barrel "Barrel of Spirits" {
+  size small; ac 5; hp 6 1d12; speed 0; weight 120
+  abilities 1 1 10 1 1 1
+  trait full_of_spirits "Full of Spirits" { on death { create_zone(alcohol_surface, at: self.point, size: 15) } }
+}
+object poison_barrel "Barrel of Poison" {
+  size small; ac 5; hp 6 1d12; speed 0; weight 120
+  abilities 1 1 10 1 1 1
+  trait full_of_poison "Full of Poison" {
+    on death { create_zone(poison_surface, at: self.point, size: 10); create_zone(poison_gas, at: self.point, size: 10) }
+  }
+}
+object powder_barrel "Powder Keg" {
+  size small; ac 5; hp 6 1d12; speed 0; weight 90
+  abilities 1 1 10 1 1 1
+  trait highly_explosive "Highly Explosive" {
+    on damaged when has_type(fire) || has_type(lightning) { blow_up(self) }
+    on death when !(has_type(fire) || has_type(lightning)) { create_zone(powder_surface, at: self.point, size: 10) }
+  }
+}
+fn blow_up(keg: ent) {
+  let at = keg.point
+  destroy(keg)
+  let near = creatures_at(at, 15) where it != keg
+  save_half(near, dex, 8d6 fire, dc: 14)
+  each t in near { push(t, 10, off: at) }
+  strike_ground(at, "fire", 15)
+}
+
+// --- fires to light things with --------------------------------------------------------------------------------------
+// Water puts them out for good; knocked over, they set fire to what is around them.
+trait open_fire "Open Fire" {
+  tags [on_fire]
+  light 20 20
+  on gained when has(self, wet) { note("went_out"); end }
+  on death { create_zone(burning_surface, at: self.point, size: 5) }
+}
+object brazier "Brazier" {
+  size small; ac 15; hp 10 3d6; speed 0; weight 60
+  abilities 1 1 10 1 1 1
+  trait open_fire
+}
+object standing_torch "Standing Torch" {
+  size small; ac 13; hp 4 1d8; speed 0; weight 10
+  abilities 1 1 10 1 1 1
+  trait open_fire
+}
+// Put it a few cells above the ground. Whatever cuts the rope drops it on whoever is below.
+object chandelier "Chandelier" {
+  size medium; ac 14; hp 6 1d12; speed 0; weight 200
+  abilities 1 1 10 1 1 1
+  trait hanging_by_a_rope "Hanging by a Rope" {
+    flag hover
+    tags [on_fire]
+    light 20 20
+    on death {
+      let floor = ground_below(self.point)
+      save_half(creatures_at(floor, 5) where it != self, dex, 4d8 bludgeoning, dc: 13)
+      create_zone(burning_surface, at: floor, size: 5)
+    }
+  }
+}
+object crate "Crate" { size small; ac 10; hp 8 2d8; speed 0; weight 40; abilities 1 1 10 1 1 1 }
+object boulder "Boulder" { size medium; ac 17; hp 40 8d10; speed 0; weight 400; abilities 1 1 10 1 1 1 }
+
+// --- things to throw -------------------------------------------------------------------------------------------------
+fn flask_dc() -> int = 8 + pb + max(mod(dex), mod(str))
+
+patch action acid_vial.throw {
+  cost action; target any or_point; range 60; dc flask_dc()
+  use { save_negates(creatures_at(point_of(), 5), dex, 2d6 acid); create_zone(acid_surface, at: point_of(), size: 5) }
+}
+patch action alchemists_fire.throw {
+  cost action; target any or_point; range 60; dc flask_dc()
+  use { create_zone(burning_surface, at: point_of(), size: 5) }
+}
+patch action oil.throw {
+  cost action; target any or_point; range 60; dc flask_dc()
+  use { create_zone(oil_surface, at: point_of(), size: 10) }
+}
+// Where a flask hits: the creature it was thrown at or the point.
+fn point_of() -> point = target != none ? target.point : point
+
+item water_flask "Flask of Water" {
+  cost 1 sp; weight 1; consumable
+  action throw "Throw a Flask of Water" {
+    cost action; target any or_point; range 60
+    use { create_zone(water_surface, at: point_of(), size: 10) }
+  }
+}
+item grease_flask "Flask of Grease" {
+  cost 5 gp; weight 1; consumable
+  action throw "Throw a Flask of Grease" {
+    cost action; target any or_point; range 60
+    use { create_zone(grease_surface, at: point_of(), size: 10) }
+  }
+}
+item powder_bomb "Powder Bomb" {
+  cost 50 gp; weight 1; consumable
+  action throw "Throw a Powder Bomb" {
+    cost action; target any or_point; range 60; dc flask_dc()
+    use {
+      let at = point_of()
+      save_half(creatures_at(at, 10), dex, 4d6 fire)
+      strike_ground(at, "fire", 10)
+    }
+  }
+}
+item frost_flask "Frost Flask" {
+  cost 50 gp; weight 1; consumable
+  action throw "Throw a Frost Flask" {
+    cost action; target any or_point; range 60; dc flask_dc()
+    use {
+      let at = point_of()
+      save_negates(creatures_at(at, 10), con, 2d6 cold)
+      strike_ground(at, "cold", 10)
+      create_zone(ice_surface, at: at, size: 10)
+    }
+  }
+}
+item spark_flask "Spark Flask" {
+  cost 50 gp; weight 1; consumable
+  action throw "Throw a Spark Flask" {
+    cost action; target any or_point; range 60; dc flask_dc()
+    use {
+      let at = point_of()
+      save_negates(creatures_at(at, 5), dex, 2d6 lightning)
+      strike_ground(at, "lightning", 5)
+    }
+  }
+}
+item smoke_flask "Smoke Flask" {
+  cost 10 gp; weight 1; consumable
+  action throw "Throw a Smoke Flask" {
+    cost action; target any or_point; range 60
+    use { create_zone(choking_smoke, at: point_of()) }
+  }
+}
+
+// --- what a camp needs -----------------------------------------------------------------------------------------------
+item camp_supplies "Camp Supplies" { cost 5 gp; weight 10; supplies 40 }
+patch item rations { supplies 10 }

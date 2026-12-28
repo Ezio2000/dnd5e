@@ -204,8 +204,24 @@ FN(pick_point)
                             .in_sight = a[1] != 0, .subject = from != e ? from->h.id : 0};
     i64 v[4] = {};
     u32 n = 0;
-    TRY(ask(c->s, &q, v, 4, &n));
-    *ret = point_pack(answer_point(c->s, &q, v, n));
+    use_ctx *u = own_use(c);
+    const dnd_command *cmd = u != nullptr && u->actor == e->h.id ? u->cmd : nullptr;
+    const bool named = cmd != nullptr && cmd->has_point && !u->has_point; // the command said where, besides at whom
+    if (named) {
+        const i64 at[] = {cmd->point.x, cmd->point.y, cmd->point.z, cmd->point.corner};
+        for (n = 0; n < countof(at); n++)
+            v[n] = at[n];
+        if (!answer_fits(c->s, &q, v, n))
+            return refuse(c->s, DND_E_RANGE, "out_of_range", q.def, e->h.id, q.range);
+    } else {
+        TRY(ask(c->s, &q, v, 4, &n));
+    }
+    const point p = answer_point(c->s, &q, v, n);
+    if (named) {
+        u->point = p;
+        u->has_point = true;
+    }
+    *ret = point_pack(p);
     return DND_OK;
 }
 // Stat blocks of some creature types up to a Challenge Rating (in eighths): Wild Shape, Polymorph...

@@ -456,6 +456,9 @@ DND_API void dnd_content_destroy(dnd_content *c);
 // The text must stay alive until dnd_content_link() has returned. Later packs may patch earlier ones.
 DND_API dnd_status dnd_content_add(dnd_content *c, const char *name, const char *text, size_t len);
 DND_API dnd_status dnd_content_add_srd(dnd_content *c); // the bundled SRD 5.2.1 packs
+// Bundled house rules on top of the SRD, for games that play like a computer role-playing game: surfaces that react,
+// high ground, shoving and leaping as Bonus Actions, shared turns, camps... Add them after the SRD.
+DND_API dnd_status dnd_content_add_crpg(dnd_content *c);
 // Makes `name(...)` callable from scripts. `signature`: "a:int, target:ent -> bool".
 DND_API dnd_status dnd_content_add_function(dnd_content *c, const char *name, const char *signature,
                                             dnd_host_fn fn, void *user);
@@ -578,6 +581,9 @@ DND_API uint32_t dnd_list_spells(dnd_session *s, dnd_id creature, dnd_spell_info
 // Returns the number of steps, 0 if there is no way; *cost is the movement it takes in feet.
 DND_API uint32_t dnd_find_path(dnd_session *s, dnd_id creature, dnd_point to, int32_t within, uint32_t mode,
                                dnd_point *out, uint32_t capacity, int32_t *cost);
+// The same, to within some feet (5 at least) of another creature: near enough to strike it.
+DND_API uint32_t dnd_find_path_to(dnd_session *s, dnd_id creature, dnd_id target, int32_t within, uint32_t mode,
+                                  dnd_point *out, uint32_t capacity, int32_t *cost);
 DND_API dnd_status dnd_get_entity(dnd_session *s, dnd_id id, dnd_entity *out);
 DND_API uint32_t dnd_list_entities(dnd_session *s, dnd_id *out, uint32_t capacity); // total count
 DND_API dnd_def dnd_condition_def(const dnd_content *c, uint32_t index);

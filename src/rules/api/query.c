@@ -739,6 +739,12 @@ FN(item_is)
     *ret = i != nullptr && (i->def == (def_id)a[1] || i->base == (def_id)a[1]);
     return DND_OK;
 }
+FN(item_weight_)
+{
+    const item *i = item_get(&c->s->w, (item_id)a[0]);
+    *ret = i != nullptr ? item_weight(c->s, i) / 100 : 0;
+    return DND_OK;
+}
 FN(held)
 {
     const ent *e = who(c, a[0] != 0 ? a[0] : c->self);
@@ -761,6 +767,15 @@ FN(proficient_with)
 {
     ent *e = who(c, a[0]);
     *ret = e != nullptr && item_proficient(c->s, e, (def_id)a[1]);
+    return DND_OK;
+}
+FN(skilled_with)
+{
+    ent *e = who(c, a[0]);
+    const item *i = item_get(&c->s->w, (item_id)a[1]);
+    def_id def = 0;
+    const item_def *d = i != nullptr ? weapon_of(c->s, i, &def) : nullptr;
+    *ret = e != nullptr && d != nullptr && weapon_proficient(c->s, e, def, d->wprops);
     return DND_OK;
 }
 FN(rule) { *ret = c->s->w.hdr->options[db_index(c->s->db, (def_id)a[0]) % MAX_OPTIONS]; return DND_OK; }
@@ -878,8 +893,10 @@ static const builtin TABLE[] = {
      "Holds a metal weapon or, if worn is true, wears metal armor."},
     {"weapon_is", 0, "w:item, prop:str -> bool", weapon_is, "Weapon property test."},
     {"item_is", 0, "i:item, d:itemdef -> bool", item_is, "Item is of this type."},
+    {"item_weight", 0, "i:item -> int", item_weight_, "Pounds that one piece of it weighs."},
     {"held", 0, "t:ent=0, off:bool=0 -> item", held, "Weapon in the main hand, or the one in the other hand."},
     {"owns", 0, "t:ent, d:itemdef -> item", owns, "An item of this type the creature carries."},
+    {"skilled_with", 0, "t:ent, w:item -> bool", skilled_with, "Is proficient with this very weapon."},
     {"proficient_with", 0, "t:ent, d:itemdef -> bool", proficient_with, "Proficiency with a tool, weapon or armor."},
     {"rule", 0, "o:option -> int", rule, "Value of a rules option."},
     {"light_level", 0, "t:ent -> int", light_level, "0 magical darkness, 1 dark, 2 dim, 3 bright."},

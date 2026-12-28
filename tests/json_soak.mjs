@@ -2,7 +2,8 @@
 // WebAssembly build. The same requests then go to the native command-line tool, whose responses must be identical.
 // All the while a mirror that only listens to the events has to know as much as the engine: where everybody is, their
 // Hit Points, conditions and Concentration, and the areas in play.
-//   node tests/json_soak.mjs [--games N] [--seed S] [--steps N] [--native build/release/dnd5e-cli] [--transcript OUT]
+//   node tests/json_soak.mjs [--games N] [--seed S] [--steps N] [--crpg] [--native build/release/dnd5e-cli]
+//        [--transcript OUT]
 import { spawnSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -12,9 +13,10 @@ const { values: opt } = parseArgs({
   options: {
     games: { type: 'string', default: '10' }, seed: { type: 'string', default: '1' },
     steps: { type: 'string', default: '150' }, native: { type: 'string' }, transcript: { type: 'string' }, verbose: { type: 'boolean' },
+    crpg: { type: 'boolean' },
   },
 });
-const engine = await Engine.create({ wasm: process.env.DND_WASM });
+const engine = await Engine.create({ wasm: process.env.DND_WASM, rules: opt.crpg ? 'crpg' : 'srd' });
 const compendium = engine.createSession({ seed: 1 });
 const ids = (kind) => compendium.call({ op: 'definitions', kind }).definitions.map((d) => d.id);
 const classes = ids('class'), monsters = ids('monster'), items = ids('item'), effects = ids('effect');
@@ -231,7 +233,7 @@ for (let g = 0; g < Number(opt.games); g++) {
     console.error(`game ${seed}: ${refused[0][0]}\n  ${refused[0][1].slice(0, 400)}`);
   }
   if (opt.native) {
-    const native = spawnSync(opt.native, ['--seed', String(seed)], {
+    const native = spawnSync(opt.native, ['--seed', String(seed), ...(opt.crpg ? ['--crpg'] : [])], {
       input: log.map(([request]) => request).join('\n') + '\n', encoding: 'utf8', maxBuffer: 1 << 30,
     });
     const lines = native.stdout.split('\n');

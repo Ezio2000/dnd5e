@@ -210,6 +210,21 @@ FN(height_over)
         *ret = (e->pos.z - o->pos.z) * cell_ft(grid_at(c->s, e->pos));
     return DND_OK;
 }
+FN(elevation)
+{
+    const point p = point_unpack(a[0]);
+    if (p.map != 0 && p.map != MAP_ELSEWHERE)
+        *ret = p.z * cell_ft(grid_at(c->s, p));
+    return DND_OK;
+}
+FN(ground_below)
+{
+    point p = point_unpack(a[0]);
+    if (p.map != 0 && p.map != MAP_ELSEWHERE && map_cell(&c->s->w, p.map, p.x, p.y) != nullptr)
+        p.z = (i16)height_at(c->s, p);
+    *ret = point_pack(p);
+    return DND_OK;
+}
 FN(body_weight_) { *ret = who(c, a[0]) != nullptr ? body_weight(c->s, who(c, a[0])) : 0; return DND_OK; }
 FN(watches_)
 {
@@ -219,22 +234,32 @@ FN(watches_)
 }
 FN(turn_to) { turn_toward(c->s, (ent_id)a[0], point_unpack(a[1])); return DND_OK; }
 
-FN(walk_to) // moves with the creature's own legs, provoking as usual: Command, Dissonant Whispers...
+// With the creature's own legs, provoking as usual: Command, Dissonant Whispers...
+static status walk_toward(session *s, ent *e, goal to, i32 most)
 {
-    session *s = c->s;
-    ent *e = who(c, a[0]);
-    if (!on_grid(e))
-        return DND_OK;
     point path[128];
     u32 n = 0;
     i32 cost = 0;
     stride k;
-    const i32 feet = begin_stride(s, e, (i32)a[2], &k);
-    status st = find_path(s, e, point_unpack(a[1]), 5, &k.gait, -1, path, countof(path), &n, &cost);
+    const i32 feet = begin_stride(s, e, most, &k);
+    status st = find_path(s, e, to, &k.gait, -1, path, countof(path), &n, &cost);
     if (st == DND_OK && n > 0 && feet >= 5)
         st = stride_along(s, &k, path, n, feet);
     end_stride(s, &k);
     return fatal(st) ? st : DND_OK;
+}
+FN(walk_to)
+{
+    ent *e = who(c, a[0]);
+    return on_grid(e) ? walk_toward(c->s, e, (goal){.at = point_unpack(a[1]), .within = 5}, (i32)a[2]) : DND_OK;
+}
+FN(walk_up_to)
+{
+    ent *e = who(c, a[0]), *t = who(c, a[1]);
+    if (!on_grid(e) || !on_grid(t) || !same_map(e, t))
+        return DND_OK;
+    const goal to = {.at = t->pos, .within = imax((i32)a[2], 5), .n = space_of(c->s, t)};
+    return walk_toward(c->s, e, to, (i32)a[3]);
 }
 // How far apart two places are; of those that are the same number of steps away the one is further in a direct line.
 static i32 remoteness(session *s, point a, point b)
@@ -267,7 +292,7 @@ static status flee_freely(session *s, ent *e, const ent *from, stride *k, i32 fe
     point path[128];
     u32 n = 0;
     i32 cost = 0;
-    TRY(find_path(s, e, best, 0, &k->gait, feet, path, countof(path), &n, &cost));
+    TRY(find_path(s, e, (goal){.at = best}, &k->gait, feet, path, countof(path), &n, &cost));
     return n > 0 ? stride_along(s, k, path, n, feet) : DND_OK;
 }
 
@@ -484,7 +509,7 @@ FN(reposition) // moves the actor to a point of its choice within some feet, out
     i32 cost = 0;
     if (n < 3)
         to.z = usual_level(s, e, to);
-    TRY(find_path(s, e, to, 0, &mode, feet, path, countof(path), &steps, &cost));
+    TRY(find_path(s, e, (goal){.at = to}, &mode, feet, path, countof(path), &steps, &cost));
     if (steps == 0)
         return DND_OK;
     eff_id calm = 0; // no Opportunity Attacks
@@ -1073,6 +1098,8 @@ static const builtin TABLE[] = {
     {"leap_range", 0, "t:ent, feet:int -> int", leap_range,
      "How far a jump of so many feet gets with everything that changes how far the creature jumps."},
     {"height_over", 0, "a:ent, b:ent -> int", height_over, "Feet by which one stands higher than the other."},
+    {"ground_below", 0, "p:point -> point", ground_below, "Where something that fell from there would hit the ground."},
+    {"elevation", 0, "p:point -> int", elevation, "Feet by which a point lies above the zero plane of its map."},
     {"body_weight", 0, "t:ent -> int", body_weight_, "Pounds that a creature or object weighs, with all it carries."},
     {"watches", 0, "viewer:ent, t:ent -> int", watches_,
      "How well a creature could be made out, hidden or not: 0 not at all, 1 dimly, 2 clearly. With the option "
@@ -1080,6 +1107,8 @@ static const builtin TABLE[] = {
     {"turn_to", 0, "t:ent, p:point", turn_to, "The creature looks toward a point."},
     {"walk_to", 0, "t:ent, p:point, feet:int=0", walk_to,
      "Moves on its own feet next to a point. On its turn this uses its movement, otherwise it is free, up to its Speed."},
+    {"walk_up_to", 0, "t:ent, to:ent, within:int=5, feet:int=0", walk_up_to,
+     "Moves until it is within some feet of another creature, by the same rules."},
     {"flee", 0, "t:ent, from:ent", flee, "Runs away by the same rules."},
     {"drive", 0, "t:ent, dir:int", drive, "Walks in a compass direction (0 north, clockwise to 7) by the same rules."},
     {"leap_to", 0, "t:ent, p:point", leap_to, "Jumps in a straight line at no further cost."},

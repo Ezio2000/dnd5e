@@ -71,6 +71,7 @@ jobs:
           done
           node tests/wasm_replay.mjs build/transcripts/*.txt
           node tests/json_soak.mjs --games 40 --seed "$GITHUB_RUN_NUMBER" --steps 250 --native build/release/dnd5e-cli
+          node tests/json_soak.mjs --games 40 --seed "$GITHUB_RUN_NUMBER" --steps 250 --crpg --native build/release/dnd5e-cli
       - name: Generated files and documentation are up to date
         run: |
           node bindings/js/scripts/generate-types.mjs --check

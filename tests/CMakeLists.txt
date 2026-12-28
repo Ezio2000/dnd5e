@@ -14,6 +14,7 @@ add_test(NAME grid COMMAND grid)
 
 dnd_test_program(soak soak.c)
 add_test(NAME soak COMMAND soak --games 8 --steps 300)
+add_test(NAME soak.crpg COMMAND soak --games 8 --steps 300 --crpg)
 
 dnd_test_program(scenario scenario.c)
 file(GLOB SCENARIOS CONFIGURE_DEPENDS scenarios/*.txt)
@@ -26,6 +27,9 @@ list(FILTER SCENARIOS EXCLUDE REGEX broken_rules)
 foreach(grid hex hex_flat free)
   add_test(NAME scenarios.on_${grid} COMMAND scenario --on ${grid} ${SCENARIOS})
 endforeach()
+# ... and by the bundled house rules.
+add_test(NAME scenarios.crpg COMMAND scenario --crpg ${SCENARIOS})
+add_test(NAME scenarios.crpg_on_free COMMAND scenario --crpg --on free ${SCENARIOS})
 
 dnd_test_program(fuzz fuzz.c)
 add_test(NAME fuzz.requests COMMAND fuzz requests --runs 400)

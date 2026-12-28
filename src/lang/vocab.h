@@ -102,6 +102,8 @@ constexpr u32 EV_ROLES = 3;
     X(MOVED, "moved", CX_MOVE | CX_ANSWER, "mover", "", "observer")                                \
     X(MOVE_END, "move_end", CX_MOVE | CX_ANSWER, "mover", "", "observer")                          \
     X(FALL, "fall", CX_MOVE | CX_ANSWER, "mover", "", "observer")                                  \
+    X(TURNED, "turned", CX_MOVE | CX_ANSWER, "mover", "", "observer")                              \
+    X(DISPLACED, "displaced", CX_MOVE | CX_ANSWER, "mover", "", "observer")                        \
     X(APPEAR, "appear", CX_WHO, "zone", "", "")                                                    \
     X(ENTER, "enter", CX_WHO, "zone", "", "")                                                      \
     X(LEAVE, "leave", CX_WHO, "zone", "", "")                                                      \

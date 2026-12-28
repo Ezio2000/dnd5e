@@ -1,0 +1,158 @@
+// Special moves: what somebody trained with a weapon can do with it besides striking. The weapon in hand decides which
+// ones there are; each is good for once until the next rest, and another weapon doesn't bring it back.
+
+fn trained() -> bool = skilled_with(self, item)
+fn move_dc() -> int = 8 + pb + max(mod(str), mod(dex)) + item.bonus
+fn within_reach(t: ent) -> bool = is_enemy(self, t) && can_strike(self, t, item)
+
+// A strike with something that follows if it hits and the victim doesn't save.
+fn struck(t: ent, how: ability) -> bool = strike(self, t, with: item) && !t.dead && !save(t, how, move_dc())
+
+action gash "Gash" {
+  uses 1 per short
+  text "A cut that goes on bleeding."
+  requires trained() "not_trained"
+  target creature where within_reach(it)
+  range 600
+  use { if struck(target, con) { apply(target, bleeding, free: true) } }
+}
+action sweep "Sweep" {
+  uses 1 per short
+  text "One swing for up to three enemies who stand close together."
+  requires trained() "not_trained"
+  target creature where within_reach(it)
+  range 600
+  use {
+    let left = 3
+    each t in both(target, creatures_near(target, 5)) where within_reach(it) {
+      if left > 0 { strike(self, t, with: item, no_mod: true); left -= 1 }
+    }
+  }
+}
+action pommel_blow "Pommel Blow" {
+  cost bonus; uses 1 per short
+  text "A knock on the head leaves somebody Dazed."
+  requires trained() "not_trained"
+  target creature where within_reach(it)
+  range 600
+  use { damage(target, 1d4 bludgeoning); if !target.dead && !save(target, con, move_dc()) { apply(target, dazed, free: true) } }
+}
+action skull_rattler "Skull Rattler" {
+  uses 1 per short
+  text "A heavy blow leaves somebody Dazed."
+  requires trained() "not_trained"
+  target creature where within_reach(it)
+  range 600
+  use { if struck(target, con) { apply(target, dazed, free: true) } }
+}
+action knock_down "Knock Down" {
+  uses 1 per short
+  text "Takes somebody off their feet."
+  requires trained() "not_trained"
+  target creature where within_reach(it) && it.size <= self.size + 1
+  range 600
+  use { if struck(target, str) { apply(target, prone, free: true) } }
+}
+action numbing_blow "Numbing Blow" {
+  uses 1 per short
+  text "A blow on the arm: the victim's attacks with weapons have Disadvantage."
+  requires trained() "not_trained"
+  target creature where within_reach(it)
+  range 600
+  use { if struck(target, str) { apply(target, weak_grip, free: true) } }
+}
+action disarming_blow "Disarming Blow" {
+  uses 1 per short
+  text "What the victim holds falls to the ground."
+  requires trained() "not_trained"
+  target creature where within_reach(it)
+  range 600
+  use { if struck(target, str) { drop_held(target) } }
+}
+action leg_strike "Leg Strike" {
+  uses 1 per short
+  text "Up close or from afar: Speed is halved."
+  requires trained() "not_trained"
+  target creature where within_reach(it)
+  range 600
+  use { if struck(target, con) { apply(target, hobbled, free: true) } }
+}
+action deep_thrust "Deep Thrust" {
+  uses 1 per short
+  text "A wound that the next blow makes worse."
+  requires trained() "not_trained"
+  target creature where within_reach(it)
+  range 600
+  use { if struck(target, con) { apply(target, open_wound, free: true) } }
+}
+action feint "Feint" {
+  cost bonus; uses 1 per short
+  text "A flourish leaves somebody Unsteady."
+  requires trained() "not_trained"
+  target creature where within_reach(it)
+  range 600
+  use { if !save(target, dex, move_dc()) { apply(target, unsteady, free: true) } }
+}
+action rushing_strike "Rushing Strike" {
+  uses 1 per short
+  text "Runs up to somebody and strikes; the victim is left Unsteady."
+  requires trained() && self.speed > 0 "not_trained"
+  target creature enemy seen
+  range 35
+  use {
+    if !can_strike(self, target, item) { walk_up_to(self, target) }
+    if can_strike(self, target, item) && struck(target, str) { apply(target, unsteady, free: true) }
+  }
+}
+action take_aim "Take Careful Aim" {
+  cost free; uses 1 per short
+  text "Twenty feet of movement for harder hits until the end of the turn."
+  requires trained() "not_trained"
+  target self
+  use {
+    if !spend_movement(self, 20) { refuse("not_enough_movement") }
+    apply(self, careful_aim, until: this_turn(), var: item)
+  }
+}
+effect careful_aim "Careful Aim" (arm) { on damage_rolled when weapon == arm { reroll_damage(weapon: true) } }
+action stubborn_swing "Stubborn Swing" {
+  cost reaction
+  text "Even a miss with something so heavy hurts."
+  trigger attack_miss when attacker == self && melee && weapon == item && trained()
+  use { damage(target, typed(max(mod(str), 1), bludgeoning)) }
+}
+
+// --- who can do what -------------------------------------------------------------------------------------------------
+patch weapon dagger { action deep_thrust }
+patch weapon javelin { action deep_thrust }
+patch weapon shortsword { action deep_thrust; action feint }
+patch weapon rapier { action deep_thrust; action feint; action numbing_blow }
+patch weapon scimitar { action gash; action feint }
+patch weapon sickle { action gash }
+patch weapon handaxe { action gash }
+patch weapon longsword { action gash; action pommel_blow; action rushing_strike }
+patch weapon greatsword { action gash; action pommel_blow; action sweep }
+patch weapon battleaxe { action gash; action sweep; action leg_strike }
+patch weapon greataxe { action gash; action sweep }
+patch weapon halberd { action gash; action sweep; action rushing_strike }
+patch weapon glaive { action gash; action rushing_strike; action take_aim }
+patch weapon pike { action deep_thrust; action rushing_strike; action take_aim }
+patch weapon lance { action rushing_strike }
+patch weapon spear { action rushing_strike }
+patch weapon trident { action deep_thrust; action rushing_strike; action disarming_blow }
+patch weapon whip { action disarming_blow }
+patch weapon war_pick { action leg_strike; action numbing_blow }
+patch weapon club { action skull_rattler }
+patch weapon light_hammer { action skull_rattler }
+patch weapon mace { action skull_rattler }
+patch weapon morningstar { action skull_rattler; action stubborn_swing }
+patch weapon flail { action skull_rattler; action numbing_blow; action stubborn_swing }
+patch weapon greatclub { action skull_rattler; action stubborn_swing }
+patch weapon warhammer { action skull_rattler; action knock_down; action numbing_blow }
+patch weapon maul { action skull_rattler; action knock_down; action stubborn_swing }
+patch weapon quarterstaff { action knock_down }
+patch weapon shortbow { action leg_strike }
+patch weapon longbow { action leg_strike; action take_aim }
+patch weapon light_crossbow { action leg_strike }
+patch weapon heavy_crossbow { action leg_strike; action take_aim }
+patch weapon hand_crossbow { action leg_strike }
