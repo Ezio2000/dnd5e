@@ -48,6 +48,7 @@ dice 3 19 2
 + d20_test {"kind":"save","who":"$mage","target_number":17}
 + condition {"who":"$mage","condition":"paralyzed","active":true}
 - condition {"who":"$hero","condition":"paralyzed"}
+reload
 {"op":"end_attunement","actor":"$hero","item":"$turning"}
 {"op":"remove","target":"$acolyte"}
 {"op":"remove","target":"$mage"}

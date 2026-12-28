@@ -2,7 +2,7 @@
 //
 //   scenario [--transcript OUT] [-v] FILE...
 //
-// Each file starts from a fresh session. Lines are
+// Each file starts from a fresh session, and every request has to leave a sound state behind. Lines are
 //   # comment
 //   | monster ...                 content of the file's own, on top of the SRD; before anything else
 //   seed N                        start over with other dice
@@ -242,6 +242,9 @@ static void send(runner *r, const char *text, bool same)
         else if (sv_is(type, "zone_added"))
             bind(r, "last", json_int(e, "zone", 0));
     }
+    const char *fault = dnd_pending(r->s) == nullptr ? world_fault(&r->s->w, r->db) : nullptr;
+    if (fault != nullptr)
+        failed(r, "the state is broken", fault);
 }
 
 static void request(runner *r, const char *text) { send(r, text, false); }

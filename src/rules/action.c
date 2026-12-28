@@ -941,9 +941,13 @@ status bounce_spell(session *s, const use_ctx *spell, ent_id by, ent_id onto)
     u.trigger = nullptr;
     u.attack = nullptr;
     u.concentration = false;
+    u.opened = false;
     u.mark = s->w.hdr->births;
     note(s, by, "spell_turned_back", spell->spell, 0);
-    return resolve(s, &u);
+    const status st = resolve(s, &u);
+    if (u.opened && (st == DND_OK || is_refusal(st))) // see perform()
+        TRY(cast_release(s, u.cast));
+    return st;
 }
 
 // Later uses of an ongoing spell keep its numbers, and what they create lasts no longer than it does.
