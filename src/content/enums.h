@@ -137,6 +137,7 @@ enum sel_kind : u8 { SEL_NONE, SEL_ABILITY, SEL_CHECK, SEL_DAMAGE, SEL_CONDITION
     X(JUMP, "jump", SEL_NONE)                                                                      \
     X(OVERRUNS, "overruns", SEL_NONE)      /* moves through the spaces of creatures up to a size */ \
     X(BREATH, "breath", SEL_NONE)                                                                  \
+    X(COVER, "cover", SEL_NONE)            /* it always has at least that: 1 half, 2 three-quarters */ \
     X(ATTUNEMENT, "attunement", SEL_NONE)                                                          \
     X(PREPARED, "prepared_spells", SEL_NONE)                                                       \
     X(CANTRIPS, "cantrips", SEL_NONE)                                                              \

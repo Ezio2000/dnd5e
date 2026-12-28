@@ -290,7 +290,7 @@ u8 cover_between(session *s, point from, ent_id from_ent, ent *target)
                 best = d->cover;
         }
     }
-    return best;
+    return best == 3 ? 3 : (u8)iclamp(stat_value(s, target, ST_COVER, 0, best, nullptr, nullptr), best, 2);
 }
 
 // --- areas of effect --------------------------------------------------------------------------------------------------------

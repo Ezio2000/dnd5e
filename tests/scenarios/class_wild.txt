@@ -55,3 +55,29 @@ dice 5 8 6
 dice 5 8 6 7
 {"op":"attack","actor":"$hero","target":"$ogre","item":"$bow"}
 + damage {"damage_type":"piercing","amount":"19..20"}
+
+# --- Nature's Sanctuary: Half Cover, which doesn't add to other cover, and the land's Resistance; it moves 60 feet at most
+seed 5
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
+@druid auto {"op":"create_character","class":"druid","level":14,"name":"Druid","at":[10,10],"team":1,"choices":{"circle_of_the_land.circle_spells.option":"arid"}}
+@ally {"op":"spawn","monster":"ogre","at":[20,10],"team":1,"name":"Ally"}
+@foe {"op":"spawn","monster":"bandit","at":[25,10],"team":2,"name":"Foe"}
+{"op":"use","actor":"$druid","action":"circle_of_the_land.natures_sanctuary.grow","at":[19,9]}
+dice 10
+{"op":"use","actor":"$foe","action":"bandit.light_crossbow","target":"$ally"}
++ attack {"target":"$ally","cover":1,"ac":13}
+{"op":"terrain","terrain":"low_wall","cells":[[23,9],[23,10],[23,11]]}
+dice 10
+{"op":"use","actor":"$foe","action":"bandit.light_crossbow","target":"$ally"}
++ attack {"target":"$ally","cover":1,"ac":13}
+{"op":"damage","target":"$ally","dice":"10","type":"fire"}
++ damage {"target":"$ally","amount":5,"resisted":true}
+{"op":"use","actor":"$druid","action":"circle_of_the_land.natures_sanctuary.sanctuary.move_sanctuary","at":[33,9]}
+= {"error":{"reason":"too_far_away"}}
+{"op":"use","actor":"$druid","action":"circle_of_the_land.natures_sanctuary.sanctuary.move_sanctuary","at":[29,9]}
++ zone_moved {}
+dice 10
+{"op":"use","actor":"$druid","action":"druid.wild_companion.call","at":[11,10],"choices":{"wild_companion":"wild_shape","stat_block":"cat"}}
+@cat {"op":"spawn","monster":"cat","at":[40,20],"team":1}
+{"op":"apply","target":"$druid","effect":"stunned"}
++ zone_removed {}

@@ -114,3 +114,23 @@ seed 41
 + concentration {"who":"$ally","active":null}
 + moved {"who":"$ally","mode":"fall"}
 + fell {"who":"$ally","feet":30}
+
+# --- Smite of Protection: whoever stands in the aura has Half Cover until the paladin's next turn
+seed 43
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
+@pal auto {"op":"create_character","class":"paladin","level":15,"name":"Pal","at":[5,5],"team":1}
+@sword {"op":"give_item","target":"$pal","item":"longsword"}
+{"op":"equip","actor":"$pal","item":"$sword"}
+@ally {"op":"spawn","monster":"ogre","at":[7,5],"team":1,"name":"Ally"}
+@foe {"op":"spawn","monster":"bandit","at":[15,5],"team":2,"name":"Foe"}
+@troll {"op":"spawn","monster":"troll","at":[5,6],"team":2,"name":"Troll"}
+dice 20 5 10 2
+{"op":"start_combat","choices":{"alert_swap":false}}
+dice 15
+{"op":"attack","actor":"$pal","target":"$troll","item":"$sword","choices":{"react":"divine_smite","slot":"slot_1"}}
++ spell_cast {"spell":"divine_smite"}
++ effect_gained {"who":"$pal","effect":"oath_of_devotion.smite_of_protection.guarded"}
+{"op":"end_turn"}
+dice 10
+{"op":"use","actor":"$foe","action":"bandit.light_crossbow","target":"$ally"}
++ attack {"target":"$ally","cover":1,"ac":13}

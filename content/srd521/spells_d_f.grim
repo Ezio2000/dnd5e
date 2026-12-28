@@ -683,7 +683,7 @@ spell find_familiar "Find Familiar" {
     }
     if kind == none { kind = pick_monster(beast, 0) }
     let f = summon(kind)
-    set_creature_type(f, pick_creature_type([celestial fey fiend]))
+    if tagged(self, "familiar_is_fey") { set_creature_type(f, fey) } else { set_creature_type(f, pick_creature_type([celestial fey fiend])) }
     apply(f, bond, free: true)
     apply(self, master, free: true, var: f)
     if tagged(self, "invests_familiar") {

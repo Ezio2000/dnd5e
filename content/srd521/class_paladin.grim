@@ -94,8 +94,7 @@ class paladin "Paladin" {
         bonus save max(mod(cha, source), 1)
         immune_condition frightened when has(source, aura_of_courage)
         immune_condition charmed when has(source, oath_of_devotion.aura_of_devotion)
-        bonus ac 2 when has(source, oath_of_devotion.smite_of_protection.guarded)
-        bonus save.dex 2 when has(source, oath_of_devotion.smite_of_protection.guarded)
+        set cover 1 when has(source, oath_of_devotion.smite_of_protection.guarded) // half
       }
     }
   }

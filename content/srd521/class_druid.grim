@@ -73,10 +73,13 @@ class druid "Druid" {
           "wild_shape" when left(wild_shape.uses) > 0 { spend(wild_shape.uses) }
           "spell_slot" { lose_slot(pick_slot()) }
         }
+        apply(self, calling_a_fey, until: this_turn(), free: true)
         cast(find_familiar)
+        remove(self, calling_a_fey)
         apply(self, companion, until: until_long_rest())
       }
     }
+    effect calling_a_fey "Wild Companion" { secret; tags [familiar_is_fey] }
     effect companion "Wild Companion" {
       on end { each f in summons_of(self) where tagged(it, "familiar") { dismiss(f) } }
     }
@@ -206,8 +209,7 @@ subclass circle_of_the_land "Circle of the Land" of druid {
       area cube 15
       affects allies
       inside {
-        bonus ac 2 // Half Cover
-        bonus save.dex 2
+        set cover 1 // half
         resist fire when source != self && has(source, circle_spells.arid)
         resist cold when source != self && has(source, circle_spells.polar)
         resist lightning when source != self && has(source, circle_spells.temperate)
@@ -216,7 +218,10 @@ subclass circle_of_the_land "Circle of the Land" of druid {
       bonus_action move_sanctuary "Move the Sanctuary" {
         target point ground
         range 120
-        use { move_zone(my_zone(sanctuary), point) }
+        use {
+          if feet_between(my_zone(sanctuary).point, point) > 60 { refuse("too_far_away") }
+          move_zone(my_zone(sanctuary), point)
+        }
       }
     }
   }
