@@ -55,7 +55,7 @@ status dmg_roll_all(session *s, dmg_ctx *d, use_ctx *use)
     TRY(damage_modifiers(s, d, use, d->dealer, 0));
     TRY(damage_modifiers(s, d, use, d->target, 1));
     fire_args a = {.role = {d->dealer, d->target != d->dealer ? d->target : 0},
-                   .ctx = {.s = s, .dmg = d, .atk = d->atk, .use = use}, .observers = true};
+                   .ctx = {.s = s, .dmg = d, .atk = d->atk, .use = use}};
     TRY(fire(s, EV_DAMAGE_ROLL, &a));
     // "The GM determines whether you use the static number or the die expression" of a stat block.
     const ent *dealer = E(s, d->dealer);
@@ -114,7 +114,7 @@ static status drop_to_zero(session *s, dmg_ctx *d, ent_id target, i32 remainder)
     d->overkill = remainder;
     d->prevented = false;
     fire_args z = {.role = {target, d->dealer != target ? d->dealer : 0},
-                   .ctx = {.s = s, .dmg = d, .atk = d->atk}, .observers = true, .reactions = true};
+                   .ctx = {.s = s, .dmg = d, .atk = d->atk}};
     TRY(fire(s, EV_ZERO_HP, &z));
     e = E(s, target);
     if (e == nullptr || e->dead || d->prevented)
@@ -192,7 +192,7 @@ status dmg_apply(session *s, dmg_ctx *d, ent_id target, i32 num_, i32 den_, use_
     d->num = d->den = 1;
     fire_args a = {.role = {target, d->dealer != target ? d->dealer : 0},
                    .ctx = {.s = s, .dmg = d, .atk = d->atk, .use = use},
-                   .observers = true, .reactions = d->amount > 0};
+                   .unanswered = d->amount <= 0};
     TRY(fire(s, EV_TAKE_DAMAGE, &a));
     e = E(s, target);
     if (e == nullptr || e->dead)
@@ -241,7 +241,7 @@ status dmg_apply(session *s, dmg_ctx *d, ent_id target, i32 num_, i32 den_, use_
         first = false;
     }
     if (total <= 0) { // subjected to damage that came to nothing
-        a.reactions = true;
+        a.unanswered = false;
         return fire(s, EV_UNHURT, &a);
     }
     mark_dirty(s, e);
@@ -329,7 +329,7 @@ status heal_with(session *s, heal_ctx h, i32 *healed)
         note(s, target, "cannot_regain_hit_points", cause, 0);
         return DND_OK;
     }
-    fire_args a = {.role = {target}, .ctx = {.s = s, .heal = &h}, .observers = true};
+    fire_args a = {.role = {target}, .ctx = {.s = s, .heal = &h}};
     // Healing yourself makes you both healer and target.
     a.role[1] = healer;
     TRY(fire(s, EV_HEAL, &a));
@@ -396,8 +396,7 @@ status kill_entity(session *s, ent_id who, ent_id killer, def_id cause)
     EMIT(s, DIED, died, cause, .who = who, .killer = killer);
     TRY(end_concentration(s, who));
     dmg_ctx d = {.dealer = killer, .target = who, .cause = cause};
-    fire_args a = {.role = {who, killer != who ? killer : 0}, .ctx = {.s = s, .dmg = &d},
-                   .observers = true, .reactions = true};
+    fire_args a = {.role = {who, killer != who ? killer : 0}, .ctx = {.s = s, .dmg = &d}};
     TRY(fire(s, EV_DEATH, &a));
     e = E(s, who);
     if (e == nullptr || !e->dead)

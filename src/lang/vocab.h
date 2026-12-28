@@ -49,57 +49,59 @@ enum : u32 {
     CX_ZONE = 1u << 9, // running on behalf of a zone
     CX_IT = 1u << 10,  // candidate filter: `it`
     CX_FORM = 1u << 11, // choosing a stat block: `form`
+    CX_ANSWER = 1u << 12, // not a context: the event can trigger actions such as Reactions
 };
 
 // --- rule events ------------------------------------------------------------------------------
 // X(ENUM, "script_name", context, role0, role1, role2). `on <event>` binds to role0; other roles
-// are selected with `as <role>`. Role "observer" means any other creature in the scene.
+// are selected with `as <role>`. Role "observer" means any other creature in the scene. The engine goes by this very
+// table: who isn't named here never hears of an event, and what isn't marked CX_ANSWER can't be answered.
 constexpr u32 EV_ROLES = 3;
 #define EVENT_LIST(X)                                                                              \
     X(BEGIN, "begin", 0, "self", "", "")                                                           \
     X(END, "end", 0, "self", "", "")                                                               \
-    X(TURN_START, "turn_start", CX_WHO, "self", "source", "observer")                              \
-    X(TURN_END, "turn_end", CX_WHO, "self", "source", "observer")                                  \
+    X(TURN_START, "turn_start", CX_WHO | CX_ANSWER, "self", "source", "observer")                  \
+    X(TURN_END, "turn_end", CX_WHO | CX_ANSWER, "self", "source", "observer")                      \
     X(ROUND_START, "round_start", 0, "self", "", "")                                               \
     X(COMBAT_START, "combat_start", 0, "self", "", "")                                             \
     X(COMBAT_END, "combat_end", 0, "self", "", "")                                                 \
-    X(D20_ROLL, "d20_roll", CX_TEST, "roller", "opponent", "observer")                             \
-    X(D20_ROLLED, "d20_rolled", CX_TEST, "roller", "opponent", "observer")                         \
-    X(INIT_ROLL, "init_roll", CX_TEST, "self", "", "")                                             \
-    X(INIT_ROLLED, "init_rolled", CX_TEST, "self", "", "")                                         \
-    X(ATTACK_DECLARED, "attack_declared", CX_TEST | CX_ATK, "attacker", "target", "observer")      \
-    X(ATTACK_ROLL, "attack_roll", CX_TEST | CX_ATK, "attacker", "target", "observer")              \
-    X(ATTACK_ROLLED, "attack_rolled", CX_TEST | CX_ATK, "attacker", "target", "observer")          \
-    X(ATTACK_HIT, "attack_hit", CX_TEST | CX_ATK, "attacker", "target", "observer")                \
-    X(ATTACK_MISS, "attack_miss", CX_TEST | CX_ATK, "attacker", "target", "observer")              \
-    X(ATTACK_DONE, "attack_done", CX_TEST | CX_ATK | CX_DMG, "attacker", "target", "observer")              \
-    X(SAVE_ROLL, "save_roll", CX_TEST, "roller", "source", "observer")                             \
-    X(SAVE_ROLLED, "save_rolled", CX_TEST, "roller", "source", "observer")                         \
-    X(CHECK_ROLL, "check_roll", CX_TEST, "roller", "opponent", "observer")                         \
-    X(CHECK_ROLLED, "check_rolled", CX_TEST, "roller", "opponent", "observer")                     \
-    X(DEATH_ROLL, "death_roll", CX_TEST, "self", "", "")                                           \
-    X(DEATH_ROLLED, "death_rolled", CX_TEST, "self", "", "")                                       \
+    X(D20_ROLL, "d20_roll", CX_TEST | CX_ANSWER, "roller", "opponent", "observer")                 \
+    X(D20_ROLLED, "d20_rolled", CX_TEST | CX_ANSWER, "roller", "opponent", "observer")             \
+    X(INIT_ROLL, "init_roll", CX_TEST | CX_ANSWER, "self", "", "")                                 \
+    X(INIT_ROLLED, "init_rolled", CX_TEST | CX_ANSWER, "self", "", "")                             \
+    X(ATTACK_DECLARED, "attack_declared", CX_TEST | CX_ATK | CX_ANSWER, "attacker", "target", "observer") \
+    X(ATTACK_ROLL, "attack_roll", CX_TEST | CX_ATK | CX_ANSWER, "attacker", "target", "observer")  \
+    X(ATTACK_ROLLED, "attack_rolled", CX_TEST | CX_ATK | CX_ANSWER, "attacker", "target", "observer") \
+    X(ATTACK_HIT, "attack_hit", CX_TEST | CX_ATK | CX_ANSWER, "attacker", "target", "observer")    \
+    X(ATTACK_MISS, "attack_miss", CX_TEST | CX_ATK | CX_ANSWER, "attacker", "target", "observer")  \
+    X(ATTACK_DONE, "attack_done", CX_TEST | CX_ATK | CX_DMG | CX_ANSWER, "attacker", "target", "observer") \
+    X(SAVE_ROLL, "save_roll", CX_TEST | CX_ANSWER, "roller", "source", "observer")                 \
+    X(SAVE_ROLLED, "save_rolled", CX_TEST | CX_ANSWER, "roller", "source", "observer")             \
+    X(CHECK_ROLL, "check_roll", CX_TEST | CX_ANSWER, "roller", "opponent", "observer")             \
+    X(CHECK_ROLLED, "check_rolled", CX_TEST | CX_ANSWER, "roller", "opponent", "observer")         \
+    X(DEATH_ROLL, "death_roll", CX_TEST | CX_ANSWER, "self", "", "")                               \
+    X(DEATH_ROLLED, "death_rolled", CX_TEST | CX_ANSWER, "self", "", "")                           \
     X(DAMAGE_ROLL, "damage_roll", CX_DMG | CX_ATK, "dealer", "target", "observer")                 \
-    X(DAMAGE_ROLLED, "damage_rolled", CX_DMG | CX_ATK, "dealer", "target", "observer")             \
-    X(TAKE_DAMAGE, "take_damage", CX_DMG | CX_ATK, "target", "dealer", "observer")                 \
-    X(DAMAGED, "damaged", CX_DMG | CX_ATK, "target", "dealer", "observer")                         \
-    X(UNHURT, "unhurt", CX_DMG | CX_ATK, "target", "dealer", "observer")                           \
-    X(ZERO_HP, "zero_hp", CX_DMG | CX_ATK, "target", "dealer", "observer")                         \
-    X(DEATH, "death", CX_DMG | CX_ATK, "target", "dealer", "observer")                             \
+    X(DAMAGE_ROLLED, "damage_rolled", CX_DMG | CX_ATK | CX_ANSWER, "dealer", "target", "observer") \
+    X(TAKE_DAMAGE, "take_damage", CX_DMG | CX_ATK | CX_ANSWER, "target", "dealer", "observer")     \
+    X(DAMAGED, "damaged", CX_DMG | CX_ATK | CX_ANSWER, "target", "dealer", "observer")             \
+    X(UNHURT, "unhurt", CX_DMG | CX_ATK | CX_ANSWER, "target", "dealer", "observer")               \
+    X(ZERO_HP, "zero_hp", CX_DMG | CX_ATK | CX_ANSWER, "target", "dealer", "observer")             \
+    X(DEATH, "death", CX_DMG | CX_ATK | CX_ANSWER, "target", "dealer", "observer")                 \
     X(HEAL, "heal", CX_HEAL, "target", "healer", "observer")                                       \
     X(HEALED, "healed", CX_HEAL, "target", "healer", "observer")                                   \
     X(DECLARE, "declare", CX_USE, "actor", "", "")                                                 \
-    X(USE, "use", CX_USE, "actor", "target", "observer")                                           \
-    X(USED, "used", CX_USE, "actor", "target", "observer")                                         \
-    X(CAST, "cast", CX_USE, "actor", "target", "observer")                                         \
-    X(CASTED, "after_cast", CX_USE, "actor", "target", "observer")                                 \
+    X(USE, "use", CX_USE | CX_ANSWER, "actor", "target", "observer")                               \
+    X(USED, "used", CX_USE | CX_ANSWER, "actor", "target", "observer")                             \
+    X(CAST, "cast", CX_USE | CX_ANSWER, "actor", "target", "observer")                             \
+    X(CASTED, "after_cast", CX_USE | CX_ANSWER, "actor", "target", "observer")                     \
     X(SPEND_SLOT, "spend_slot", CX_USE, "actor", "", "")                                           \
     X(APPLY, "apply", CX_THAT, "target", "source", "observer")                                     \
-    X(GAINED, "gained", CX_THAT, "target", "source", "observer")                                   \
+    X(GAINED, "gained", CX_THAT | CX_ANSWER, "target", "source", "observer")                       \
     X(LOST, "lost", CX_THAT, "target", "source", "observer")                                       \
-    X(MOVED, "moved", CX_MOVE, "mover", "", "observer")                                            \
-    X(MOVE_END, "move_end", CX_MOVE, "mover", "", "observer")                                            \
-    X(FALL, "fall", CX_MOVE, "mover", "", "observer")                                              \
+    X(MOVED, "moved", CX_MOVE | CX_ANSWER, "mover", "", "observer")                                \
+    X(MOVE_END, "move_end", CX_MOVE | CX_ANSWER, "mover", "", "observer")                          \
+    X(FALL, "fall", CX_MOVE | CX_ANSWER, "mover", "", "observer")                                  \
     X(APPEAR, "appear", CX_WHO, "zone", "", "")                                                    \
     X(ENTER, "enter", CX_WHO, "zone", "", "")                                                      \
     X(LEAVE, "leave", CX_WHO, "zone", "", "")                                                      \

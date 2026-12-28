@@ -223,13 +223,21 @@ status run_def_hooks(session *s, def_id def, u32 hid, const rctx *ctx)
 // --- dispatch ------------------------------------------------------------------------------------------------------
 status fire(session *s, event_id ev, fire_args *a)
 {
+    static const struct {
+        bool seen, answered;
+    } events[EV_COUNT] = {
+#define X(n, s, c, a, b, d) [EV_##n] = {sizeof d > 1, ((c) & CX_ANSWER) != 0},
+        EVENT_LIST(X)
+#undef X
+    };
+    const bool seen = events[ev].seen && !a->unseen;
     a->ctx.s = s;
     a->ctx.subject = a->role[0];
     for (u32 r = 0; r < 2; r++)
         if (a->role[r] != 0)
             TRY(run_hooks_for(s, a->role[r], hook_id(ev, r), &a->ctx));
     const ent_id skip = a->skip != 0 ? a->skip : a->role[0];
-    if (a->observers) {
+    if (seen) {
         const ent *at = E(s, a->role[0] != 0 ? a->role[0] : a->role[1]);
         FOR_ROWS(&s->w, TB_ENT, ent, o)
             if (!o->dead && o->h.id != skip && at != nullptr && same_map(o, at))
@@ -237,11 +245,11 @@ status fire(session *s, event_id ev, fire_args *a)
         FOR_ROWS(&s->w, TB_ZONE, zone, z)
             TRY(run_zone_hooks(s, z->h.id, hook_id(ev, 2), &a->ctx));
     }
-    if (a->reactions) {
+    if (events[ev].answered && !a->unanswered) {
         for (u32 r = 0; r < 2; r++)
             if (a->role[r] != 0)
                 TRY(offer_reactions(s, ev, r, a->role[r], &a->ctx));
-        if (a->observers) {
+        if (seen) {
             FOR_ROWS(&s->w, TB_ENT, ent, o)
                 if (!o->dead && o->h.id != skip)
                     TRY(offer_reactions(s, ev, 2, o->h.id, &a->ctx));

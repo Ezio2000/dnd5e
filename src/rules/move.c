@@ -275,7 +275,7 @@ status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mo
         moved = true;
         TRY(relocate(s, who, to, false));
         TRY(drag_grappled(s, who, from));
-        fire_args a = {.role = {who}, .ctx = {.s = s, .mover = who}, .observers = true, .reactions = true};
+        fire_args a = {.role = {who}, .ctx = {.s = s, .mover = who}};
         TRY(fire(s, EV_MOVED, &a));
         e = E(s, who);
         if (e != nullptr && e->carrier == 0 && can_stand(s, e, e->pos, false))
@@ -297,7 +297,7 @@ status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mo
     TRY(settle(s, who));
     if (!moved || E(s, who) == nullptr)
         return DND_OK;
-    fire_args a = {.role = {who}, .ctx = {.s = s, .mover = who}, .observers = true, .reactions = true};
+    fire_args a = {.role = {who}, .ctx = {.s = s, .mover = who}};
     return fire(s, EV_MOVE_END, &a);
 }
 
@@ -443,8 +443,7 @@ status fall(session *s, ent_id who, i32 feet)
     if (has_flag(s, e, FL_FALL_SAFE))
         return DND_OK;
     bool safe = false;
-    fire_args a = {.role = {who}, .ctx = {.s = s, .mover = who, .fallen = feet, .cancel = &safe},
-                   .observers = true, .reactions = true};
+    fire_args a = {.role = {who}, .ctx = {.s = s, .mover = who, .fallen = feet, .cancel = &safe}};
     TRY(fire(s, EV_FALL, &a));
     e = E(s, who);
     if (safe || e == nullptr || e->dead)

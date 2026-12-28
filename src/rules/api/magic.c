@@ -232,7 +232,8 @@ FN(cast)
                           db_spell(c->s->db, (def_id)a[0])->act.triggers.n > 0;
     const bool bare = a[4] != 0 || needs_no_components(u);
     const status able = may_cast(c->s, actor_of(c), (def_id)a[0], bare);
-    if (is_refusal(able)) { // the rest of the action goes on
+    // Whoever sets out to cast it had better free a hand first; what merely comes of something else goes on without.
+    if (is_refusal(able) && (c->hook || u == nullptr || u->actor != actor_of(c) || u->trigger != nullptr)) {
         EMIT(c->s, SPELL_FAILED, spell_failed, cause_of(c), .who = actor_of(c), .spell = (def_id)a[0],
              .reason = c->s->err_key);
         return DND_OK;

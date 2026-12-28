@@ -712,7 +712,7 @@ static status emit_use(session *s, const use_ctx *u)
 static status announce(session *s, use_ctx *u, event_id ev, bool *cancel)
 {
     fire_args a = {.role = {u->actor, u->n > 0 && u->targets[0] != u->actor ? u->targets[0] : 0},
-                   .ctx = {.s = s, .use = u, .cancel = cancel}, .observers = true, .reactions = true};
+                   .ctx = {.s = s, .use = u, .cancel = cancel}};
     if (u->trigger != nullptr) { // keep the original event visible to counter-reactions
         a.ctx.atk = u->trigger->atk;
         a.ctx.test = u->trigger->test;

@@ -358,8 +358,8 @@ typedef struct fire_args {
     ent_id role[2];  // creatures in role 0 and 1
     rctx ctx;        // template: contexts filled in, self/eff set per hook
     ent_id skip;     // creature that is not an observer (role 0 by default)
-    bool observers;  // also notify every other creature on the map
-    bool reactions;  // offer triggered actions
+    bool unseen;     // observers have been told already
+    bool unanswered; // no occasion for triggered actions this time
 } fire_args;
 [[nodiscard]] status fire(session *s, event_id ev, fire_args *a);
 [[nodiscard]] status fire_simple(session *s, event_id ev, ent_id self);

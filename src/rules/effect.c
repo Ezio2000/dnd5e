@@ -524,8 +524,7 @@ status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out)
     if (d->stats.w[ST_SIZE / 64] & bit64((u32)ST_SIZE % 64))
         TRY(make_room(s, target, a->def));
     if (eff_get(&s->w, id) != nullptr && !(a->state & EFS_PERMANENT)) {
-        fire_args fa = {.role = {target, source}, .ctx = {.s = s, .that = id}, .observers = true,
-                        .reactions = true};
+        fire_args fa = {.role = {target, source}, .ctx = {.s = s, .that = id}};
         TRY(fire(s, EV_GAINED, &fa));
     }
     *out = eff_get(&s->w, id) != nullptr ? id : 0;

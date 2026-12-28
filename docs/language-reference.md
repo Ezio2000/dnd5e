@@ -6,65 +6,65 @@
 
 `on 事件 [as 角色]` 中不写 `as` 时取第一个角色；`observer` 指在场的其他生物。
 
-| 事件 | 角色 | 可用的上下文 |
-|---|---|---|
-| `begin` | `self` |  |
-| `end` | `self` |  |
-| `turn_start` | `self` `source` `observer` | who |
-| `turn_end` | `self` `source` `observer` | who |
-| `round_start` | `self` |  |
-| `combat_start` | `self` |  |
-| `combat_end` | `self` |  |
-| `d20_roll` | `roller` `opponent` `observer` | d20 test |
-| `d20_rolled` | `roller` `opponent` `observer` | d20 test |
-| `init_roll` | `self` | d20 test |
-| `init_rolled` | `self` | d20 test |
-| `attack_declared` | `attacker` `target` `observer` | d20 test, attack |
-| `attack_roll` | `attacker` `target` `observer` | d20 test, attack |
-| `attack_rolled` | `attacker` `target` `observer` | d20 test, attack |
-| `attack_hit` | `attacker` `target` `observer` | d20 test, attack |
-| `attack_miss` | `attacker` `target` `observer` | d20 test, attack |
-| `attack_done` | `attacker` `target` `observer` | d20 test, attack, damage |
-| `save_roll` | `roller` `source` `observer` | d20 test |
-| `save_rolled` | `roller` `source` `observer` | d20 test |
-| `check_roll` | `roller` `opponent` `observer` | d20 test |
-| `check_rolled` | `roller` `opponent` `observer` | d20 test |
-| `death_roll` | `self` | d20 test |
-| `death_rolled` | `self` | d20 test |
-| `damage_roll` | `dealer` `target` `observer` | attack, damage |
-| `damage_rolled` | `dealer` `target` `observer` | attack, damage |
-| `take_damage` | `target` `dealer` `observer` | attack, damage |
-| `damaged` | `target` `dealer` `observer` | attack, damage |
-| `unhurt` | `target` `dealer` `observer` | attack, damage |
-| `zero_hp` | `target` `dealer` `observer` | attack, damage |
-| `death` | `target` `dealer` `observer` | attack, damage |
-| `heal` | `target` `healer` `observer` | healing |
-| `healed` | `target` `healer` `observer` | healing |
-| `declare` | `actor` | use |
-| `use` | `actor` `target` `observer` | use |
-| `used` | `actor` `target` `observer` | use |
-| `cast` | `actor` `target` `observer` | use |
-| `after_cast` | `actor` `target` `observer` | use |
-| `spend_slot` | `actor` | use |
-| `apply` | `target` `source` `observer` | that |
-| `gained` | `target` `source` `observer` | that |
-| `lost` | `target` `source` `observer` | that |
-| `moved` | `mover` `observer` | movement |
-| `move_end` | `mover` `observer` | movement |
-| `fall` | `mover` `observer` | movement |
-| `appear` | `zone` | who |
-| `enter` | `zone` | who |
-| `leave` | `zone` | who |
-| `start_inside` | `zone` | who |
-| `end_inside` | `zone` | who |
-| `step_inside` | `zone` | who |
-| `short_rest` | `self` |  |
-| `long_rest` | `self` |  |
-| `ten_minutes` | `self` |  |
-| `midnight` | `self` |  |
-| `hour` | `self` |  |
-| `dawn` | `self` |  |
-| `day` | `self` |  |
+| 事件 | 角色 | 可用的上下文 | 可作 `trigger` |
+|---|---|---|---|
+| `begin` | `self` |  |  |
+| `end` | `self` |  |  |
+| `turn_start` | `self` `source` `observer` | who | ✓ |
+| `turn_end` | `self` `source` `observer` | who | ✓ |
+| `round_start` | `self` |  |  |
+| `combat_start` | `self` |  |  |
+| `combat_end` | `self` |  |  |
+| `d20_roll` | `roller` `opponent` `observer` | d20 test | ✓ |
+| `d20_rolled` | `roller` `opponent` `observer` | d20 test | ✓ |
+| `init_roll` | `self` | d20 test | ✓ |
+| `init_rolled` | `self` | d20 test | ✓ |
+| `attack_declared` | `attacker` `target` `observer` | d20 test, attack | ✓ |
+| `attack_roll` | `attacker` `target` `observer` | d20 test, attack | ✓ |
+| `attack_rolled` | `attacker` `target` `observer` | d20 test, attack | ✓ |
+| `attack_hit` | `attacker` `target` `observer` | d20 test, attack | ✓ |
+| `attack_miss` | `attacker` `target` `observer` | d20 test, attack | ✓ |
+| `attack_done` | `attacker` `target` `observer` | d20 test, attack, damage | ✓ |
+| `save_roll` | `roller` `source` `observer` | d20 test | ✓ |
+| `save_rolled` | `roller` `source` `observer` | d20 test | ✓ |
+| `check_roll` | `roller` `opponent` `observer` | d20 test | ✓ |
+| `check_rolled` | `roller` `opponent` `observer` | d20 test | ✓ |
+| `death_roll` | `self` | d20 test | ✓ |
+| `death_rolled` | `self` | d20 test | ✓ |
+| `damage_roll` | `dealer` `target` `observer` | attack, damage |  |
+| `damage_rolled` | `dealer` `target` `observer` | attack, damage | ✓ |
+| `take_damage` | `target` `dealer` `observer` | attack, damage | ✓ |
+| `damaged` | `target` `dealer` `observer` | attack, damage | ✓ |
+| `unhurt` | `target` `dealer` `observer` | attack, damage | ✓ |
+| `zero_hp` | `target` `dealer` `observer` | attack, damage | ✓ |
+| `death` | `target` `dealer` `observer` | attack, damage | ✓ |
+| `heal` | `target` `healer` `observer` | healing |  |
+| `healed` | `target` `healer` `observer` | healing |  |
+| `declare` | `actor` | use |  |
+| `use` | `actor` `target` `observer` | use | ✓ |
+| `used` | `actor` `target` `observer` | use | ✓ |
+| `cast` | `actor` `target` `observer` | use | ✓ |
+| `after_cast` | `actor` `target` `observer` | use | ✓ |
+| `spend_slot` | `actor` | use |  |
+| `apply` | `target` `source` `observer` | that |  |
+| `gained` | `target` `source` `observer` | that | ✓ |
+| `lost` | `target` `source` `observer` | that |  |
+| `moved` | `mover` `observer` | movement | ✓ |
+| `move_end` | `mover` `observer` | movement | ✓ |
+| `fall` | `mover` `observer` | movement | ✓ |
+| `appear` | `zone` | who |  |
+| `enter` | `zone` | who |  |
+| `leave` | `zone` | who |  |
+| `start_inside` | `zone` | who |  |
+| `end_inside` | `zone` | who |  |
+| `step_inside` | `zone` | who |  |
+| `short_rest` | `self` |  |  |
+| `long_rest` | `self` |  |  |
+| `ten_minutes` | `self` |  |  |
+| `midnight` | `self` |  |  |
+| `hour` | `self` |  |  |
+| `dawn` | `self` |  |  |
+| `day` | `self` |  |  |
 
 ## 字段
 

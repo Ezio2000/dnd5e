@@ -319,11 +319,10 @@ status reroll_d20(session *s, test_ctx *t, bool advantage)
 }
 
 static status fire_test(session *s, test_ctx *t, atk_ctx *atk, use_ctx *use, event_id generic,
-                        event_id specific, bool reactions)
+                        event_id specific)
 {
     fire_args a = {.role = {t->roller, t->opponent != t->roller ? t->opponent : 0},
-                   .ctx = {.s = s, .test = t, .atk = atk, .use = use},
-                   .observers = true, .reactions = reactions};
+                   .ctx = {.s = s, .test = t, .atk = atk, .use = use}};
     TRY(fire(s, generic, &a));
     settle_outcome(t, atk);
     TRY(fire(s, specific, &a));
@@ -345,14 +344,14 @@ status run_test(session *s, test_ctx *t, atk_ctx *atk, use_ctx *use)
     };
     weather_and_armor(s, t);
     TRY(collect_all(s, t, atk, use));
-    TRY(fire_test(s, t, atk, use, EV_D20_ROLL, events[t->kind].roll, true));
+    TRY(fire_test(s, t, atk, use, EV_D20_ROLL, events[t->kind].roll));
     if (t->auto_fail && !t->auto_succeed && atk == nullptr) {
         t->success = false;
         t->total = 0;
         report_test(s, t, false);
         // Legendary Resistance and the like can still turn an automatic failure around.
         const bool was = t->success;
-        TRY(fire_test(s, t, atk, use, EV_D20_ROLLED, events[t->kind].rolled, true));
+        TRY(fire_test(s, t, atk, use, EV_D20_ROLLED, events[t->kind].rolled));
         t->success = t->forced ? t->success : false;
         if (t->success != was)
             report_test(s, t, true);
@@ -378,7 +377,7 @@ status run_test(session *s, test_ctx *t, atk_ctx *atk, use_ctx *use)
     report_test(s, t, false);
     const i32 before = t->total, die = t->d20;
     const bool won = t->success;
-    TRY(fire_test(s, t, atk, use, EV_D20_ROLLED, events[t->kind].rolled, true));
+    TRY(fire_test(s, t, atk, use, EV_D20_ROLLED, events[t->kind].rolled));
     ent *e = E(s, t->roller);
     if (!t->success && !t->forced && e != nullptr && e->inspired && t->kind != TEST_INIT) {
         bool yes = false;

@@ -92,7 +92,7 @@ int main(void)
            "由 `grimdoc` 根据编译器自己的词汇表生成，请勿手工修改。语法与教程见 "
            "[content-authoring.md](content-authoring.md)。\n\n");
     printf("## 事件\n\n`on 事件 [as 角色]` 中不写 `as` 时取第一个角色；`observer` 指在场的其他生物。\n\n"
-           "| 事件 | 角色 | 可用的上下文 |\n|---|---|---|\n");
+           "| 事件 | 角色 | 可用的上下文 | 可作 `trigger` |\n|---|---|---|---|\n");
     static const struct {
         const char *name;
         u32 cx;
@@ -107,7 +107,7 @@ int main(void)
         for (u32 k = 0; k < 3; k++)
             if (events[i].role[k][0] != '\0')
                 printf("%s`%s`", k > 0 ? " " : "", events[i].role[k]);
-        printf(" | %s |\n", context_name(events[i].cx));
+        printf(" | %s | %s |\n", context_name(events[i].cx), events[i].cx & CX_ANSWER ? "✓" : "");
     }
 
     printf("\n## 字段\n\n上下文为空的字段随处可用。\n\n| 字段 | 类型 | 上下文 | 说明 |\n|---|---|---|---|\n");

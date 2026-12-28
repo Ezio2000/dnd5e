@@ -362,7 +362,7 @@ u32 parse_hooks(cc *c, u32 base_cx, hook out[MAX_EVENTS_PER_HOOK])
         }
         u32 one = 0;
         out[n] = (hook){.id = (u8)parse_event(c, &one)};
-        cx &= one; // the script may only touch what all of its events provide
+        cx &= one & ~CX_ANSWER; // the script may only touch what all of its events provide
         n++;
     } while (cc_accept(c, '|'));
     cx |= base_cx;

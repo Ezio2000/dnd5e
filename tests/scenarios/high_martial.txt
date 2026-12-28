@@ -1,0 +1,262 @@
+# What fighters of all kinds learn at high levels.
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
+@ogre {"op":"spawn","monster":"ogre","at":[11,10],"team":2,"name":"Ogre"}
+@orc {"op":"spawn","monster":"goblin_warrior","at":[15,13],"team":2,"name":"Goblin"}
+mark
+
+# --- Barbarian 17: Brutal Strike gives up the Advantage of a Reckless Attack for 2d10 and two different effects
+@hero auto {"op":"create_character","class":"barbarian","level":17,"name":"Hero","at":[10,10],"team":1,"choices":{"species":"dwarf","subclass":"berserker","ability_method":"manual","abilities.str":18,"abilities.dex":14,"abilities.con":16,"abilities.int":8,"abilities.wis":10,"abilities.cha":8}}
+@axe {"op":"give_item","target":"$hero","item":"greataxe"}
+{"op":"equip","actor":"$hero","item":"$axe"}
+dice 20 20 1 1
+{"op":"start_combat","targets":["$hero","$ogre"]}
+{"op":"use","actor":"$hero","action":"barbarian.rage.enter"}
+dice 15
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$axe","choices":{"reckless_attack":"yes","brutal_strike":"yes","brutal_strike_effect":[["staggering_blow"],["sundering_blow"]]}}
++ d20_test {"kind":"attack","advantage":0}
++ damage {"target":"$ogre"}
++ effect_gained {"who":"$ogre","effect":"barbarian.brutal_strike.staggered"}
++ effect_gained {"who":"$ogre","effect":"barbarian.brutal_strike.sundered"}
+# the target's next save has Disadvantage, and somebody else's next attack roll +5
+{"op":"save","actor":"$ogre","ability":"dex","dc":10}
++ d20_test {"who":"$ogre","advantage":-1}
+{"op":"save","actor":"$ogre","ability":"dex","dc":10}
++ d20_test {"who":"$ogre","advantage":0}
+# Persistent Rage: no need to extend it from round to round
+{"op":"end_turn"}
+{"op":"end_turn"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"resistances":["bludgeoning","piercing","slashing"]}}
+# Forceful Blow and Hamstring Blow
+{"op":"set","target":"$ogre","property":"hp","value":68}
+dice 15
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$axe","choices":{"reckless_attack":"yes","brutal_strike":"yes","brutal_strike_effect":[["forceful_blow"],["hamstring_blow"]],"follow_target":"yes"}}
++ pushed {"who":"$ogre"}
++ moved {"who":"$hero"}
++ effect_gained {"who":"$ogre","effect":"barbarian.brutal_strike.hamstrung"}
+{"op":"end_combat"}
+{"op":"set","target":"$ogre","property":"hp","value":68}
+# Retaliation: a Reaction, one melee attack against whoever hurt the berserker from nearby
+{"op":"place","actor":"$ogre","at":[11,10]}
+{"op":"place","actor":"$hero","at":[10,10]}
+dice 15
+{"op":"attack","actor":"$ogre","target":"$hero","choices":{"react":"berserker.retaliation.strike_back","reckless_attack":"no"}}
++ damage {"target":"$hero"}
++ d20_test {"kind":"attack","who":"$hero"}
+# Intimidating Presence, and a use of Rage to have it back
+dice 1
+{"op":"use","actor":"$hero","action":"berserker.intimidating_presence.menace","choices":{"choose_affected":["$ogre"]}}
++ effect_gained {"who":"$ogre","effect":"berserker.intimidating_presence.terrified"}
+{"op":"use","actor":"$hero","action":"berserker.intimidating_presence.menace","choices":{"choose_affected":["$ogre"]}}
+= {"status":"no_uses_left"}
+{"op":"use","actor":"$hero","action":"berserker.intimidating_presence.renew"}
++ resource {"resource":"barbarian.rage.rages"}
+dice 1
+{"op":"use","actor":"$hero","action":"berserker.intimidating_presence.menace","choices":{"choose_affected":["$ogre"]}}
+# Persistent Rage: all uses return when Initiative is rolled, once until a Long Rest
+{"op":"start_combat","targets":["$hero","$ogre"],"choices":{"persistent_rage":"yes"}}
++ resource {"resource":"barbarian.rage.rages","used":0}
+{"op":"end_combat"}
+
+# --- Barbarian 18: Indomitable Might, Strength itself instead of a poor total
+back
+@hero auto {"op":"create_character","class":"barbarian","level":20,"name":"Hero","at":[10,10],"team":1,"choices":{"species":"dwarf","ability_method":"manual","abilities.str":18,"abilities.dex":14,"abilities.con":16,"abilities.int":8,"abilities.wis":10,"abilities.cha":8}}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"abilities":{"str":{"score":22},"con":{"score":20}}}}
+dice 2
+{"op":"check","actor":"$hero","skill":"athletics","dc":22}
++ d20_test {"total":22,"success":true}
+
+# --- Fighter 20: four attacks, Indomitable, Tactical Master, Studied Attacks; a Champion's criticals and stamina
+back
+@hero auto {"op":"create_character","class":"fighter","level":20,"name":"Hero","at":[10,10],"team":1,"choices":{"species":"dwarf","subclass":"champion","ability_method":"manual","abilities.str":18,"abilities.dex":14,"abilities.con":16,"abilities.int":8,"abilities.wis":10,"abilities.cha":8,"fighter.weapon_mastery.mastery":[["longsword","greataxe","longbow"],["javelin"],["dagger"],["spear"]]}}
+@sword {"op":"give_item","target":"$hero","item":"longsword"}
+{"op":"equip","actor":"$hero","item":"$sword"}
+dice 20 20 1 1
+{"op":"start_combat","targets":["$hero","$ogre"]}
+# a miss makes the next attack roll against the same creature better; an 18 is a Critical Hit
+dice 1
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$sword","choices":{"heroic_inspiration":"no"}}
++ effect_gained {"effect":"fighter.studied_attacks.studying"}
+dice 3 18
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$sword","choices":{"tactical_master":"push","push":"yes","remarkable_athlete":"no"}}
++ d20_test {"kind":"attack","advantage":1}
++ attack {"critical":true}
++ pushed {"who":"$ogre"}
+# Defy Death and Heroic Rally
+{"op":"set","target":"$hero","property":"hp","value":50}
+{"op":"end_turn"}
+{"op":"end_turn"}
++ healing {"target":"$hero","amount":8}
+{"op":"end_turn"}
+{"op":"damage","target":"$hero","dice":"60","type":"fire"}
++ downed {"who":"$hero"}
+dice 4 18
+{"op":"end_turn"}
++ d20_test {"kind":"death_save","advantage":1}
++ healing {"target":"$hero","amount":1}
+{"op":"end_combat"}
+# Indomitable: a failed save is rolled again with the fighter's level added
+dice 2 3
+{"op":"save","actor":"$hero","ability":"wis","dc":20,"choices":{"indomitable":"yes"}}
++ d20_test {"total":23,"success":true}
+
+# --- Monk 20: Fleet Step, Quivering Palm, Self-Restoration, Superior Defense, Perfect Focus
+back
+@hero auto {"op":"create_character","class":"monk","level":20,"name":"Hero","at":[10,10],"team":1,"choices":{"species":"dwarf","subclass":"warrior_of_the_open_hand","ability_method":"manual","abilities.str":10,"abilities.dex":18,"abilities.con":14,"abilities.int":8,"abilities.wis":16,"abilities.cha":8}}
+@squire {"op":"spawn","monster":"guard","at":[9,10],"team":1,"name":"Squire"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"abilities":{"dex":{"score":22},"wis":{"score":21}}}}
+dice 15 6 6 6 6 1
+{"op":"attack","actor":"$hero","target":"$ogre","choices":{"stunning_strike":"no","empowered_strikes":"no","quivering_palm":"yes"}}
++ effect_gained {"who":"$ogre","effect":"warrior_of_the_open_hand.quivering_palm.vibrations"}
++ resource {"resource":"monk.monks_focus.points","used":4}
+# on another day the monk lets them loose: 10d12, half on a successful save
+{"op":"set","target":"$ogre","property":"hp","value":68}
+dice 6 6 6 6 6 6 6 6 6 6 20
+{"op":"use","actor":"$hero","action":"warrior_of_the_open_hand.quivering_palm.release"}
++ damage {"target":"$ogre","damage_type":"force","amount":30}
+# Patient Defense, and Step of the Wind right after it, taking a friend along
+{"op":"use","actor":"$hero","action":"monk.monks_focus.patient_defense","choices":{"fleet_step":"step_of_the_wind_focus","carry_along":["$squire"]}}
++ effect_gained {"effect":"monk.monks_focus.leading"}
+{"op":"move","actor":"$hero","to":[10,15]}
++ moved {"who":"$squire"}
+# all points but four are gone; rolling Initiative brings them up to four again
+{"op":"damage","target":"$hero","dice":"30","type":"fire"}
+{"op":"apply","target":"$hero","effect":"poisoned","seconds":3600}
+{"op":"start_combat","targets":["$hero","$ogre"],"choices":{"uncanny_metabolism":"no","superior_defense":"no"}}
+{"op":"end_combat"}
+# a failed save is rolled again for a Focus Point
+dice 2 19
+{"op":"save","actor":"$hero","ability":"cha","dc":20,"choices":{"disciplined_survivor":"yes"}}
++ d20_test {"d20":19,"success":true}
+dice 20 20 1 1
+{"op":"start_combat","targets":["$hero","$ogre"],"choices":{"uncanny_metabolism":"yes","superior_defense":"yes"}}
++ effect_gained {"effect":"monk.superior_defense.fortified"}
+{"op":"damage","target":"$hero","dice":"10","type":"psychic"}
++ damage {"amount":5}
+{"op":"damage","target":"$hero","dice":"10","type":"force"}
++ damage {"amount":10}
+{"op":"end_turn","choices":{"self_restoration":"poisoned"}}
++ effect_lost {"effect":"poisoned"}
+
+# --- Monk: a target that resists the Stunning Strike is slowed, and the next attack against it has Advantage
+back
+@hero auto {"op":"create_character","class":"monk","level":5,"name":"Hero","at":[10,10],"team":1,"choices":{"species":"dwarf"}}
+{"op":"sheet","actor":"$ogre"}
+= {"sheet":{"speeds":{"walk":40}}}
+dice 15 20
+{"op":"attack","actor":"$hero","target":"$ogre","choices":{"stunning_strike":"yes"}}
++ effect_gained {"who":"$ogre","effect":"monk.stunning_strike.off_balance"}
+{"op":"sheet","actor":"$ogre"}
+= {"sheet":{"speeds":{"walk":20}}}
+{"op":"attack","actor":"$hero","target":"$ogre","choices":{"stunning_strike":"no"}}
++ d20_test {"kind":"attack","advantage":1}
+{"op":"attack","actor":"$hero","target":"$ogre","choices":{"stunning_strike":"no"}}
++ d20_test {"kind":"attack","advantage":0}
+
+# --- Paladin 20: Abjure Foes, Restoring Touch, Smite of Protection, Holy Nimbus and how to have it back
+back
+@hero auto {"op":"create_character","class":"paladin","level":20,"name":"Hero","at":[10,10],"team":1,"choices":{"species":"dwarf","subclass":"oath_of_devotion","ability_method":"manual","abilities.str":18,"abilities.dex":10,"abilities.con":14,"abilities.int":8,"abilities.wis":10,"abilities.cha":18}}
+@squire {"op":"spawn","monster":"guard","at":[9,10],"team":1,"name":"Squire"}
+dice 1 1
+{"op":"use","actor":"$hero","action":"paladin.abjure_foes.abjure","targets":["$ogre","$orc"]}
++ effect_gained {"who":"$ogre","effect":"paladin.abjure_foes.abjured"}
++ effect_gained {"who":"$orc","effect":"paladin.abjure_foes.abjured"}
+{"op":"damage","target":"$ogre","dice":"1","type":"fire"}
++ effect_lost {"who":"$ogre","effect":"paladin.abjure_foes.abjured"}
+{"op":"apply","target":"$squire","effect":"blinded","seconds":3600}
+{"op":"apply","target":"$squire","effect":"stunned","seconds":3600}
+{"op":"use","actor":"$hero","action":"paladin.lay_on_hands.touch_of_healing","target":"$squire","choices":{"restoring_touch":"yes"}}
++ effect_lost {"who":"$squire","effect":"blinded"}
++ effect_lost {"who":"$squire","effect":"stunned"}
++ resource {"resource":"paladin.lay_on_hands.pool","used":10}
+{"op":"use","actor":"$hero","action":"oath_of_devotion.holy_nimbus.radiate"}
++ effect_gained {"effect":"oath_of_devotion.holy_nimbus.nimbus"}
+{"op":"use","actor":"$hero","action":"oath_of_devotion.holy_nimbus.radiate"}
+= {"status":"no_uses_left"}
+{"op":"use","actor":"$hero","action":"oath_of_devotion.holy_nimbus.rekindle"}
++ spell_slot {"level":5}
+{"op":"use","actor":"$hero","action":"oath_of_devotion.holy_nimbus.radiate"}
+dice 20 20 1 1
+{"op":"start_combat","targets":["$hero","$ogre"]}
+{"op":"end_turn"}
++ damage {"target":"$ogre","damage_type":"radiant","amount":10}
+{"op":"end_combat"}
+# Smite of Protection: Half Cover for everybody in the aura until the paladin's next turn
+{"op":"place","actor":"$ogre","at":[11,10]}
+{"op":"set","target":"$ogre","property":"hp","value":68}
+dice 15
+{"op":"attack","actor":"$hero","target":"$ogre","choices":{"react":"decline","cast_on_hit":"divine_smite"}}
+{"op":"cast","actor":"$hero","spell":"divine_smite","level":1}
+= {"error":{"reason":"needs_its_trigger"}}
+
+# --- Ranger 20: Hunter's Mark of 1d10, Precise Hunter, Tireless, Relentless Hunter, and a Hunter's defenses
+back
+@hero auto {"op":"create_character","class":"ranger","level":20,"name":"Hero","at":[10,10],"team":1,"choices":{"species":"dwarf","subclass":"hunter","hunter.defensive_tactics.option":"multiattack_defense","ability_method":"manual","abilities.str":10,"abilities.dex":18,"abilities.con":14,"abilities.int":8,"abilities.wis":16,"abilities.cha":8}}
+@bow {"op":"give_item","target":"$hero","item":"longbow"}
+{"op":"give_item","target":"$hero","item":"arrow","quantity":20}
+{"op":"equip","actor":"$hero","item":"$bow"}
+{"op":"place","actor":"$orc","at":[13,13]}
+{"op":"cast","actor":"$hero","spell":"hunters_mark","target":"$ogre","choices":{"slot":"free"}}
++ effect_gained {"who":"$ogre","effect":"hunters_mark.marked"}
++ note {"key":"hunters_lore"}
+{"op":"place","actor":"$ogre","at":[16,10]}
+dice 3 15 8 7 9
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$bow","choices":{"superior_hunters_prey":"yes","colossus_slayer":"no"}}
++ d20_test {"kind":"attack","advantage":1}
++ damage {"target":"$orc","damage_type":"force"}
+{"op":"set","target":"$hero","property":"exhaustion","value":2}
+{"op":"short_rest","targets":["$hero"],"choices":{"defensive_tactics":"keep","hunters_prey":"keep"}}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"exhaustion":1}}
+# Multiattack Defense: after one hit the same creature has Disadvantage against the ranger for the rest of the turn
+{"op":"place","actor":"$ogre","at":[11,10]}
+{"op":"set","target":"$ogre","property":"hp","value":68}
+dice 18
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$hero","choices":{"react":"decline"}}
++ effect_gained {"who":"$ogre","effect":"hunter.defensive_tactics.multiattack_defense.thwarted"}
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$hero","choices":{"react":"decline"}}
++ d20_test {"kind":"attack","advantage":-1}
+# Superior Hunter's Defense: Resistance to the type of the damage just taken until the end of the turn
+{"op":"damage","target":"$hero","dice":"20","type":"cold","choices":{"react":"hunter.superior_hunters_defense.brace"}}
++ damage {"target":"$hero","amount":10}
+
+# --- Rogue 20: Devious Strikes, Uncanny Dodge, Elusive, Stroke of Luck, Reliable Talent, a Thief's Reflexes
+back
+@hero auto {"op":"create_character","class":"rogue","level":20,"name":"Hero","at":[10,10],"team":1,"choices":{"species":"dwarf","subclass":"thief","ability_method":"manual","abilities.str":10,"abilities.dex":18,"abilities.con":14,"abilities.int":12,"abilities.wis":10,"abilities.cha":8}}
+@squire {"op":"spawn","monster":"guard","at":[12,10],"team":1,"name":"Squire"}
+@blade {"op":"give_item","target":"$hero","item":"shortsword"}
+{"op":"equip","actor":"$hero","item":"$blade"}
+# 10d6 of Sneak Attack: 3 dice blind, 2 daze, 5 are left for damage
+dice 15 3 3 3 3 3 3 1 1
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$blade","choices":{"sneak_attack":"yes","cunning_strike":[["obscure"],["daze"]]}}
++ damage {"target":"$ogre","amount":22}
++ effect_gained {"who":"$ogre","effect":"rogue.sneak_attack.dazed"}
++ effect_gained {"who":"$ogre","effect":"blinded"}
+{"op":"advance_time","seconds":60}
+{"op":"set","target":"$ogre","property":"hp","value":68}
+dice 15 3 3 3 3 3 1
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$blade","choices":{"sneak_attack":"yes","cunning_strike":[["knock_out"],["none"]]}}
++ effect_gained {"who":"$ogre","effect":"rogue.sneak_attack.knocked_senseless"}
+{"op":"damage","target":"$ogre","dice":"1","type":"fire"}
++ effect_lost {"who":"$ogre","effect":"rogue.sneak_attack.knocked_senseless"}
+# nobody has Advantage against an elusive rogue, not even when it lies on the ground
+{"op":"apply","target":"$hero","effect":"prone"}
+{"op":"place","actor":"$orc","at":[10,11]}
+dice 18 6
+{"op":"use","actor":"$orc","action":"goblin_warrior.scimitar","target":"$hero","choices":{"react":"rogue.uncanny_dodge.dodge_blow"}}
++ d20_test {"kind":"attack","advantage":0}
++ damage {"target":"$hero","amount":4}
+{"op":"stand","actor":"$hero"}
+dice 2
+{"op":"save","actor":"$hero","ability":"con","dc":20,"choices":{"stroke_of_luck":"yes"}}
++ d20_test {"d20":20,"success":true}
+dice 2
+{"op":"check","actor":"$hero","skill":"acrobatics","dc":10}
++ d20_test {"d20":10}
+# two turns in the first round: at the Initiative rolled and at ten less
+dice 20 20 5 5
+{"op":"start_combat","targets":["$hero","$ogre"]}
+{"op":"state"}
+= {"combat":{"order":[{"entity":"$hero"},{"entity":"$hero"},{"entity":"$ogre"}]}}

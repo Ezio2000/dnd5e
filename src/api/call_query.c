@@ -220,11 +220,13 @@ static void write_magic(jw *w, session *s, ent *e)
 {
     bool any = false;
     for (u32 lv = 1; lv <= 9; lv++)
-        any |= slots_max(s, e, lv) > 0;
+        any |= slots_max(s, e, lv) > 0 || slots_left(s, e, lv) > 0; // magic may lend one a slot
     if (any) {
         jw_key(w, "spell_slots");
         jw_open(w, '[');
-        for (u32 lv = 1; lv <= 9 && slots_max(s, e, lv) > 0; lv++) {
+        for (u32 lv = 1; lv <= 9; lv++) {
+            if (slots_max(s, e, lv) == 0 && slots_left(s, e, lv) <= 0)
+                continue;
             jw_open(w, '{');
             JW_INT(w, "level", lv);
             JW_INT(w, "left", slots_left(s, e, lv));

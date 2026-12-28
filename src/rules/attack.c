@@ -438,8 +438,7 @@ static void report_attack(session *s, const atk_ctx *a)
 status attack_roll(session *s, atk_ctx *a)
 {
     fire_args all = {.role = {a->attacker, a->target}, .ctx = {.s = s, .atk = a, .test = &a->test,
-                                                               .use = a->use, .cancel = &a->cancelled},
-                     .observers = true, .reactions = true};
+                                                               .use = a->use, .cancel = &a->cancelled}};
     TRY(fire(s, EV_ATTACK_DECLARED, &all));
     if (a->redirected != 0) {
         if (a->use != nullptr) {
@@ -464,8 +463,7 @@ status attack_roll(session *s, atk_ctx *a)
     t = E(s, a->target);
     if (a->hit && t != nullptr) {
         // The defender's side answers first (Shield, Parry); the hit is then judged again.
-        fire_args def = {.role = {0, a->target}, .ctx = all.ctx, .observers = true, .reactions = true,
-                         .skip = a->attacker};
+        fire_args def = {.role = {0, a->target}, .ctx = all.ctx, .skip = a->attacker};
         def.ctx.cancel = nullptr;
         TRY(fire(s, EV_ATTACK_HIT, &def));
         t = E(s, a->target);
@@ -481,7 +479,7 @@ status attack_roll(session *s, atk_ctx *a)
     }
     report_attack(s, a);
     if (a->hit) {
-        fire_args own = {.role = {a->attacker}, .ctx = all.ctx, .reactions = true};
+        fire_args own = {.role = {a->attacker}, .ctx = all.ctx, .unseen = true};
         own.ctx.cancel = nullptr;
         TRY(fire(s, EV_ATTACK_HIT, &own));
     } else {
@@ -513,8 +511,7 @@ status attack_finish(session *s, atk_ctx *a)
         TRY(run_def_hooks(s, db_item(s->db, a->ammo_def)->effect, hook_id(EV_ATTACK_DONE, 0), &c));
     }
     fire_args all = {.role = {a->attacker, a->target}, .ctx = {.s = s, .atk = a, .test = &a->test,
-                                                               .dmg = &a->dmg, .use = a->use},
-                     .observers = true, .reactions = true};
+                                                               .dmg = &a->dmg, .use = a->use}};
     TRY(fire(s, EV_ATTACK_DONE, &all));
     if (a->ammo == 0 || a->ammo_lost || E(s, a->attacker) == nullptr)
         return DND_OK;

@@ -333,7 +333,7 @@ static status source_hooks(session *s, event_id ev, ent_id who)
 
 static status turn_event(session *s, event_id ev, ent_id who)
 {
-    fire_args a = {.role = {who}, .ctx = {.s = s, .who = who}, .observers = true, .reactions = true};
+    fire_args a = {.role = {who}, .ctx = {.s = s, .who = who}};
     TRY(source_hooks(s, ev, who));
     return fire(s, ev, &a);
 }

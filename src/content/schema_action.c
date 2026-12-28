@@ -308,6 +308,9 @@ bool action_prop(cc *c, sv key, void *data)
         do {
             u32 tcx = 0;
             trigger_spec t = {.hook = (u8)parse_event(c, &tcx)};
+            if (!(tcx & CX_ANSWER))
+                cc_error(c, "nothing can be done in response to this event");
+            tcx &= ~CX_ANSWER;
             if (cc_accept_id(c, "when"))
                 t.when = cc_expr_code(c, VT_BOOL, tcx | (cx & CX_EFF));
             slice_push(c, &a->triggers, &t);
