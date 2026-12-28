@@ -144,6 +144,11 @@ static bool point_param(const json *v, dnd_point *p)
     return true;
 }
 
+static bool in_turn(const json *v) // answers to one question after the other: [["large"], ["done"]]
+{
+    return v->type == J_ARR && v->child != nullptr && v->child->type == J_ARR;
+}
+
 // Flattens an answer value to the text form parse_answer() understands.
 static const char *answer_text(session *s, const json *v)
 {
@@ -151,6 +156,18 @@ static const char *answer_text(session *s, const json *v)
     u32 n = 0;
     if (buf == nullptr)
         return "";
+    if (in_turn(v)) {
+        for (const json *one = v->child; one != nullptr; one = one->next) {
+            const sv text = sv_from(answer_text(s, one));
+            if (n + text.n + 2 > 2'048)
+                break;
+            copy_bytes(buf + n, text.p, text.n);
+            n += text.n;
+            if (one->next != nullptr)
+                buf[n++] = ';';
+        }
+        return buf;
+    }
     const json *item = v->type == J_ARR ? v->child : v;
     for (; item != nullptr; item = v->type == J_ARR ? item->next : nullptr) {
         if (n > 0 && n < 2'040)
@@ -569,7 +586,7 @@ const char *dnd_call(dnd_session *s, const char *request, size_t len)
             const dnd_decision *d = dnd_pending(s);
             if (d == nullptr)
                 st = refuse(s, DND_E_STATE, "nothing_to_answer", 0, 0, 0);
-            else if (!parse_answer(s, d, answer_text(s, v), values, countof(values), &n))
+            else if (in_turn(v) || !parse_answer(s, d, answer_text(s, v), values, countof(values), &n))
                 st = refuse(s, DND_E_ARG, "invalid_answer", d->def, d->entity, 0);
             else
                 st = dnd_answer(s, values, n);

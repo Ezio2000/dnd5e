@@ -130,7 +130,7 @@ spell shapechange "Shapechange" {
     apply(self, new_form, var: shape)
     temp_hp(self, shape.hp)
   }
-  effect new_form "Shapechange" (shape) {
+  effect new_form "Shapechange" (shape: monster) {
     on begin { transform(shape, mind: true, skills: true, speech: true, cast: true) }
     on end { clear_temp_hp(self) }
     action change_again "Shapechange: New Form" {
@@ -851,7 +851,7 @@ spell true_polymorph "True Polymorph" {
       }
     }
   }
-  effect other_creature "True Polymorph" (shape) {
+  effect other_creature "True Polymorph" (shape: monster) {
     vars since = now
     on begin { transform(shape); temp_hp(self, shape.hp) }
     on end {
@@ -859,7 +859,7 @@ spell true_polymorph "True Polymorph" {
       if now - since >= 1 hour { apply(self, lasting_shape, free: true, var: shape) }
     }
   }
-  effect lasting_shape "True Polymorph (Lasting)" (shape) { duration dispelled; on begin { transform(shape) } }
+  effect lasting_shape "True Polymorph (Lasting)" (shape: monster) { duration dispelled; on begin { transform(shape) } }
   effect inanimate "Turned into an Object" { conditions [incapacitated]; flags [speed_zero unaware] }
   effect made_from_object "Object Given Life" { text "Friendly to the caster; after an hour it is no longer controlled." }
 }

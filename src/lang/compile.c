@@ -488,6 +488,20 @@ static bool parse_call(cc *c, sv name, u32 given, vtype receiver, vtype *ret)
     return true;
 }
 
+// An optional type after the name of a variable, such as "shape: monster".
+vtype cc_var_type(cc *c)
+{
+    if (!cc_accept(c, ':'))
+        return VT_VOID;
+    const sv name = cc_ident(c);
+    const vtype t = vt_parse(name);
+    if (t == VT_VOID)
+        cc_error(c, "unknown type '%v'", name);
+    if (t == VT_LIST || t == VT_INTS || t == VT_DMGS || t == VT_STR)
+        cc_error(c, "a variable can't keep '%v'", name);
+    return t;
+}
+
 static i32 find_local(const cc *c, str_id id)
 {
     for (i32 i = (i32)c->n_locals - 1; i >= 0; i--)
@@ -499,10 +513,12 @@ static i32 find_local(const cc *c, str_id id)
 static i32 find_var(const cc *c, str_id id)
 {
     for (u32 i = 0; id != 0 && i < c->n_vars; i++)
-        if (c->var_name[i] == id)
+        if (c->vars[i].name == id)
             return (i32)i;
     return -1;
 }
+
+static vtype var_type(const cc *c, i32 var) { return c->vars[var].type != 0 ? c->vars[var].type : VT_VAR; }
 
 static bool dice_word(sv s, i32 *sides)
 {
@@ -549,7 +565,7 @@ static vtype parse_symbol(cc *c, vtype want)
     if (slot >= 0) {
         cc_next(c);
         emit(c, OP_LDV, slot, 1);
-        return VT_VAR;
+        return var_type(c, slot);
     }
     if (peek_is(c, '@')) { // kind@name spells out the namespace
         for (u32 k = 1; k < K_COUNT; k++) {
@@ -774,10 +790,13 @@ static vtype parse_postfix(cc *c, vtype want)
             cc_next(c);
             const sv name = cc_ident(c);
             const bool call = cc_is(c, '(') && !c->tok.nl_before;
-            if (t == VT_VAR && !call) { // a variable is whatever has such a property, creatures first
-                for (u32 p = 0; p < P_COUNT && t == VT_VAR; p++)
-                    if (sv_is(name, props[p].name))
+            if (t == VT_VAR && !call) { // a variable of no declared type is whatever has such a property
+                u32 kinds = 0;
+                for (u32 p = 0; p < P_COUNT; p++)
+                    if (sv_is(name, props[p].name) && kinds++ == 0)
                         t = props[p].recv;
+                if (kinds > 1)
+                    cc_error(c, "several things have a property '%v': declare what the variable holds, like (foe: ent)", name);
             }
             if (call) {
                 vtype ret = VT_VOID;
@@ -1174,7 +1193,7 @@ static bool parse_assignment(cc *c)
         return false;
     cc_next(c);
     cc_next(c);
-    vtype type = local >= 0 ? c->locals[local].type : VT_INT;
+    vtype type = local >= 0 ? c->locals[local].type : var_type(c, var);
     if (type == VT_VAR)
         type = VT_INT;
     if (compound)
@@ -1185,7 +1204,7 @@ static bool parse_assignment(cc *c)
             emit(c, is_dice(t) ? OP_DNEG : OP_NEG, 0, 0);
         emit(c, OP_DADD, (t == VT_INT) << 1, -1);
     } else {
-        coerce(c, t, var >= 0 && !compound ? VT_VAR : type);
+        coerce(c, t, var >= 0 && !compound && var_type(c, var) == VT_VAR ? VT_VAR : type);
         if (compound)
             emit(c, a == '+' ? OP_ADD : a == '-' ? OP_SUB : OP_MUL, 0, -1);
     }

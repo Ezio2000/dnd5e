@@ -404,14 +404,14 @@ bool zone_prop(cc *c, sv key, void *data)
         if (z->inside == 0)
             z->inside = implicit_def(c, K_EFFECT, CAT_EFFECT, "inside");
         const def_id saved = c->scope;
-        const str_id *names = c->var_name;
+        const var_decl *vars = c->vars;
         if (z->inside != 0) {
             effect_def *e = c->db->defs.data[z->inside].data;
             c->scope = z->inside;
-            c->var_name = e->var_name; // every creature inside has variables of its own
+            c->vars = e->vars; // every creature inside has variables of its own
             parse_body(c, inside_prop, e);
             c->scope = saved;
-            c->var_name = names;
+            c->vars = vars;
         }
     } else if (sv_is(key, "obscured")) {
         z->obscured = cc_accept_id(c, "heavy") ? 2 : (cc_accept_id(c, "light"), 1);
@@ -456,7 +456,7 @@ bool zone_prop(cc *c, sv key, void *data)
     } else if (sv_is(key, "lit")) {
         z->lit = cc_accept_id(c, "dim") ? 2 : (cc_accept_id(c, "bright"), 3);
     } else if (sv_is(key, "vars") || sv_is(key, "var")) {
-        parse_vars(c, z->var_name, z->var_init, &z->n_vars);
+        parse_vars(c, z->vars, z->var_init, &z->n_vars);
     } else if (sv_is(key, "ac")) {
         z->ac = (i16)cc_range(c, INT16_MIN, INT16_MAX);
     } else if (sv_is(key, "hp")) {

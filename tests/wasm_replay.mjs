@@ -4,16 +4,20 @@
 import { readFileSync } from 'node:fs';
 import { Engine } from '../bindings/js/src/index.js';
 
-const engine = await Engine.create({ wasm: process.env.DND_WASM });
+const srd = await Engine.create({ wasm: process.env.DND_WASM });
 let requests = 0;
 let failures = 0;
 for (const file of process.argv.slice(2)) {
   const lines = readFileSync(file, 'utf8').split('\n');
   let session = null;
+  let engine = srd;
   for (let i = 0; i < lines.length && failures < 5; i++) {
     const line = lines[i];
     if (line === '') continue;
-    if (line.startsWith('seed ')) {
+    if (line.startsWith('pack ')) {
+      const text = JSON.parse(line.slice(5));
+      engine = await Engine.create({ wasm: process.env.DND_WASM, packs: [{ name: file, text }] });
+    } else if (line.startsWith('seed ')) {
       session?.dispose();
       session = engine.createSession({ seed: BigInt(line.slice(5)) });
     } else if (line === 'reload') {
@@ -34,6 +38,7 @@ for (const file of process.argv.slice(2)) {
     }
   }
   session?.dispose();
+  if (engine !== srd) engine.dispose();
 }
 console.log(`${requests} requests replayed, ${failures} differences`);
 process.exit(failures === 0 && requests > 0 ? 0 : 1);

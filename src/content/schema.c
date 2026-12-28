@@ -334,19 +334,19 @@ static void parse_scoped(cc *c, def_id id, prop_fn prop, void *data)
         const defn *d = db_def(db, s);
         if (d->kind == K_EFFECT) {
             const effect_def *e = d->data;
-            c->var_name = e->var_name;
+            c->vars = e->vars;
             c->n_vars = EFFECT_VARS; // unused slots have name 0 and never match
             break;
         }
         if (d->kind == K_ZONE) {
             const zone_def *z = d->data;
-            c->var_name = z->var_name;
+            c->vars = z->vars;
             c->n_vars = EFFECT_VARS;
             break;
         }
         if (d->kind == K_ITEM && s != id && ((const item_def *)d->data)->effect != 0) { // `vars` of an item
             const effect_def *e = db_effect(db, ((const item_def *)d->data)->effect);
-            c->var_name = e->var_name;
+            c->vars = e->vars;
             c->n_vars = EFFECT_VARS;
             break;
         }
@@ -396,7 +396,7 @@ static void compile_def(cc *c, def_id id, bool is_patch)
                 cc_error(c, "too many parameters");
                 break;
             }
-            effect->var_name[effect->n_vars++] = name;
+            effect->vars[effect->n_vars++] = (var_decl){.name = name, .type = cc_var_type(c)};
             effect->n_params++;
             (void)cc_accept(c, ',');
         }

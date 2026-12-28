@@ -200,7 +200,8 @@ typedef enum dnd_command_type {
 } dnd_command_type;
 
 // Answers prepared in advance, matched against the prompt key of a decision. `value` is parsed the
-// way dnd_call() parses answers: names, numbers or a comma-separated list of them.
+// way dnd_call() parses answers: names, numbers or a comma-separated list of them. A question that
+// comes up several times gets the answers between semicolons in turn, then always the last one.
 typedef struct dnd_preset {
     const char *prompt;
     const char *value;

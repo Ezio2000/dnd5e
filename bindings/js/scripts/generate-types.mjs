@@ -35,8 +35,11 @@ export type DefinitionId = string;
 export type Point = [x: number, y: number, z?: number, map?: number, corner?: number];
 export type Direction = [dx: number, dy: number];
 export type Answer = boolean | number | string | Array<number | string>;
-/** Prepared answers by prompt: { species: 'elf', 'wizard.skill': ['arcana', 'history'] }. */
-export type Choices = Record<string, Answer>;
+/**
+ * Prepared answers by prompt: { species: 'elf', 'wizard.skill': ['arcana', 'history'] }. A list of lists answers a
+ * question that comes up several times: one list after the other, then always the last.
+ */
+export type Choices = Record<string, Answer | Array<Array<number | string>>>;
 
 export type Status =
 ${schema.statuses.map((s) => `  | '${s}'`).join('\n')};

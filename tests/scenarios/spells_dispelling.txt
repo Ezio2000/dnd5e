@@ -1,0 +1,80 @@
+# Dispel Magic, light against darkness, silence: spells that act on other spells.
+| monster caster "Caster" {
+|   size medium; type humanoid; alignment "Neutral"
+|   ac 12; init +2; hp 200 16d8+128
+|   speed 30
+|   abilities 10 14 18 20 12 10
+|   senses passive 11
+|   languages [common]
+|   cr 12 xp 8400 pb 4
+|   action everything "Everything" {
+|     casting int dc 17 attack 9
+|     spells at_will [dispel_magic bless fly greater_invisibility darkness daylight light continual_flame wall_of_fire mage_armor
+|       invisibility silence globe_of_invulnerability fireball magic_missile bestow_curse remove_curse animate_objects moonbeam]
+|   }
+| }
+seed 6
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"dark"}
+{"op":"option","option":"strict_hands","value":0}
+{"op":"option","option":"strict_materials","value":0}
+@a {"op":"spawn","monster":"caster","at":[5,5,0,1],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"caster","at":[15,5,0,1],"team":2,"name":"B"}
+# --- up to level 3 it always works, and every spell on the target ends; Concentration on them ends as well
+{"op":"cast","actor":"$b","spell":"mage_armor","target":"$b"}
+{"op":"cast","actor":"$b","spell":"fly","target":"$b"}
+{"op":"cast","actor":"$a","spell":"dispel_magic","target":"$b"}
+- d20_test {}
++ effect_lost {"who":"$b","effect":"mage_armor.protected"}
++ effect_lost {"who":"$b","effect":"fly.aloft"}
++ concentration {"who":"$b","active":false}
+# --- a spell of level 4 takes an Intelligence check against DC 14, for each such spell
+{"op":"cast","actor":"$b","spell":"greater_invisibility","target":"$b"}
+{"op":"place","actor":"$a","at":[14,6,0,1]}
+{"op":"apply","target":"$a","effect":"darkvision.dark_eyes","seconds":3600}
+{"op":"apply","target":"$a","effect":"see_invisibility.seeing","seconds":3600}
+dice 8
+{"op":"cast","actor":"$a","spell":"dispel_magic","target":"$b"}
++ d20_test {"who":"$a","kind":"check","ability":"int","total":13,"target_number":14}
+- effect_lost {}
+dice 9
+{"op":"cast","actor":"$a","spell":"dispel_magic","target":"$b"}
++ d20_test {"total":14,"target_number":14,"success":true}
++ effect_lost {"who":"$b","effect":"greater_invisibility.unseen_form"}
++ condition {"who":"$b","condition":"invisible","active":false}
+# --- magical darkness swallows weaker light: Light (cantrip) goes out, Daylight (level 3) dispels Darkness (level 2)
+{"op":"cast","actor":"$a","spell":"light","target":"$a"}
+{"op":"map_info","map":1,"light":true}
+{"op":"cast","actor":"$b","spell":"darkness","at":[14,6,0,1]}
++ zone_added {"zone_type":"darkness.dark"}
+{"op":"can_see","actor":"$b","target":"$a"}
+= {"visible":false}
+{"op":"cast","actor":"$a","spell":"daylight","at":[12,6,0,1]}
++ zone_added {"zone_type":"daylight.sun"}
++ zone_removed {}
+{"op":"can_see","actor":"$b","target":"$a"}
+= {"visible":true}
+# Darkness cast into it doesn't last: Daylight is of level 3
+{"op":"cast","actor":"$b","spell":"darkness","at":[16,6,0,1]}
+{"op":"can_see","actor":"$b","target":"$a"}
+= {"visible":true}
+# --- a wall is dispelled at any point of it
+{"op":"cast","actor":"$b","spell":"wall_of_fire","at":[20,20,0,1],"direction":[1,0],"choices":{"wall_shape":"straight","hot_side":"toward_you"}}
+dice 8
+{"op":"cast","actor":"$a","spell":"dispel_magic","at":[23,20,0,1]}
++ d20_test {"total":13,"target_number":14}
+- zone_removed {}
+dice 9
+{"op":"cast","actor":"$a","spell":"dispel_magic","at":[23,20,0,1]}
++ zone_removed {}
++ concentration {"who":"$b","active":false}
+{"op":"state"}
+= {"zones":[{"zone":"daylight.sun"}]}
+# --- creatures that a spell has brought in vanish with it: level 5, DC 15
+@thing {"op":"cast","actor":"$b","spell":"animate_objects","at":[17,8,0,1],"choices":{"animate_objects":[["large"],["done"]]}}
++ entity_added {"name":"Animated Object (Large)"}
++ concentration {"who":"$b","active":true}
+dice 10
+{"op":"cast","actor":"$a","spell":"dispel_magic","target":"$thing"}
++ d20_test {"total":15,"target_number":15,"success":true}
++ entity_removed {"who":"$thing"}
++ concentration {"who":"$b","active":false}

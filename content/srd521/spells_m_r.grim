@@ -511,7 +511,7 @@ spell phantom_steed "Phantom Steed" {
   effect quasi_real "Phantom Steed" { on damaged { end_spell() } }
 }
 
-monster phantom_horse "Phantom Steed" extends riding_horse { speed 100 }
+monster phantom_horse "Phantom Steed" extends riding_horse { speed 100; cr none }
 
 spell planar_ally "Planar Ally" {
   level 6; school conjuration; classes [cleric]
@@ -569,7 +569,7 @@ spell polymorph "Polymorph" {
   use {
     if is_ally(self, target) || !save(target, wis) { apply(target, new_shape, var: pick_monster(beast, target.cr8)) }
   }
-  effect new_shape "Polymorph" (shape) {
+  effect new_shape "Polymorph" (shape: monster) {
     on begin { transform(shape); temp_hp(self, shape.hp) }
     on damaged when self.temp_hp <= 0 { end }
     on end { clear_temp_hp(self) }

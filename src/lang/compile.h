@@ -40,7 +40,7 @@ typedef struct cc {
 
     def_id scope;  // definition being compiled, for relative names
     u32 cx;        // context capabilities of the code being compiled
-    const str_id *var_name; // variables of the enclosing effect / zone
+    const var_decl *vars; // variables of the enclosing effect / zone
     u32 n_vars;
     bool is_zone_var;
 
@@ -113,6 +113,7 @@ void cc_fn_code(cc *c, fn_def *fn);
 
 // --- shared tables ---
 [[nodiscard]] vtype vt_parse(sv name);
+[[nodiscard]] vtype cc_var_type(cc *c); // `: type` after the name of a variable, VT_VOID if there is none
 [[nodiscard]] const char *vt_name(vtype t);
 
 typedef struct sig_param {

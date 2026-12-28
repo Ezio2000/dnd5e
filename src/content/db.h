@@ -69,6 +69,11 @@ typedef struct duration {
     i32 seconds;
 } duration;
 
+typedef struct var_decl { // variable of an effect or zone
+    str_id name;
+    u8 type; // vtype, 0 = anything
+} var_decl;
+
 enum save_timing : u8 { SAVE_TURN_END = 1, SAVE_TURN_START = 2, SAVE_DAMAGED = 4, SAVE_LONG_REST = 8,
                         SAVE_DAY = 16 };
 
@@ -148,7 +153,7 @@ typedef struct effect_def {
     code_ref active;    // the whole effect is dormant while this is false
     code_ref requires;  // prerequisite (feats, invocations)
     code_ref var_init[EFFECT_VARS];
-    str_id var_name[EFFECT_VARS];
+    var_decl vars[EFFECT_VARS];
     SLICE(def_id) actions;
     SLICE(def_id) resources;
     SLICE(def_id) grants; // further effects that come with this one
@@ -324,7 +329,7 @@ typedef struct zone_def {
     u8 lit;                // the whole area is 2 dimly / 3 brightly lit
     u8 n_vars;
     code_ref var_init[EFFECT_VARS];
-    str_id var_name[EFFECT_VARS];
+    var_decl vars[EFFECT_VARS];
     SLICE(def_id) actions; // actions the creator gains while it exists
     i16 ac;                // destructible barriers
     num hp;

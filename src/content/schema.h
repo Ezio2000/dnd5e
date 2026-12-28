@@ -52,7 +52,7 @@ void parse_damage_terms(cc *c, action_def *a, u32 cx);
 [[nodiscard]] u32 parse_event(cc *c, u32 *cx);
 constexpr u32 MAX_EVENTS_PER_HOOK = 6;
 [[nodiscard]] u32 parse_hooks(cc *c, u32 base_cx, hook out[MAX_EVENTS_PER_HOOK]);
-void parse_vars(cc *c, str_id *names, code_ref *init, u8 *n);
+void parse_vars(cc *c, var_decl *vars, code_ref *init, u8 *n);
 void parse_proficiency(cc *c, sv what, effect_def *e); // what: skill, save, weapon, armor, tool
 void parse_item_refs(cc *c, item_refs *out); // [dagger*2 arrow*20 rope]
 [[nodiscard]] u32 parse_wprops(cc *c);

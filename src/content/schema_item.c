@@ -345,14 +345,14 @@ bool item_prop(cc *c, sv key, void *data)
         effect_def *e = c->db->defs.data[it->effect].data;
         e->magical = it->rarity != RARITY_NONE;
         const def_id saved = c->scope;
-        const str_id *names = c->var_name;
+        const var_decl *vars = c->vars;
         const u32 n = c->n_vars;
         c->scope = it->effect;
-        c->var_name = e->var_name;
+        c->vars = e->vars;
         c->n_vars = EFFECT_VARS;
         const bool ok = effect_prop(c, key, e);
         c->scope = saved;
-        c->var_name = names;
+        c->vars = vars;
         c->n_vars = n;
         return ok;
     }

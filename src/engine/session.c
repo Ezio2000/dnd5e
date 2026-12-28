@@ -70,7 +70,7 @@ static status store_command(session *s, const dnd_command *c)
     usize need = aligned(sizeof(u32) * c->target_count) + aligned(sizeof(dnd_point) * c->path_count) +
                  aligned(sizeof(dnd_preset) * c->preset_count) + (c->text != nullptr ? cstr_len(c->text) + 1 : 0);
     for (u32 i = 0; i < c->preset_count; i++)
-        need += cstr_len(c->presets[i].prompt) + cstr_len(c->presets[i].value) + 2;
+        need += cstr_len(c->presets[i].prompt) + cstr_len(c->presets[i].value) + 2 + sizeof *s->cmd.asked;
     if (need > s->cmd.cap) {
         void *p = mem_realloc(&s->alloc, s->cmd.blob, s->cmd.cap, need);
         if (p == nullptr)
@@ -109,6 +109,7 @@ static status store_command(session *s, const dnd_command *c)
         presets[i] = (dnd_preset){text, text + a};
         text += a + b;
     }
+    s->cmd.asked = (u8 *)text;
     return DND_OK;
 }
 
@@ -116,6 +117,8 @@ static status store_command(session *s, const dnd_command *c)
 static void begin_run(session *s)
 {
     s->decision_no = 0;
+    if (s->cmd.c.preset_count > 0)
+        memset(s->cmd.asked, 0, s->cmd.c.preset_count);
     s->events.len = 0;
     s->terms.len = 0;
     s->rolls.len = 0;
@@ -357,16 +360,17 @@ static i32 option_with_id(const dnd_decision *d, i64 id)
     return -1;
 }
 
-// Turns "yes", "3", "fire_bolt,light", "2,2,5" or "#17" (the option for item or creature 17) into answer values.
+// Turns "yes", "3", "fire_bolt,light", "2,2,5" or "#17" (the option for item or creature 17) into answer values. A
+// semicolon ends the answer.
 bool parse_answer(session *s, const dnd_decision *d, const char *text, i64 *out, u32 cap, u32 *n)
 {
     *n = 0;
     const char *p = text;
-    while (*p != '\0') {
+    while (*p != '\0' && *p != ';') {
         while (*p == ',' || *p == ' ')
             p++;
         const char *start = p;
-        while (*p != '\0' && *p != ',')
+        while (*p != '\0' && *p != ',' && *p != ';')
             p++;
         sv w = {start, (u32)(p - start)};
         while (w.n > 0 && w.p[w.n - 1] == ' ')
@@ -393,13 +397,26 @@ bool parse_answer(session *s, const dnd_decision *d, const char *text, i64 *out,
     return *n > 0 || d->min == 0;
 }
 
+// "large;medium;done": a question that comes up again and again gets these answers in turn, then always the last.
+static const char *answer_in_turn(const char *value, u32 turn)
+{
+    for (const char *p = value; turn > 0 && *p != '\0'; p++)
+        if (*p == ';') {
+            value = p + 1;
+            turn--;
+        }
+    return value;
+}
+
 static bool from_preset(session *s, const dnd_decision *d, i64 *out, u32 cap, u32 *n)
 {
     const dnd_command *c = &s->cmd.c;
     for (u32 i = 0; i < c->preset_count; i++) {
         if (!sv_is(sv_from(c->presets[i].prompt), d->prompt))
             continue;
-        if (parse_answer(s, d, c->presets[i].value, out, cap, n) && answer_fits(s, d, out, *n))
+        const char *value = answer_in_turn(c->presets[i].value, s->cmd.asked[i]);
+        s->cmd.asked[i] += s->cmd.asked[i] < UINT8_MAX;
+        if (parse_answer(s, d, value, out, cap, n) && answer_fits(s, d, out, *n))
             return true;
         // The question will be asked; tell why the prepared answer didn't do (too few picks, wrong level, ...).
         EMIT(s, PRESET_IGNORED, preset_ignored, 0, .who = d->entity, .prompt = session_text(s, sv_from(d->prompt)));

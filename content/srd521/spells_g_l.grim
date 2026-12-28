@@ -539,12 +539,12 @@ spell hex "Hex" {
     let e = apply(self, hexing, var: which)
     set_var(e, 1, target)
   }
-  effect hexed "Hexed" (which) {
+  effect hexed "Hexed" (which: ability) {
     tags [curse_like]
     disadvantage check when ability == which
     on damage_roll as target when is_attack && hit && dealer == source { add_damage(1d6 necrotic) }
   }
-  effect hexing "Hex" (which, prey) {
+  effect hexing "Hex" (which: ability, prey: ent) {
     bonus_action move_hex "Hex: Curse Another Creature" {
       requires prey.dead || prey.hp == 0 "target_still_stands"
       target creature seen
@@ -628,7 +628,7 @@ spell hunters_mark "Hunter's Mark" {
     text "The hunter has Advantage on Wisdom (Perception or Survival) checks to find the quarry."
     on damage_roll as target when is_attack && hit && dealer == source { add_damage(typed(mark_die(source), force)) }
   }
-  effect hunting "Hunting" (prey) {
+  effect hunting "Hunting" (prey: ent) {
     bonus_action move_mark "Hunter's Mark: Mark Another Creature" {
       requires prey.dead || prey.hp == 0 "target_still_stands"
       target creature seen

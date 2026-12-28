@@ -124,7 +124,7 @@ spell animal_shapes "Animal Shapes" {
     each t in targets { apply(t, beast_form, var: pick_monster(beast, 32, large)) }
     apply(self, shaping)
   }
-  effect beast_form "Animal Shape" (shape) {
+  effect beast_form "Animal Shape" (shape: monster) {
     on begin { transform(shape, mind: true, speech: true); temp_hp(self, shape.hp) }
     on end { clear_temp_hp(self) }
     bonus_action revert "Return to Normal Form" { use { remove(self, beast_form) } }
@@ -174,6 +174,7 @@ effect awaiting_orders "Awaiting Orders" {
 effect commander "Commanding Minions" (feet) {
   keep
   bonus_action command_minions "Command Your Creatures" {
+    requires count(summons_of(self) where distance(self, it) <= feet) > 0 "nobody_to_command"
     use { each m in summons_of(self) where distance(self, it) <= feet { remove(m, awaiting_orders) } }
   }
 }
@@ -198,7 +199,7 @@ spell animate_objects "Animate Objects" {
       budget -= price
       if price > 0 { apply(summon(kind), awaiting_orders) }
     }
-    apply(self, commander, var: 500)
+    apply(self, commander, free: true, dur: 1 minute, var: 500) // the objects alone sustain the spell
   }
 }
 
@@ -267,12 +268,12 @@ spell antipathy_sympathy "Antipathy/Sympathy" {
     area emanation 120
     on appear|enter { if drawn(who, zone.host) && !save(who, wis) { apply(who, attracted, linked: true, var: zone.host) } }
   }
-  effect repelled "Repelled" (from_whom) {
+  effect repelled "Repelled" (from_whom: ent) {
     conditions [frightened]
     on turn_start { flee(self, from_whom) }
     on turn_end when distance(self, from_whom) > 120 { if save(self, wis) { shake_off(self) } }
   }
-  effect attracted "Attracted" (to_whom) {
+  effect attracted "Attracted" (to_whom: ent) {
     conditions [charmed]
     on turn_start { walk_to(self, to_whom.point) }
     on damaged when dealer == to_whom { if save(self, wis) { shake_off(self) } }

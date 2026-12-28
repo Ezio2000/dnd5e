@@ -4,6 +4,7 @@
 //
 // Each file starts from a fresh session. Lines are
 //   # comment
+//   | monster ...                 content of the file's own, on top of the SRD; before anything else
 //   seed N                        start over with other dice
 //   {"op":...}                    a request; it must succeed unless an expectation follows
 //   @name {"op":"spawn",...}      the same, and $name stands for the creature or item it added
@@ -13,7 +14,7 @@
 //   = {...}                       the last response contains this (objects may have more members)
 //   + type {...}                  the last response has an event of this type with these members
 //   - type {...}                  ... has no such event
-// $last is the id of the latest effect or zone. Numbers in expectations may be "3..8" or "!0".
+// $last is the id of the latest effect or zone. Numbers in expectations may be "3..8" or "!0", words "!ok".
 #include "base/json.h"
 #include "engine/session.h"
 
@@ -140,8 +141,9 @@ static bool contains(const json *have, const json *want, const char *path)
     case J_NUM:
     case J_BOOL: return have->num == want->num || differs(path, have, want);
     case J_STR:
-        return (have->str.n == want->str.n && memcmp(have->str.p, want->str.p, want->str.n) == 0) ||
-               differs(path, have, want);
+        if (want->str.n > 1 && want->str.p[0] == '!') // anything but this
+            return !sv_eq(have->str, (sv){want->str.p + 1, want->str.n - 1}) || differs(path, have, want);
+        return sv_eq(have->str, want->str) || differs(path, have, want);
     case J_OBJ:
         for (const json *m = want->child; m != nullptr; m = m->next) {
             char key[64];
@@ -367,6 +369,44 @@ static void expect(runner *r, const char *text)
     arena_free(&mem);
 }
 
+// The SRD and, if there is any, the content that comes with the file.
+static dnd_content *compile(const char *name, const char *pack, usize len)
+{
+    dnd_content *db = nullptr;
+    if (dnd_content_create(nullptr, &db) != DND_OK || dnd_content_add_srd(db) != DND_OK ||
+        (len > 0 && dnd_content_add(db, name, pack, len) != DND_OK) || dnd_content_link(db) != DND_OK) {
+        for (uint32_t i = 0; i < dnd_content_diagnostic_count(db); i++) {
+            const dnd_diagnostic d = dnd_content_diagnostic(db, i);
+            fprintf(stderr, "%s:%u:%u: %s\n", d.file, d.line, d.column, d.message);
+        }
+        exit(2);
+    }
+    return db;
+}
+
+// Lines that start with "| ", without that.
+static char *read_pack(FILE *f, usize *len)
+{
+    static char line[16'384];
+    char *pack = nullptr;
+    *len = 0;
+    while (fgets(line, sizeof line, f) != nullptr) {
+        const usize n = strlen(line);
+        if (line[0] == '#' || line[0] == '\n' || line[0] == '\r')
+            continue;
+        if (line[0] != '|')
+            break;
+        const usize skip = line[1] == ' ' ? 2 : 1;
+        pack = realloc(pack, *len + n);
+        if (pack == nullptr)
+            exit(2);
+        memcpy(pack + *len, line + skip, n - skip);
+        *len += n - skip;
+    }
+    rewind(f);
+    return pack;
+}
+
 static void run_file(runner *r, const char *path)
 {
     FILE *f = fopen(path, "rb");
@@ -376,6 +416,19 @@ static void run_file(runner *r, const char *path)
     }
     r->file = path;
     r->line = 0;
+    usize pack_len = 0;
+    char *pack = read_pack(f, &pack_len);
+    const dnd_content *usual = r->db;
+    dnd_content *own = pack != nullptr ? compile(path, pack, pack_len) : nullptr;
+    if (own != nullptr) {
+        r->db = own;
+        if (r->transcript != nullptr) {
+            jw w = {.alloc = &r->s->alloc};
+            jw_str(&w, (sv){pack, (u32)pack_len});
+            fprintf(r->transcript, "pack %.*s\n", (int)w.len, w.out);
+            mem_free(w.alloc, w.out, w.cap);
+        }
+    }
     restart(r, 1);
     static char raw[16'384], line[32'768];
     const int before = r->failures;
@@ -386,7 +439,7 @@ static void run_file(runner *r, const char *path)
         const char *p = raw;
         while (*p == ' ' || *p == '\t')
             p++;
-        if (*p == '\0' || *p == '#')
+        if (*p == '\0' || *p == '#' || *p == '|')
             continue;
         if (strncmp(p, "seed ", 5) == 0) {
             restart(r, strtoull(p + 5, nullptr, 10));
@@ -432,19 +485,17 @@ static void run_file(runner *r, const char *path)
     }
     settle_last(r);
     fclose(f);
+    if (own != nullptr) {
+        r->db = usual;
+        restart(r, 1);
+        dnd_content_destroy(own);
+        free(pack);
+    }
 }
 
 int main(int argc, char **argv)
 {
-    dnd_content *db = nullptr;
-    if (dnd_content_create(nullptr, &db) != DND_OK || dnd_content_add_srd(db) != DND_OK || dnd_content_link(db) != DND_OK) {
-        for (uint32_t i = 0; i < dnd_content_diagnostic_count(db); i++) {
-            const dnd_diagnostic d = dnd_content_diagnostic(db, i);
-            fprintf(stderr, "%s:%u:%u: %s\n", d.file, d.line, d.column, d.message);
-        }
-        dnd_content_destroy(db);
-        return 2;
-    }
+    dnd_content *db = compile("", nullptr, 0);
     runner r = {.db = db};
     const dnd_config cfg = {.seed = 1};
     if (dnd_session_create(db, &cfg, &r.s) != DND_OK)

@@ -34,7 +34,7 @@ FN(remove)
     *ret = any;
     return DND_OK;
 }
-FN(remove_tagged) // ends every effect with a tag: "curse", "poison", "disease"
+FN(remove_tagged) // ends every effect with a tag: "curse", "poison", "contagion"
 {
     const str_id tag = (str_id)a[1];
     for (bool again = true; again;) {
@@ -42,9 +42,7 @@ FN(remove_tagged) // ends every effect with a tag: "curse", "poison", "disease"
         const ent *e = who(c, a[0]);
         for (eff_id id = e != nullptr ? e->eff_first : 0; id != 0;) {
             const effect *f = eff_get(&c->s->w, id);
-            const defn *d = db_def(c->s->db, f->def);
-            const bool category = sv_is(sv_from(db_str(c->s->db, tag)), "curse") && d->cat == CAT_CURSE;
-            if ((db_has_tag(c->s->db, f->def, tag) || category) && !(f->state & (EFS_PERMANENT | EFS_ENDING))) {
+            if (db_has_tag(c->s->db, f->def, tag) && !(f->state & (EFS_PERMANENT | EFS_ENDING))) {
                 TRY(eff_remove(c->s, id));
                 *ret = again = true;
                 break;
@@ -184,14 +182,20 @@ FN(dispel) // ongoing spells on a creature or object
             if (z->cast == id && z->host == t && z->source != dealer_of(c))
                 here = z->def;
         const ent *e = E(s, t);
-        if (e != nullptr && e->summon_cast == id)
+        const bool summoned = e != nullptr && e->summon_cast == id;
+        if (summoned)
             here = k->spell;
         if (here == 0)
             continue;
         bool ok = false;
         TRY(dispel_check(c, k, here, a[1], &ok));
         if (ok) {
-            // Only the spell's grip on this target ends; a zone or summons ends as a whole.
+            // Only the spell's grip on this target ends: of several summoned creatures one. A zone ends as a whole.
+            *ret = true;
+            if (summoned) {
+                TRY(remove_entity(s, t));
+                return DND_OK;
+            }
             bool sustained = false;
             FOR_ROWS(&s->w, TB_EFFECT, effect, f)
                 if (f->owner == t && f->cast == id) {
@@ -200,7 +204,6 @@ FN(dispel) // ongoing spells on a creature or object
                 }
             if (!sustained)
                 TRY(cast_end(s, id));
-            *ret = true;
         }
     }
     return DND_OK;

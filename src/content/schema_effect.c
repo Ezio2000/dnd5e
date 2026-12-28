@@ -385,17 +385,18 @@ u32 parse_hooks(cc *c, u32 base_cx, hook out[MAX_EVENTS_PER_HOOK])
     return n;
 }
 
-void parse_vars(cc *c, str_id *names, code_ref *init, u8 *n)
+void parse_vars(cc *c, var_decl *vars, code_ref *init, u8 *n) // vars hits = 0, shape: monster
 {
     do {
         const str_id name = cc_ident_id(c);
+        const u8 type = cc_var_type(c);
         if (*n == EFFECT_VARS) {
             cc_error(c, "too many variables (at most %d)", (i32)EFFECT_VARS);
             return;
         }
         if (cc_accept(c, '='))
             init[*n] = cc_expr_code(c, VT_VOID, CX_EFF | (c->cx & CX_USE) | CX_USE);
-        names[(*n)++] = name;
+        vars[(*n)++] = (var_decl){.name = name, .type = type};
     } while (cc_accept(c, ','));
 }
 
@@ -638,7 +639,7 @@ bool effect_prop(cc *c, sv key, void *data)
     } else if (sv_is(key, "save_ends")) {
         parse_save_ends(c, e);
     } else if (sv_is(key, "vars") || sv_is(key, "var")) {
-        parse_vars(c, e->var_name, e->var_init, &e->n_vars);
+        parse_vars(c, e->vars, e->var_init, &e->n_vars);
     } else if (sv_is(key, "active")) {
         e->active = cc_expr_code(c, VT_BOOL, CX_EFF);
     } else if (sv_is(key, "exposure")) { // exposure { if !save(self, con, 13) { apply(self, ...) } }

@@ -696,7 +696,7 @@ table wonders "Wand of Wonder Effects" {
     let r = roll(1d4)
     if is_ally(self, t) || t == self || !save(t, wis, 15) {
       concentrate(1 hour)
-      apply(t, wand_polymorph, var: r == 1 ? monster@black_bear : r == 2 ? monster@giant_wasp : monster@frog, dur: 1 hour)
+      apply(t, polymorph.new_shape, var: r == 1 ? monster@black_bear : r == 2 ? monster@giant_wasp : monster@frog, dur: 1 hour)
     }
   }
   row 98..100 "the nearest creature begins to turn to stone" {
@@ -708,9 +708,6 @@ zone sudden_rain "Heavy Rain" { area cylinder 60 120; obscured light }
 zone butterfly_cloud "Cloud of Butterflies" { area cylinder 30 60; obscured heavy }
 zone wild_grass "Overgrown Grass" { area cylinder 60 5; text "Grass grows to ten times its normal size." }
 effect leafy "Covered with Leaves" { text "The leaves turn brown and fall off after 24 hours unless they are picked off." }
-effect wand_polymorph "Polymorph" (shape) {
-  on begin { transform(shape); temp_hp(self, self.max_hp) }
-}
 effect slowly_petrifying "Turning to Stone" {
   duration dispelled
   vars turns = 0

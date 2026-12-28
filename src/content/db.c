@@ -89,13 +89,19 @@ u64 conditions_of(const dnd_content *db, def_id effect)
     return own | ((const effect_def *)d->data)->conditions;
 }
 
+// What a `curse`, `contagion`, `poison` or `hazard` is counts as a tag of it.
 bool db_has_tag(const dnd_content *db, def_id id, str_id tag)
 {
+    static const char *const categories[] = {
+#define X(n, s) s,
+        EFFECT_CAT_LIST(X)
+#undef X
+    };
     const defn *d = db_def(db, id);
     for (u32 i = 0; i < d->tags.n; i++)
         if (d->tags.p[i] == tag)
             return true;
-    return false;
+    return d->kind == K_EFFECT && d->cat >= CAT_CURSE && sv_is(sv_from(db_str(db, tag)), categories[d->cat]);
 }
 
 i32 db_column(const dnd_content *db, def_id cls, str_id name, i32 level)

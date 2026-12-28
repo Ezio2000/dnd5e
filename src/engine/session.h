@@ -219,6 +219,7 @@ typedef struct running_hook {
 
 typedef struct cmd_store { // deep copy of the running command
     dnd_command c;
+    u8 *asked; // how often each preset has been used in this run
     u8 *blob;
     usize cap;
 } cmd_store;

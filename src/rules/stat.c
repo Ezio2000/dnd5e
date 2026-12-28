@@ -289,14 +289,13 @@ u8 type_of(session *, ent *e) { return e->ctype; }
 
 i32 max_hp(session *s, ent *e)
 {
+    const def_id form = e->form;
+    e->form = 0; // Hit Points stay the creature's own whatever its shape, bonuses of its features included
     i32 base = e->hp_base;
-    if (e->monster == 0 && e->kind == ENT_CREATURE) { // Constitution counts for every level
-        const def_id form = e->form;
-        e->form = 0; // Hit Points stay the creature's own whatever its shape
+    if (e->monster == 0 && e->kind == ENT_CREATURE) // Constitution counts for every level
         base += ability_mod(s, e, 2) * e->level;
-        e->form = form;
-    }
     const i32 v = stat_value(s, e, ST_MAX_HP, 0, base, nullptr, nullptr) - e->hp_reduced;
+    e->form = form;
     return e->hp_reduced > 0 ? imax(v, 0) : imax(v, 1);
 }
 

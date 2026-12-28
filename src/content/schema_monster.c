@@ -127,7 +127,13 @@ static bool monster_numbers(cc *c, sv key, monster_def *m)
             b.bonus = (i8)cc_range(c, INT8_MIN, INT8_MAX);
             slice_push(c, &m->skills, &b);
         }
-    } else if (sv_is(key, "cr")) { // cr 1/4 xp 50 [lair 0] pb 2
+    } else if (sv_is(key, "cr")) { // cr 1/4 xp 50 [lair 0] pb 2   |   cr none
+        if (cc_accept_id(c, "none")) { // not a creature of its own right: nobody can turn into it
+            m->has_cr = false;
+            m->cr8 = 0;
+            m->xp = m->xp_lair = 0;
+            return true;
+        }
         const i32 n = cc_range(c, 0, 100);
         m->cr8 = cc_accept(c, '/') ? n * 8 / cc_range(c, 1, 8) : n * 8;
         m->has_cr = true;
