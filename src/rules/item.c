@@ -717,16 +717,47 @@ status change_money(session *s, ent_id who, i64 cp)
     return DND_OK;
 }
 
+// Spell Scrolls: the level of the spell determines save DC, attack bonus and value (twice what scribing it costs).
+static const struct {
+    i16 dc, attack;
+    i32 gp;
+} SCROLLS[10] = {{13, 5, 30},     {13, 5, 50},      {13, 5, 200},     {15, 7, 300},     {15, 7, 2'000},
+                 {17, 9, 3'000},  {17, 9, 20'000},  {18, 10, 25'000}, {18, 10, 30'000}, {19, 11, 100'000}};
+
+static status check_inscription(session *s, def_id def, def_id spell)
+{
+    if (def == s->db->wk.spell_scroll ? db_def(s->db, spell)->kind == K_SPELL : spell == 0)
+        return DND_OK;
+    return refuse(s, DND_E_ARG, def == s->db->wk.spell_scroll ? "which_spell" : "holds_no_spell", def, 0, 0);
+}
+
+static void inscribe(session *s, item_id id, def_id spell)
+{
+    item *i = item_get(&s->w, id);
+    if (i == nullptr || spell == 0)
+        return;
+    const i32 level = db_spell(s->db, spell)->level;
+    i->spell = spell;
+    i->spell_level = (u8)level;
+    i->spell_dc = SCROLLS[level].dc;
+    i->spell_atk = SCROLLS[level].attack;
+}
+
 static status buy(session *s, const dnd_command *c)
 {
     const i32 qty = imax(c->a, 1);
+    const def_id spell = (def_id)c->d;
     if (db_def(s->db, c->def)->kind != K_ITEM)
         return refuse(s, DND_E_ARG, "not_an_item", c->def, c->actor, 0);
-    const i32 price = item_value(s, c->def, c->def2);
+    TRY(check_inscription(s, c->def, spell));
+    const i32 price = spell != 0 ? SCROLLS[db_spell(s->db, spell)->level].gp * 100 : item_value(s, c->def, c->def2);
     if (price < 0)
         return refuse(s, DND_E_REQUIREMENT, "not_for_sale", c->def, c->actor, 0);
     TRY(change_money(s, c->actor, -(i64)price * qty));
-    return give_item(s, c->actor, c->def, c->def2, qty * imax(db_item(s->db, c->def)->bundle, 1), nullptr);
+    item_id id = 0;
+    TRY(give_item(s, c->actor, c->def, c->def2, qty * imax(db_item(s->db, c->def)->bundle, 1), &id));
+    inscribe(s, id, spell);
+    return DND_OK;
 }
 
 static status sell(session *s, const dnd_command *c)
@@ -735,7 +766,8 @@ static status sell(session *s, const dnd_command *c)
     if (i == nullptr || i->owner != c->actor)
         return refuse(s, DND_E_NOT_FOUND, "no_such_item", 0, c->actor, 0);
     const i32 qty = iclamp(c->a > 0 ? c->a : i->qty, 1, i->qty);
-    const i32 price = item_value(s, i->def, i->base);
+    const i32 price = i->def == s->db->wk.spell_scroll && i->spell != 0 ? SCROLLS[i->spell_level % 10].gp * 100
+                                                                        : item_value(s, i->def, i->base);
     if (price < 0)
         return refuse(s, DND_E_REQUIREMENT, "nobody_buys_that", i->def, c->actor, 0);
     const item_def *d = db_item(s->db, i->def);
@@ -929,7 +961,9 @@ status item_command(session *s, const dnd_command *c)
     switch (c->type) {
     case DND_CMD_GIVE_ITEM: {
         item_id id = 0;
+        TRY(check_inscription(s, c->def, (def_id)c->d));
         TRY(give_item(s, c->target, c->def, c->def2, imax(c->a, 1), &id));
+        inscribe(s, id, (def_id)c->d);
         i = item_get(&s->w, id);
         if (i != nullptr && c->c != 0)
             i->identified = false;

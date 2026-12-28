@@ -564,6 +564,12 @@ static status scribe(session *s, const dnd_command *c)
     return DND_OK;
 }
 
+// Assistants only need to know how to use the tool; the crafter needs it at hand.
+static status has_the_tool(session *s, const ent *e, def_id tool)
+{
+    return find_item(s, e, tool) != 0 ? DND_OK : refuse(s, DND_E_REQUIREMENT, "needs_the_tool", tool, e->h.id, 0);
+}
+
 status craft(session *s, const dnd_command *c)
 {
     static const struct {
@@ -576,13 +582,21 @@ status craft(session *s, const dnd_command *c)
     if (db_def(s->db, c->def)->kind != K_ITEM)
         return refuse(s, DND_E_ARG, "not_an_item", c->def, c->actor, 0);
     const item_def *d = db_item(s->db, c->def);
-    const def_id tool = tool_for(s, d, c->def, c->def2);
+    ent *maker = E(s, c->actor);
+    def_id tool = tool_for(s, d, c->def, c->def2);
     if (tool == 0)
         return refuse(s, DND_E_REQUIREMENT, "cannot_be_crafted", c->def, c->actor, 0);
+    if (maker == nullptr)
+        return refuse(s, DND_E_NOT_FOUND, "no_such_creature", 0, c->actor, 0);
     if (c->def == s->db->wk.healing_potion) { // brewed in a day by any herbalist
         TRY(craft_requirements(s, c->actor, s->db->wk.herbalism_kit, false, d));
+        TRY(has_the_tool(s, maker, s->db->wk.herbalism_kit));
         return make_item(s, c, 2'500, 1, nullptr);
     }
+    const def_id alchemy = db_find(s->db, K_ITEM, "alchemists_supplies");
+    if (d->cat == ITEM_POTION && alchemy != 0 && find_item(s, maker, alchemy) != 0 && item_proficient(s, maker, alchemy))
+        tool = alchemy; // potions may be brewed either way
+    TRY(has_the_tool(s, maker, tool));
     const bool is_magic = d->rarity != RARITY_NONE;
     TRY(craft_requirements(s, c->actor, tool, is_magic, d));
     for (u32 i = 0; i < c->target_count; i++)

@@ -441,6 +441,17 @@ static status copy_spell(session *s, const dnd_command *c)
             sp->level > max_spell_level(s, e, e->cls[i].cls))
             return refuse(s, DND_E_REQUIREMENT, "cannot_copy_spell", c->def, c->actor, 0);
         const def_id cls = e->cls[i].cls; // 2 hours and 50 GP per spell level
+        if (c->item != 0) { // from a scroll, which is lost whether or not the copy succeeds
+            const item *scroll = item_get(&s->w, c->item);
+            if (scroll == nullptr || scroll->owner != c->actor || scroll->spell != c->def)
+                return refuse(s, DND_E_NOT_FOUND, "no_such_scroll", c->def, c->actor, 0);
+            bool ok = false;
+            TRY(ability_check(s, c->actor, 3, db_index(s->db, s->db->wk.arcana), 0, 10 + sp->level, 0, c->def, 0, &ok,
+                              nullptr));
+            TRY(take_item(s, c->item, 1));
+            if (!ok)
+                return DND_OK;
+        }
         TRY(change_money(s, c->actor, -(i64)sp->level * 5'000));
         TRY(pass_time(s, (i64)sp->level * 7'200));
         return learn_spell(s, c->actor, c->def, cls, KN_BOOK, k->ability, PER_NONE);

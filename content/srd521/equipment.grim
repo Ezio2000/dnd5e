@@ -519,7 +519,7 @@ item tinderbox "Tinderbox" { cost 5 sp; weight 1 }
 item vial "Vial" { cost 1 gp; weight 0; stackable }
 item waterskin "Waterskin" { cost 2 sp; weight 5 }
 
-scroll spell_scroll "Spell Scroll" { rarity common; cost 50 gp; weight 0; text "Holds a single spell." }
+scroll spell_scroll "Spell Scroll" { rarity common; cost 50 gp; weight 0; consumable; text "Holds a single spell." }
 
 // --- equipment packs (unpacked when acquired) -----------------------------------------------------------------
 item burglars_pack "Burglar's Pack" {

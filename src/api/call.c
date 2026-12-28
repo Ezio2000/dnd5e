@@ -233,6 +233,13 @@ static status build_command(session *s, const json *req, u32 cmd, dnd_command *c
                 return bad(s, k, "unknown_definition");
             continue;
         }
+        if (sv_is(k, "spell") && (cmd == DND_CMD_GIVE_ITEM || cmd == DND_CMD_BUY)) { // what a scroll holds
+            dnd_def spell = 0;
+            if (!def_param(s, v, K_SPELL, &spell))
+                return bad(s, k, "unknown_definition");
+            c->d = (i32)spell;
+            continue;
+        }
         if (sv_is(k, "point") || sv_is(k, "to") || sv_is(k, "at")) {
             if (!point_param(v, &c->point))
                 return bad(s, k, "bad_point");

@@ -1,0 +1,82 @@
+# Crafting, brewing, scribing, Spell Scrolls and what things are worth.
+@smith auto {"op":"create_character","class":"wizard","level":3,"name":"Smith","team":1,"choices":{"species":"dwarf","background":"sage","ability_method":"manual","abilities.int":16,"increase_by_two":"int","increase_by_one":"con","wizard.skill":["investigation","insight"],"class_equipment":"b","background_equipment":"b","spellbook_spells":["magic_missile","shield","sleep","alarm","mage_armor","burning_hands"],"class_spells":["magic_missile","shield","sleep","alarm"]}}
+{"op":"set","target":"$smith","property":"money_cp","value":2000000}
+{"op":"option","option":"strict_hands","value":0}
+# --- a longsword takes smith's tools, the skill to use them, half its price and 15 / 10 days, rounded up
+{"op":"craft","actor":"$smith","item":"longsword"}
+= {"error":{"reason":"needs_the_tool","rule":"smiths_tools"}}
+{"op":"give_item","target":"$smith","item":"smiths_tools"}
+{"op":"craft","actor":"$smith","item":"longsword"}
+= {"error":{"reason":"needs_tool_proficiency","rule":"smiths_tools"}}
+@pro auto {"op":"create_character","class":"fighter","name":"Pro","team":1,"choices":{"species":"human","background":"custom","custom.tool":"smiths_tools","custom.feat":"skilled","versatile.feat":"alert","skillful.skill":"athletics","skilled.proficiency":["alchemists_supplies","jewelers_tools","arcana"]}}
+{"op":"set","target":"$pro","property":"money_cp","value":2000000}
+{"op":"give_item","target":"$pro","item":"smiths_tools"}
+{"op":"craft","actor":"$pro","item":"longsword"}
++ money {"change_cp":-750}
++ crafted {"who":"$pro","item_type":"longsword","days":2,"cost_cp":750}
++ item_gained {"item_type":"longsword"}
+# --- a +1 longsword: Arcana as well; the plain sword comes on top of 200 GP and 10 days
+{"op":"craft","actor":"$pro","item":"weapon_1","base":"longsword","keep_time":1}
++ crafted {"item_type":"weapon_1","days":10,"cost_cp":21500}
+- time_passed {}
+# --- potions: an Herbalism Kit or Alchemist's Supplies; consumables take half the time and money
+{"op":"craft","actor":"$pro","item":"potion_of_climbing","keep_time":1}
+= {"error":{"reason":"needs_the_tool"}}
+{"op":"give_item","target":"$pro","item":"alchemists_supplies"}
+{"op":"craft","actor":"$pro","item":"potion_of_climbing","keep_time":1}
++ crafted {"days":3,"cost_cp":2500}
+# --- an item that casts spells needs them prepared
+{"op":"craft","actor":"$smith","item":"wand_of_magic_missiles","keep_time":1}
+= {"status":"requirement_not_met"}
+# --- scribing: a level 1 spell in a day for 25 GP, with the scribe's own save DC
+{"op":"scribe","actor":"$smith","spell":"burning_hands"}
+= {"status":"spell_not_prepared"}
+@scroll {"op":"scribe","actor":"$smith","spell":"magic_missile","keep_time":1}
++ crafted {"days":1,"cost_cp":2500}
++ item_gained {"item_type":"spell_scroll"}
+# --- scrolls have to say what they hold; the level of the spell sets DC, attack bonus and price
+{"op":"give_item","target":"$smith","item":"spell_scroll"}
+= {"error":{"reason":"which_spell"}}
+{"op":"give_item","target":"$smith","item":"rope","spell":"fireball"}
+= {"error":{"reason":"holds_no_spell"}}
+@fire {"op":"give_item","target":"$smith","item":"spell_scroll","spell":"fireball"}
+{"op":"sheet","actor":"$smith"}
+= {"sheet":{"items":[{"id":"$fire","item":"spell_scroll","spell":"fireball","spell_level":3}]}}
+{"op":"sell","actor":"$smith","item":"$fire"}
++ money {"change_cp":15000}
+@fire {"op":"buy","actor":"$smith","item":"spell_scroll","spell":"fireball"}
++ money {"change_cp":-30000}
+# --- reading one beyond one's own magic: DC 10 + level with the spellcasting ability, or the spell is lost
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+{"op":"place","actor":"$smith","at":[5,5,0,1]}
+@ogre {"op":"spawn","monster":"ogre","at":[20,5,0,1],"team":2,"name":"Ogre"}
+dice 15 6 6 6 6 6 6 6 6 2
+{"op":"cast","actor":"$smith","spell":"fireball","item":"$fire","at":[20,5,0,1]}
++ d20_test {"kind":"check","who":"$smith","target_number":13,"success":true}
++ d20_test {"kind":"save","who":"$ogre","target_number":15}
++ damage {"target":"$ogre","amount":48}
++ item_lost {"item_type":"spell_scroll"}
+@fire {"op":"give_item","target":"$smith","item":"spell_scroll","spell":"fireball"}
+dice 2
+{"op":"cast","actor":"$smith","spell":"fireball","item":"$fire","at":[20,5,0,1]}
++ spell_failed {"reason":"scroll_failed"}
++ item_lost {"item_type":"spell_scroll"}
+# --- a fighter can't make sense of it
+@fire {"op":"give_item","target":"$pro","item":"spell_scroll","spell":"fireball"}
+{"op":"place","actor":"$pro","at":[5,7,0,1]}
+{"op":"cast","actor":"$pro","spell":"fireball","item":"$fire","at":[20,5,0,1]}
+= {"error":{"reason":"not_on_your_spell_list"}}
+# --- copying from a scroll: DC 10 + level Arcana, two hours and 50 GP per level; the scroll is gone either way
+@thunder {"op":"give_item","target":"$smith","item":"spell_scroll","spell":"thunderwave"}
+dice 2
+{"op":"copy_spell","actor":"$smith","spell":"thunderwave","item":"$thunder"}
++ d20_test {"skill":"arcana","target_number":11,"success":null}
++ item_lost {"item_type":"spell_scroll"}
+- money {}
+@thunder {"op":"give_item","target":"$smith","item":"spell_scroll","spell":"thunderwave"}
+dice 15
+{"op":"copy_spell","actor":"$smith","spell":"thunderwave","item":"$thunder"}
++ money {"change_cp":-5000}
++ time_passed {"seconds":7200}
+{"op":"sheet","actor":"$smith"}
+= {"sheet":{"spells":[{"spell":"thunderwave","in_spellbook":true}]}}

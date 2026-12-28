@@ -138,7 +138,8 @@ typedef struct dnd_point {
     X(END_CONCENTRATION, "end_concentration")                                                      \
     X(DISMISS, "dismiss")               /* actor (0 = game master), item=effect id or a=zone id */ \
     /* equipment */                                                                                \
-    X(GIVE_ITEM, "give_item")           /* target, def=item, a=quantity, b=base def */             \
+    X(GIVE_ITEM, "give_item")           /* target, def=item, def2=base, a=quantity, c=unidentified,\
+                                           d=spell of a scroll */                                  \
     X(TRANSFER, "transfer")             /* actor, item, target (0 = drop), a=quantity */           \
     X(PICK_UP, "pick_up")               /* actor, item */                                          \
     X(STOW, "stow")                     /* actor, item, a=container (0 = take out), b=quantity */  \
@@ -148,7 +149,7 @@ typedef struct dnd_point {
     X(END_ATTUNEMENT, "end_attunement") /* actor, item */                                          \
     X(IDENTIFY, "identify")             /* actor, item: next Short Rest; a=1: at once */           \
     X(LIGHT_ITEM, "light_item")         /* actor, item, a=on/off */                                \
-    X(BUY, "buy")                       /* actor, def=item, a=quantity */                          \
+    X(BUY, "buy")                       /* actor, def=item, def2=base, a=quantity, d=spell */      \
     X(SELL, "sell")                     /* actor, item, a=quantity */                              \
     X(CRAFT, "craft")                   /* actor, def=item, targets=assistants, b=base */          \
     X(SCRIBE, "scribe")                 /* actor, def=spell */                                     \
@@ -163,7 +164,7 @@ typedef struct dnd_point {
     X(AWARD_XP, "award_xp")             /* targets, a=amount (split) */                            \
     X(LEVEL_UP, "level_up")             /* actor, def=class; a=1 ignores experience points */      \
     X(PREPARE, "prepare")               /* actor, def=class, targets=spells */                     \
-    X(COPY_SPELL, "copy_spell")         /* actor, def=spell */                                     \
+    X(COPY_SPELL, "copy_spell")         /* actor, def=spell, item=scroll */                        \
     X(INSPIRE, "inspire")               /* target: grant Heroic Inspiration */                     \
     /* adjudication */                                                                             \
     X(CHECK, "check")                   /* actor, text=skill/ability/tool, a=dc, b=adv, c=1 sight, \
