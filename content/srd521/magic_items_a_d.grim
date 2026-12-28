@@ -518,7 +518,7 @@ wondrous boots_of_elvenkind "Boots of Elvenkind" {
 
 wondrous boots_of_levitation "Boots of Levitation" {
   rarity rare; attunement; slot feet
-  grant_spell levitate at_will self
+  casts levitate self
 }
 
 wondrous boots_of_speed "Boots of Speed" {

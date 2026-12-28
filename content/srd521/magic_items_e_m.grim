@@ -1313,7 +1313,12 @@ effect card_donjon "Donjon" {
   flag no_divination
   on begin { send_away(self) }
 }
-curse card_euryale "Euryale" { duration dispelled; tags [undispellable stubborn]; bonus save -2 }
+effect card_euryale "Euryale" { // a curse that no Remove Curse ends
+  text "Cursed: only a god or the Fates card can end it."
+  duration dispelled
+  tags [undispellable]
+  bonus save -2
+}
 effect card_fates "Fates" {
   text "You can avoid or erase one event as if it never happened."
   duration dispelled

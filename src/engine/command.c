@@ -102,6 +102,16 @@ static status set_property(session *s, const dnd_command *c)
     const sv key = sv_from(c->text);
     const i32 v = c->a;
     world_hdr *h = s->w.hdr;
+    if (c->item != 0) {
+        item *i = item_get(&s->w, c->item);
+        if (i == nullptr)
+            return refuse(s, DND_E_NOT_FOUND, "no_such_item", 0, 0, 0);
+        if (!sv_is(key, "charges") || db_item(s->db, i->def)->charges == 0)
+            return refuse(s, DND_E_ARG, "unknown_property", i->def, i->owner, 0);
+        i->charges = (i16)iclamp(v, 0, db_item(s->db, i->def)->charges);
+        EMIT(s, ITEM_CHARGES, item_charges, 0, .who = i->owner, .charged = c->item, .charges = i->charges);
+        return DND_OK;
+    }
     if (c->target == 0) { // properties of the map or the campaign
         map_rec *m = &h->maps[c->point.map != 0 && c->point.map < MAX_MAPS ? c->point.map : 1];
         if (sv_is(key, "lair"))

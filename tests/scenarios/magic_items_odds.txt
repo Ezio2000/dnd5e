@@ -1,0 +1,484 @@
+# What the catalogue of magic items doesn't reach: situations that take some preparation.
+| monster dummy "Dummy" {
+|   size medium; type humanoid; alignment "Neutral"; ac 1; hp 2000; speed 30
+|   abilities 10 10 10 10 10 10
+|   senses passive 10
+|   languages [common]; cr 1/2 xp 100 pb 2
+|   attack poke "Poke" { melee +20 reach 5; hit 5 slashing }
+|   action burn "Burn" { casting int dc 15 attack 20; casts burning_hands }
+|   action charm "Charm" { casting int dc 15 attack 20; casts charm_person }
+| }
+| monster demon_dummy "Demon Dummy" extends dummy { type fiend [demon] }
+| monster undead_dummy "Undead Dummy" extends dummy { type undead; hp 20 }
+| monster elemental_dummy "Elemental Dummy" extends dummy { type elemental; speed 30 swim 30 }
+seed 12
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+{"op":"option","option":"strict_hands","value":0}
+@u auto {"op":"create_character","class":"fighter","level":2,"name":"User","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@d {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"Dummy"}
+{"op":"set","target":"$u","property":"temp_hp","value":500}
+mark
+
+# --- Armor and cloaks whose magic ends when they come off
+back
+@i {"op":"give_item","target":"$u","item":"armor_of_invulnerability","base":"plate_armor"}
+{"op":"equip","actor":"$u","item":"$i"}
+{"op":"attune","actor":"$u","item":"$i","now":true}
+{"op":"use","actor":"$u","action":"armor_of_invulnerability.metal_shell","item":"$i"}
++ effect_gained {"who":"$u","effect":"metal_shell_","seconds":600}
+{"op":"damage","target":"$u","dice":"9","type":"slashing"}
++ damage {"target":"$u","amount":0}
+{"op":"end_attunement","actor":"$u","item":"$i"}
++ effect_lost {"who":"$u","effect":"metal_shell_"}
+back
+@i {"op":"give_item","target":"$u","item":"cloak_of_invisibility"}
+{"op":"equip","actor":"$u","item":"$i"}
+{"op":"attune","actor":"$u","item":"$i","now":true}
+{"op":"use","actor":"$u","action":"cloak_of_invisibility.raise_hood","item":"$i"}
++ condition {"who":"$u","condition":"invisible","active":true}
+{"op":"unequip","actor":"$u","item":"$i"}
++ condition {"who":"$u","condition":"invisible","active":false}
+back
+@i {"op":"give_item","target":"$u","item":"wings_of_flying"}
+{"op":"equip","actor":"$u","item":"$i"}
+{"op":"attune","actor":"$u","item":"$i","now":true}
+{"op":"use","actor":"$u","action":"wings_of_flying.spread_wings","item":"$i"}
+{"op":"unequip","actor":"$u","item":"$i"}
++ effect_lost {"who":"$u","effect":"cloak_wings"}
+
+# --- Demon armor: claws, and trouble with demons
+back
+@m {"op":"spawn","monster":"demon_dummy","at":[20,21],"team":2,"name":"Demon"}
+@i {"op":"give_item","target":"$u","item":"demon_armor","base":"plate_armor"}
+{"op":"equip","actor":"$u","item":"$i"}
+{"op":"attune","actor":"$u","item":"$i","now":true}
+dice 10 5
+{"op":"attack","actor":"$u","target":"$d"}
++ d20_test {"kind":"attack","advantage":0}
++ damage {"target":"$d","damage_type":"slashing"}
+{"op":"attack","actor":"$u","target":"$m"}
++ d20_test {"kind":"attack","advantage":-1}
+
+# --- Bracers of archery: +2 damage with bows only
+back
+@b {"op":"give_item","target":"$u","item":"longbow"}
+{"op":"give_item","target":"$u","item":"arrow","quantity":20}
+{"op":"place","actor":"$d","at":[30,20]}
+dice 10 4
+{"op":"attack","actor":"$u","target":"$d","item":"$b"}
++ damage {"target":"$d","amount":6}
+@i {"op":"give_item","target":"$u","item":"bracers_of_archery"}
+{"op":"equip","actor":"$u","item":"$i"}
+{"op":"attune","actor":"$u","item":"$i","now":true}
+dice 10 4
+{"op":"attack","actor":"$u","target":"$d","item":"$b"}
++ damage {"target":"$d","amount":8}
+
+# --- Dagger of venom: one poisoned strike
+back
+@i {"op":"give_item","target":"$u","item":"dagger_of_venom"}
+{"op":"equip","actor":"$u","item":"$i"}
+{"op":"use","actor":"$u","action":"dagger_of_venom.coat","item":"$i"}
+dice 10 2 2 6 6
+{"op":"attack","actor":"$u","target":"$d","item":"$i"}
++ damage {"target":"$d","damage_type":"poison"}
++ effect_gained {"who":"$d","effect":"poisoned","seconds":60}
++ effect_lost {"who":"$u","effect":"venomous_blade"}
+
+# --- Dimensional shackles: on somebody helpless, off by the one who put them on
+back
+@i {"op":"give_item","target":"$u","item":"dimensional_shackles"}
+{"op":"apply","target":"$d","effect":"stunned","seconds":60}
+{"op":"use","actor":"$u","action":"dimensional_shackles.bind","item":"$i","target":"$d"}
++ effect_gained {"who":"$d","effect":"dimensionally_bound"}
+{"op":"use","actor":"$u","action":"unlock_shackles","target":"$d"}
++ effect_lost {"who":"$d","effect":"dimensionally_bound"}
+
+# --- Dragon orb: whoever masters it commands its charges, whoever doesn't is charmed until they part
+back
+@i {"op":"give_item","target":"$u","item":"dragon_orb"}
+{"op":"equip","actor":"$u","item":"$i"}
+{"op":"attune","actor":"$u","item":"$i","now":true}
+dice 20
+{"op":"use","actor":"$u","action":"dragon_orb.peer","item":"$i"}
++ effect_gained {"who":"$u","effect":"orb_master"}
+{"op":"damage","target":"$u","dice":"510","type":"force"}
+{"op":"use","actor":"$u","action":"orb_master.orb_magic","target":"$u","choices":{"dragon_orb":"cure_wounds"}}
++ item_charges {"charged":"$i","charges":3}
++ spell_cast {"spell":"cure_wounds","level":9}
++ healing {"target":"$u"}
+{"op":"use","actor":"$u","action":"orb_master.orb_magic","target":"$u","choices":{"dragon_orb":"death_ward"}}
++ item_charges {"charged":"$i","charges":1}
+{"op":"use","actor":"$u","action":"orb_master.orb_magic","at":[22,22],"choices":{"dragon_orb":"daylight"}}
++ item_charges {"charged":"$i"}
+{"op":"use","actor":"$u","action":"orb_master.orb_magic","choices":{"dragon_orb":"detect_magic"}}
++ spell_cast {"spell":"detect_magic"}
+{"op":"use","actor":"$u","action":"orb_master.call_dragons"}
++ narrative {}
+{"op":"end_attunement","actor":"$u","item":"$i"}
++ effect_lost {"who":"$u","effect":"orb_master"}
+
+# --- Dusts: seen again after doing harm; elementals of water dry out
+back
+@i {"op":"give_item","target":"$u","item":"dust_of_disappearance"}
+{"op":"use","actor":"$u","action":"dust_of_disappearance.throw_dust","item":"$i"}
++ condition {"who":"$u","condition":"invisible","active":true}
+{"op":"attack","actor":"$u","target":"$d"}
++ effect_lost {"who":"$u","effect":"dusted"}
+back
+@m {"op":"spawn","monster":"elemental_dummy","at":[20,21],"team":2,"name":"Water"}
+@i {"op":"give_item","target":"$u","item":"dust_of_dryness"}
+dice 6 6 6 6 6 6 6 6 6 6 1
+{"op":"use","actor":"$u","action":"dust_of_dryness.dry_elemental","item":"$i","target":"$m"}
++ damage {"target":"$m","damage_type":"necrotic","amount":60}
+
+# --- Energy bow: a miss doesn't restrain anybody; broken with an Athletics check
+back
+@i {"op":"give_item","target":"$u","item":"energy_bow"}
+{"op":"equip","actor":"$u","item":"$i"}
+{"op":"attune","actor":"$u","item":"$i","now":true}
+dice 1 1
+{"op":"attack","actor":"$u","target":"$d","item":"$i","choices":{"arrow_of_restraint":"yes"}}
+- effect_gained {"effect":"arrow_of_restraint"}
+{"op":"apply","target":"$d","effect":"arrow_of_restraint","actor":"$u","seconds":60}
+dice 20
+{"op":"use","actor":"$d","action":"arrow_of_restraint.break_restraint"}
++ effect_lost {"who":"$d","effect":"arrow_of_restraint"}
+
+# --- Gem of brightness: the last charge leaves a jewel; hat of disguise: off, and the disguise is gone
+back
+@i {"op":"give_item","target":"$u","item":"gem_of_brightness"}
+{"op":"equip","actor":"$u","item":"$i"}
+{"op":"set","item":"$i","property":"charges","value":1}
+{"op":"use","actor":"$u","action":"gem_of_brightness.beam","item":"$i","target":"$d"}
++ item_lost {"item_type":"gem_of_brightness"}
++ item_gained {"item_type":"gemstone_50"}
+back
+@i {"op":"give_item","target":"$u","item":"hat_of_disguise"}
+{"op":"equip","actor":"$u","item":"$i"}
+{"op":"attune","actor":"$u","item":"$i","now":true}
+{"op":"cast","actor":"$u","spell":"disguise_self","item":"$i"}
+{"op":"unequip","actor":"$u","item":"$i"}
++ effect_lost {"who":"$u","effect":"disguise_self.disguised"}
+
+# --- Helm of brilliance: opal flames on a weapon, a prismatic spray for a diamond, and the risk of losing it all
+back
+@w {"op":"give_item","target":"$u","item":"longsword"}
+{"op":"equip","actor":"$u","item":"$w"}
+@i {"op":"give_item","target":"$u","item":"helm_of_brilliance"}
+{"op":"equip","actor":"$u","item":"$i"}
+{"op":"attune","actor":"$u","item":"$i","now":true}
+{"op":"use","actor":"$u","action":"helm_of_brilliance.ignite_weapon","item":"$i"}
++ effect_gained {"who":"$u","effect":"opal_flames"}
+dice 10 4 4
+{"op":"attack","actor":"$u","target":"$d","item":"$w"}
++ damage {"target":"$d","damage_type":"fire","amount":4}
+{"op":"use","actor":"$u","action":"opal_flames.douse"}
++ effect_lost {"who":"$u","effect":"opal_flames"}
+{"op":"use","actor":"$u","action":"helm_of_brilliance.use_gem","item":"$i","direction":[1,0],"choices":{"helm_of_brilliance":"prismatic_spray"}}
++ spell_cast {"spell":"prismatic_spray"}
+dice 3 3 3 1 1
+{"op":"use","actor":"$d","action":"dummy.burn","direction":[-1,0]}
++ damage {"target":"$u","damage_type":"fire"}
++ item_lost {"item_type":"helm_of_brilliance"}
+
+# --- Weapons against the right kind of enemy
+back
+@m {"op":"spawn","monster":"undead_dummy","at":[20,21],"team":2,"name":"Undead"}
+@i {"op":"give_item","target":"$u","item":"mace_of_disruption"}
+{"op":"equip","actor":"$u","item":"$i"}
+{"op":"attune","actor":"$u","item":"$i","now":true}
+dice 10 1 1 1 2
+{"op":"attack","actor":"$u","target":"$m","item":"$i"}
++ note {"key":"body_destroyed"}
+back
+@m {"op":"spawn","monster":"undead_dummy","at":[20,21],"team":2,"name":"Undead"}
+@i {"op":"give_item","target":"$u","item":"sun_blade"}
+{"op":"equip","actor":"$u","item":"$i"}
+{"op":"attune","actor":"$u","item":"$i","now":true}
+{"op":"use","actor":"$u","action":"sun_blade.toggle_blade","item":"$i"}
+dice 10 1 5
+{"op":"attack","actor":"$u","target":"$m","item":"$i"}
++ damage {"target":"$m","damage_type":"radiant"}
+{"op":"end_attunement","actor":"$u","item":"$i"}
++ effect_lost {"who":"$u","effect":"blade_of_sunlight"}
+back
+@i {"op":"give_item","target":"$u","item":"nine_lives_stealer","base":"longsword"}
+{"op":"equip","actor":"$u","item":"$i"}
+{"op":"attune","actor":"$u","item":"$i","now":true}
+{"op":"set","target":"$d","property":"hp","value":90}
+dice 20 1 1 1
+{"op":"attack","actor":"$u","target":"$d","item":"$i"}
++ died {"who":"$d"}
+back
+@i {"op":"give_item","target":"$u","item":"staff_of_striking"}
+{"op":"equip","actor":"$u","item":"$i"}
+{"op":"attune","actor":"$u","item":"$i","now":true}
+{"op":"set","item":"$i","property":"charges","value":1}
+dice 10 1 1 1
+{"op":"attack","actor":"$u","target":"$d","item":"$i","choices":{"staff_of_striking":1,"charges":1}}
+
+# --- Mantle and rings: advantage where it matters
+back
+@i {"op":"give_item","target":"$u","item":"mantle_of_spell_resistance"}
+{"op":"equip","actor":"$u","item":"$i"}
+{"op":"attune","actor":"$u","item":"$i","now":true}
+{"op":"use","actor":"$d","action":"dummy.burn","direction":[-1,0]}
++ d20_test {"kind":"save","who":"$u","advantage":1}
+back
+@m {"op":"spawn","monster":"elemental_dummy","at":[20,21],"team":2,"name":"Elemental"}
+@i {"op":"give_item","target":"$u","item":"ring_of_elemental_command_earth"}
+{"op":"equip","actor":"$u","item":"$i"}
+{"op":"attune","actor":"$u","item":"$i","now":true}
+{"op":"attack","actor":"$u","target":"$m"}
++ d20_test {"kind":"attack","advantage":1}
+{"op":"use","actor":"$m","action":"dummy.poke","target":"$u"}
++ d20_test {"kind":"attack","advantage":-1}
+dice 1
+{"op":"use","actor":"$u","action":"ring_of_elemental_command_earth.compel","item":"$i","target":"$m"}
++ effect_gained {"who":"$m","effect":"compelled_elemental"}
+back
+@i {"op":"give_item","target":"$u","item":"ring_of_regeneration"}
+{"op":"equip","actor":"$u","item":"$i"}
+{"op":"attune","actor":"$u","item":"$i","now":true}
+{"op":"damage","target":"$u","dice":"510","type":"force"}
+dice 6
+{"op":"advance_time","seconds":600}
++ healing {"target":"$u","amount":6}
+
+# --- Robe of eyes: daylight next to it blinds; spellguard shield: spells find it hard to hit
+back
+@i {"op":"give_item","target":"$u","item":"robe_of_eyes"}
+{"op":"equip","actor":"$u","item":"$i"}
+{"op":"attune","actor":"$u","item":"$i","now":true}
+@p {"op":"spawn","monster":"druid","at":[20,21],"team":1,"name":"Druid"}
+@s {"op":"give_item","target":"$p","item":"spell_scroll","spell":"daylight"}
+{"op":"cast","actor":"$p","spell":"daylight","item":"$s","at":[20,22],"choices":{"fail_save":"no"}}
++ effect_gained {"who":"$u","effect":"dazzled_eyes"}
+back
+@i {"op":"give_item","target":"$u","item":"spellguard_shield"}
+{"op":"equip","actor":"$u","item":"$i"}
+{"op":"attune","actor":"$u","item":"$i","now":true}
+@p {"op":"spawn","monster":"mage","at":[30,20],"team":2,"name":"Mage"}
+@s {"op":"give_item","target":"$p","item":"spell_scroll","spell":"fire_bolt"}
+{"op":"cast","actor":"$p","spell":"fire_bolt","item":"$s","target":"$u"}
++ d20_test {"kind":"attack","advantage":-1}
+
+# --- A sphere of annihilation obeys whoever masters it, with a talisman more easily
+back
+@i {"op":"give_item","target":"$u","item":"sphere_of_annihilation"}
+@t {"op":"give_item","target":"$u","item":"talisman_of_the_sphere"}
+{"op":"equip","actor":"$u","item":"$t"}
+{"op":"attune","actor":"$u","item":"$t","now":true}
+{"op":"use","actor":"$u","action":"sphere_of_annihilation.place","item":"$i","at":[28,20]}
++ zone_added {"zone_type":"annihilation_sphere"}
+
+# --- Portable hole: whoever steps in falls 10 feet
+back
+@i {"op":"give_item","target":"$u","item":"portable_hole"}
+{"op":"use","actor":"$u","action":"portable_hole.unfold","item":"$i","at":[21,21]}
+{"op":"move","actor":"$d","path":[[21,21]]}
++ fell {"who":"$d","feet":10}
+
+# --- Periapt of wound closure: no Death Saving Throw fails
+back
+@i {"op":"give_item","target":"$u","item":"periapt_of_wound_closure"}
+{"op":"equip","actor":"$u","item":"$i"}
+{"op":"attune","actor":"$u","item":"$i","now":true}
+{"op":"set","target":"$u","property":"temp_hp","value":0}
+{"op":"damage","target":"$u","dice":"20","type":"fire"}
+dice 20 1 5
+{"op":"start_combat","targets":["$u","$d"]}
++ death_saves {"who":"$u","successes":1}
+
+# --- Staff of the python: when the snake dies the staff breaks
+back
+@i {"op":"give_item","target":"$u","item":"staff_of_the_python"}
+{"op":"equip","actor":"$u","item":"$i"}
+{"op":"attune","actor":"$u","item":"$i","now":true}
+@snake {"op":"use","actor":"$u","action":"staff_of_the_python.become_snake","item":"$i","at":[22,20]}
+{"op":"damage","target":"$snake","dice":"200","type":"fire"}
++ note {"key":"staff_shatters"}
+
+# --- Efreeti in a bottle: here to grant a wish
+back
+@i {"op":"give_item","target":"$u","item":"efreeti_bottle"}
+dice 100
+{"op":"use","actor":"$u","action":"efreeti_bottle.open_bottle","item":"$i"}
+{"op":"advance_time","seconds":6}
++ entity_added {"name":"Efreeti"}
+
+# --- Instant fortress: a door for its owner, and back into a cube
+back
+@i {"op":"give_item","target":"$u","item":"instant_fortress"}
+{"op":"equip","actor":"$u","item":"$i"}
+{"op":"attune","actor":"$u","item":"$i","now":true}
+@tower {"op":"use","actor":"$u","action":"instant_fortress.grow","item":"$i","at":[24,20]}
+{"op":"place","actor":"$u","at":[23,20]}
+{"op":"use","actor":"$u","action":"adamantine_tower.open_door"}
++ note {"key":"tower_door"}
+{"op":"use","actor":"$u","action":"adamantine_tower.shrink"}
++ item_gained {"item_type":"instant_fortress"}
+
+# --- The deck of many things, card by card
+back
+@i {"op":"give_item","target":"$u","item":"mysterious_deck_22"}
+dice 3
+{"op":"roll_table","actor":"$u","table":"mysterious_cards_22","choices":{"balance_your_scores":"yes","ability":[["str"],["int"]]}}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"abilities":{"str":{"score":17},"int":{"score":12}}}}
+dice 8
+{"op":"roll_table","actor":"$u","table":"mysterious_cards_22"}
++ effect_gained {"effect":"card_comet"}
+dice 20 1
+{"op":"start_combat","targets":["$u","$d"],"choices":{"choose_your_foe":["$d"]}}
+{"op":"set","target":"$d","property":"hp","value":1}
+dice 15
+{"op":"attack","actor":"$u","target":"$d"}
++ effect_gained {"who":"$u","effect":"card_comet_blessing"}
+back
+dice 20
+{"op":"roll_table","actor":"$u","table":"mysterious_cards_22"}
++ effect_gained {"effect":"card_fates"}
+{"op":"apply","target":"$u","effect":"card_euryale"}
+{"op":"use","actor":"$u","action":"card_fates.rewrite"}
++ effect_lost {"effect":"card_euryale"}
++ effect_lost {"effect":"card_fates"}
+dice 25
+{"op":"roll_table","actor":"$u","table":"mysterious_cards_22"}
++ effect_gained {"effect":"card_flames"}
+dice 30
+{"op":"roll_table","actor":"$u","table":"mysterious_cards_22"}
++ effect_gained {"effect":"card_fool","seconds":259200}
+{"op":"check","actor":"$u","skill":"athletics"}
++ d20_test {"advantage":-1}
+back
+dice 70
+{"op":"roll_table","actor":"$u","table":"mysterious_cards_22"}
++ effect_gained {"effect":"card_sage"}
+{"op":"use","actor":"$u","action":"card_sage.ask"}
++ narrative {}
++ effect_lost {"effect":"card_sage"}
+dice 85
+{"op":"roll_table","actor":"$u","table":"mysterious_cards_22"}
+dice 94
+{"op":"roll_table","actor":"$u","table":"mysterious_cards_22","choices":{"throne":"persuasion"}}
++ effect_gained {"effect":"throne_persuasion"}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"skills":{"persuasion":{"expertise":true}}}}
+dice 99
+{"op":"roll_table","actor":"$u","table":"mysterious_cards_22"}
++ effect_gained {"effect":"card_void"}
++ condition {"who":"$u","condition":"unconscious","active":true}
+back
+dice 45 3
+{"op":"roll_table","actor":"$u","table":"mysterious_cards_13"}
++ effect_gained {"effect":"card_moon"}
+{"op":"use","actor":"$u","action":"card_moon.wish","choices":{"wish":"object_creation"}}
++ spell_cast {"spell":"wish"}
+back
+dice 50
+{"op":"roll_table","actor":"$u","table":"mysterious_cards_13"}
++ effect_gained {"effect":"card_rogue"}
+{"op":"apply","target":"$u","effect":"card_sun"}
+{"op":"set","target":"$u","property":"temp_hp","value":0}
+{"op":"advance_time","seconds":86400}
++ temp_hp {"target":"$u","amount":10}
+
+# --- An avatar of death fights alone: whoever helps meets one of their own
+back
+@h {"op":"spawn","monster":"guard","at":[19,20],"team":1,"name":"Helper"}
+dice 68
+@avatar {"op":"roll_table","actor":"$u","table":"mysterious_cards_13"}
++ entity_added {"name":"Avatar of Death"}
+{"op":"damage","target":"$avatar","actor":"$h","dice":"1","type":"force"}
++ entity_added {"name":"Avatar of Death"}
+
+# --- What a hat of many spells may bring forth, and a wand of wonder
+back
+@i {"op":"give_item","target":"$u","item":"hat_of_many_spells"}
+dice 53
+{"op":"roll_table","actor":"$u","table":"hat_mishaps"}
++ effect_gained {"effect":"stunned"}
+back
+dice 68
+{"op":"roll_table","actor":"$u","table":"hat_mishaps"}
++ effect_gained {"effect":"poisoned","seconds":3600}
+back
+dice 73
+{"op":"roll_table","actor":"$u","table":"hat_mishaps"}
++ effect_gained {"effect":"petrified"}
+back
+dice 78 2
+{"op":"roll_table","actor":"$u","table":"hat_mishaps"}
++ item_gained {"item_type":"rope"}
++ item_gained {"item_type":"grappling_hook"}
+dice 83 3
+{"op":"roll_table","actor":"$u","table":"hat_mishaps"}
++ entity_added {"name":"Elephant"}
+dice 88
+{"op":"roll_table","actor":"$u","table":"hat_mishaps"}
++ entity_added {"name":"Swarm of Bats"}
+back
+dice 75
+{"op":"roll_table","actor":"$u","table":"planar_mishap"}
++ table_rolled {"table":"upper_planes"}
+dice 85
+{"op":"roll_table","actor":"$u","table":"planar_mishap"}
++ table_rolled {"table":"lower_planes"}
+
+# --- Wand of wonder, the rows with a point to aim at
+back
+@i {"op":"give_item","target":"$u","item":"wand_of_wonder"}
+{"op":"equip","actor":"$u","item":"$i"}
+{"op":"attune","actor":"$u","item":"$i","now":true}
+dice 23
+{"op":"use","actor":"$u","action":"wand_of_wonder.wonder","item":"$i","at":[22,20]}
++ effect_gained {"who":"$u","effect":"stunned"}
+{"op":"unapply","target":"$u","effect":"stunned"}
+dice 28 1
+{"op":"use","actor":"$u","action":"wand_of_wonder.wonder","item":"$i","at":[22,20]}
++ spell_cast {"spell":"gust_of_wind"}
+dice 33 4
+{"op":"use","actor":"$u","action":"wand_of_wonder.wonder","item":"$i","at":[22,20]}
++ damage {"target":"$u","damage_type":"psychic","amount":4}
+dice 38
+{"op":"use","actor":"$u","action":"wand_of_wonder.wonder","item":"$i","at":[22,20]}
++ zone_added {"zone_type":"sudden_rain"}
+dice 43
+{"op":"use","actor":"$u","action":"wand_of_wonder.wonder","item":"$i","at":[22,20]}
++ zone_added {"zone_type":"butterfly_cloud"}
+back
+@i {"op":"give_item","target":"$u","item":"wand_of_wonder"}
+{"op":"equip","actor":"$u","item":"$i"}
+{"op":"attune","actor":"$u","item":"$i","now":true}
+dice 48
+{"op":"use","actor":"$u","action":"wand_of_wonder.wonder","item":"$i","at":[22,20]}
++ spell_cast {"spell":"lightning_bolt"}
+dice 53
+{"op":"use","actor":"$u","action":"wand_of_wonder.wonder","item":"$i","at":[22,20]}
+dice 62
+{"op":"use","actor":"$u","action":"wand_of_wonder.wonder","item":"$i","at":[22,20]}
++ zone_added {"zone_type":"wild_grass"}
+dice 70
+{"op":"use","actor":"$u","action":"wand_of_wonder.wonder","item":"$i","at":[22,20]}
++ effect_gained {"who":"$u","effect":"enlarge_reduce.reduced"}
+dice 75
+{"op":"use","actor":"$u","action":"wand_of_wonder.wonder","item":"$i","at":[22,20]}
++ effect_gained {"who":"$d","effect":"leafy"}
+back
+@i {"op":"give_item","target":"$u","item":"wand_of_wonder"}
+{"op":"equip","actor":"$u","item":"$i"}
+{"op":"attune","actor":"$u","item":"$i","now":true}
+dice 80 1 1
+{"op":"use","actor":"$u","action":"wand_of_wonder.wonder","item":"$i","at":[22,20]}
+dice 95 2 1
+{"op":"use","actor":"$u","action":"wand_of_wonder.wonder","item":"$i","at":[22,20]}
++ form_changed {"who":"$d","form":"giant_wasp"}
+back
+@i {"op":"give_item","target":"$u","item":"wand_of_wonder"}
+{"op":"equip","actor":"$u","item":"$i"}
+{"op":"attune","actor":"$u","item":"$i","now":true}
+dice 99 1
+{"op":"use","actor":"$u","action":"wand_of_wonder.wonder","item":"$i","at":[22,20]}
++ effect_gained {"who":"$d","effect":"slowly_petrifying"}

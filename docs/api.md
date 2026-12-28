@@ -115,7 +115,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `create_character` | **class**：`class`，name：文本，at：位置，team：整数，controller：整数，species：`species`，level：整数，alignment：`lawful_good` / `neutral_good` / `chaotic_good` / `lawful_neutral` / `neutral` / `chaotic_neutral` / `lawful_evil` / `neutral_evil` / `chaotic_evil` / `unaligned`，wealth：布尔 | 创建角色；`choices` 未涵盖的选择会逐一询问。`wealth` 给予较高起始等级（5 级起）的额外金钱。 |
 | `place` | **actor**：生物，**at**：位置 | 直接把生物放到某处，不算移动。 |
 | `remove` | **target**：生物 | 将生物移出游戏。 |
-| `set` | **property**：文本，**value**：整数，target：生物，map：整数 | 设置属性。生物：`hp` `temp_hp` `team` `controller` `surprised` `inspired` `xp` `money_cp` `flying` `alignment` `exhaustion` `initiative`（同先攻值时排在最前）`treat_as_character`；地图：`lair` `underwater` `strong_wind` `heavy_rain` `sunlight` `light`；全局：`time`。 |
+| `set` | **property**：文本，**value**：整数，target：生物，item：物品，map：整数 | 设置属性。物品：`charges`；生物：`hp` `temp_hp` `team` `controller` `surprised` `inspired` `xp` `money_cp` `flying` `alignment` `exhaustion` `initiative`（同先攻值时排在最前）`treat_as_character`；地图：`lair` `underwater` `strong_wind` `heavy_rain` `sunlight` `light`；全局：`time`。 |
 | `option` | **option**：`option`，**value**：整数 | 修改可选规则，见下文“可选规则”。 |
 | `force_dice` | **dice_results**：整数列表 | 指定接下来若干次骰子的结果（实体骰、测试），接在先前指定的之后；空列表则全部作废。 |
 
