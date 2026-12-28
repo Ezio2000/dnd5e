@@ -422,7 +422,7 @@ monster quasit "Quasit" {
     on_hit { apply(target, poisoned, until: start_of(self)) }
   }
   action invisibility "Invisibility" {
-    casting cha
+    casting cha no_components
     use { cast(invisibility, 0, self) }
   }
   action scare "Scare" {
@@ -953,7 +953,7 @@ monster shield_guardian "Shield Guardian" {
     action cast_stored_spell "Cast the Stored Spell" {
       magic
       requires what != none "nothing_stored"
-      use { let s: spell = what; let l: int = lv; what = none; cast(s, l) }
+      use { let s: spell = what; let l: int = lv; what = none; cast(s, l, bare: true) }
     }
   }
   attack fist "Fist" {
@@ -1387,7 +1387,7 @@ monster spirit_naga "Spirit Naga" {
     hit 6d6 necrotic
   }
   action spellcasting "Spellcasting" {
-    casting int dc 14
+    casting int dc 14 no_components
     spells at_will [detect_magic, mage_hand, minor_illusion, water_breathing]
     spells 2 [detect_thoughts, dimension_door, hold_person level 3, lightning_bolt level 4]
   }
@@ -1418,7 +1418,7 @@ monster sprite "Sprite" {
     use { if target.type in [celestial fiend undead] || !save(target, cha) { note("emotions_and_alignment_revealed", 0, target) } }
   }
   action invisibility "Invisibility" {
-    casting cha
+    casting cha no_components
     use { cast(invisibility, 0, self) }
   }
 }
@@ -1530,7 +1530,7 @@ monster stone_golem "Stone Golem" {
   }
   bonus_action slow "Slow" {
     recharge 5
-    casting con dc 17
+    casting con dc 17 no_components
     casts slow
   }
 }
@@ -1590,7 +1590,7 @@ monster succubus "Succubus" {
     hit 2d10 + 5 psychic
   }
   action charm "Charm" {
-    casting cha dc 15
+    casting cha dc 15 no_components
     casts dominate_person level 8
   }
   action draining_kiss "Draining Kiss" {
@@ -1806,7 +1806,7 @@ monster unicorn "Unicorn" {
     hit 1d10 + 4 radiant
   }
   action spellcasting "Spellcasting" {
-    casting cha dc 14
+    casting cha dc 14 no_components
     spells at_will [detect_evil_and_good, druidcraft]
     spells 1 [calm_emotions, dispel_evil_and_good, entangle, pass_without_trace, word_of_recall]
   }
@@ -1920,7 +1920,7 @@ monster vampire "Vampire" {
       }
     }
   }
-  bonus_action charm "Charm" { recharge 5; casting cha dc 17; casts charm_person }
+  bonus_action charm "Charm" { recharge 5; casting cha dc 17 no_components; casts charm_person }
   bonus_action shape_shift "Shape-Shift" {
     requires !in_sunlight(self) && !on_terrain(self, running_water) "not_in_sunlight_or_running_water"
     use {
@@ -1949,7 +1949,7 @@ monster vampire "Vampire" {
   }
   legendary_action beguile "Beguile" {
     uses 1 per round
-    casting cha dc 17
+    casting cha dc 17 no_components
     casts command
   }
   legendary_action deathless_strike "Deathless Strike" { use { reposition(self.speed / 2); perform(grave_strike) } }

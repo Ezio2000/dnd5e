@@ -739,7 +739,7 @@ monster giant_owl "Giant Owl" {
     hit 1d10 + 2 slashing
   }
   action spellcasting "Spellcasting" {
-    casting wis
+    casting wis no_components
     spells at_will [detect_evil_and_good, detect_magic]
     spells 1 [clairvoyance]
   }

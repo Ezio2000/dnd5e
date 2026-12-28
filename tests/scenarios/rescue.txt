@@ -129,8 +129,10 @@ dice 15 1
 {"op":"distance","actor":"$victim","target":"$mantle"}
 = {"feet":0}
 {"op":"place","actor":"$friend","at":[18,7,0,1]}
-dice 12
 {"op":"use","actor":"$friend","action":"free_creature","target":"$victim"}
+= {"error":{"reason":"invalid_target"}}
+dice 12
+{"op":"use","actor":"$victim","action":"darkmantle.clung_to.tear_off"}
 + d20_test {"skill":"athletics","target_number":13,"success":true}
 + effect_lost {"who":"$victim","effect":"darkmantle.clung_to"}
 dice 15 1

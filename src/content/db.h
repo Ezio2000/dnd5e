@@ -229,6 +229,7 @@ enum action_flag : u32 {
     AF_HIDDEN = 1u << 8,    // not offered, only invoked by scripts
     AF_LAIR_ONLY = 1u << 9,
     AF_TURN_ONLY = 1u << 10,
+    AF_BARE = 1u << 11,     // casts without any spell components
     AF_NO_COVER = 1u << 12,
     AF_SAVES = 1u << 13,     // its script calls for saving throws
     AF_DAMAGES = 1u << 14,   // ... deals damage

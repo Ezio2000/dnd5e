@@ -81,8 +81,13 @@ static status cost_step(session *s, ent *e, enum cost_kind k, i32 n, bool magic,
         return refuse(s, DND_E_NO_ACTION, "cannot_take_actions", 0, who, 0);
     if (k == COST_BONUS && has_flag(s, e, FL_NO_BONUS))
         return refuse(s, DND_E_NO_BONUS, "cannot_take_bonus_actions", 0, who, 0);
-    if (!s->w.hdr->combat.active || !e->in_combat)
-        return DND_OK; // outside combat nobody counts actions
+    if (!s->w.hdr->combat.active || !e->in_combat) { // nobody counts actions, but there is one Reaction to each event
+        if (k == COST_REACTION && e->turn.reaction_used)
+            return refuse(s, DND_E_NO_REACTION, "reaction_already_used", 0, who, 0);
+        if (k == COST_REACTION && take)
+            e->turn.reaction_used = true;
+        return DND_OK;
+    }
     if (has_flag(s, e, FL_CANT_ACT) && !(flags & AF_NO_ACT_CHECK))
         return refuse(s, DND_E_INCAPACITATED, "incapacitated", 0, who, 0);
     const bool own = is_turn_of(s, who);

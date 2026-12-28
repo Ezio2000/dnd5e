@@ -22,14 +22,12 @@ monster darkmantle "Darkmantle" {
     }
   }
   effect clung_to "Darkmantle Attached" {
-    tags [escapable]
     duration dispelled
     on end { set_down(source) }
     on death as observer when target == source { end }
     action tear_off "Tear the Darkmantle Off" { use { if check(self, athletics, 13) { remove(self, clung_to) } } }
   }
   effect darkness_wraps "Smothered by a Darkmantle" {
-    tags [escapable]
     duration dispelled
     conditions [blinded]
     grants [suffocating]
@@ -39,6 +37,7 @@ monster darkmantle "Darkmantle" {
   }
   free_action let_go "Detach" {
     cost move 5
+    requires clasped_by(self) > 0 "not_attached"
     use { each t in creatures_near(self, 5) { if has(t, darkness_wraps, self) { remove(t, darkness_wraps) }; if has(t, clung_to, self) { remove(t, clung_to) } } }
   }
   action darkness_aura "Darkness Aura" {
@@ -195,7 +194,7 @@ monster doppelganger "Doppelganger" {
     with_advantage when round == 1
   }
   action read_thoughts "Read Thoughts" {
-    casting cha dc 12
+    casting cha dc 12 no_components
     casts detect_thoughts
   }
   action unsettling_visage "Unsettling Visage" {
@@ -742,7 +741,7 @@ monster ghost "Ghost" {
     melee +5 reach 5
     hit 3d10 + 3 necrotic
   }
-  action etherealness "Etherealness" { magic; use { if has(self, in_the_ether) { remove(self, in_the_ether) } else { apply(self, in_the_ether) } } }
+  action etherealness "Etherealness" { no_components; magic; use { if has(self, in_the_ether) { remove(self, in_the_ether) } else { apply(self, in_the_ether) } } }
   action horrific_visage "Horrific Visage" {
     area cone 60 where can_see(it, self) && it.type != undead && !immunized(it, "horrific_visage")
     dc 13
@@ -1460,7 +1459,7 @@ monster guardian_naga "Guardian Naga" {
     use { each t in save_half(targets, con, 7d8 poison) { apply(t, blinded, until: start_of(self)) } }
   }
   action spellcasting "Spellcasting" {
-    casting wis dc 16
+    casting wis dc 16 no_components
     spells at_will [thaumaturgy]
     spells 1 [clairvoyance, cure_wounds level 6, flame_strike level 6, geas, true_seeing]
   }
@@ -1528,7 +1527,7 @@ monster dust_mephit "Dust Mephit" {
   }
   action sleep "Sleep" {
     uses 1 per day
-    casting cha dc 10
+    casting cha dc 10 no_components
     casts sleep
   }
 }

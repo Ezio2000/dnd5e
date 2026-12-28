@@ -181,6 +181,8 @@ status action_ready(session *s, ent *e, const action_src *src)
         return refuse(s, DND_E_REQUIREMENT, "only_in_lair", action, who, 0);
     if (a->form != ATKF_NONE && lacks_weapon(s, e, action))
         return refuse(s, DND_E_REQUIREMENT, "weapon_is_gone", action, who, 0);
+    if (a->casts != 0)
+        TRY(may_cast(s, who, a->casts, item_ != 0 || (a->flags & AF_BARE) != 0));
     if (a->requires.at != 0) {
         const effect *f = eff_get(&s->w, via);
         rctx c = f != nullptr ? ctx_for_effect(s, f) : ctx_for_entity(s, who);
@@ -710,8 +712,9 @@ static status resolve(session *s, use_ctx *u)
     if (u->act->casts != 0) {
         i32 level = 0;
         TRY(num_eval(&c, u->act->cast_level, &level));
+        TRY(may_cast(s, u->actor, u->act->casts, needs_no_components(u)));
         return cast_free(s, u, u->actor, u->act->casts, level, u->targets, u->n, u->point, u->has_point,
-                         u->trigger, u->act->tgt.kind == TGT_NONE ? u->cmd : nullptr);
+                         u->trigger, u->act->tgt.kind == TGT_NONE ? u->cmd : nullptr, needs_no_components(u));
     }
     TRY(vm_run(&c, u->act->use, nullptr));
     if (u->attack != nullptr) {

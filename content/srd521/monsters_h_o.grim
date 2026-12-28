@@ -327,7 +327,7 @@ monster ice_devil "Ice Devil" {
     melee +10 reach 10
     hit 3d6 + 5 bludgeoning, 4d8 cold
   }
-  action ice_wall "Ice Wall" { recharge 6; casting int dc 17; casts wall_of_ice level 8 }
+  action ice_wall "Ice Wall" { recharge 6; casting int dc 17 no_components; casts wall_of_ice level 8 }
 }
 
 monster imp "Imp" {
@@ -349,7 +349,7 @@ monster imp "Imp" {
     hit 1d6 + 3 piercing, 2d6 poison
   }
   action invisibility "Invisibility" {
-    casting cha
+    casting cha no_components
     use { cast(invisibility, 0, self) }
   }
   action shape_shift "Shape-Shift" {
@@ -650,14 +650,12 @@ monster lich "Lich" {
   reaction protective_counterspell "Protective Magic: Counterspell" {
     casting int
     trigger cast as observer when with_components && distance(self, cast_by) <= 60 && can_see(self, cast_by)
-    target creature
-    range 60
-    use { if !save(target, con) { cancel() } }
+    use { cast(counterspell, 3, cast_by) }
   }
   reaction protective_shield "Protective Magic: Shield" {
     casting int
-    trigger attack_hit as target
-    use { apply(self, shield.shielded, until: start_of(self)) }
+    trigger attack_hit as target | cast as observer when cast_spell == magic_missile && self in targets
+    use { cast(shield) }
   }
   legendary_action deathly_teleport "Deathly Teleport" {
     use {
@@ -710,16 +708,14 @@ monster mage "Mage" {
     uses 3 per day
     casting int
     trigger cast as observer when with_components && distance(self, cast_by) <= 60 && can_see(self, cast_by)
-    target creature
-    range 60
-    use { if !save(target, con) { cancel() } }
+    use { cast(counterspell, 3, cast_by) }
   }
   reaction protective_shield "Protective Magic: Shield" {
     shares protective_counterspell
     uses 3 per day
     casting int
-    trigger attack_hit as target
-    use { apply(self, shield.shielded, until: start_of(self)) }
+    trigger attack_hit as target | cast as observer when cast_spell == magic_missile && self in targets
+    use { cast(shield) }
   }
 }
 
@@ -849,7 +845,7 @@ monster ice_mephit "Ice Mephit" {
   }
   action fog_cloud "Fog Cloud" {
     uses 1 per day
-    casting cha
+    casting cha no_components
     casts fog_cloud
   }
   action frost_breath "Frost Breath" {
@@ -1259,7 +1255,7 @@ monster oni "Oni" {
     casting cha dc 13
     spells 1 [charm_person level 2, darkness, gaseous_form, sleep]
   }
-  bonus_action invisibility "Invisibility" { magic; use { cast(invisibility, 2, self) } }
+  bonus_action invisibility "Invisibility" { no_components; magic; use { cast(invisibility, 2, self) } }
 }
 
 monster otyugh "Otyugh" {

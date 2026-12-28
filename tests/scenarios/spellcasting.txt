@@ -92,10 +92,25 @@ seed 1
 dice 20 1
 {"op":"start_combat"}
 dice 1
-{"op":"cast","actor":"$one","spell":"fireball","at":[12,5,0,1],"choices":{"react":"mage.protective_counterspell"}}
+{"op":"cast","actor":"$one","spell":"fireball","at":[12,5,0,1],"choices":{"react":[["mage.protective_counterspell"],["decline"]]}}
++ spell_cast {"who":"$two","spell":"counterspell","level":3}
 + d20_test {"kind":"save","who":"$one","ability":"con","success":null}
 + spell_failed {"spell":"fireball","reason":"countered"}
 - damage
+# ... which is a spell itself and can be countered: once each, everybody has one Reaction
+{"op":"end_combat"}
+dice 1 20
+{"op":"cast","actor":"$one","spell":"fireball","at":[12,5,0,1],"choices":{"react":"mage.protective_counterspell"}}
++ spell_failed {"who":"$two","spell":"counterspell","reason":"countered"}
++ damage {"target":"$two","damage_type":"fire"}
+# neither can be cast without a voice or free hands, but a couatl needs no components and can't be countered
+{"op":"zone","zone":"silence.hush","at":[5,5,0,1]}
+{"op":"cast","actor":"$one","spell":"fly"}
+= {"error":{"reason":"cannot_speak"}}
+@couatl {"op":"spawn","monster":"couatl","at":[6,8,0,1],"team":1}
+{"op":"cast","actor":"$couatl","spell":"sleep","at":[12,5,0,1],"choices":{"choose_affected":"$two"}}
+= {"status":"ok"}
++ spell_cast {"who":"$couatl","spell":"sleep"}
 
 # Fireball: one damage roll, everybody saves on their own; more dice with higher slots.
 seed 1

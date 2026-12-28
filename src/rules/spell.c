@@ -518,6 +518,7 @@ status cast_spell(session *s, ent_id actor, def_id spell, const dnd_command *cmd
         u.ability = a->ability;
         u.dc = a->dc;
         u.atk = a->atk;
+        u.no_components = a->ms != nullptr && (db_action(s->db, a->ms_action)->flags & AF_BARE) != 0;
         if (cmd->b != 0) {
             if (!a->ritual)
                 return refuse(s, DND_E_REQUIREMENT, "not_a_ritual", spell, actor, 0);
@@ -579,15 +580,25 @@ status cast_spell(session *s, ent_id actor, def_id spell, const dnd_command *cmd
     return perform(s, &u, cmd);
 }
 
+status may_cast(session *s, ent_id who, def_id spell, bool bare)
+{
+    const spell_def *sp = db_spell(s->db, spell);
+    const use_ctx u = {.actor = who, .spell = spell, .sp = sp, .act = &sp->act, .ability = NO_INDEX,
+                       .cost = COST_FREE, .no_components = bare, .no_material = true};
+    return check_components(s, E(s, who), &u);
+}
+
+bool needs_no_components(const use_ctx *u) { return u == nullptr || u->item != 0 || (u->act->flags & AF_BARE) != 0; }
+
 status cast_free(session *s, use_ctx *parent, ent_id actor, def_id spell, i32 level, const ent_id *targets,
-                 u32 n, point at, bool has_point, rctx *trigger, const dnd_command *cmd)
+                 u32 n, point at, bool has_point, rctx *trigger, const dnd_command *cmd, bool bare)
 {
     if (E(s, actor) == nullptr || spell == 0)
         return DND_OK;
     const spell_def *sp = db_spell(s->db, spell);
     use_ctx u = {.actor = actor, .spell = spell, .sp = sp, .act = &sp->act, .ability = NO_INDEX,
                  .cost = COST_FREE, .slot = (u8)imax(level, sp->level), .free = true,
-                 .no_components = true, .readied = true, .trigger = trigger};
+                 .no_components = bare, .no_material = true, .readied = true, .trigger = trigger};
     if (parent != nullptr) {
         u.ability = parent->ability;
         u.dc = parent->dc;
@@ -765,7 +776,7 @@ status release_ready(session *s, ent_id who, const dnd_command *cmd, rctx *trigg
                           .mod = k != nullptr ? k->mod : 0};
         TRY(eff_remove(s, id));
         const ent_id one = cmd == nullptr && trigger != nullptr ? trigger_subject(who, trigger) : 0;
-        return cast_free(s, &parent, who, what, slot, &one, one != 0, (point){}, false, nullptr, cmd);
+        return cast_free(s, &parent, who, what, slot, &one, one != 0, (point){}, false, nullptr, cmd, true);
     }
     TRY(eff_remove(s, id));
     e = E(s, who);

@@ -604,7 +604,10 @@ void inherit_numbers(session *s, const ent *e, use_ctx *u); // from the effect o
 [[nodiscard]] status use_action(session *s, ent_id actor, def_id action, const dnd_command *cmd);
 [[nodiscard]] status cast_spell(session *s, ent_id actor, def_id spell, const dnd_command *cmd);
 [[nodiscard]] status cast_free(session *s, use_ctx *parent, ent_id actor, def_id spell, i32 level,
-                               const ent_id *targets, u32 n, point at, bool has_point, rctx *trigger, const dnd_command *cmd);
+                               const ent_id *targets, u32 n, point at, bool has_point, rctx *trigger, const dnd_command *cmd, bool bare);
+// Whether the creature can provide the components of a spell that an action of its own casts.
+[[nodiscard]] status may_cast(session *s, ent_id who, def_id spell, bool bare);
+[[nodiscard]] bool needs_no_components(const use_ctx *u); // cast by an item, or by a stat block that says so
 // What an action aims at: for one that simply casts a spell, what the spell does.
 [[nodiscard]] const action_def *aimed_as(const session *s, const action_def *a);
 [[nodiscard]] status offer_reactions(session *s, event_id ev, u32 role, ent_id who, rctx *trigger);

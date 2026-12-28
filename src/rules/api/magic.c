@@ -226,8 +226,16 @@ FN(cast)
     // Reaction spells see the event that the action casting them responds to.
     const bool responds = db_def(c->s->db, (def_id)a[0])->kind == K_SPELL &&
                           db_spell(c->s->db, (def_id)a[0])->act.triggers.n > 0;
+    const bool bare = a[4] != 0 || needs_no_components(u);
+    const status able = may_cast(c->s, actor_of(c), (def_id)a[0], bare);
+    if (is_refusal(able)) { // the rest of the action goes on
+        EMIT(c->s, SPELL_FAILED, spell_failed, cause_of(c), .who = actor_of(c), .spell = (def_id)a[0],
+             .reason = c->s->err_key);
+        return DND_OK;
+    }
+    TRY(able);
     return cast_free(c->s, u != nullptr ? u : &parent, actor_of(c), (def_id)a[0], (i32)a[1], &t, t != 0, p,
-                     a[3] != 0, responds && u != nullptr ? u->trigger : nullptr, nullptr);
+                     a[3] != 0, responds && u != nullptr ? u->trigger : nullptr, nullptr, bare);
 }
 FN(learn)
 {
@@ -437,7 +445,8 @@ static const builtin TABLE[] = {
     // spells
     {"concentrate", 0, "seconds:int=0", concentrate,
      "The actor must maintain Concentration on what this action brings about."},
-    {"cast", 0, "s:spell, level:int=0, t:ent=0, at:point=0", cast, "Casts a spell without slot or components."},
+    {"cast", 0, "s:spell, level:int=0, t:ent=0, at:point=0, bare:bool=0", cast,
+     "Casts a spell without a slot or Material components; bare = without any, as items do and stat blocks that say so."},
     {"learn", 0, "s:spell", learn, "Adds an always-prepared spell."},
     {"scale_range", CX_USE, "times:int, touch:int=30", scale_range, "Multiplies the spell's range."},
     {"add_range", CX_USE, "feet:int", add_range, "Extends the spell's range."},

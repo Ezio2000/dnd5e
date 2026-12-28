@@ -252,7 +252,7 @@ bool action_prop(cc *c, sv key, void *data)
         {"magic", AF_MAGIC}, {"utilize", AF_UTILIZE}, {"universal", AF_UNIVERSAL},
         {"while_incapacitated", AF_NO_ACT_CHECK}, {"offered", AF_OFFERED}, {"verbal", AF_VERBAL}, {"hand", AF_HAND},
         {"hidden", AF_HIDDEN}, {"lair_only", AF_LAIR_ONLY}, {"turn_only", AF_TURN_ONLY},
-        {"ignores_cover", AF_NO_COVER},
+        {"ignores_cover", AF_NO_COVER}, {"no_components", AF_BARE},
     };
     for (u32 i = 0; i < countof(flags); i++) {
         if (sv_is(key, flags[i].word)) {
@@ -347,12 +347,14 @@ bool action_prop(cc *c, sv key, void *data)
         parse_multi(c, a);
     } else if (sv_is(key, "spells")) {
         parse_spell_uses(c, a);
-    } else if (sv_is(key, "casting")) { // casting int [dc 14] [attack +6]
+    } else if (sv_is(key, "casting")) { // casting int [dc 14] [attack +6] [no_components]
         a->cast_ability = (u8)cc_enum(c, K_ABILITY);
         a->flags |= AF_MAGIC;
         while (!cc_at_end(c)) {
             if (cc_accept_id(c, "dc"))
                 a->dc.k = cc_int(c);
+            else if (cc_accept_id(c, "no_components"))
+                a->flags |= AF_BARE;
             else if (cc_accept_id(c, "attack"))
                 a->cast_attack = (i8)cc_range(c, INT8_MIN, INT8_MAX);
             else {
