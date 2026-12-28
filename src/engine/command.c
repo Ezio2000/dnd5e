@@ -117,9 +117,9 @@ static status set_property(session *s, const dnd_command *c)
     TRY(need_entity(s, c->target, &e));
     mark_dirty(s, e);
     if (sv_is(key, "hp"))
-        e->hp = iclamp(v, 0, max_hp(s, e));
+        set_hp(s, e, iclamp(v, 0, max_hp(s, e)));
     else if (sv_is(key, "temp_hp"))
-        e->temp_hp = imax(v, 0);
+        set_temp_hp(s, e, imax(v, 0));
     else if (sv_is(key, "team"))
         e->team = (u16)v;
     else if (sv_is(key, "controller"))
@@ -131,7 +131,7 @@ static status set_property(session *s, const dnd_command *c)
     else if (sv_is(key, "xp"))
         e->xp = imax(v, 0);
     else if (sv_is(key, "money_cp"))
-        e->money = imax(v, 0);
+        return change_money(s, c->target, imax(v, 0) - e->money);
     else if (sv_is(key, "flying"))
         e->flying = v != 0;
     else if (sv_is(key, "alignment"))
@@ -279,6 +279,8 @@ static status mount_command(session *s, const dnd_command *c)
     e->mount = c->target;
     m->rider = c->actor;
     m->independent = c->a != 0;
+    EMIT(s, MOVED, moved, 0, .who = c->actor, .from = {e->pos.x, e->pos.y, e->pos.z, e->pos.map, 0},
+         .to = {m->pos.x, m->pos.y, m->pos.z, m->pos.map, 0}, .mode = "mount");
     TRY(relocate(s, c->actor, m->pos, false));
     const apply_args a = {.def = s->db->wk.mounted, .source = c->target, .no_cast = true};
     TRY(eff_apply(s, c->actor, &a, nullptr));
@@ -468,7 +470,7 @@ static status release_grapple(session *s, const dnd_command *c)
 }
 
 // --- dispatch ------------------------------------------------------------------------------------------------------------------
-status execute(session *s, const dnd_command *c)
+static status dispatch(session *s, const dnd_command *c)
 {
     ent *e = nullptr;
     switch ((dnd_command_type)c->type) {
@@ -602,4 +604,27 @@ status execute(session *s, const dnd_command *c)
     case DND_CMD_COUNT: break;
     }
     return DND_E_ARG;
+}
+
+// The dead and the vanished don't end their turns: the fight goes on without them.
+static bool turn_is_orphaned(session *s)
+{
+    const combat_state *c = &s->w.hdr->combat;
+    const ent *e = c->active ? E(s, current_turn(s)) : nullptr;
+    if (!c->active || (e != nullptr && !e->dead))
+        return false;
+    for (u32 i = 0; i < c->n; i++) {
+        const ent *o = E(s, c->order[i]);
+        if (o != nullptr && !o->dead && o->in_combat)
+            return true; // somebody is left to take the next one
+    }
+    return false;
+}
+
+status execute(session *s, const dnd_command *c)
+{
+    TRY(dispatch(s, c));
+    for (u32 i = 0; i < MAX_ORDER && turn_is_orphaned(s); i++)
+        TRY(end_turn(s));
+    return DND_OK;
 }

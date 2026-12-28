@@ -482,6 +482,8 @@ void report_test(session *s, const test_ctx *t, bool revised); // tells the host
 void dmg_add(dmg_ctx *d, dice_t dice, u32 type, def_id from);
 [[nodiscard]] status dmg_roll_all(session *s, dmg_ctx *d, use_ctx *use);
 [[nodiscard]] status dmg_apply(session *s, dmg_ctx *d, ent_id target, i32 num, i32 den, use_ctx *use);
+void set_hp(session *s, ent *e, i32 hp);     // by other means than damage and healing; the change is announced
+void set_temp_hp(session *s, ent *e, i32 n); // likewise
 [[nodiscard]] status deal_simple(session *s, ent_id target, ent_id dealer, dice_t dice, u32 type,
                                  def_id cause, bool magic, i32 *dealt);
 [[nodiscard]] status heal(session *s, ent_id target, ent_id healer, i32 amount, def_id cause,

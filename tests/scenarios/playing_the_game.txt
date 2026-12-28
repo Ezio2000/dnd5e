@@ -68,13 +68,20 @@ seed 2
 {"op":"terrain","terrain":"floor","cells":[[9,6,0,1]]}
 {"op":"place","actor":"$guard","at":[15,10,0,1]}
 {"op":"place","actor":"$bandit","at":[16,10,0,1]}
-{"op":"apply","target":"$guard","effect":"enlarge_reduce.enlarged"}
+{"op":"set","target":"$bandit","property":"team","value":1}
+{"op":"zone","zone":"set_hunting_trap","at":[16,10,0,1]}
 dice 20 1
 {"op":"start_combat","targets":["$guard","$bandit"]}
+dice 1 1
+{"op":"move","actor":"$guard","path":[[16,10],[17,10]]}
++ effect_gained {"who":"$guard","effect":"trapped_leg"}
+{"op":"distance","actor":"$guard","target":"$bandit"}
+= {"feet":0}
+{"op":"end_turn"}
++ condition {"who":"$guard","condition":"prone","active":true}
+{"op":"apply","target":"$bandit","effect":"enlarge_reduce.enlarged"}
 {"op":"end_turn"}
 - condition {"condition":"prone"}
-{"op":"end_turn"}
-+ condition {"who":"$bandit","condition":"prone","active":true}
 {"op":"end_combat"}
 # --- people settle ties: the creature named last acts first among equals; nobody loses or repeats a turn
 seed 3

@@ -48,3 +48,15 @@ dice 2
 + turn_started {"who":"$foe"}
 {"op":"end_turn"}
 + turn_started {"who":"$hero"}
+# --- those who only listen to the events know where the rider is
+seed 7
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@horse {"op":"spawn","monster":"riding_horse","at":[5,5,0,1],"team":1}
+@rider {"op":"spawn","monster":"scout","at":[4,5,0,1],"team":1}
+{"op":"mount","actor":"$rider","target":"$horse"}
++ moved {"who":"$rider","to":[5,5,0,1],"mode":"mount"}
+{"op":"move","actor":"$rider","to":[8,5,0,1]}
++ moved {"who":"$horse","from":[7,5,0,1],"to":[8,5,0,1]}
++ moved {"who":"$rider","from":[7,5,0,1],"to":[8,5,0,1],"mode":"carried"}
+{"op":"push","target":"$horse","at":[2,5,0,1],"feet":10,"choices":{"fail_save":"no"}}
++ pushed {"who":"$horse","to":[10,5,0,1]}

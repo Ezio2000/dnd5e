@@ -84,3 +84,23 @@ dice 19 2
 - healing
 {"op":"advance_time","seconds":20}
 + healing {"target":"$hero","amount":1}
+
+# --- Hit Points that change by other means than damage and healing are announced too
+seed 1
+@ogre {"op":"spawn","monster":"ogre","team":2,"name":"Ogre"}
+{"op":"set","target":"$ogre","property":"hp","value":17}
++ hp_changed {"target":"$ogre","hp":17}
+- damage {}
+- healing {}
+{"op":"set","target":"$ogre","property":"temp_hp","value":4}
++ temp_hp {"target":"$ogre","amount":4}
+{"op":"set","target":"$ogre","property":"temp_hp","value":4}
+- temp_hp {}
+{"op":"damage","target":"$ogre","dice":"6","type":"fire"}
++ damage {"target":"$ogre","temp_absorbed":4,"hp":15}
+{"op":"long_rest","targets":["$ogre"]}
+{"op":"set","target":"$ogre","property":"temp_hp","value":4}
+{"op":"long_rest","targets":["$ogre"]}
+= {"error":{"reason":"rested_too_recently"}}
+{"op":"set","target":"$ogre","property":"money_cp","value":250}
++ money {"who":"$ogre","change_cp":250,"total_cp":250}

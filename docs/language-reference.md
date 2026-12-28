@@ -220,7 +220,7 @@
 | `pick_language(from:ints=0) -> language` | Chooses a language. |
 | `pick_direction() -> int` | Chooses a compass direction: 0 north, 2 east, 4 south, 6 west. |
 | `pick_effect(from:ints, prompt:str=0) -> effect` | Chooses one of several effects. |
-| `pick_point(range:int, seen:bool=1) -> point` | Chooses a point within range. |
+| `pick_point(range:int, seen:bool=1, from:ent=0) -> point` | Chooses a point within range of the actor or of another creature. |
 | `pick_monster(type:ctype, max_cr8:int, max_size:size=5, fly:bool=1) -> monster` | Chooses a stat block by creature type and Challenge Rating (in eighths). |
 | `pick_any_monster(max_cr8:int, max_size:size=5, except:ints=0, only:ints=0) -> monster` | Chooses a stat block of any creature type but the listed ones, or only of these. |
 | `pick_form() -> monster` | Chooses one of the forms learned with `choose form`. |
@@ -311,6 +311,7 @@
 | `knows_mastery(w:item) -> bool` | May use the weapon's mastery property. |
 | `check_with(what:itemdef) -> bool` | The check at hand is made with the help of this item.（需要上下文：d20 test） |
 | `carries_flame(t:ent) -> bool` | Carries something that burns with an open flame. |
+| `snuff(t:ent, all:bool=0)` | Puts out the open flames a creature carries; all = lanterns too. |
 | `toggle_hood(i:item) -> bool` | Lowers or raises the hood of a lantern; true if it is down now. |
 | `weapon_is(w:item, prop:str) -> bool` | Weapon property test. |
 | `item_is(i:item, d:itemdef) -> bool` | Item is of this type. |
@@ -331,7 +332,7 @@
 | `check(t:ent, s:skill, dc:int, adv:int=0, against:ent=0, task:tag=0) -> bool` | Skill check; the task (climb, swim, ...) matters to some features. |
 | `check_total(t:ent, s:skill, adv:int=0) -> int` | Skill check without a DC. |
 | `ability_check(t:ent, a:ability, dc:int, adv:int=0) -> bool` | Plain ability check. |
-| `tool_check(t:ent, tool:itemdef, dc:int) -> bool` | Ability check with a tool. |
+| `tool_check(t:ent, tool:itemdef, dc:int, s:skill=255) -> bool` | Ability check with a tool; a skill that goes with it as well gives Advantage. |
 | `best_skill(t:ent, a:skill, b:skill) -> skill` | The better of two skills. |
 | `best_save(t:ent, a:ability, b:ability) -> ability` | The better of two saves. |
 | `spell_attack(t:ent, melee:bool=0, adv:int=0) -> bool` | Spell attack roll; damage() on the target then belongs to it.（需要上下文：use） |
@@ -466,7 +467,7 @@
 | `nearest_zone(z:zonedef, feet:int) -> zone` | The closest zone of a kind, whoever made it. |
 | `take_over(z:zone, t:ent)` | The zone belongs to another creature, which may use its actions. |
 | `pull_zone(z:zone, to:point, feet:int)` | Moves a zone toward a point. |
-| `drift_zone(z:zone, feet:int)` | Moves a zone away from its creator. |
+| `drift_zone(z:zone, feet:int, carry:bool=0)` | Moves a zone away from its creator; carry = with the creatures in it that are Huge at most. |
 | `set_zone_size(z:zone, feet:int)` | Resizes a zone. |
 | `shift_zone(z:zone, feet:int, dir:int)` | Moves a zone in a compass direction. |
 | `turn_zone(z:zone, dir:int)` | Points a line, cone or wall in a compass direction. |

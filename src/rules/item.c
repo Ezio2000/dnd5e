@@ -374,6 +374,12 @@ status drop_held(session *s, ent_id who)
     return DND_OK;
 }
 
+static const char *const SLOT_WORDS[] = {
+#define X(n, t) t,
+    SLOT_LIST(X)
+#undef X
+};
+
 // A stat block's attack named after a piece of the creature's gear takes that very thing: whoever makes a guard drop its
 // spear has taken away its Spear attack.
 def_id gear_for(session *s, const ent *e, def_id action)
@@ -405,11 +411,14 @@ void hold_weapon(session *s, ent *e, item_id id)
     static const enum item_slot hands[] = {SLOT_MAIN, SLOT_BOTH};
     for (u32 k = 0; k < countof(hands); k++) {
         item *other = item_get(&s->w, equipped(s, e, hands[k]));
-        if (other != nullptr)
-            other->slot = SLOT_NONE;
+        if (other == nullptr)
+            continue;
+        other->slot = SLOT_NONE;
+        EMIT(s, ITEM_UNEQUIPPED, item_unequipped, 0, .who = e->h.id, .unequipped = other->h.id);
     }
     i->slot = (db_item(s->db, i->def)->wprops & WP_TWO_HANDED) != 0 ? SLOT_BOTH : SLOT_MAIN;
     mark_dirty(s, e);
+    EMIT(s, ITEM_EQUIPPED, item_equipped, 0, .who = e->h.id, .equipped = id, .slot = SLOT_WORDS[i->slot]);
 }
 
 // --- equipment -----------------------------------------------------------------------------------------------------------
@@ -466,11 +475,6 @@ status equip_item(session *s, ent_id who, item_id id, enum item_slot slot)
 
 status equip_now(session *s, ent_id who, item_id id, enum item_slot slot)
 {
-    static const char *const names[] = {
-#define X(n, t) t,
-        SLOT_LIST(X)
-#undef X
-    };
     ent *e = E(s, who);
     item *i = item_get(&s->w, id);
     if (e == nullptr || i == nullptr || i->owner != who)
@@ -520,12 +524,13 @@ status equip_now(session *s, ent_id who, item_id id, enum item_slot slot)
                 link_item(s, E(s, who), k);
                 i = k;
                 id = k->h.id;
+                EMIT(s, ITEM_GAINED, item_gained, 0, .who = who, .gained = id, .item_type = k->def, .quantity = 1);
             }
     }
     i->slot = (u8)slot;
     i->container = 0;
     mark_dirty(s, E(s, who));
-    EMIT(s, ITEM_EQUIPPED, item_equipped, 0, .who = who, .equipped = id, .slot = names[slot]);
+    EMIT(s, ITEM_EQUIPPED, item_equipped, 0, .who = who, .equipped = id, .slot = SLOT_WORDS[slot]);
     return sync_effect(s, id);
 }
 

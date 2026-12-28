@@ -304,6 +304,7 @@ typedef enum dnd_area_shape {
       DND_N(temp_absorbed) DND_N(hp) DND_B(resisted) DND_B(vulnerable) DND_B(immune)               \
       DND_B(critical))                                                                             \
     X(HEALING, healing, DND_E(target) DND_E(healer) DND_N(amount) DND_N(hp))                       \
+    X(HP_CHANGED, hp_changed, DND_E(target) DND_N(hp))                                             \
     X(TEMP_HP, temp_hp, DND_E(target) DND_N(amount))                                               \
     X(DOWNED, downed, DND_E(who))                                                                  \
     X(STABILIZED, stabilized, DND_E(who))                                                          \

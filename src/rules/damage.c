@@ -91,6 +91,23 @@ status dmg_roll_all(session *s, dmg_ctx *d, use_ctx *use)
 }
 
 // --- dropping to zero ------------------------------------------------------------------------------------------
+void set_hp(session *s, ent *e, i32 hp)
+{
+    if (e->hp == hp)
+        return;
+    e->hp = hp;
+    mark_dirty(s, e);
+    EMIT(s, HP_CHANGED, hp_changed, 0, .target = e->h.id, .hp = hp);
+}
+
+void set_temp_hp(session *s, ent *e, i32 n)
+{
+    if (e->temp_hp == n)
+        return;
+    e->temp_hp = n;
+    EMIT(s, TEMP_HP, temp_hp, 0, .target = e->h.id, .amount = n);
+}
+
 static status drop_to_zero(session *s, dmg_ctx *d, ent_id target, i32 remainder)
 {
     ent *e = E(s, target);
@@ -106,8 +123,8 @@ static status drop_to_zero(session *s, dmg_ctx *d, ent_id target, i32 remainder)
         option(s, "ask_knock_out") != 0)
         TRY(ask_confirm(s, d->dealer, "knock_out", 0, target, &d->knock_out));
     if (d->knock_out && e->kind == ENT_CREATURE) {
-        e->hp = 1;
-        mark_dirty(s, e);
+        e->hp = 0;
+        set_hp(s, e, 1);
         const apply_args a = {.def = s->db->wk.knocked_out, .source = d->dealer, .no_cast = true};
         return eff_apply(s, target, &a, nullptr);
     }
@@ -344,10 +361,8 @@ status clamp_hp(session *s, ent *e)
     const i32 m = max_hp(s, e);
     if (m <= 0 && !e->dead && e->kind == ENT_CREATURE)
         return kill_entity(s, e->h.id, 0, 0);
-    if (e->hp > m) {
-        e->hp = m;
-        mark_dirty(s, e);
-    }
+    if (e->hp > m)
+        set_hp(s, e, m);
     return DND_OK;
 }
 

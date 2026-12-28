@@ -58,7 +58,7 @@ static void entity_summary(jw *w, session *s, ent *e)
     ids_of_mask(w, s, "conditions", s->db->conditions, e->d.conditions);
     const cast_rec *k = cast_get(&s->w, e->concentration);
     if (k != nullptr)
-        write_def(w, s, "concentration", k->spell);
+        write_def(w, s, "concentration", k->spell != 0 ? k->spell : k->action);
 }
 
 static void combat_summary(jw *w, session *s)

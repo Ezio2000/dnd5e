@@ -626,8 +626,7 @@ static status advance(session *s, ent_id who, def_id cls)
     TRY(review_choices(s, who, false, RENEW_NEVER));
     TRY(class_spells(s, who, cls));
     e = E(s, who);
-    e->hp = imin(e->hp + imax(max_hp(s, e) - old_max, 0), max_hp(s, e));
-    mark_dirty(s, e);
+    set_hp(s, e, imin(e->hp + imax(max_hp(s, e) - old_max, 0), max_hp(s, e)));
     return DND_OK;
 }
 
@@ -727,7 +726,7 @@ status change_species(session *s, ent_id who, def_id species)
         if (d->features.p[i].level <= e->level)
             TRY(gain_feature(s, who, d->features.p[i].feature, species));
     e = E(s, who);
-    e->hp = imin(e->hp, max_hp(s, e));
+    set_hp(s, e, imin(e->hp, max_hp(s, e)));
     note(s, who, "reborn_as", species, 0);
     return DND_OK;
 }

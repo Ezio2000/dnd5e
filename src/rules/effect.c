@@ -50,6 +50,9 @@ status cast_open(session *s, use_ctx *u, cast_id *out)
     return DND_OK;
 }
 
+// What somebody concentrates on: a spell or, for some monsters, an action.
+static def_id sustained(const cast_rec *k) { return k->spell != 0 ? k->spell : k->action; }
+
 status start_concentration(session *s, ent_id who, cast_id id)
 {
     ent *e = E(s, who);
@@ -58,8 +61,7 @@ status start_concentration(session *s, ent_id who, cast_id id)
     TRY(end_concentration(s, who));
     e->concentration = id;
     const cast_rec *k = cast_get(&s->w, id);
-    EMIT(s, CONCENTRATION, concentration, k->spell != 0 ? k->spell : k->action, .who = who,
-         .spell = k->spell, .active = true);
+    EMIT(s, CONCENTRATION, concentration, sustained(k), .who = who, .spell = sustained(k), .active = true);
     return DND_OK;
 }
 
@@ -73,8 +75,7 @@ status end_concentration(session *s, ent_id who)
     const cast_rec *k = cast_get(&s->w, id);
     if (k == nullptr)
         return DND_OK;
-    EMIT(s, CONCENTRATION, concentration, k->spell != 0 ? k->spell : k->action, .who = who,
-         .spell = k->spell, .active = false);
+    EMIT(s, CONCENTRATION, concentration, sustained(k), .who = who, .spell = sustained(k), .active = false);
     return cast_end(s, id);
 }
 
@@ -124,8 +125,7 @@ status cast_release(session *s, cast_id id)
     if (caster != nullptr && caster->concentration == id) {
         // Nothing is left to sustain.
         caster->concentration = 0;
-        EMIT(s, CONCENTRATION, concentration, k->spell, .who = k->caster, .spell = k->spell,
-             .active = false);
+        EMIT(s, CONCENTRATION, concentration, sustained(k), .who = k->caster, .spell = sustained(k), .active = false);
     }
     row_free(&s->w, TB_CAST, id);
     return DND_OK;
@@ -461,7 +461,7 @@ status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out)
     const bool waits = rival != nullptr && rival->level > f->level;
     if (rival != nullptr)
         (waits ? f : rival)->state |= EFS_OUTDONE;
-    if (!(a->state & (EFS_PERMANENT | EFS_ITEM | EFS_ZONE)))
+    if (!(a->state & (EFS_PERMANENT | EFS_ITEM | EFS_ZONE)) && !d->secret)
         EMIT(s, EFFECT_GAINED, effect_gained, a->use != nullptr ? a->use->spell : 0, .who = target,
              .source = source, .effect = a->def, .effect_id = (i32)id,
              .seconds = f->expires == NEVER ? 0 : sat_i32(f->expires - s->w.hdr->time),
@@ -561,7 +561,7 @@ status eff_remove(session *s, eff_id id)
         mark_dirty(s, e);
         if (!waited)
             next_in_line(s, e, def);
-        if (!quiet)
+        if (!quiet && !db_effect(s->db, def)->secret)
             EMIT(s, EFFECT_LOST, effect_lost, 0, .who = owner, .effect = def, .effect_id = (i32)id);
         // The row stays readable for `lost` listeners until the end of this function.
         report_conditions(s, e, before);
@@ -726,7 +726,7 @@ static status time_is_up(session *s, effect *f)
         return DND_OK;
     k->concentration = false;
     caster->concentration = 0;
-    EMIT(s, CONCENTRATION, concentration, k->spell, .who = k->caster, .spell = k->spell, .active = false);
+    EMIT(s, CONCENTRATION, concentration, sustained(k), .who = k->caster, .spell = sustained(k), .active = false);
     return DND_OK;
 }
 

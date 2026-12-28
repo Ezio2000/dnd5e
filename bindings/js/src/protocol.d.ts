@@ -10,8 +10,11 @@ export type DefinitionId = string;
 export type Point = [x: number, y: number, z?: number, map?: number, corner?: number];
 export type Direction = [dx: number, dy: number];
 export type Answer = boolean | number | string | Array<number | string>;
-/** Prepared answers by prompt: { species: 'elf', 'wizard.skill': ['arcana', 'history'] }. */
-export type Choices = Record<string, Answer>;
+/**
+ * Prepared answers by prompt: { species: 'elf', 'wizard.skill': ['arcana', 'history'] }. A list of lists answers a
+ * question that comes up several times: one list after the other, then always the last.
+ */
+export type Choices = Record<string, Answer | Array<Array<number | string>>>;
 
 export type Status =
   | 'ok'
@@ -175,7 +178,7 @@ export interface OptionRequest {
   choices?: Choices;
 }
 
-/** Fixes the results of the next dice. */
+/** Fixes the results of the next dice, after those fixed before; an empty list forgets them. */
 export interface ForceDiceRequest {
   op: 'force_dice';
   dice_results: number[];
@@ -1019,6 +1022,12 @@ export interface HealingEvent extends EventBase {
   hp: number;
 }
 
+export interface HpChangedEvent extends EventBase {
+  type: 'hp_changed';
+  target?: EntityId;
+  hp: number;
+}
+
 export interface TempHpEvent extends EventBase {
   type: 'temp_hp';
   target?: EntityId;
@@ -1386,6 +1395,7 @@ export type GameEvent =
   | AttackEvent
   | DamageEvent
   | HealingEvent
+  | HpChangedEvent
   | TempHpEvent
   | DownedEvent
   | StabilizedEvent

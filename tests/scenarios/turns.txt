@@ -114,3 +114,21 @@ dice 20 1
 + moved {"who":"$mage","to":[8,5,0,1]}
 {"op":"trigger_ready","actor":"$mage","at":[9,5]}
 = {"error":{"reason":"nothing_readied"}}
+
+# --- the fight goes on without whoever dies or vanishes on its own turn
+seed 1
+@ann {"op":"spawn","monster":"guard","at":[5,5,0,1],"team":1,"name":"Ann"}
+@bob {"op":"spawn","monster":"bandit","at":[8,5,0,1],"team":2,"name":"Bob"}
+@cat {"op":"spawn","monster":"ogre","at":[12,5,0,1],"team":2,"name":"Cat"}
+dice 20 10 1
+{"op":"start_combat"}
+{"op":"remove","target":"$ann"}
++ entity_removed {"who":"$ann"}
++ turn_ended {"who":"$ann"}
++ turn_started {"who":"$bob"}
+{"op":"kill","target":"$bob"}
++ died {"who":"$bob"}
++ turn_ended {"who":"$bob"}
++ turn_started {"who":"$cat"}
+{"op":"remove","target":"$cat"}
+- turn_started {}

@@ -358,7 +358,7 @@ status long_rest(session *s, const dnd_command *c)
         mark_dirty(s, e);
         const i32 lost = max_hp(s, e) - e->hp;
         mark_dirty(s, e);
-        e->temp_hp = 0;
+        set_temp_hp(s, e, 0);
         for (u32 k = 0; k < e->n_cls; k++) {
             e->cls[k].hd_used = 0;
             e->cls[k].exchanged = false;

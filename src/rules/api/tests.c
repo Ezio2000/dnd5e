@@ -378,15 +378,14 @@ FN(heal_)
     *ret = got;
     return DND_OK;
 }
-FN(set_hp)
+FN(set_hp_)
 {
     ent *e = who(c, a[0]);
     if (e == nullptr || e->dead)
         return DND_OK;
     if (a[1] > e->hp)
         return heal(c->s, (ent_id)a[0], dealer_of(c), (i32)a[1] - e->hp, cause_of(c), magic_now(c), nullptr);
-    e->hp = (i32)i64_max(a[1], 0);
-    mark_dirty(c->s, e);
+    set_hp(c->s, e, (i32)i64_max(a[1], 0));
     return DND_OK;
 }
 FN(temp_hp)
@@ -399,7 +398,7 @@ FN(clear_temp_hp)
 {
     ent *e = who(c, a[0]);
     if (e != nullptr)
-        e->temp_hp = 0;
+        set_temp_hp(c->s, e, 0);
     return DND_OK;
 }
 FN(drain_max_hp) { return lower_max_hp(c->s, (ent_id)a[0], (i32)a[1]); }
@@ -658,9 +657,9 @@ FN(survive)
     ent *e = who(c, c->dmg->target);
     if (e == nullptr)
         return DND_OK;
-    e->hp = (i32)i64_max(a[0], 1);
+    e->hp = 0; // as the damage has been announced
+    set_hp(c->s, e, (i32)i64_max(a[0], 1));
     c->dmg->prevented = true;
-    mark_dirty(c->s, e);
     note(c->s, e->h.id, "stays_standing", cause_of(c), e->hp);
     return DND_OK;
 }
@@ -712,7 +711,7 @@ static const builtin TABLE[] = {
     {"save_negates", 0, "t:ents, a:ability, d:dmgs, dc:int=-1, worse:ents=0 -> ents", save_negates,
      "Everyone saves: full damage or none. Returns those who failed; `worse` have Disadvantage."},
     {"heal", 0, "t:ent, d:dice -> int", heal_, "Restores Hit Points."},
-    {"set_hp", 0, "t:ent, n:int", set_hp, "Sets current Hit Points."},
+    {"set_hp", 0, "t:ent, n:int", set_hp_, "Sets current Hit Points."},
     {"temp_hp", 0, "t:ent, d:dice", temp_hp, "Grants Temporary Hit Points."},
     {"clear_temp_hp", 0, "t:ent", clear_temp_hp, "Removes Temporary Hit Points."},
     {"drain_max_hp", 0, "t:ent, n:int", drain_max_hp, "Lowers the Hit Point maximum until a Long Rest."},

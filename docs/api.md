@@ -115,7 +115,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `remove` | **target**：生物 | 将生物移出游戏。 |
 | `set` | **property**：文本，**value**：整数，target：生物，map：整数 | 设置属性。生物：`hp` `temp_hp` `team` `controller` `surprised` `inspired` `xp` `money_cp` `flying` `alignment` `exhaustion` `initiative`（同先攻值时排在最前）`treat_as_character`；地图：`lair` `underwater` `strong_wind` `heavy_rain` `sunlight` `light`；全局：`time`。 |
 | `option` | **option**：`option`，**value**：整数 | 修改可选规则，见下文“可选规则”。 |
-| `force_dice` | **dice_results**：整数列表 | 指定接下来若干次骰子的结果（实体骰、测试）。 |
+| `force_dice` | **dice_results**：整数列表 | 指定接下来若干次骰子的结果（实体骰、测试），接在先前指定的之后；空列表则全部作废。 |
 
 #### 战斗与行动
 
@@ -205,6 +205,8 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
   "wizard.skill": ["arcana", "history"], "class_equipment": "a"}}
 ```
 
+同一个问题在一个命令里反复出现时，用列表的列表依次作答，用完后重复最后一个：`"animate_objects": [["large"], ["done"]]`。
+
 答案不合法时发出 `preset_ignored` 事件并照常提问。
 
 ### 查询
@@ -242,6 +244,8 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 
 每个事件都有 `type`，可能有 `cause`（负责的规则元素）、`terms`（数值由哪些部分组成）、`rolls`（各骰结果）。值为空的成员省略：没有 `success` 即为失败。
 
+事件足以还原局面：位置、生命值、状态、专注、区域、物品、金钱、效果的每次变化都有事件，前端可以只听事件而不必反复查询（随机对局测试时刻核对这一点）。`rest` 与 `level_gained` 之后资源整体更新，应重新查询人物卡。命令停在问题上时，已给出的事件是暂定的：`cancel` 会使它们全部作废。
+
 | 事件 | 成员 | 含义 |
 |---|---|---|
 | `entity_added` | `who` `name` `at` | 生物或物件加入 |
@@ -257,7 +261,8 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `attack` | `attacker` `target` `weapon` `total` `ac` `cover` `hit` `critical` | 攻击结果，`ac` 已计入掩护 |
 | `damage` | `target` `dealer` `damage_type` `amount` `rolled` `temp_absorbed` `hp` `resisted` `vulnerable` `immune` `critical` | 受到的伤害；`rolled` 为减免前的数值 |
 | `healing` | `target` `healer` `amount` `hp` | 恢复生命值 |
-| `temp_hp` | `target` `amount` | 获得临时生命值 |
+| `hp_changed` | `target` `hp` | 生命值因伤害与治疗以外的原因改变（如上限降低、击晕） |
+| `temp_hp` | `target` `amount` | 临时生命值变为 `amount` |
 | `downed` | `who` | 降至 0 点生命值 |
 | `stabilized` | `who` | 伤势稳定 |
 | `died` | `who` `killer` | 死亡 |
@@ -266,13 +271,13 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `effect_gained` | `who` `source` `effect` `effect_id` `seconds` `stacks` | 获得效果 |
 | `effect_lost` | `who` `effect` `effect_id` | 失去效果 |
 | `condition` | `who` `condition` `active` | 状态开始或结束 |
-| `concentration` | `who` `spell` `active` | 专注开始或结束 |
+| `concentration` | `who` `spell` `active` | 专注开始或结束；`spell` 为法术，或怪物所专注的动作 |
 | `action` | `who` `action` `cost` `with_item` | 执行动作 |
 | `spell_cast` | `who` `spell` `level` `slot_spent` `ritual` `with_item` | 施放法术 |
 | `spell_failed` | `who` `spell` `reason` | 法术失败 |
-| `moved` | `who` `from` `to` `cost` `mode` | 移动一格 |
+| `moved` | `who` `from` `to` `cost` `mode` | 移动一格；`mode` 为 walk、climb、swim、fly、burrow、jump，或 mount（上马）、dismount（下马）、carried（随坐骑或携带者移动） |
 | `teleported` | `who` `from` `to` | 传送 |
-| `pushed` | `who` `from` `to` | 被推动或拉动 |
+| `pushed` | `who` `from` `to` | 被推、拉、抬升或挤开 |
 | `fell` | `who` `feet` | 坠落 |
 | `zone_added` | `zone` `zone_type` `source` `at` `shape` `size` `width` `dir_x` `dir_y` | 区域出现 |
 | `zone_moved` | `zone` `at` `dir_x` `dir_y` | 区域移动或转向 |

@@ -218,6 +218,8 @@ static status drag_grappled(session *s, ent_id who, point from)
     return DND_OK;
 }
 
+static dnd_point pub(point p) { return (dnd_point){p.x, p.y, p.z, p.map, 0}; }
+
 // --- position changes ------------------------------------------------------------------------------------------------
 // Slippery ice: DC 10 Dexterity or fall, the first time on a turn that somebody steps onto it and at the start of a
 // turn there.
@@ -241,26 +243,54 @@ status ice_underfoot(session *s, ent_id who, bool turn_begins)
     return ok ? DND_OK : eff_apply(s, who, &a, nullptr);
 }
 
+static bool same_place(point a, dnd_point b) { return a.x == b.x && a.y == b.y && a.z == b.z && a.map == b.map; }
+
+// Whether the latest news about a creature is that it has got there.
+static bool told_of(const session *s, ent_id who, point to)
+{
+    for (u32 i = s->events.len; i > 0; i--) {
+        const dnd_event *e = &s->events.data[i - 1].ev;
+        if (e->type == DND_EV_MOVED && e->u.moved.who == who)
+            return same_place(to, e->u.moved.to);
+        if (e->type == DND_EV_TELEPORTED && e->u.teleported.who == who)
+            return same_place(to, e->u.teleported.to);
+        if (e->type == DND_EV_PUSHED && e->u.pushed.who == who)
+            return same_place(to, e->u.pushed.to);
+        if (e->type == DND_EV_ENTITY_ADDED && e->u.entity_added.who == who)
+            return same_place(to, e->u.entity_added.at);
+    }
+    return false;
+}
+
+static void taken_along(session *s, ent *e, point to)
+{
+    if (same_place(e->pos, pub(to)))
+        return;
+    EMIT(s, MOVED, moved, 0, .who = e->h.id, .from = pub(e->pos), .to = pub(to), .mode = "carried");
+    e->pos = to;
+}
+
+// Those who follow the events know where everybody is: a change of place that nobody has told about is told here.
 status relocate(session *s, ent_id who, point to, bool forced)
 {
     ent *e = E(s, who);
     if (e == nullptr)
         return DND_OK;
     const point from = e->pos;
-    e->pos = to;
-    e->pos.corner = 0;
-    if ((from.map == MAP_ELSEWHERE) != (to.map == MAP_ELSEWHERE)) // leaves the scene or comes back
-        EMIT(s, TELEPORTED, teleported, 0, .who = who, .from = {from.x, from.y, from.z, from.map, 0},
-             .to = {to.x, to.y, to.z, to.map, 0});
-    if (e->rider != 0) {
-        ent *r = E(s, e->rider);
-        if (r != nullptr)
-            r->pos = e->pos;
+    to.corner = 0;
+    if (!same_place(from, pub(to)) && !told_of(s, who, to)) {
+        if ((from.map == MAP_ELSEWHERE) != (to.map == MAP_ELSEWHERE)) // leaves the scene or comes back
+            EMIT(s, TELEPORTED, teleported, 0, .who = who, .from = pub(from), .to = pub(to));
+        else
+            EMIT(s, PUSHED, pushed, 0, .who = who, .from = pub(from), .to = pub(to));
     }
+    e->pos = to;
+    if (e->rider != 0 && E(s, e->rider) != nullptr)
+        taken_along(s, E(s, e->rider), to);
     bool carries = false;
     FOR_ROWS(&s->w, TB_ENT, ent, o)
         if (o->carrier == who) {
-            o->pos = e->pos;
+            taken_along(s, o, to);
             carries = true;
         }
     FOR_ROWS(&s->w, TB_ZONE, zone, z)
@@ -281,8 +311,6 @@ status relocate(session *s, ent_id who, point to, bool forced)
         TRY(check_grapples(s, who));
     return DND_OK;
 }
-
-static dnd_point pub(point p) { return (dnd_point){p.x, p.y, p.z, p.map, 0}; }
 
 // --- opportunity attacks ----------------------------------------------------------------------------------------------------
 static status provoke(session *s, ent_id mover, point to)
@@ -354,6 +382,7 @@ status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mo
     if (e->carrier != 0) // it goes where its victim or its captor goes
         return refuse(s, DND_E_STATE, "attached_to_somebody", 0, e->carrier, 0);
     const bool in_combat = counts_movement(s, e);
+    point room = e->pos; // the last place on the way where it could stop
     if (mode == MM_FLY && speed_of(s, e, MM_FLY) == 0)
         return refuse(s, DND_E_NO_MOVEMENT, "no_fly_speed", 0, who, 0);
     if (in_combat && has_flag(s, e, FL_MOVE_OR_ACT) && (e->turn.action_used || e->turn.bonus_used))
@@ -398,6 +427,9 @@ status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mo
         EMIT(s, MOVED, moved, 0, .who = who, .from = pub(from), .to = pub(to), .cost = cost,
              .mode = jump ? "jump" : names[pay]);
         TRY(relocate(s, who, to, false));
+        e = E(s, who);
+        if (e != nullptr && can_stand(s, e, e->pos, false))
+            room = e->pos;
         TRY(drag_grappled(s, who, from));
         fire_args a = {.role = {who}, .ctx = {.s = s, .mover = who}, .observers = true, .reactions = true};
         TRY(fire(s, EV_MOVED, &a));
@@ -405,9 +437,13 @@ status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mo
     e = E(s, who);
     if (e == nullptr || e->dead)
         return DND_OK;
-    // A move can't end in another creature's space: back out to the nearest free one.
-    if (!can_stand(s, e, e->pos, false))
-        TRY(relocate(s, who, nearest_free(s, e, e->pos), true));
+    // Nobody may choose to end a move in another creature's space; whoever is stopped there stays there.
+    const bool held = has_flag(s, e, FL_CANT_ACT) || speed_of(s, e, e->flying ? MM_FLY : MM_WALK) == 0;
+    if (!held && e->pos.map != MAP_ELSEWHERE && !can_stand(s, e, e->pos, false)) {
+        const point to = can_stand(s, e, room, false) ? room : nearest_free(s, e, e->pos);
+        EMIT(s, MOVED, moved, 0, .who = who, .from = pub(e->pos), .to = pub(to), .mode = names[mode]);
+        TRY(relocate(s, who, to, true));
+    }
     e = E(s, who);
     if (e->flying && e->pos.z <= height_at(s, e->pos))
         e->flying = false;
@@ -616,7 +652,9 @@ status leave_mount(session *s, ent_id rider, bool prone)
         m->rider = 0;
     TRY(eff_remove_def(s, rider, s->db->wk.mounted, nullptr));
     r = E(s, rider);
-    TRY(relocate(s, rider, nearest_free(s, r, r->pos), true));
+    const point to = nearest_free(s, r, r->pos);
+    EMIT(s, MOVED, moved, 0, .who = rider, .from = pub(r->pos), .to = pub(to), .mode = "dismount");
+    TRY(relocate(s, rider, to, true));
     if (prone) {
         const apply_args p = {.def = s->db->wk.prone, .source = rider, .no_cast = true};
         TRY(eff_apply(s, rider, &p, nullptr));

@@ -482,9 +482,9 @@ FN(drift_zone) // moves a zone away from its creator (Cloudkill), and those insi
         if (map_cell(&s->w, to.map, to.x, to.y) == nullptr)
             continue;
         to = nearest_free(s, t, to);
-        TRY(relocate(s, inside[i], to, true));
         EMIT(s, PUSHED, pushed, cause_of(c), .who = inside[i], .from = {from.x, from.y, from.z, from.map, 0},
              .to = {to.x, to.y, to.z, to.map, 0});
+        TRY(relocate(s, inside[i], to, true));
     }
     return DND_OK;
 }
