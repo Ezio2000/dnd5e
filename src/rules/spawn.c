@@ -115,6 +115,9 @@ status remove_entity(session *s, ent_id who)
         row_free(&s->w, TB_ITEM, id);
         id = next;
     }
+    FOR_ROWS(&s->w, TB_ITEM, item, i)
+        if (i->attuned_to == who)
+            i->attuned_to = 0;
     static const enum table_id lists[] = {TB_KNOWN, TB_USE, TB_CHOICE};
     const u32 heads[] = {e->spell_first, e->use_first, e->choice_first};
     for (u32 k = 0; k < countof(lists); k++)

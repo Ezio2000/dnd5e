@@ -184,6 +184,8 @@ static status setup_weapon(session *s, const attack_req *r, ent *e, ent *t, atk_
             a->test.dis++;
         if ((d->wprops & WP_AMMUNITION) && !makeshift && !a->melee && e->monster == 0 &&
             !db_has_tag(db, w->def, str_find(&db->strings, SV("makes_ammunition")))) {
+            if (!(d->wprops & WP_TWO_HANDED) && free_hands(s, e) < 1 && option(s, "strict_hands") != 0)
+                return refuse(s, DND_E_HANDS, "needs_free_hand_to_load", a->item_def, r->attacker, 0);
             const item *ammo = pick_ammo(s, e, d->ammo, r->ammo);
             if (ammo == nullptr)
                 return refuse(s, DND_E_AMMO, "no_ammunition", d->ammo, r->attacker, 0);

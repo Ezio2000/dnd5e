@@ -228,7 +228,7 @@ dice 2 1
 {"op":"expose","target":"$knight","effect":"cackle_fever"}
 + effect_gained {"effect":"cackle_fever"}
 - effect_gained {"effect":"exhaustion"}
-{"op":"advance_time","seconds":86400}
+{"op":"advance_time","seconds":90000}
 + effect_gained {"who":"$knight","effect":"exhaustion","stacks":1}
 dice 2 4
 {"op":"damage","target":"$knight","dice":"3","type":"cold"}
@@ -254,7 +254,7 @@ dice 15
 dice 2 1
 {"op":"expose","target":"$knight","effect":"sewer_plague"}
 + effect_gained {"effect":"sewer_plague"}
-{"op":"advance_time","seconds":86400}
+{"op":"advance_time","seconds":90000}
 + effect_gained {"who":"$knight","effect":"exhaustion","stacks":1}
 + effect_gained {"who":"$knight","effect":"plague_ridden"}
 {"op":"set","target":"$knight","property":"hp","value":20}

@@ -415,6 +415,7 @@ typedef struct item_def {
     i32 cost_cp;      // -1 = not for sale
     i32 weight;       // hundredths of a pound
     i32 bundle;       // units per purchase
+    u8 base_cost, base_weight; // barding: multiples of the cost and weight of its base, 0 = not derived from it
     // weapon
     u32 wprops;
     dice_t damage, versatile;
@@ -435,6 +436,7 @@ typedef struct item_def {
     SLICE(def_id) base_items;
     // use
     i16 light_bright, light_dim;
+    i16 hood;                   // Dim Light it sheds while its hood is down
     i32 burn_s;
     def_id fuel;                // what a lamp burns
     bool while_lit;             // works only while it burns

@@ -306,17 +306,26 @@ i32 armor_class(session *s, ent *e, dnd_term *terms, u32 *n_terms)
     const monster_def *m = stat_block(s, e);
     const i32 dex = ability_mod(s, e, 1);
     i32 base;
+    def_id armor_def = 0;
     bool uses_gear = false;
     if (e->form == 0 && e->ac_fixed != 0) {
         base = e->ac_fixed;
     } else if (m != nullptr) {
-        base = m->ac.k; // stat blocks already include natural armor and gear
+        base = m->ac.k; // stat blocks already include natural armor and gear ...
+        const item *worn = e->form == 0 ? item_get(&s->w, equipped(s, e, SLOT_ARMOR)) : nullptr;
+        def_id put_on = 0;
+        const item_def *a = worn != nullptr ? weapon_of(s, worn, &put_on) : nullptr;
+        const i32 x = a != nullptr ? a->ac + imin(dex, a->dex_cap) + item_bonus(s, worn) : 0;
+        if (x > base) { // ... but barding and other armor put on later may be better
+            base = x;
+            armor_def = put_on;
+        }
     } else {
         base = 10 + dex;
         uses_gear = true;
     }
     i32 shield = 0, armor_bonus = 0;
-    def_id armor_def = 0, shield_def = 0;
+    def_id shield_def = 0;
     if (uses_gear) {
         derive(s, e);
         const item *worn = item_get(&s->w, equipped(s, e, SLOT_ARMOR));
@@ -451,6 +460,12 @@ i32 carry_capacity(session *s, ent *e)
     return stat_value(s, e, ST_CARRY, 0, lb, nullptr, nullptr);
 }
 
+i32 item_weight(session *s, const item *i)
+{
+    const item_def *d = db_item(s->db, i->def);
+    return d->weight != 0 || i->base == 0 ? d->weight : db_item(s->db, i->base)->weight * imax(d->base_weight, 1);
+}
+
 i32 carried_weight(session *s, ent *e)
 {
     const str_id extradimensional = str_find(&s->db->strings, SV("extradimensional"));
@@ -458,14 +473,12 @@ i32 carried_weight(session *s, ent *e)
     for (item_id id = e->item_first; id != 0;) {
         const item *i = item_get(&s->w, id);
         id = i->next;
-        const item_def *d = db_item(s->db, i->def);
-        const i32 w = d->weight != 0 || i->base == 0 ? d->weight : db_item(s->db, i->base)->weight;
         // Extradimensional containers weigh the same however full they are.
         bool elsewhere = false;
         for (const item *box = item_get(&s->w, i->container); box != nullptr; box = item_get(&s->w, box->container))
             elsewhere |= db_has_tag(s->db, box->def, extradimensional);
         if (!elsewhere)
-            sum += (i64)w * i->qty;
+            sum += (i64)item_weight(s, i) * i->qty;
     }
     return sat_i32(sum);
 }

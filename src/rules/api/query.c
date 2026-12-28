@@ -612,6 +612,29 @@ FN(weapon_is) // property test on a weapon item: weapon_is(weapon, "light")
             *ret = (props >> k) & 1;
     return DND_OK;
 }
+FN(check_with)
+{
+    *ret = c->test->tool != 0 && c->test->tool == (def_id)a[0];
+    return DND_OK;
+}
+FN(carries_flame)
+{
+    const ent *e = who(c, a[0]);
+    const str_id flame = str_find(&c->s->db->strings, SV("open_flame"));
+    for (const item *i = e != nullptr ? item_get(&c->s->w, e->item_first) : nullptr; i != nullptr;
+         i = item_get(&c->s->w, i->next))
+        *ret |= i->lit && db_has_tag(c->s->db, i->def, flame);
+    return DND_OK;
+}
+FN(toggle_hood)
+{
+    item *i = item_get(&c->s->w, (item_id)a[0]);
+    if (i != nullptr) {
+        i->hooded = !i->hooded;
+        *ret = i->hooded;
+    }
+    return DND_OK;
+}
 FN(item_is)
 {
     const item *i = item_get(&c->s->w, (item_id)a[0]);
@@ -734,6 +757,9 @@ static const builtin TABLE[] = {
     {"chosen", CX_EFF, "of:effect=0 -> var", chosen, "Value picked for this feature's latest choice."},
     {"is_chosen", CX_EFF, "x:var -> bool", is_chosen, "Whether this was picked for the feature, at any time."},
     {"knows_mastery", 0, "w:item -> bool", knows_mastery, "May use the weapon's mastery property."},
+    {"check_with", CX_TEST, "what:itemdef -> bool", check_with, "The check at hand is made with the help of this item."},
+    {"carries_flame", 0, "t:ent -> bool", carries_flame, "Carries something that burns with an open flame."},
+    {"toggle_hood", 0, "i:item -> bool", toggle_hood, "Lowers or raises the hood of a lantern; true if it is down now."},
     {"weapon_is", 0, "w:item, prop:str -> bool", weapon_is, "Weapon property test."},
     {"item_is", 0, "i:item, d:itemdef -> bool", item_is, "Item is of this type."},
     {"held", 0, "t:ent=0 -> item", held, "Weapon in the main hand."},

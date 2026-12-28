@@ -11,7 +11,7 @@ const item_def *weapon_of(session *s, const item *i, def_id *def)
 bool item_works(session *s, const item *i)
 {
     const item_def *d = db_item(s->db, i->def);
-    if (d->attune && !i->attuned)
+    if (d->attune && !is_attuned(i))
         return false;
     return d->slot == SLOT_NONE || d->slot == SLOT_CARRIED || i->slot != SLOT_NONE;
 }
@@ -22,7 +22,7 @@ i32 item_bonus(session *s, const item *i)
     const ent *e = E(s, i->owner);
     if (e != nullptr && e->null_magic > 0)
         return 0; // antimagic
-    return i->bonus + (d->attune && !i->attuned ? 0 : d->bonus);
+    return i->bonus + (d->attune && !is_attuned(i) ? 0 : d->bonus);
 }
 
 item_id equipped(session *s, const ent *e, enum item_slot slot)
@@ -66,6 +66,15 @@ item_id find_item(session *s, const ent *e, def_id def)
     return best;
 }
 
+bool carries_tagged(session *s, const ent *e, const char *tag)
+{
+    const str_id id = str_find(&s->db->strings, sv_from(tag));
+    for (const item *i = item_get(&s->w, e->item_first); i != nullptr && id != 0; i = item_get(&s->w, i->next))
+        if (db_has_tag(s->db, i->def, id))
+            return true;
+    return false;
+}
+
 bool shield_hovers(session *s, ent *e)
 {
     def_id def = 0;
@@ -89,6 +98,8 @@ i32 item_value(session *s, def_id def, def_id base)
 {
     static const i32 by_rarity[] = {-1, 100, 400, 4'000, 40'000, 200'000, -1}; // gold pieces
     const item_def *d = db_item(s->db, def);
+    if (d->base_cost > 0)
+        return base != 0 ? db_item(s->db, base)->cost_cp * d->base_cost : -1;
     if (d->rarity == RARITY_NONE || d->cost_cp >= 0)
         return d->cost_cp;
     i32 v = by_rarity[d->rarity];
@@ -150,6 +161,7 @@ static void unlink_item(session *s, item *i)
     }
     i->next = 0;
     i->owner = 0;
+    i->parted = s->w.hdr->time;
     mark_dirty(s, e);
 }
 
@@ -485,7 +497,7 @@ status unequip_item(session *s, ent_id who, item_id id)
     item *i = item_get(&s->w, id);
     if (e == nullptr || i == nullptr || i->owner != who || i->slot == SLOT_NONE)
         return refuse(s, DND_E_NOT_FOUND, "not_equipped", 0, who, 0);
-    if (db_item(s->db, i->def)->cursed && i->attuned && !i->curse_broken)
+    if (db_item(s->db, i->def)->cursed && is_attuned(i) && !i->curse_broken)
         return refuse(s, DND_E_REQUIREMENT, "cursed", i->def, who, 0);
     def_id def = 0;
     const item_def *d = weapon_of(s, i, &def);
@@ -500,9 +512,19 @@ status unequip_item(session *s, ent_id who, item_id id)
 static i32 attuned_count(session *s, const ent *e)
 {
     i32 n = 0;
-    for (item_id id = e->item_first; id != 0; id = item_get(&s->w, id)->next)
-        n += item_get(&s->w, id)->attuned;
+    FOR_ROWS(&s->w, TB_ITEM, item, i) // the bond lasts for a while even if the item is elsewhere
+        n += i->attuned_to == e->h.id;
     return n;
+}
+
+static status end_bond(session *s, item *i)
+{
+    const ent_id who = i->attuned_to;
+    if (who == 0)
+        return DND_OK;
+    i->attuned_to = 0;
+    EMIT(s, ITEM_ATTUNED, item_attuned, i->def, .who = who, .attuned = i->h.id, .active = false);
+    return sync_effect(s, i->h.id);
 }
 
 static status can_attune(session *s, ent *e, const item *i)
@@ -510,13 +532,13 @@ static status can_attune(session *s, ent *e, const item *i)
     const item_def *d = db_item(s->db, i->def);
     if (!d->attune)
         return refuse(s, DND_E_ATTUNEMENT, "needs_no_attunement", i->def, e->h.id, 0);
-    if (i->attuned)
+    if (is_attuned(i))
         return refuse(s, DND_E_ALREADY, "already_attuned", i->def, e->h.id, 0);
     const i32 limit = stat_value(s, e, ST_ATTUNEMENT, 0, 3, nullptr, nullptr);
     if (attuned_count(s, e) >= limit)
         return refuse(s, DND_E_ATTUNEMENT, "attuned_to_too_many_items", i->def, e->h.id, limit);
-    for (item_id id = e->item_first; id != 0; id = item_get(&s->w, id)->next)
-        if (item_get(&s->w, id)->attuned && item_get(&s->w, id)->def == i->def)
+    FOR_ROWS(&s->w, TB_ITEM, item, k)
+        if (k->attuned_to == e->h.id && k->def == i->def && k != i)
             return refuse(s, DND_E_ATTUNEMENT, "attuned_to_another_copy", i->def, e->h.id, 0);
     rctx c = ctx_for_entity(s, e->h.id);
     c.item = i->h.id;
@@ -532,7 +554,8 @@ status attune_now(session *s, ent_id who, item_id id)
     if (e == nullptr || i == nullptr || i->owner != who)
         return DND_OK;
     TRY(can_attune(s, e, i));
-    i->attuned = true;
+    TRY(end_bond(s, i)); // nobody shares it
+    i->attuned_to = who;
     EMIT(s, ITEM_ATTUNED, item_attuned, i->def, .who = who, .attuned = id, .active = true);
     return sync_effect(s, id);
 }
@@ -540,13 +563,35 @@ status attune_now(session *s, ent_id who, item_id id)
 static status end_attunement(session *s, ent_id who, item_id id)
 {
     item *i = item_get(&s->w, id);
-    if (i == nullptr || i->owner != who || !i->attuned)
+    if (i == nullptr || i->owner != who || !is_attuned(i))
         return refuse(s, DND_E_ATTUNEMENT, "not_attuned", 0, who, 0);
     if (db_item(s->db, i->def)->cursed && !i->curse_broken)
         return refuse(s, DND_E_ATTUNEMENT, "cursed", i->def, who, 0);
-    i->attuned = false;
-    EMIT(s, ITEM_ATTUNED, item_attuned, i->def, .who = who, .attuned = id, .active = false);
-    return sync_effect(s, id);
+    return end_bond(s, i);
+}
+
+status end_bonds(session *s, ent_id who)
+{
+    FOR_ROWS(&s->w, TB_ITEM, item, i)
+        if (i->attuned_to == who)
+            TRY(end_bond(s, i));
+    return DND_OK;
+}
+
+// Attunement ends if the item has been more than 100 feet away for at least 24 hours.
+status bonds_fade(session *s)
+{
+    FOR_ROWS(&s->w, TB_ITEM, item, i) {
+        const ent *e = E(s, i->attuned_to), *holder = E(s, i->owner);
+        if (e == nullptr || holder == e)
+            continue;
+        const point there = holder != nullptr ? holder->pos : i->pos;
+        if (there.map == e->pos.map && point_distance(there, e->pos) <= 100)
+            i->parted = s->w.hdr->time;
+        else if (s->w.hdr->time - i->parted >= 24 * 3'600)
+            TRY(end_bond(s, i));
+    }
+    return DND_OK;
 }
 
 status identify_now(session *s, ent_id who, item_id id)
@@ -707,7 +752,7 @@ static status transfer(session *s, const dnd_command *c)
     ent *from = E(s, c->actor), *to = E(s, c->target);
     if (from == nullptr || i == nullptr || i->owner != c->actor)
         return refuse(s, DND_E_NOT_FOUND, "no_such_item", 0, c->actor, 0);
-    if (i->slot != SLOT_NONE && db_item(s->db, i->def)->cursed && i->attuned && !i->curse_broken)
+    if (i->slot != SLOT_NONE && db_item(s->db, i->def)->cursed && is_attuned(i) && !i->curse_broken)
         return refuse(s, DND_E_REQUIREMENT, "cursed", i->def, c->actor, 0);
     const i32 qty = iclamp(c->a > 0 ? c->a : i->qty, 1, i->qty);
     if (to == nullptr)
@@ -739,7 +784,7 @@ static status transfer(session *s, const dnd_command *c)
 static i32 weight_of(session *s, const item *i, u32 depth)
 {
     const item_def *d = db_item(s->db, i->def);
-    i64 w = (i64)(d->weight != 0 || i->base == 0 ? d->weight : db_item(s->db, i->base)->weight) * i->qty;
+    i64 w = (i64)item_weight(s, i) * i->qty;
     if (d->capacity > 0 && depth < 5 && !db_has_tag(s->db, i->def, str_find(&s->db->strings, SV("extradimensional"))))
         FOR_ROWS(&s->w, TB_ITEM, item, k)
             if (k->container == i->h.id)

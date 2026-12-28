@@ -1,0 +1,94 @@
+# Adventuring gear, barding, saddles: the finer points of the chapter "Equipment".
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"dark"}
+@hero auto {"op":"create_character","class":"fighter","name":"Hero","at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","ability_method":"manual","abilities.str":10,"abilities.dex":10,"abilities.int":10,"abilities.wis":10,"class_equipment":"c","background":"criminal","background_equipment":"b","increase_by_two":"con","increase_by_one":"con","fighter.skill":["history","survival"],"fighter.fighting_style.feat":"defense"}}
+# --- things that help with a check are named as its tool, and must be at hand
+{"op":"check","actor":"$hero","skill":"history","tool":"book","dc":10}
+- d20_test {"terms":[{"from":"book.burden"}]}
+@book {"op":"give_item","target":"$hero","item":"book"}
+{"op":"check","actor":"$hero","skill":"history","tool":"book","dc":10}
++ d20_test {"terms":[{"from":"book.burden","value":5}]}
+{"op":"check","actor":"$hero","skill":"history","dc":10}
+- d20_test {"terms":[{"from":"book.burden"}]}
+@bar {"op":"give_item","target":"$hero","item":"crowbar"}
+{"op":"check","actor":"$hero","skill":"str","tool":"crowbar","dc":10}
++ d20_test {"ability":"str","advantage":1}
+# --- a hand crossbow is loaded with a free hand
+@bow {"op":"give_item","target":"$hero","item":"hand_crossbow"}
+{"op":"give_item","target":"$hero","item":"bolt","quantity":5}
+@shield {"op":"give_item","target":"$hero","item":"shield"}
+@ogre {"op":"spawn","monster":"ogre","at":[9,5,0,1],"team":2,"name":"Ogre"}
+{"op":"equip","actor":"$hero","item":"$shield"}
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$bow"}
+= {"status":"hands_full","error":{"reason":"needs_free_hand_to_load"}}
+{"op":"unequip","actor":"$hero","item":"$shield"}
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$bow"}
++ attack {"weapon":"$bow"}
+{"op":"remove","target":"$ogre"}
+# --- a hooded lantern: 30 feet of Bright Light, or 5 feet of Dim Light with the hood down
+@lamp {"op":"give_item","target":"$hero","item":"hooded_lantern"}
+{"op":"give_item","target":"$hero","item":"oil","quantity":3}
+{"op":"light_item","actor":"$hero","item":"$lamp","on":1}
+@watch {"op":"spawn","monster":"commoner","at":[12,5,0,1],"team":1,"name":"Watch"}
+{"op":"can_see","actor":"$hero","target":"$watch"}
+= {"visible":true}
+{"op":"can_see","actor":"$watch","target":"$hero"}
+= {"visible":true}
+{"op":"use","actor":"$hero","action":"hooded_lantern.set_hood","item":"$lamp"}
+@far {"op":"spawn","monster":"commoner","at":[9,5,0,1],"team":1,"name":"Far"}
+{"op":"map_info","map":1,"light":1}
+{"op":"can_see","actor":"$far","target":"$watch"}
+= {"visible":false}
+{"op":"use","actor":"$hero","action":"hooded_lantern.set_hood","item":"$lamp"}
+{"op":"can_see","actor":"$far","target":"$watch"}
+= {"visible":true}
+# --- oil on the ground burns for two rounds once it is lit
+{"op":"use","actor":"$hero","action":"oil.pour","at":[6,5,0,1]}
++ zone_added {"zone_type":"oil_slick"}
+{"op":"use","actor":"$hero","action":"oil_slick.ignite"}
+= {"error":{"reason":"needs_a_flame"}}
+{"op":"give_item","target":"$hero","item":"tinderbox"}
+{"op":"use","actor":"$hero","action":"oil_slick.ignite"}
++ zone_added {"zone_type":"burning_oil"}
+{"op":"advance_time","seconds":12}
++ zone_removed {}
+# --- an hour with a shovel makes a hole
+{"op":"give_item","target":"$hero","item":"shovel"}
+{"op":"use","actor":"$hero","action":"shovel.dig_hole","at":[6,5,0,1]}
++ time_passed {"seconds":3600}
++ terrain_changed {"size":5,"depth":5}
+# --- anchored with a climber's kit: 25 feet of leeway
+{"op":"give_item","target":"$hero","item":"climbers_kit"}
+{"op":"use","actor":"$hero","action":"climbers_kit.anchor"}
+{"op":"path","actor":"$hero","to":[5,10]}
+= {"found":true}
+{"op":"path","actor":"$hero","to":[5,11]}
+= {"found":false}
+{"op":"use","actor":"$hero","action":"anchored.undo"}
+{"op":"path","actor":"$hero","to":[5,11]}
+= {"found":true}
+# --- barding: four times the price, twice the weight, and it counts for the horse
+@horse {"op":"spawn","monster":"warhorse","at":[3,8,0,1],"team":1,"name":"Horse"}
+{"op":"sheet","actor":"$horse"}
+= {"sheet":{"ac":11,"carried_lb":0}}
+{"op":"set","target":"$horse","property":"money_cp","value":100000}
+{"op":"buy","actor":"$horse","item":"barding","base":"chain_mail"}
++ money {"change_cp":-30000}
+@mail {"op":"give_item","target":"$horse","item":"barding","base":"chain_mail"}
+{"op":"equip","actor":"$horse","item":"$mail"}
+{"op":"sheet","actor":"$horse"}
+= {"sheet":{"ac":16,"carried_lb":220}}
+# --- a Military Saddle helps to stay on the horse; with the option on, only an Exotic Saddle fits a griffon
+{"op":"give_item","target":"$horse","item":"military_saddle"}
+{"op":"place","actor":"$hero","at":[3,7,0,1]}
+{"op":"mount","actor":"$hero","target":"$horse"}
+{"op":"push","target":"$horse","at":[2,8,0,1],"feet":5}
++ d20_test {"who":"$hero","kind":"save","target_number":10,"advantage":1}
+{"op":"option","option":"strict_saddles","value":1}
+@griffon {"op":"spawn","monster":"griffon","at":[20,8,0,1],"team":1,"name":"Griffon"}
+{"op":"mount","actor":"$watch","target":"$griffon"}
+= {"error":{"reason":"too_far_away"}}
+{"op":"place","actor":"$watch","at":[19,8,0,1]}
+{"op":"mount","actor":"$watch","target":"$griffon"}
+= {"error":{"reason":"needs_exotic_saddle"}}
+{"op":"give_item","target":"$griffon","item":"exotic_saddle"}
+{"op":"mount","actor":"$watch","target":"$griffon"}

@@ -73,3 +73,38 @@ seed 1
 + effect_lost {"effect":"oiled"}
 {"op":"damage","target":"$guard","dice":"1","type":"fire"}
 - damage {"amount":5}
+
+# Attunement is a bond with one creature: whoever is handed the item gains nothing from it.
+seed 5
+{"op":"map","map":1,"width":60,"height":20,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"fighter","name":"Hero","at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","class_equipment":"c","background_equipment":"b"}}
+@pal auto {"op":"create_character","class":"fighter","name":"Pal","at":[6,5,0,1],"team":1,"choices":{"species":"dwarf","class_equipment":"c","background_equipment":"b"}}
+@ring {"op":"give_item","target":"$hero","item":"ring_of_protection"}
+{"op":"attune","actor":"$hero","item":"$ring","now":1}
+{"op":"equip","actor":"$hero","item":"$ring"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"ac":13}}
+{"op":"transfer","actor":"$hero","item":"$ring","target":"$pal"}
+{"op":"equip","actor":"$pal","item":"$ring"}
+{"op":"sheet","actor":"$pal"}
+= {"sheet":{"ac":12,"items":[{"item":"ring_of_protection","attuned":false}]}}
+# back with its owner it works at once
+{"op":"transfer","actor":"$pal","item":"$ring","target":"$hero"}
+{"op":"equip","actor":"$hero","item":"$ring"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"ac":13}}
+# the bond takes one of three places even while the item is elsewhere, but not for longer than a day beyond 100 feet
+{"op":"transfer","actor":"$hero","item":"$ring","target":"$pal"}
+{"op":"place","actor":"$pal","at":[30,5,0,1]}
+{"op":"advance_time","seconds":80000}
+- item_attuned {}
+{"op":"advance_time","seconds":10000}
++ item_attuned {"who":"$hero","attuned":"$ring","active":false}
+# another creature's bond ends the first one
+{"op":"place","actor":"$pal","at":[6,5,0,1]}
+{"op":"transfer","actor":"$pal","item":"$ring","target":"$hero"}
+{"op":"attune","actor":"$hero","item":"$ring","now":1}
+{"op":"transfer","actor":"$hero","item":"$ring","target":"$pal"}
+{"op":"attune","actor":"$pal","item":"$ring","now":1}
++ item_attuned {"who":"$hero","active":false}
++ item_attuned {"who":"$pal","active":true}

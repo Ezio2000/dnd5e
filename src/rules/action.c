@@ -772,6 +772,8 @@ status perform(session *s, use_ctx *u, const dnd_command *cmd)
         TRY(announce(s, u, EV_USE, &stopped));
         if (stopped)
             return finish_item(s, u);
+        if (u->cost == COST_TIME)
+            TRY(pass_time(s, (i64)u->act->minutes * 60)); // the work itself
     }
     if (E(s, u->actor) == nullptr || E(s, u->actor)->dead)
         return DND_OK;

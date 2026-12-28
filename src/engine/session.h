@@ -376,7 +376,9 @@ void mark_dirty(session *s, ent *e);
 [[nodiscard]] u32 spell_ability_of(session *s, ent *e, def_id cls);
 [[nodiscard]] const monster_def *stat_block(session *s, ent *e); // form or own, may be null
 [[nodiscard]] i32 carry_capacity(session *s, ent *e); // pounds
-[[nodiscard]] i32 carried_weight(session *s, ent *e); // hundredths of a pound
+[[nodiscard]] i32 item_weight(session *s, const item *i); // of one piece, hundredths of a pound
+[[nodiscard]] i32 carried_weight(session *s, ent *e);     // the same unit
+[[nodiscard]] bool carries_tagged(session *s, const ent *e, const char *tag);
 [[nodiscard]] bool weapon_proficient(session *s, ent *e, def_id weapon, u32 wprops);
 [[nodiscard]] bool item_proficient(session *s, ent *e, def_id item);
 [[nodiscard]] bool skill_proficient(session *s, ent *e, u32 skill);
@@ -714,6 +716,8 @@ void free_uses(session *s, u32 first);
 [[nodiscard]] bool shield_hovers(session *s, ent *e); // the Shield on the arm needs no hand
 [[nodiscard]] const item_def *weapon_of(session *s, const item *i, def_id *def); // mundane base
 [[nodiscard]] bool item_works(session *s, const item *i); // equipped and attuned as needed
+[[nodiscard]] status end_bonds(session *s, ent_id who);
+[[nodiscard]] status bonds_fade(session *s);
 [[nodiscard]] i32 item_bonus(session *s, const item *i);
 [[nodiscard]] i32 free_hands(session *s, ent *e);
 [[nodiscard]] status change_money(session *s, ent_id who, i64 cp);

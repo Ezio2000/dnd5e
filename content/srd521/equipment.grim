@@ -246,7 +246,14 @@ item oil "Oil" {
 effect oiled "Covered in Oil" {
   on damaged when has_type(fire) { damage(self, 5 fire); end }
 }
-zone oil_slick "Oil Slick" { area cube 5 }
+zone oil_slick "Oil Slick" {
+  area cube 5
+  bonus_action ignite "Light the Oil" {
+    offered
+    requires owns(self, tinderbox) != none || carries_flame(self) "needs_a_flame"
+    use { create_zone(burning_oil, at: zone.point, dur: 2 round); end_zone(zone) }
+  }
+}
 zone burning_oil "Burning Oil" {
   tags [open_flame]
   area cube 5
@@ -270,7 +277,10 @@ item torch "Torch" {
 }
 item candle "Candle" { tags [open_flame]; cost 1 cp; weight 0; stackable; light 5 5; burns 1 hour }
 item lamp "Lamp" { tags [open_flame]; cost 5 sp; weight 1; light 15 30; burns 6 hours; fuel oil }
-item hooded_lantern "Hooded Lantern" { cost 5 gp; weight 2; light 30 30; burns 6 hours; fuel oil }
+item hooded_lantern "Hooded Lantern" {
+  cost 5 gp; weight 2; light 30 30; burns 6 hours; fuel oil; hood 5
+  bonus_action set_hood "Lower or Raise the Hood" { use { toggle_hood(item) } }
+}
 item bullseye_lantern "Bullseye Lantern" {
   cost 10 gp; weight 2; light 5 5; burns 6 hours; fuel oil
   free_action aim "Aim the Lantern" {
@@ -420,7 +430,11 @@ item bedroll "Bedroll" { cost 1 gp; weight 7 }
 item bell "Bell" { cost 1 gp; weight 0; text "Can be heard up to 60 feet away." }
 item blanket "Blanket" { cost 5 sp; weight 3 }
 item block_and_tackle "Block and Tackle" { cost 1 gp; weight 5; text "Hoists up to four times the weight you can normally lift." }
-item book "Book" { cost 25 gp; weight 5; text "+5 bonus to Intelligence checks about its topic." }
+// Things that help with a check are named as its `tool`: {"op": "check", "skill": "history", "tool": "book"}.
+item book "Book" {
+  cost 25 gp; weight 5; text "+5 bonus to Intelligence checks about its topic."
+  while_carried { bonus check[arcana history nature religion] 5 when check_with(book) }
+}
 item glass_bottle "Glass Bottle" { cost 2 gp; weight 2 }
 item bucket "Bucket" { cost 5 cp; weight 2 }
 item bolt_case "Crossbow Bolt Case" { cost 1 gp; weight 1; capacity 2 }
@@ -433,14 +447,22 @@ item climbers_kit "Climber's Kit" {
 }
 effect anchored "Anchored" {
   text "You can't fall or move more than 25 feet from the anchor point."
+  on begin { create_zone(anchor_point, at: self.point) }
   on fall when distance_fallen > 25 { cancel() }
   bonus_action undo "Undo the Anchor" { use { remove(self, anchored) } }
 }
+zone anchor_point "Anchor Point" { area sphere 25; affects any when who == zone.source; confines }
 item fine_clothes "Fine Clothes" { cost 15 gp; weight 6; slot body }
 item travelers_clothes "Traveler's Clothes" { cost 2 gp; weight 4; slot body }
-item costume "Costume" { cost 5 gp; weight 4; slot body }
+item costume "Costume" {
+  cost 5 gp; weight 4; slot body; text "Advantage on checks to impersonate the person or type of person it represents."
+  advantage check when check_with(costume)
+}
 item robe "Robe" { cost 1 gp; weight 4; slot body }
-item crowbar "Crowbar" { cost 2 gp; weight 5; text "Advantage on Strength checks where leverage applies." }
+item crowbar "Crowbar" {
+  cost 2 gp; weight 5; text "Advantage on Strength checks where leverage applies."
+  while_carried { advantage check.str when check_with(crowbar) }
+}
 item flask "Flask" { cost 2 cp; weight 1 }
 item grappling_hook "Grappling Hook" {
   cost 2 gp; weight 4
@@ -451,8 +473,14 @@ item ink_pen "Ink Pen" { cost 2 cp; weight 0; stackable }
 item jug "Jug" { cost 2 cp; weight 4 }
 item ladder "Ladder" { cost 1 sp; weight 25 }
 item lock "Lock" { cost 10 gp; weight 1; text "Thieves' Tools, DC 15 Dexterity (Sleight of Hand)." }
-item magnifying_glass "Magnifying Glass" { cost 100 gp; weight 0; text "Advantage on checks to appraise or inspect detailed items." }
-item map "Map" { cost 1 gp; weight 0; text "+5 bonus to Wisdom (Survival) checks to find your way." }
+item magnifying_glass "Magnifying Glass" {
+  cost 100 gp; weight 0; text "Advantage on checks to appraise or inspect detailed items."
+  while_carried { advantage check when check_with(magnifying_glass) }
+}
+item map "Map" {
+  cost 1 gp; weight 0; text "+5 bonus to Wisdom (Survival) checks to find your way."
+  while_carried { bonus check.survival 5 when check_with(map) }
+}
 item mirror "Mirror" { cost 5 gp; weight 1/2 }
 item paper "Paper" { cost 2 sp; weight 0; stackable }
 item parchment "Parchment" { cost 1 sp; weight 0; stackable }
@@ -461,14 +489,27 @@ item perfume "Perfume" {
   action apply_scent "Apply Perfume" { utilize; use { apply(self, perfumed, dur: 1 hour) } }
 }
 effect perfumed "Perfumed" { advantage check.persuasion when opponent.type == humanoid && distance(self, opponent) <= 5 }
-item pole "Pole" { cost 5 cp; weight 7 }
+item pole "Pole" {
+  cost 5 cp; weight 7; text "Advantage on Strength (Athletics) checks that are part of a jump."
+  while_carried { advantage check.athletics when check_with(pole) }
+}
 item iron_pot "Iron Pot" { cost 2 gp; weight 10 }
 item pouch "Pouch" { cost 5 sp; weight 1; capacity 6 }
 item quiver "Quiver" { cost 1 gp; weight 1; capacity 1 }
-item portable_ram "Portable Ram" { cost 4 gp; weight 35; text "+4 bonus to Strength checks to break down doors." }
+item portable_ram "Portable Ram" {
+  cost 4 gp; weight 35; text "+4 bonus to Strength checks to break down doors."
+  while_carried { bonus check.str 4 when check_with(portable_ram) }
+}
 item rations "Rations" { cost 5 sp; weight 2; stackable }
 item sack "Sack" { cost 1 cp; weight 1/2; capacity 30 }
-item shovel "Shovel" { cost 2 gp; weight 5 }
+item shovel "Shovel" {
+  cost 2 gp; weight 5
+  action dig_hole "Dig a Hole" {
+    text "An hour's work: a hole 5 feet on each side in soil or the like."
+    time 60 minutes; target point ground; range 5
+    use { dig(point, 5, 5) }
+  }
+}
 item signal_whistle "Signal Whistle" { cost 5 cp; weight 0; text "Can be heard up to 600 feet away." }
 item iron_spikes "Iron Spikes" { cost 1 gp; weight 1/2; bundle 10 }
 item spyglass "Spyglass" { cost 1000 gp; weight 1 }
@@ -515,8 +556,10 @@ mount_gear carriage "Carriage" { cost 100 gp; weight 600 }
 mount_gear cart "Cart" { cost 15 gp; weight 200 }
 mount_gear chariot "Chariot" { cost 250 gp; weight 100 }
 mount_gear animal_feed "Feed (per day)" { cost 5 cp; weight 10; stackable }
-mount_gear exotic_saddle "Exotic Saddle" { cost 60 gp; weight 40 }
-mount_gear military_saddle "Military Saddle" { cost 20 gp; weight 30 }
+mount_gear exotic_saddle "Exotic Saddle" { tags [exotic_saddle]; cost 60 gp; weight 40 }
+mount_gear military_saddle "Military Saddle" { tags [military_saddle]; cost 20 gp; weight 30 } // Advantage to stay mounted
+// Any armor, made for a mount: {"item": "barding", "base": "chain_mail"}.
+armor barding "Barding" { base armor [light medium heavy]; base_cost 4; base_weight 2; slot armor }
 mount_gear riding_saddle "Riding Saddle" { cost 10 gp; weight 25 }
 mount_gear sled "Sled" { cost 20 gp; weight 300 }
 mount_gear wagon "Wagon" { cost 35 gp; weight 400 }

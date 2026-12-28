@@ -234,7 +234,9 @@ typedef struct item {
     item_id next;    // owner's list
     i32 qty;
     u8 slot;         // item_slot while equipped
-    bool attuned, identified, lit, curse_broken;
+    bool identified, lit, curse_broken, hooded;
+    ent_id attuned_to; // who has a bond with it, wherever it is
+    i64 parted;        // when it was last near that creature, once out of its hands
     i16 charges;
     i8 bonus;        // extra enhancement from spells such as Magic Weapon
     def_id spell;    // Spell Scroll or stored spell
@@ -250,6 +252,8 @@ typedef struct item {
     point pos;       // lying on the ground when owner == 0
     ent_id thrower;  // for returning / recovering ammunition
 } item;
+[[nodiscard]] static inline bool is_attuned(const item *i) { return i->attuned_to != 0 && i->attuned_to == i->owner; }
+
 
 typedef struct cast_rec {
     row_hdr h;

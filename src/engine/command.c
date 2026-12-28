@@ -272,6 +272,9 @@ static status mount_command(session *s, const dnd_command *c)
         return refuse(s, DND_E_RANGE, "too_far_away", 0, c->target, 5);
     if (size_of(s, m) <= size_of(s, e) || !is_ally(s, e, m))
         return refuse(s, DND_E_TARGET, "cannot_be_ridden", 0, c->target, 0);
+    if (option(s, "strict_saddles") != 0 && (speed_of(s, m, MM_FLY) > 0 || speed_of(s, m, MM_SWIM) > 0) &&
+        !carries_tagged(s, m, "exotic_saddle"))
+        return refuse(s, DND_E_REQUIREMENT, "needs_exotic_saddle", 0, c->target, 0);
     TRY(half_speed(s, e));
     e->mount = c->target;
     m->rider = c->actor;

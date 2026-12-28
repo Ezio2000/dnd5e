@@ -451,7 +451,9 @@ status keep_saddle(session *s, ent_id rider, bool gone, bool *stays)
     *stays = false;
     if (r == nullptr || r->mount == 0)
         return DND_OK;
-    TRY(saving_throw(s, &(save_req){.who = rider, .ability = 1, .dc = 10, .cause = s->db->wk.mounted},
+    const ent *m = E(s, r->mount);
+    TRY(saving_throw(s, &(save_req){.who = rider, .ability = 1, .dc = 10, .cause = s->db->wk.mounted,
+                                    .adv = m != nullptr && carries_tagged(s, m, "military_saddle") ? 1 : 0},
                      stays, nullptr));
     return *stays && !gone ? DND_OK : leave_mount(s, rider, !*stays);
 }

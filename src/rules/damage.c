@@ -394,11 +394,7 @@ status kill_entity(session *s, ent_id who, ent_id killer, def_id cause)
     }
     if (e->mount != 0)
         TRY(leave_mount(s, who, false));
-    for (item_id id = e->item_first; id != 0;) {
-        item *i = item_get(&s->w, id);
-        id = i->next;
-        i->attuned = false;
-    }
+    TRY(end_bonds(s, who));
     TRY(leave_combat(s, who));
     e = E(s, who);
     if (e != nullptr && e->form != 0) // shape-shifters revert when they die

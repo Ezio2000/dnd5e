@@ -47,7 +47,7 @@ FN(break_curses)
     const ent *e = who(c, a[0]);
     for (item_id id = e != nullptr ? e->item_first : 0; id != 0;) {
         item *i = item_get(&c->s->w, id);
-        if (i->attuned && db_item(c->s->db, i->def)->cursed) {
+        if (is_attuned(i) && db_item(c->s->db, i->def)->cursed) {
             i->curse_broken = true;
             *ret = true;
         }

@@ -462,8 +462,8 @@ u8 light_at(session *s, point p)
             id = i->next;
             const item_def *d = db_item(s->db, i->def);
             if (i->lit) {
-                bright = imax(bright, d->light_bright);
-                dim = imax(dim, d->light_dim);
+                bright = imax(bright, i->hooded ? 0 : d->light_bright);
+                dim = imax(dim, i->hooded ? d->hood : d->light_dim);
             }
         }
         effect *f;

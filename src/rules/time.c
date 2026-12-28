@@ -156,6 +156,7 @@ status pass_time(session *s, i64 seconds)
         if (h->time % HOUR != 0)
             continue;
         TRY(each_creature(s, EV_HOUR));
+        TRY(bonds_fade(s));
         if (h->time % DAY == DAWN) {
             TRY(each_creature(s, EV_DAWN));
             FOR_ROWS(&s->w, TB_EFFECT, effect, f)

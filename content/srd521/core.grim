@@ -108,6 +108,7 @@ option ask_knock_out = 0        // 1: melee attackers are asked whether to spare
 option strict_hands = 1         // Somatic and Material components need a free hand (or a focus)
 option strict_materials = 1     // Material components need a pouch or focus
 option strict_preparation = 0   // 1: prepared spells change only right after a Long Rest
+option strict_saddles = 0       // 1: flying and swimming mounts need an Exotic Saddle
 option carrying_capacity = 1    // 0: nobody minds how much a creature carries
 option survival = 0             // 1: track food and water
 option sell_percent = 50        // resale value of equipment

@@ -166,7 +166,7 @@ static void write_items(jw *w, session *s, const ent *e)
         if (i->container != 0)
             JW_INT(w, "container", i->container);
         if (d->attune)
-            JW_BOOL(w, "attuned", i->attuned);
+            JW_BOOL(w, "attuned", is_attuned(i));
         if (!i->identified)
             JW_BOOL(w, "unidentified", true);
         if (d->charges > 0) {

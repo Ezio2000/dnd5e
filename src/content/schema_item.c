@@ -214,6 +214,12 @@ bool item_prop(cc *c, sv key, void *data)
         it->cost_cp = cc_int(c);
     } else if (sv_is(key, "weight")) {
         it->weight = parse_weight(c);
+    } else if (sv_is(key, "base_cost")) { // so many times what its base costs or weighs
+        it->base_cost = (u8)cc_range(c, 1, 100);
+    } else if (sv_is(key, "base_weight")) {
+        it->base_weight = (u8)cc_range(c, 1, 100);
+    } else if (sv_is(key, "hood")) {
+        it->hood = (i16)cc_range(c, 0, 1'000);
     } else if (sv_is(key, "bundle")) {
         it->bundle = cc_int(c);
         it->stackable = true;
