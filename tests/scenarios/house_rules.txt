@@ -198,3 +198,36 @@ auto {"op":"long_rest","targets":["$a"]}
 + pushed {"who":"$foe","to":[12,3,0,1]}
 + note {"who":"$foe","key":"lost_in_the_depths"}
 + died {"who":"$foe"}
+# even if its rim is no lower: nobody slides or walks across, but one can leap over a gap
+{"op":"map","map":4,"width":20,"height":9}
+{"op":"terrain","map":4,"terrain":"abyss","from":[8,0],"to":[9,8]}
+@one {"op":"spawn","monster":"commoner","at":[7,2,0,4],"team":2}
+@two {"op":"spawn","monster":"ogre","at":[4,3,0,4],"team":1}
+@pusher {"op":"spawn","monster":"commoner","at":[6,2,0,4],"team":1}
+{"op":"use","actor":"$pusher","action":"shove_far","target":"$one"}
++ pushed {"who":"$one","to":[8,2,0,4]}
++ note {"who":"$one","key":"lost_in_the_depths"}
+{"op":"path","actor":"$two","to":[12,3]}
+= {"found":false}
+{"op":"option","option":"jumps_in_moves","value":0}
+{"op":"move","actor":"$two","to":[10,3],"jump":true}
+= {"error":{"reason":"jumping_takes_an_action"}}
+{"op":"option","option":"jumps_in_moves","value":1}
+{"op":"place","actor":"$two","at":[6,5,0,4]}
+{"op":"move","actor":"$pusher","path":[[7,2],[8,2],[9,2],[10,2]]}
++ note {"who":"$pusher","key":"lost_in_the_depths"}
+- moved {"to":[9,2,0,4]}
+{"op":"map","map":5,"width":60,"height":30,"grid":"free"}
+{"op":"terrain","map":5,"terrain":"abyss","from":[20,0],"to":[22,29]}
+{"op":"terrain","map":5,"terrain":"abyss","from":[40,0],"to":[50,29]}
+@three {"op":"spawn","monster":"commoner","at":[17,5,0,5],"team":2}
+@four {"op":"spawn","monster":"commoner","at":[13,5,0,5],"team":1}
+# a crack one slides across, a gorge one doesn't
+{"op":"use","actor":"$four","action":"shove_far","target":"$three"}
++ pushed {"who":"$three","to":[37,5,0,5]}
+{"op":"place","actor":"$four","at":[33,5,0,5]}
+{"op":"use","actor":"$four","action":"shove_far","target":"$three"}
++ note {"who":"$three","key":"lost_in_the_depths"}
+{"op":"place","actor":"$four","at":[37,5,0,5]}
+{"op":"move","actor":"$four","path":[[55,5]]}
++ note {"who":"$four","key":"lost_in_the_depths"}

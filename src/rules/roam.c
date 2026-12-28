@@ -238,8 +238,10 @@ static i32 climb_over(roam *v, point a, point b)
 // --- searching -------------------------------------------------------------------------------------------------------
 static bool there(const roam *v, point p, const goal *g)
 {
-    return g->within > 0 ? steps_between(GRID_FREE, p, v->w.n, g->at, g->n) <= g->within
-                         : p.x == g->at.x && p.y == g->at.y;
+    if (g->within == 0)
+        return p.x == g->at.x && p.y == g->at.y;
+    return (g->n > 0 ? steps_apart(GRID_FREE, p, v->w.n, g->at, g->n) // on a ledge one is out of reach from below
+                     : steps_between(GRID_FREE, p, v->w.n, g->at, 0)) <= g->within;
 }
 
 static i32 still_to_go(const roam *v, point p, const goal *g) // at least

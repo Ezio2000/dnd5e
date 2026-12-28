@@ -86,6 +86,7 @@ echo '{"op":"definition","kind":"spell","id":"fireball"}' | build/release/dnd5e-
 | | |
 |---|---|
 | [`examples/browser`](examples/browser) | 浏览器里的战棋小演示，可以切换网格：在仓库根目录运行 `python3 -m http.server`，打开 `/examples/browser/` |
+| [`examples/crpg`](examples/crpg) | 用 `crpg` 规则在自由地图上打一场伏击：共享回合、推下深渊、点燃油桶，指针所到之处都能预览后果。同样启动后打开 `/examples/crpg/` |
 | [`examples/node/arena.mjs`](examples/node/arena.mjs) | 两队怪物在终端里对战：`node examples/node/arena.mjs 7 knight,priest ogre,bugbear_warrior hex` |
 | [`examples/c/skirmish.c`](examples/c/skirmish.c) | 只用 C 接口的小规模战斗 |
 

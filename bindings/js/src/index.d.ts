@@ -326,6 +326,8 @@ export interface AttacksResponse extends QueryResponse {
   attacks: Array<{
     item?: ItemId; weapon: DefinitionId; wielded?: boolean; bonus: number; dice?: number; sides?: number;
     flat: number; damage_type?: DefinitionId; reach: number; range?: number; long_range?: number;
+    /** The range is that of throwing it. */
+    thrown?: true;
   }>;
 }
 

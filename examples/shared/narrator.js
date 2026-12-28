@@ -14,8 +14,11 @@ const ABILITIES = { str: '力量', dex: '敏捷', con: '体质', int: '智力', 
 
 export const pretty = (id) => (id ?? '').split('.').at(-1).replaceAll('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
-/** @returns {{ text: string, tone: 'turn' | 'hit' | 'miss' | 'good' | 'bad' | 'info' }[]} */
-export function narrate(events, name) {
+/**
+ * `name` gives the name of a creature, `word` that of a rule, such as 'fire_bolt'.
+ * @returns {{ text: string, tone: 'turn' | 'hit' | 'miss' | 'good' | 'bad' | 'info' }[]}
+ */
+export function narrate(events, name, word = pretty) {
   const lines = [];
   const say = (tone, text) => lines.push({ tone, text });
   for (const e of events) {
@@ -23,7 +26,7 @@ export function narrate(events, name) {
       case 'round_started': say('turn', `第 ${e.round} 轮`); break;
       case 'turn_started': say('turn', `${name(e.who)} 的回合`); break;
       case 'attack':
-        say(e.hit ? 'hit' : 'miss', `${name(e.attacker)} 以 ${pretty(e.cause) || '徒手'} 攻击 ${name(e.target)}：`
+        say(e.hit ? 'hit' : 'miss', `${name(e.attacker)} 以 ${word(e.cause) || '徒手'} 攻击 ${name(e.target)}：`
           + `${e.total} 对 AC ${e.ac}，${e.critical ? '重击！' : e.hit ? '命中' : '未命中'}`);
         break;
       case 'd20_test':
@@ -36,15 +39,16 @@ export function narrate(events, name) {
         break;
       case 'healing': say('good', `${name(e.target)} 恢复 ${e.amount} 点生命（${e.hp}）`); break;
       case 'condition':
-        say(e.active ? 'bad' : 'good', `${name(e.who)} ${e.active ? '陷入' : '摆脱'}${CONDITIONS[e.condition] ?? pretty(e.condition)}`);
+        say(e.active ? 'bad' : 'good', `${name(e.who)} ${e.active ? '陷入' : '摆脱'}${CONDITIONS[e.condition] ?? word(e.condition)}`);
         break;
-      case 'spell_cast': say('info', `${name(e.who)} 施放 ${pretty(e.spell)}`); break;
-      case 'action': if (e.cost !== 'attack') say('info', `${name(e.who)} 使用 ${pretty(e.action)}`); break;
+      case 'spell_cast': say('info', `${name(e.who)} 施放 ${word(e.spell)}`); break;
+      case 'action': if (e.cost !== 'attack') say('info', `${name(e.who)} 使用 ${word(e.action)}`); break;
       case 'pushed': if (e.from.join() !== e.to.join()) say('info', `${name(e.who)} 被迫移到 (${e.to[0]}, ${e.to[1]})`); break;
-      case 'teleported': say('info', `${name(e.who)} 瞬间移到别处`); break;
+      case 'teleported': if (e.to[2] !== undefined && e.to[3] === e.from[3]) say('info', `${name(e.who)} 瞬间移到别处`); break;
+      case 'note': if (e.key === 'lost_in_the_depths') say('bad', `${name(e.who)} 坠入深渊`); break;
       case 'fell': say('bad', `${name(e.who)} 坠落 ${e.feet} 尺`); break;
       case 'temp_hp': if (e.amount) say('good', `${name(e.target)} 有 ${e.amount} 点临时生命`); break;
-      case 'terrain_changed': if (e.terrain) say('info', `(${e.at[0]}, ${e.at[1]}) 变为 ${pretty(e.terrain)}`); break;
+      case 'terrain_changed': if (e.terrain) say('info', `(${e.at[0]}, ${e.at[1]}) 变为 ${word(e.terrain)}`); break;
       case 'zone_breached': say('info', `(${e.at[0]}, ${e.at[1]}) 处的墙被打穿`); break;
       case 'died': say('bad', `${name(e.who)} 倒下了`); break;
       case 'combat_ended': say('turn', '战斗结束'); break;

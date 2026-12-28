@@ -28,14 +28,17 @@ zone oil_surface "Oil" {
   surface; area sphere 10; element oil; difficult; lasts 1 hour
   text "Slippery, and goes up in flames all at once."
   reacts fire -> burning_surface spreads
+  on appear|enter { bring_fire(who) }
 }
 zone alcohol_surface "Strong Spirits" {
   surface; area sphere 10; element alcohol; lasts 10 minutes
   reacts fire -> burning_surface spreads
+  on appear|enter { bring_fire(who) }
 }
 zone grease_surface "Grease" {
   surface; area sphere 10; element grease; difficult; lasts 10 rounds
   reacts fire -> burning_surface spreads
+  on appear|enter { bring_fire(who) }
   on appear|enter|start_inside { slip(who, 12) }
 }
 zone acid_surface "Acid" {
@@ -65,6 +68,7 @@ zone web_surface "Webs" {
 zone powder_surface "Black Powder" {
   surface; area sphere 5; element powder; lasts 1 hour
   text "Blows up when it meets fire or lightning, all of it at once."
+  on appear|enter { bring_fire(who) }
   reacts [fire lightning] -> none spreads { save_half(creatures_in(zone), dex, 4d6 fire, dc: 13) }
 }
 zone caltrop_surface "Caltrops" {
@@ -81,6 +85,9 @@ zone burning_surface "Fire" {
   reacts cold -> none
   on appear|enter|start_inside { damage(who, 1d4 fire); set_alight(who) }
 }
+
+// Oil that runs to a brazier or under somebody in flames catches fire at once.
+fn bring_fire(t: ent) { if tagged(t, "on_fire") || has(t, burning) { strike_ground(t.point, "fire") } }
 
 fn sicken(t: ent) {
   if !save(t, con, 12) { damage(t, 1d4 poison); apply(t, poisoned, dur: 1 round, free: true) }

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>D&amp;D 5e 引擎演示：山隘伏击</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>山隘伏击</h1>
+    <ol id="order" class="order" aria-label="先攻顺序"></ol>
+    <label class="switch"><input id="cones" type="checkbox"> 显示敌人视野</label>
+    <label class="switch"><input id="auto" type="checkbox"> 托管</label>
+    <button id="restart" type="button" disabled>重新开战</button>
+  </header>
+  <main>
+    <section class="board" aria-label="战场">
+      <canvas id="map" width="1056" height="660"></canvas>
+      <div id="tip" class="tip" hidden></div>
+      <p id="status" class="status" role="status">正在载入规则引擎……</p>
+    </section>
+    <section class="chronicle" aria-label="战斗记录"><ol id="log"></ol></section>
+    <section class="hand">
+      <div id="creature" class="creature" aria-live="polite"></div>
+      <div id="menu" class="menu" aria-label="可用行动"></div>
+      <button id="end" class="end" type="button" disabled>结束回合</button>
+    </section>
+  </main>
+  <dialog id="question">
+    <form method="dialog">
+      <h2 id="question-title"></h2>
+      <p id="question-text"></p>
+      <div id="question-options" class="options"></div>
+    </form>
+  </dialog>
+  <footer>
+    点地面移动，点敌人走近并攻击，点同伴切换角色；选了行动后把指针移到目标上，就能看到成功率与后果。
+    规则内容取自 SRD 5.2.1（CC-BY-4.0），玩法来自引擎内置的 <code>crpg</code> 规则包；本页只负责显示与点击。
+  </footer>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

@@ -330,7 +330,7 @@ static i32 steps_left(const survey *v, point p, const goal *g)
         return 0;
     const i32 n = g->within > 0 ? v->w.n : 1, room = imax(g->n, 1);
     i32 gap = steps_between(v->w.grid, p, n, g->at, room);
-    if (v->layered)
+    if (v->layered || g->n > 0) // whoever stands on a ledge isn't in reach from below
         gap = imax(gap, gap_between(p.z, n, g->at.z, room));
     return imax(gap - g->within / STEP, 0);
 }

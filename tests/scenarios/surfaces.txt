@@ -30,6 +30,7 @@
 | }
 | zone pond "Pond" { surface; area sphere 5; element water; reacts lightning -> charged_water spreads for 1 round; reacts fire -> none releases steam }
 | terrain pool_of_water "Pool" { liquid; surface pond }
+| terrain abyss "Abyss" { bottomless }
 | action pour_oil "Pour Oil" { universal; cost free; target point; range 120; use { create_zone(oil_spill, at: point) } }
 | action pour_water "Pour Water" { universal; cost free; target point; range 120; use { create_zone(puddle, at: point) } }
 | action pour_powder "Pour Powder" { universal; cost free; target point; range 120; use { create_zone(black_powder, at: point) } }
@@ -196,3 +197,14 @@ reload
 = {"zones":[{"zone":"oil_spill"}]}
 {"op":"use","actor":"$a","action":"set_fire","at":[17,9]}
 + zone_added {"zone_type":"burning_ground"}
+
+# --- nothing lies over an abyss, and what lies on ground that caves in is gone
+{"op":"map","map":3,"width":16,"height":9}
+@c {"op":"spawn","monster":"commoner","at":[2,2,0,3],"team":1}
+{"op":"terrain","map":3,"terrain":"abyss","from":[6,0],"to":[8,8]}
+{"op":"use","actor":"$c","action":"pour_oil","at":[5,4]}
++ surface {"zone_type":"oil_spill","map":3,"cells":[[5,2,1],[4,3,2],[3,4,3],[4,5,2],[5,6,1]]}
+{"op":"use","actor":"$c","action":"pour_oil","at":[7,4]}
+- surface {}
+{"op":"terrain","map":3,"terrain":"abyss","from":[4,4],"to":[5,4]}
++ surface {"cells":[[5,2,1],[4,3,2],[3,4,1],[4,5,2],[5,6,1]]}

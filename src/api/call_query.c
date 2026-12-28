@@ -705,6 +705,8 @@ static status query_attacks(session *s, ent *e, jw *w)
                 if (a->range > 0) {
                     JW_INT(w, "range", a->range);
                     JW_INT(w, "long_range", a->range_long);
+                    if (d != nullptr && (d->wprops & WP_THROWN))
+                        JW_BOOL(w, "thrown", true); // it is out of one's hands afterwards
                 }
                 jw_close(w, '}');
             }

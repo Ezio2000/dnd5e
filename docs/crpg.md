@@ -45,7 +45,7 @@ dnd_content_add_crpg(content);     // 在 SRD 之后，自己的内容之前
 
 ### 武器技
 
-手里拿着什么武器，`actions` 里就多出什么招式，每种每次短休一次，须熟练该武器：剑与斧能割裂（`gash`，流血）、横扫（`sweep`，最多三人），长剑有剑柄敲击（`pommel_blow`，晕眩）与冲锋（`rushing_strike`），钝器能震慑（`skull_rattler`）、击倒（`knock_down`），细剑有佯攻（`feint`），弓弩能射腿（`leg_strike`，减速）与瞄准（`take_aim`），重武器打空了也疼（`stubborn_swing`，反应）。怪物拿着武器时同样会用。
+手里拿着什么武器，`actions` 里就多出什么招式，每种每次短休一次，须熟练该武器：剑与斧能割裂（`gash`，流血）、横扫（`sweep`，最多三人），长剑有剑柄敲击（`pommel_blow`，晕眩）与冲锋（`rushing_strike`，跑过去再打，令对方不稳），钝器能震慑（`skull_rattler`）、击倒（`knock_down`），细剑有佯攻（`feint`），弓弩能射腿（`leg_strike`，减速）与瞄准（`take_aim`），重武器打空了也疼（`stubborn_swing`，反应）。怪物拿着武器时同样会用。
 
 ### 高低
 
@@ -83,6 +83,8 @@ dnd_content_add_crpg(content);     // 在 SRD 之后，自己的内容之前
 两次长休之间可以短休两次，不花时间，各恢复一半生命。长休要消耗营地补给：每人 10 份，来自 `rations`（10）与 `camp_supplies`（40）等；不够就只算半次休息（`rest` 事件的 `kind` 为 `partial`）。随时可以更换准备的法术。
 
 ## 接到前端
+
+[`examples/crpg`](../examples/crpg) 是一个可以玩的场景：在仓库根目录运行 `python3 -m http.server`，打开 `/examples/crpg/`。它的对手（[`foresight.js`](../examples/shared/foresight.js)）不懂任何规则，只是把能做的事逐一预览一遍，挑后果最好的做，因此自己就会把人推下悬崖、射爆油桶。
 
 以下只用到通用接口，换成 SRD 规则也一样工作。
 

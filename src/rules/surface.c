@@ -254,6 +254,13 @@ status expose_place(session *s, point at, i32 n, str_id what, ent_id by)
 }
 
 // --- laying it out ---------------------------------------------------------------------------------------------------
+// Nothing lies on a wall or over an abyss.
+static bool is_ground(session *s, point p)
+{
+    const terrain_def *t = terrain_at(s, p);
+    return !t->blocks_move && !t->bottomless;
+}
+
 // Where something runs that is spilled at a point: over the ground within the area, around walls, down a step but not
 // up again.
 static status flow(session *s, const area_inst *a, region *r)
@@ -263,7 +270,7 @@ static status flow(session *s, const area_inst *a, region *r)
     vec(u32) line = {};
     status st = DND_OK;
     const cell *start = map_cell(&s->w, r->map, a->origin.x, a->origin.y);
-    if (start == nullptr || terrain_at(s, a->origin)->blocks_move)
+    if (start == nullptr || !is_ground(s, a->origin))
         return DND_OK;
     constexpr u8 SEEN = 2; // but it isn't part of the area itself
     const bool whole = a->shape == AREA_MAP;
@@ -278,8 +285,7 @@ static status flow(session *s, const area_inst *a, region *r)
         const u32 n = cells_at_sides(g, p, next);
         for (u32 k = 0; k < n && st == DND_OK; k++) {
             point q = next[k];
-            if (map_cell(&s->w, q.map, q.x, q.y) == nullptr || r->has[q.y * r->wide + q.x] != 0 ||
-                terrain_at(s, q)->blocks_move)
+            if (map_cell(&s->w, q.map, q.x, q.y) == nullptr || r->has[q.y * r->wide + q.x] != 0 || !is_ground(s, q))
                 continue;
             const i32 rise = height_at(s, q) - p.z;
             q.z = a->origin.z;
@@ -649,7 +655,7 @@ status bare_walls(session *s, u8 map)
     TRY(note_standings(s, map, &before));
     for (i32 y = 0; y < m->h; y++)
         for (i32 x = 0; x < m->w; x++)
-            if (map_cell(&s->w, map, x, y)->pool != 0 && terrain_at(s, ground_at(s, map, x, y))->blocks_move)
+            if (map_cell(&s->w, map, x, y)->pool != 0 && !is_ground(s, ground_at(s, map, x, y)))
                 edit_cell(&s->w, map, x, y)->pool = 0;
     return sort_out(s, map, &before, cells);
 }

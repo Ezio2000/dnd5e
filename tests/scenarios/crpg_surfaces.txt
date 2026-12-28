@@ -143,13 +143,18 @@ dice 2
 + zone_removed {"cause":"powder_surface"}
 + damage {"target":"$a","damage_type":"fire"}
 {"op":"advance_time","seconds":60}
-# a brazier knocked over sets fire to what is spilled around it
+# a brazier that is knocked over sets fire to the ground, and oil that runs up to one burns by itself
+@fire {"op":"spawn","monster":"brazier","at":[14,8]}
+{"op":"damage","target":"$fire","dice":"60","type":"piercing"}
++ died {"who":"$fire"}
++ surface {"zone_type":"burning_surface"}
+{"op":"advance_time","seconds":60}
 @fire {"op":"spawn","monster":"brazier","at":[14,8]}
 @oil {"op":"spawn","monster":"oil_barrel","at":[16,8]}
 {"op":"damage","target":"$oil","dice":"20","type":"piercing"}
-{"op":"damage","target":"$fire","dice":"60","type":"piercing"}
-+ died {"who":"$fire"}
-+ zone_removed {"cause":"oil_surface"}
++ surface {"zone_type":"oil_surface"}
++ surface {"zone_type":"burning_surface"}
+{"op":"remove","target":"$fire"}
 {"op":"advance_time","seconds":60}
 
 # --- flasks: thrown at somebody or to a place
@@ -190,7 +195,7 @@ dice 2
 {"op":"teleport","target":"$wiz","to":[4,9]}
 {"op":"cast","actor":"$wiz","spell":"lightning_bolt","direction":[0,1]}
 + zone_added {"zone_type":"electrified_water"}
-+ damage {"target":"$b","damage_type":"lightning"}
++ d20_test {"kind":"save","who":"$b","ability":"con","cause":"electrified_water"}
 {"op":"advance_time","seconds":12}
 + zone_removed {"cause":"electrified_water"}
 {"op":"stand","actor":"$a"}

@@ -58,8 +58,8 @@
 {"op":"place","actor":"$b","at":[113,20,20]}
 dice 1 1 1 1
 {"op":"push","target":"$a","actor":"$b","feet":10}
-+ pushed {"who":"$a","from":[118,20,20,1],"to":[128,20,20,1]}
-+ moved {"who":"$a","from":[128,20,20,1],"to":[128,20,0,1],"mode":"fall"}
++ pushed {"who":"$a","from":[118,20,20,1],"to":[125,20,20,1]}
++ moved {"who":"$a","from":[125,20,20,1],"to":[125,20,0,1],"mode":"fall"}
 + fell {"who":"$a","feet":20}
 # up a slope one is pushed more slowly than one falls down it
 {"op":"place","actor":"$b","at":[75,40]}
@@ -93,3 +93,14 @@ dice 1 1 1 1
 {"op":"answer","value":"decline"}
 + moved {"who":"$a","from":[29,20,0,1]}
 {"op":"end_combat"}
+
+# --- a way up to somebody on a ledge leads up there, not to the foot of it
+{"op":"map","map":7,"width":96,"height":60,"grid":"free"}
+{"op":"terrain","map":7,"terrain":"floor","from":[70,0],"to":[95,24],"height":12}
+{"op":"terrain","map":7,"terrain":"floor","from":[78,25],"to":[88,38],"height":0,"rise":12,"direction":[0,-1]}
+@up {"op":"spawn","monster":"goblin_boss","at":[74,22,12,7],"team":2}
+@down {"op":"spawn","monster":"guard","at":[60,30,0,7],"team":1}
+{"op":"path","actor":"$down","target":"$up"}
+= {"found":true,"cost":"20..60"}
+{"op":"path","actor":"$down","target":"$up","within":8}
+= {"found":true,"cost":"5..20"}

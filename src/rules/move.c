@@ -396,6 +396,12 @@ static bool next_step(session *s, course *c, point *to, i32 *length)
     return false;
 }
 
+static bool over_the_abyss(session *s, const ent *e)
+{
+    const terrain_def *t = terrain_at(s, e->pos);
+    return t != nullptr && t->bottomless && !e->flying;
+}
+
 static status hear_of_steps(session *s, ent_id who, i32 feet)
 {
     fire_args a = {.role = {who}, .ctx = {.s = s, .mover = who, .walked = feet}};
@@ -493,6 +499,8 @@ static status follow(session *s, ent_id who, const point *path, u32 n, enum move
         if (!unheard)
             TRY(hear_of_steps(s, who, since / FINE));
         e = E(s, who);
+        if (e != nullptr && !jump && over_the_abyss(s, e))
+            break; // that was one step too many
         if (e != nullptr && e->carrier == 0 && can_stand(s, e, e->pos, false))
             room = e->pos;
     }
@@ -584,14 +592,14 @@ status keep_saddle(session *s, ent_id rider, bool gone, bool *stays)
 }
 
 // Free maps: foot by foot in just that direction. The ground may slope, but whatever rises more steeply than one would
-// slide up stops the creature; past an edge it sails on as far as it was pushed before it falls.
+// slide up stops the creature; past an edge it sails on for up to 5 feet before it falls, over a crack but not a gorge.
 static status shove_freely(session *s, ent_id who, point from, i32 feet, bool toward)
 {
     constexpr i32 BUMP = 2;
     ent *e = E(s, who);
     point start = e->pos, to = start;
     bool over = in_the_air(s, start);
-    for (i32 i = 0, gone = 0; i < feet; i++) {
+    for (i32 i = 0, gone = 0, sailed = 0; i < feet; i++) {
         e = E(s, who);
         if (toward && cells_apart(GRID_FREE, from, e->pos) <= 1)
             break;
@@ -607,7 +615,12 @@ static status shove_freely(session *s, ent_id who, point from, i32 feet, bool to
         const i32 ground = height_at(s, to);
         if (ground > e->pos.z + BUMP)
             break;
-        over = !e->flying && ground < e->pos.z - LEDGE ? true : over && ground < e->pos.z;
+        const terrain_def *t = terrain_at(s, to);
+        const bool deep = ground < e->pos.z - LEDGE || (t != nullptr && t->bottomless);
+        over = !e->flying && deep ? true : over && ground < e->pos.z;
+        sailed = over ? sailed + 1 : 0;
+        if (sailed > STEP)
+            break;
         to.z = (i16)(over || e->flying ? imax(e->pos.z, ground) : ground);
         if (same_place(e->pos, pub(to)))
             continue;
@@ -693,7 +706,7 @@ status push_entity(session *s, ent_id who, point from, i32 feet, bool toward)
         if (e == nullptr || e->dead)
             return DND_OK;
         e->climbing = false; // torn off
-        if (!e->flying && e->pos.z > height_at(s, e->pos))
+        if (!e->flying && (e->pos.z > height_at(s, e->pos) || over_the_abyss(s, e)))
             break; // over the edge
     }
     TRY(hear_of_arrival(s, who, before));

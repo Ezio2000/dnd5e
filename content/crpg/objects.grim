@@ -38,7 +38,7 @@ fn blow_up(keg: ent) {
   destroy(keg)
   let near = creatures_at(at, 15) where it != keg
   save_half(near, dex, 8d6 fire, dc: 14)
-  each t in near { push(t, 10, off: at) }
+  each t in near where !it.dead { push(t, 10, off: at) }
   strike_ground(at, "fire", 15)
 }
 

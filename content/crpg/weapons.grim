@@ -25,7 +25,7 @@ action sweep "Sweep" {
   use {
     let left = 3
     each t in both(target, creatures_near(target, 5)) where within_reach(it) {
-      if left > 0 { strike(self, t, with: item, no_mod: true); left -= 1 }
+      if left > 0 && within_reach(t) { strike(self, t, with: item, no_mod: true); left -= 1 }
     }
   }
 }

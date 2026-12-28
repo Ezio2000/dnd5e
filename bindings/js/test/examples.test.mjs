@@ -3,7 +3,10 @@ import { execFile } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { build, wish } from '../../../examples/crpg/scene.js';
+import { ideas, playAhead, worth } from '../../../examples/shared/foresight.js';
 import { GRIDS, cellAt, center, heading, space } from '../../../examples/shared/grid.js';
+import { quickAnswer } from '../../../examples/shared/tactics.js';
 import { Engine } from '../src/index.js';
 
 const arena = fileURLToPath(new URL('../../../examples/node/arena.mjs', import.meta.url));
@@ -47,5 +50,33 @@ test('what the examples draw is what the engine means, on every grid', async () 
     }
     s.dispose();
   }
+  engine.dispose();
+});
+
+test('the ambush at the pass can be fought, and whoever looks ahead sees the abyss', async () => {
+  const engine = await Engine.create({ rules: 'crpg' });
+  const s = engine.createSession({ seed: 4 });
+  const run = (request) => {
+    const response = s.resolveSync(request, (d) => wish(d) ?? quickAnswer(d));
+    assert.equal(response.status, 'ok', `${request.op}: ${response.error?.reason}`);
+    return response.events.find((e) => e.type === 'entity_added')?.who;
+  };
+  build(run);
+  run({ op: 'start_combat' });
+  for (let turn = 0; turn < 12; turn++) {
+    const { combat, entities } = s.call({ op: 'state' });
+    if (new Set(entities.filter((e) => !e.object && e.hp > 0).map((e) => e.team)).size < 2) break;
+    const before = s.hash;
+    await playAhead(s, combat.turn, () => {});
+    assert.notEqual(s.hash, before);
+  }
+  // Next to the edge there is nothing better than a shove.
+  run({ op: 'end_combat' });
+  const guard = run({ op: 'spawn', monster: 'guard', at: [57, 4], team: 1 });
+  const ogre = run({ op: 'spawn', monster: 'goblin_boss', at: [54, 4], team: 2 });
+  const state = s.call({ op: 'state' });
+  const best = [...ideas(s, state, guard)].map((request) => [worth(s.preview(request), state, 1), request]).sort((a, b) => b[0] - a[0])[0][1];
+  assert.deepEqual([best.action, best.target], ['shove', ogre]);
+  s.dispose();
   engine.dispose();
 });
