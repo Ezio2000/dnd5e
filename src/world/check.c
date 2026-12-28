@@ -206,7 +206,7 @@ static bool item_sound(const checker *c, const item *i)
 
 static bool cast_sound(const checker *c, const cast_rec *k)
 {
-    static const u16 flags[] = {offsetof(cast_rec, concentration), offsetof(cast_rec, ritual)};
+    static const u16 flags[] = {offsetof(cast_rec, concentration), offsetof(cast_rec, ritual), offsetof(cast_rec, ended)};
     u32 refs = 0;
     FOR_ROWS(c->w, TB_EFFECT, effect, f)
         refs += f->cast == k->h.id;

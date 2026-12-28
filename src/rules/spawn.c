@@ -6,6 +6,13 @@ status spawn(session *s, const spawn_args *a, ent_id *out)
     if (db_def(s->db, a->monster)->kind != K_MONSTER)
         return refuse(s, DND_E_ARG, "not_a_stat_block", a->monster, 0, 0);
     const monster_def *m = db_monster(s->db, a->monster);
+    *out = 0;
+    if (a->use != nullptr && (a->use->seconds != 0 || a->use->concentration)) {
+        cast_id summoning = 0;
+        TRY(cast_open(s, a->use, &summoning));
+        if (a->use->lapsed) // the spell is over before anybody could answer it
+            return DND_OK;
+    }
     NEW_ROW(s, TB_ENT, ent, e);
     const ent_id who = e->h.id;
     *out = who;

@@ -19,11 +19,18 @@ static void set_expiry(session *s, i64 until, i64 seconds, ent_id source, u8 *ki
 // --- spell instances -------------------------------------------------------------------------------------
 status cast_open(session *s, use_ctx *u, cast_id *out)
 {
-    if (u->cast != 0 && cast_get(&s->w, u->cast) != nullptr) {
+    const cast_rec *open = u->cast != 0 ? cast_get(&s->w, u->cast) : nullptr;
+    *out = 0;
+    if (open != nullptr && open->ended)
+        u->lapsed = true; // Concentration broke, or somebody dispelled it, while the spell was still taking effect
+    if (u->lapsed)
+        return DND_OK;
+    if (open != nullptr) {
         *out = u->cast;
         return DND_OK;
     }
     NEW_ROW(s, TB_CAST, cast_rec, k);
+    k->refs = u->opened = u->under_way;
     k->spell = u->spell;
     k->action = u->action;
     k->caster = u->actor;
@@ -76,6 +83,7 @@ status cast_end(session *s, cast_id id)
     cast_rec *k = cast_get(&s->w, id);
     if (k == nullptr)
         return DND_OK;
+    k->ended = true;
     k->refs++; // keep the record alive while its consequences unwind
     FOR_ROWS(&s->w, TB_EFFECT, effect, f)
         if (f->cast == id)
@@ -323,6 +331,8 @@ status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out)
     if (a->use != nullptr && !a->no_cast && !(a->state & EFS_PERMANENT) &&
         (a->use->seconds != 0 || a->use->concentration)) {
         TRY(cast_open(s, a->use, &cast));
+        if (a->use->lapsed)
+            return DND_OK;
         e = E(s, target);
     } else if (by != nullptr && !a->no_cast) {
         cast = by->cast;

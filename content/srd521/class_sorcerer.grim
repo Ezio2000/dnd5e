@@ -120,8 +120,8 @@ class sorcerer "Sorcerer" {
             heightened = 1
             price = 2
           }
-          "quickened_spell" when has(self, quickened_spell) && with_action && budget >= 2 {
-            as_bonus_action()
+          "quickened_spell" when has(self, quickened_spell) && may_quicken() && budget >= 2 {
+            quicken()
             price = 2
           }
           "subtle_spell" when has(self, subtle_spell) && budget >= 1 { without_components() }

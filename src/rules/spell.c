@@ -438,6 +438,12 @@ static status cast_from_item(session *s, use_ctx *u, const dnd_command *cmd)
 // "If you cast a spell that has a casting time of 1 minute or longer, you must take the Magic action on each turn of that
 // casting, and you must maintain Concentration while you do so. If your Concentration is broken, the spell fails, but you
 // don't expend a spell slot." Every `cast` of the same spell is one turn's work.
+// "Nor can you cast a level 1+ spell on this turn after modifying a spell in this way."
+static bool after_quickening(const session *s, const ent *e, const spell_def *sp)
+{
+    return sp->level > 0 && s->w.hdr->combat.active && e->in_combat && e->quick_turn == s->w.hdr->turn_no;
+}
+
 static effect *begun_casting(session *s, const ent *e, def_id spell)
 {
     effect *f = eff_get(&s->w, eff_find(s, e, s->db->wk.casting, 0));
@@ -495,6 +501,8 @@ status cast_spell(session *s, ent_id actor, def_id spell, const dnd_command *cmd
                  .cost = sp->act.cost, .slot = sp->level};
     if (sp->act.triggers.n > 0 && cmd->c == 0)
         return refuse(s, DND_E_REQUIREMENT, "needs_its_trigger", spell, actor, 0);
+    if (after_quickening(s, e, sp))
+        return refuse(s, DND_E_REQUIREMENT, "quickened_a_spell_this_turn", spell, actor, 0);
     const spell_access *a = nullptr;
     spell_access found;
     if (cmd->item != 0) {
@@ -597,7 +605,7 @@ bool spell_available(session *s, ent *e, def_id spell)
     const spell_access a = find_spell(s, e, spell);
     slot_choice c[12];
     use_ctx u = {.actor = e->h.id, .spell = spell, .sp = sp, .act = &sp->act, .cls = a.cls};
-    if (!a.ok || has_flag(s, e, FL_CANT_ACT) || slot_choices(s, e, sp, &a, c) == 0 ||
+    if (!a.ok || has_flag(s, e, FL_CANT_ACT) || after_quickening(s, e, sp) || slot_choices(s, e, sp, &a, c) == 0 ||
         check_cost(s, e, sp->act.cost == COST_TIME && e->in_combat ? COST_ACTION : sp->act.cost, 1, false, 0, 0) !=
             DND_OK ||
         check_components(s, e, &u) != DND_OK)

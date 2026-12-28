@@ -422,6 +422,8 @@ static status pick_entities(session *s, use_ctx *u, const dnd_command *cmd)
                     return refuse(s, DND_E_TARGET, "duplicate_target", cause, id, 0);
             u->targets[u->n++] = id;
         }
+        for (i32 i = (i32)n; g->repeat && !g->unlimited && i < count; i++) // darts and rays without a target of their own
+            u->targets[u->n++] = u->targets[(u32)i % n];
         return DND_OK;
     }
     if (g->or_point && cmd != nullptr && cmd->has_point)
@@ -727,7 +729,7 @@ status declare_use(session *s, use_ctx *u)
     return announce(s, u, EV_DECLARE, nullptr);
 }
 
-status perform(session *s, use_ctx *u, const dnd_command *cmd)
+static status run_use(session *s, use_ctx *u, const dnd_command *cmd)
 {
     ent *e = E(s, u->actor);
     TRY(declare_use(s, u));
@@ -784,9 +786,22 @@ status perform(session *s, use_ctx *u, const dnd_command *cmd)
         EMIT(s, NARRATIVE, narrative, what, .who = u->actor, .rule = what,
              .text = db_str(s->db, db_def(s->db, what)->text));
     }
+    e = E(s, u->actor);
+    if (u->spell != 0 && u->sp->level > 0 && e != nullptr)
+        e->spell_turn = s->w.hdr->turn_no;
     TRY(finish_item(s, u));
     u->finished = true;
     return announce(s, u, u->spell != 0 ? EV_CASTED : EV_USED, nullptr);
+}
+
+status perform(session *s, use_ctx *u, const dnd_command *cmd)
+{
+    u->under_way = true;
+    const status st = run_use(s, u, cmd);
+    u->under_way = false;
+    if (u->opened && (st == DND_OK || is_refusal(st)))
+        TRY(cast_release(s, u->cast));
+    return st;
 }
 
 // A spell turned back on somebody (Ring of Spell Turning): same numbers, nobody casts or sustains it.

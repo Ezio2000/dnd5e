@@ -78,3 +78,24 @@ reload
 = {"sheet":{"conditions":["invisible"]}}
 {"op":"attack","actor":"$guard","target":"$ogre"}
 + condition {"who":"$guard","condition":"invisible","active":false}
+# --- a spell whose Concentration breaks while it takes effect is over: nobody sustains the rest of it
+seed 4
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@mage {"op":"spawn","monster":"mage","at":[5,5,0,1],"team":1,"name":"Mage"}
+@wand {"op":"give_item","target":"$mage","item":"spell_scroll","spell":"wall_of_fire"}
+{"op":"option","option":"strict_hands","value":0}
+dice 8 8 8 8 8 1 1
+{"op":"cast","actor":"$mage","spell":"wall_of_fire","item":"$wand","at":[5,5,0,1],"direction":[1,0],"choices":{"wall_shape":"straight","hot_side":"toward_you"}}
++ zone_added {"zone_type":"wall_of_fire.flames"}
++ concentration {"who":"$mage","active":false}
+- zone_added {"zone_type":"wall_of_fire.heat"}
+{"op":"state"}
+= {"zones":[]}
+{"op":"sheet","actor":"$mage"}
+= {"sheet":{"concentration":null}}
+# --- darts and rays without a target of their own go where the others went
+@ogre {"op":"spawn","monster":"ogre","at":[12,5,0,1],"team":2,"name":"Ogre"}
+@darts {"op":"give_item","target":"$mage","item":"spell_scroll","spell":"magic_missile"}
+dice 4 4 4
+{"op":"cast","actor":"$mage","spell":"magic_missile","item":"$darts","target":"$ogre"}
++ damage {"target":"$ogre","amount":15}

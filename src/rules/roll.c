@@ -261,7 +261,7 @@ void settle_outcome(test_ctx *t, const atk_ctx *atk)
     t->success = t->total >= t->dc;
 }
 
-static void report(session *s, const test_ctx *t, bool revised)
+void report_test(session *s, const test_ctx *t, bool revised)
 {
     static const char *const names[] = {"attack", "save", "check", "initiative", "death_save"};
     if (t->quiet)
@@ -349,18 +349,18 @@ status run_test(session *s, test_ctx *t, atk_ctx *atk, use_ctx *use)
     if (t->auto_fail && !t->auto_succeed && atk == nullptr) {
         t->success = false;
         t->total = 0;
-        report(s, t, false);
+        report_test(s, t, false);
         // Legendary Resistance and the like can still turn an automatic failure around.
         const bool was = t->success;
         TRY(fire_test(s, t, atk, use, EV_D20_ROLLED, events[t->kind].rolled, true));
         t->success = t->forced ? t->success : false;
         if (t->success != was)
-            report(s, t, true);
+            report_test(s, t, true);
         return DND_OK;
     }
     if (t->auto_succeed && !t->auto_fail && atk == nullptr) {
         t->success = true;
-        report(s, t, false);
+        report_test(s, t, false);
         return DND_OK;
     }
     TRY(roll_die(s, t->roller, "d20", 20, &t->d20));
@@ -375,7 +375,7 @@ status run_test(session *s, test_ctx *t, atk_ctx *atk, use_ctx *use)
     t->d20 = imax(t->d20, t->min_d20);
     t->rolled = true;
     settle_outcome(t, atk);
-    report(s, t, false);
+    report_test(s, t, false);
     const i32 before = t->total, die = t->d20;
     const bool won = t->success;
     TRY(fire_test(s, t, atk, use, EV_D20_ROLLED, events[t->kind].rolled, true));
@@ -390,7 +390,7 @@ status run_test(session *s, test_ctx *t, atk_ctx *atk, use_ctx *use)
         }
     }
     if (t->total != before || t->d20 != die || t->success != won)
-        report(s, t, true);
+        report_test(s, t, true);
     return DND_OK;
 }
 

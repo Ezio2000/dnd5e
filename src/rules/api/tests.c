@@ -549,6 +549,8 @@ FN(redo_attack) // rolls a missed attack again (Seeking Spell)
     c->test->total = c->test->d20 + c->test->bonus;
     c->atk->hit = c->test->d20 == 20 || (c->test->d20 != 1 && c->test->total >= c->atk->ac);
     c->atk->crit = c->atk->hit && c->test->d20 >= c->atk->crit_min;
+    c->test->success = c->atk->hit;
+    report_test(c->s, c->test, true);
     *ret = c->atk->hit;
     return DND_OK;
 }

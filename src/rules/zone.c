@@ -320,6 +320,10 @@ status zone_create(session *s, const zone_args *a, zone_id *out)
         TRY(cast_open(s, a->use, &cast));
     else if (a->by != nullptr)
         cast = a->by->cast;
+    if (a->use != nullptr && a->use->lapsed) {
+        *out = 0;
+        return DND_OK;
+    }
     NEW_ROW(s, TB_ZONE, zone, z);
     const zone_id id = z->h.id;
     z->def = a->def;

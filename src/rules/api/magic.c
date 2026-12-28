@@ -261,6 +261,21 @@ FN(scale_duration)
     return DND_OK;
 }
 FN(as_bonus_action) { c->use->cost = COST_BONUS; return DND_OK; }
+static bool this_turn(const session *s, u32 turn) { return s->w.hdr->combat.active && turn == s->w.hdr->turn_no; }
+FN(may_quicken) // not after a spell of level 1+ on the same turn
+{
+    const ent *e = E(c->s, c->use->actor);
+    *ret = c->use->cost == COST_ACTION && e != nullptr && !(e->in_combat && this_turn(c->s, e->spell_turn));
+    return DND_OK;
+}
+FN(quicken) // ... and no spell of level 1+ after it
+{
+    ent *e = E(c->s, c->use->actor);
+    c->use->cost = COST_BONUS;
+    if (e != nullptr)
+        e->quick_turn = c->s->w.hdr->turn_no;
+    return DND_OK;
+}
 FN(as_action) { c->use->cost = COST_ACTION; return DND_OK; }
 FN(pact_slots)
 {
@@ -428,6 +443,9 @@ static const builtin TABLE[] = {
     {"add_range", CX_USE, "feet:int", add_range, "Extends the spell's range."},
     {"scale_duration", CX_USE, "times:int, most:int", scale_duration, "Multiplies the spell's duration up to a limit."},
     {"as_bonus_action", CX_USE, "", as_bonus_action, "The spell is cast with a Bonus Action."},
+    {"may_quicken", CX_USE, "-> bool", may_quicken,
+     "The spell takes an action, and no spell of level 1+ was cast before it on this turn."},
+    {"quicken", CX_USE, "", quicken, "The spell is cast with a Bonus Action, and none of level 1+ after it on this turn."},
     {"as_action", CX_USE, "", as_action, "The spell is cast with a Magic action."},
     {"without_components", CX_USE, "only_material:bool=0", without_components,
      "The spell needs no components other than costly ones, or just no material."},

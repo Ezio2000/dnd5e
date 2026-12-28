@@ -1,0 +1,104 @@
+# Sorcerers: every Metamagic option, Sorcery Points and the features of Draconic Sorcery.
+{"op":"map","map":1,"width":60,"height":20,"terrain":"floor","light":"bright"}
+@sor auto {"op":"create_character","class":"sorcerer","level":17,"name":"Sor","at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","ability_method":"manual","abilities.cha":18,"abilities.dex":10,"abilities.con":14,"background":"acolyte","class_cantrips":["fire_bolt","sorcerous_burst","shocking_grasp","light"],"class_spells":["burning_hands","mage_armor"],"sorcerer.metamagic.option":["careful_spell","distant_spell"],"subclass":"draconic_sorcery","elemental_affinity.damage":"cold","replace_cantrip":"keep","replace_spell":"keep","class_equipment":"b","background_equipment":"b","increase_by_two":"cha","increase_by_one":"int"}}
+{"op":"option","option":"strict_hands","value":0}
+{"op":"option","option":"strict_materials","value":0}
+@ally {"op":"spawn","monster":"knight","at":[7,5,0,1],"team":1,"name":"Ally"}
+@foe {"op":"spawn","monster":"ogre","at":[7,6,0,1],"team":2,"name":"Foe"}
+@far {"op":"spawn","monster":"bandit","at":[10,5,0,1],"team":2,"name":"Far"}
+# Charisma 20 at least: DC 19, 17 Sorcery Points; unarmored 10 + Dexterity + Charisma
+{"op":"sheet","actor":"$sor"}
+= {"sheet":{"spell_dc":"19..20","ac":"15..16","resources":[{"resource":"sorcerer.font_of_magic.points","left":17}]}}
+# --- Careful Spell: the ally succeeds and takes no damage at all
+dice 6 6 6 1
+{"op":"cast","actor":"$sor","spell":"burning_hands","direction":[1,0],"level":1,"choices":{"metamagic":"careful_spell","careful_spell":["$ally"],"empowered_spell":"no"}}
++ d20_test {"who":"$ally","kind":"save","success":true}
+- damage {"target":"$ally"}
++ damage {"target":"$foe","amount":18}
++ resource {"used":1}
+# --- Heightened Spell: Disadvantage for one target, 2 points
+dice 1 1 1 20 1
+{"op":"cast","actor":"$sor","spell":"burning_hands","direction":[1,0],"level":1,"choices":{"metamagic":"heightened_spell","heightened_spell":"$foe","empowered_spell":"no"}}
++ d20_test {"who":"$foe","advantage":-1,"d20":1,"success":null}
++ d20_test {"who":"$ally","advantage":"0..0"}
++ resource {"used":3}
+# --- Distant Spell: Touch becomes 30 feet
+{"op":"cast","actor":"$sor","spell":"shocking_grasp","target":"$far","choices":{"metamagic":"none"}}
+= {"status":"out_of_range"}
+dice 20 1 1 1 1 1 1 1 1
+{"op":"cast","actor":"$sor","spell":"shocking_grasp","target":"$far","choices":{"metamagic":"distant_spell","empowered_spell":"no"}}
++ attack {"target":"$far","hit":true}
+# --- Extended Spell: Mage Armor for 16 hours
+{"op":"cast","actor":"$sor","spell":"mage_armor","target":"$sor","level":1,"choices":{"metamagic":"extended_spell"}}
++ effect_gained {"effect":"mage_armor.protected","seconds":57600}
+# --- Empowered Spell: rerolls up to the Charisma modifier's worth of dice
+dice 1 1 1 6 6 6 1 1
+{"op":"cast","actor":"$sor","spell":"burning_hands","direction":[1,0],"level":1,"choices":{"metamagic":"none"}}
+= {"status":"pending","decision":{"prompt":"empowered_spell","kind":"confirm"}}
+{"op":"answer","value":true}
++ damage {"target":"$foe","amount":18}
+# --- Quickened Spell: a Bonus Action; not after a spell of level 1+, and none after it
+{"op":"start_combat","targets":["$sor"]}
+{"op":"cast","actor":"$sor","spell":"mage_armor","target":"$sor","level":2,"choices":{"metamagic":"none"}}
+{"op":"cast","actor":"$sor","spell":"fire_bolt","target":"$far"}
+= {"status":"pending","decision":{"prompt":"metamagic","options":[{"label":"none"},{"label":"distant_spell"}]}}
+{"op":"cancel"}
+{"op":"end_turn"}
+dice 1
+{"op":"cast","actor":"$sor","spell":"fire_bolt","target":"$foe","choices":{"metamagic":"quickened_spell"}}
++ spell_cast {"spell":"fire_bolt"}
+{"op":"cast","actor":"$sor","spell":"mage_armor","target":"$sor","level":2,"choices":{"metamagic":"none"}}
+= {"error":{"reason":"quickened_a_spell_this_turn"}}
+dice 1
+{"op":"cast","actor":"$sor","spell":"fire_bolt","target":"$foe","choices":{"metamagic":"none"}}
++ spell_cast {"spell":"fire_bolt"}
+{"op":"end_combat"}
+# --- Dragon Wings: a Fly Speed of 60, once per Long Rest or for 3 more points
+{"op":"use","actor":"$sor","action":"draconic_sorcery.dragon_wings.spread"}
+{"op":"sheet","actor":"$sor"}
+= {"sheet":{"speeds":{"fly":60}}}
+{"op":"use","actor":"$sor","action":"draconic_sorcery.dragon_wings.wings.fold"}
+{"op":"use","actor":"$sor","action":"draconic_sorcery.dragon_wings.spread"}
+= {"status":"no_uses_left"}
+{"op":"use","actor":"$sor","action":"draconic_sorcery.dragon_wings.renew"}
+{"op":"use","actor":"$sor","action":"draconic_sorcery.dragon_wings.spread"}
++ effect_gained {"effect":"draconic_sorcery.dragon_wings.wings"}
+# --- Transmuted and Twinned Spell
+seed 2
+{"op":"map","map":1,"width":60,"height":20,"terrain":"floor","light":"bright"}
+@sor auto {"op":"create_character","class":"sorcerer","level":3,"name":"Sor","at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","ability_method":"manual","abilities.cha":15,"background":"acolyte","class_cantrips":["fire_bolt","sorcerous_burst","shocking_grasp","light"],"class_spells":["burning_hands","charm_person"],"sorcerer.metamagic.option":["transmuted_spell","twinned_spell"],"replace_cantrip":"keep","replace_spell":"keep","class_equipment":"b","background_equipment":"b","increase_by_two":"cha","increase_by_one":"int"}}
+{"op":"option","option":"strict_hands","value":0}
+{"op":"option","option":"strict_materials","value":0}
+@foe {"op":"spawn","monster":"ogre","at":[7,5,0,1],"team":2,"name":"Foe"}
+@one {"op":"spawn","monster":"bandit","at":[8,8,0,1],"team":2,"name":"One"}
+@two {"op":"spawn","monster":"bandit","at":[9,8,0,1],"team":2,"name":"Two"}
+dice 3 3 3 1
+{"op":"cast","actor":"$sor","spell":"burning_hands","direction":[1,0],"level":1,"choices":{"metamagic":"transmuted_spell","damage_type":"cold"}}
++ damage {"target":"$foe","damage_type":"cold","amount":9}
+dice 1 1
+{"op":"cast","actor":"$sor","spell":"charm_person","targets":["$one","$two"],"level":1,"choices":{"metamagic":"twinned_spell"}}
++ spell_cast {"spell":"charm_person","level":2}
++ spell_slot {"level":1}
++ condition {"who":"$one","condition":"charmed","active":true}
++ condition {"who":"$two","condition":"charmed","active":true}
+# --- Sorcerous Burst: an 8 rolls another d8, but no more than the Charisma modifier's number of extra dice
+dice 15 8 8 8 8 8
+{"op":"cast","actor":"$sor","spell":"sorcerous_burst","target":"$foe","choices":{"metamagic":"none","damage_type":"fire"}}
++ damage {"target":"$foe","damage_type":"fire","amount":32}
+# --- Seeking and Subtle Spell
+seed 3
+{"op":"map","map":1,"width":60,"height":20,"terrain":"floor","light":"bright"}
+@sor auto {"op":"create_character","class":"sorcerer","level":3,"name":"Sor","at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","ability_method":"manual","abilities.cha":15,"background":"acolyte","class_cantrips":["fire_bolt","sorcerous_burst","shocking_grasp","light"],"class_spells":["burning_hands","charm_person"],"sorcerer.metamagic.option":["seeking_spell","subtle_spell"],"replace_cantrip":"keep","replace_spell":"keep","class_equipment":"b","background_equipment":"b","increase_by_two":"cha","increase_by_one":"int"}}
+@foe {"op":"spawn","monster":"ogre","at":[7,5,0,1],"team":2,"name":"Foe"}
+dice 2 19 5
+{"op":"cast","actor":"$sor","spell":"fire_bolt","target":"$foe","choices":{"metamagic":"none"}}
+= {"status":"pending","decision":{"prompt":"seeking_spell"}}
+{"op":"answer","value":true}
++ d20_test {"revised":true,"success":true}
++ damage {"target":"$foe","amount":5}
+{"op":"zone","zone":"silence.hush","at":[5,5,0,1]}
+{"op":"cast","actor":"$sor","spell":"fire_bolt","target":"$foe","choices":{"metamagic":"none"}}
+= {"status":"missing_component"}
+dice 1
+{"op":"cast","actor":"$sor","spell":"fire_bolt","target":"$foe","choices":{"metamagic":"subtle_spell","seeking_spell":"no"}}
++ spell_cast {"spell":"fire_bolt"}

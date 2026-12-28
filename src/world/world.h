@@ -162,6 +162,8 @@ typedef struct ent {
     // survival clock
     i64 stable_until;  // a Stable creature regains 1 Hit Point at this time
     u32 slot_turn;     // turn in which a spell slot was last expended to cast
+    u32 spell_turn;    // ... in which it last cast a spell of level 1+
+    u32 quick_turn;    // ... in which it last used Quickened Spell
     i64 ice_stamp;     // turn (or moment) in which it last kept its footing on ice
     i64 rest_broken;   // when its last Long Rest was interrupted ...
     i32 rest_left;     // ... and the seconds it takes to finish that rest, 0 = none
@@ -266,6 +268,7 @@ typedef struct cast_rec {
     u8 ability;
     bool concentration;
     bool ritual;
+    bool ended;      // only what is still unwinding refers to it
     i16 dc, atk;
     i8 mod;
     u32 refs;        // effects, zones and summons still attached

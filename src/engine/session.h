@@ -74,6 +74,9 @@ typedef struct use_ctx {
     u8 swap_to;
     u32 mark;           // effects born later were brought about by this very use
     bool finished;      // everything is resolved, listeners to its completion are being told
+    bool under_way;     // perform() keeps the record of a casting it opens alive while the script runs
+    bool opened;        // ... and did so
+    bool lapsed;        // the spell ended before it had taken effect completely
     bool declared;      // numbers are computed and `declare` listeners have had their say
     u8 potency;         // of a potion, in halves; 0 = as usual, POTENCY_LASTING = its effects are permanent
     i32 extra_targets;
@@ -465,6 +468,7 @@ typedef struct save_req {
                                    i32 dc, ent_id opponent, def_id cause, i32 adv, bool *ok,
                                    i32 *total);
 [[nodiscard]] status reroll_d20(session *s, test_ctx *t, bool advantage);
+void report_test(session *s, const test_ctx *t, bool revised); // tells the host about the roll
 [[nodiscard]] status preview_test(session *s, test_ctx *t); // bonus, terms and Advantage, but no roll
 
 // --- damage and healing --------------------------------------------------------------------------
