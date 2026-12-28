@@ -500,6 +500,13 @@ FN(set_d20)
         settle_outcome(c->test, c->atk);
     return DND_OK;
 }
+FN(set_target_number)
+{
+    c->test->dc = (i32)a[0];
+    if (c->test->rolled)
+        settle_outcome(c->test, c->atk);
+    return DND_OK;
+}
 FN(succeed)
 {
     c->test->forced = c->test->success = true;
@@ -726,6 +733,7 @@ static const builtin TABLE[] = {
     {"bonus", CX_TEST, "d:dice -> int", bonus, "Adds a number or dice to this roll."},
     {"reroll", CX_TEST, "adv:bool=0", reroll, "Rolls the d20 again (with Advantage) and uses the new roll."},
     {"set_d20", CX_TEST, "n:int", set_d20, "Replaces the number on the d20."},
+    {"set_target_number", CX_TEST, "n:int", set_target_number, "Replaces the number that has to be reached."},
     {"succeed", CX_TEST, "", succeed, "The test succeeds."},
     {"fail", CX_TEST, "", fail, "The test fails."},
     {"crit", CX_ATK, "", crit, "This hit is a Critical Hit."},

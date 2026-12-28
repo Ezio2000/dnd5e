@@ -468,12 +468,12 @@ status saving_throw(session *s, const save_req *r, bool *ok, i32 *margin)
     (void)save_bonus(s, e, ability, &t);
     if (use != nullptr) {
         if (ability == 1 && use->act != nullptr && !(use->act->flags & AF_NO_COVER)) {
-            const ent *actor = E(s, use->actor);
+            const ent *actor = E(s, use->actor) != nullptr ? begins_at(s, use, E(s, use->actor)) : nullptr;
             const bool from_area = use->has_point && use->act->tgt.kind == TGT_AREA &&
                                    !use->act->tgt.area.from_self;
             if (actor != nullptr && actor->h.id != who) {
                 const u8 cover = cover_between(s, from_area ? use->point : actor->pos,
-                                               from_area ? 0 : use->actor, e);
+                                               from_area ? 0 : actor->h.id, e);
                 if (cover == 1 || cover == 2)
                     test_term(&t, 0, "cover", cover == 1 ? 2 : 5, 0, 0);
             }

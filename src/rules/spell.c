@@ -146,8 +146,10 @@ u32 list_spells(session *s, ent *e, def_id *out, u32 cap)
 }
 
 // --- components and slots -------------------------------------------------------------------------------------
-static bool has_focus(session *s, const ent *e, def_id cls)
+static bool has_focus(session *s, ent *e, def_id cls)
 {
+    if (has_tagged_effect(s, e, "spellcasting_focus"))
+        return true;
     const caster_spec *k = caster_spec_of(s, e, cls);
     const u8 kinds = k != nullptr ? k->focus : 0xFF; // species and feats leave it open
     const def_id instruments = db_find(s->db, K_ITEM, "musical_instrument");

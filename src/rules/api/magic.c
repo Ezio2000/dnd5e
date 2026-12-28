@@ -270,6 +270,12 @@ FN(add_range)
         c->use->range = sat_i32(c->use->range + a[0]);
     return DND_OK;
 }
+FN(cast_from)
+{
+    if (who(c, a[0]) != nullptr)
+        c->use->from = (ent_id)a[0];
+    return DND_OK;
+}
 FN(scale_duration)
 {
     if (c->use->seconds > 0)
@@ -458,6 +464,7 @@ static const builtin TABLE[] = {
     {"learn", 0, "s:spell", learn, "Adds an always-prepared spell."},
     {"scale_range", CX_USE, "times:int, touch:int=30", scale_range, "Multiplies the spell's range."},
     {"add_range", CX_USE, "feet:int", add_range, "Extends the spell's range."},
+    {"cast_from", CX_USE, "t:ent", cast_from, "The spell begins in that creature's space as if the caster were there."},
     {"scale_duration", CX_USE, "times:int, most:int", scale_duration, "Multiplies the spell's duration up to a limit."},
     {"as_bonus_action", CX_USE, "", as_bonus_action, "The spell is cast with a Bonus Action."},
     {"may_quicken", CX_USE, "-> bool", may_quicken,

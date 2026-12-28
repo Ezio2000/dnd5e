@@ -351,6 +351,26 @@ static status make_choice(session *s, ent_id who, const choice_def *ch, def_id f
     return DND_OK;
 }
 
+// "You can't replace an invocation if it's a prerequisite for another invocation that you have."
+static bool is_prerequisite(session *s, ent *e, def_id def)
+{
+    effect *f = eff_get(&s->w, eff_find(s, e, def, 0));
+    if (f == nullptr)
+        return false;
+    bool needed = false;
+    f->state |= EFS_ENDING; // as if it weren't there
+    mark_dirty(s, e);
+    for (u32 row = e->choice_first; row != 0 && !needed;) {
+        const choice_rec *k = row_at(&s->w, TB_CHOICE, row);
+        row = k->next;
+        needed = (k->kind == CH_OPTION || k->kind == CH_FEAT) && k->value != def && eff_find(s, e, k->value, 0) != 0 &&
+                 !meets(s, e, k->value);
+    }
+    f->state &= (u8)~EFS_ENDING;
+    mark_dirty(s, e);
+    return needed;
+}
+
 static status rechoose(session *s, ent_id who, const choice_def *ch, def_id feature, def_id origin,
                        bool *kept)
 {
@@ -360,7 +380,8 @@ static status rechoose(session *s, ent_id who, const choice_def *ch, def_id feat
     u32 rows[64], n = 0;
     for (u32 row = e->choice_first; row != 0 && n < 63;) {
         const choice_rec *k = row_at(&s->w, TB_CHOICE, row);
-        if (k->effect == feature && k->kind == ch->kind && (ch->renew != RENEW_LEVEL || k->level < e->level)) {
+        if (k->effect == feature && k->kind == ch->kind && (ch->renew != RENEW_LEVEL || k->level < e->level) &&
+            !((k->kind == CH_OPTION || k->kind == CH_FEAT) && is_prerequisite(s, e, k->value))) {
             const def_kind kind = k->kind == CH_SKILL || k->kind == CH_EXPERTISE ? K_SKILL
                                   : k->kind == CH_DAMAGE                         ? K_DAMAGE
                                                                                  : K_NONE;

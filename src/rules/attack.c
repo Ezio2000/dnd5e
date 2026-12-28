@@ -375,8 +375,8 @@ status attack_prepare(session *s, const attack_req *r, atk_ctx *a)
     // caster is a conjured blade or hand next to the target, which the spell's own range has allowed.
     const bool conjured = r->flying || (r->use != nullptr && r->spell_melee &&
                                         (r->use->range > 5 || r->use->range == RANGE_UNLIMITED));
-    ent *from = r->use != nullptr && r->use->courier != 0 ? E(s, r->use->courier) : e;
-    a->distance = conjured ? 5 : distance_ft(s, from != nullptr ? from : e, t);
+    ent *from = begins_at(s, r->use, e);
+    a->distance = conjured ? 5 : distance_ft(s, from, t);
     if (r->use != nullptr && r->item == 0 && r->action == 0)
         TRY(setup_spell(s, r, e, a));
     else if (r->action != 0)
@@ -390,7 +390,7 @@ status attack_prepare(session *s, const attack_req *r, atk_ctx *a)
     const i32 limit = a->melee ? a->reach : a->range_long;
     if (a->distance > limit)
         return refuse(s, DND_E_RANGE, "out_of_range", a->test.cause, r->target, a->distance);
-    const u8 cover = from != nullptr && !conjured ? cover_between(s, from->pos, from->h.id, t) : 0;
+    const u8 cover = conjured ? 0 : cover_between(s, from->pos, from->h.id, t);
     a->cover = has_flag(s, e, FL_IGNORE_COVER) ? 0 : cover;
     if (cover == 3)
         return refuse(s, DND_E_BLOCKED, "total_cover", a->test.cause, r->target, 0);

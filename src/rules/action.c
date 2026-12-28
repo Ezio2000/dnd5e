@@ -311,6 +311,12 @@ static bool magic_use(const use_ctx *u)
     return u->spell != 0 || u->from_item || (u->act->flags & AF_MAGIC);
 }
 
+ent *begins_at(session *s, const use_ctx *u, ent *actor)
+{
+    ent *o = u == nullptr ? nullptr : u->courier != 0 ? E(s, u->courier) : u->from != 0 ? E(s, u->from) : nullptr;
+    return o != nullptr ? o : actor;
+}
+
 // A familiar within 100 feet that can touch the target in the caster's place.
 static ent_id courier_for(session *s, const use_ctx *u, ent *a, ent *t)
 {
@@ -349,13 +355,14 @@ static status judge_target(session *s, use_ctx *u, ent *a, ent *t)
         return DND_E_TARGET;
     if (g->held_inside && t->carrier != 0) // reaching in: what counts is the creature around it
         t = E(s, t->carrier);
-    if (shielded_from(s, a->h.id, magic_use(u), -1, t))
+    ent *o = begins_at(s, u, a);
+    if (shielded_from(s, o->h.id, magic_use(u), -1, t))
         return DND_E_BLOCKED;
-    if (u->range != RANGE_UNLIMITED && distance_ft(s, a, t) > u->range)
+    if (u->range != RANGE_UNLIMITED && distance_ft(s, o, t) > u->range)
         return courier_for(s, u, a, t) != 0 ? DND_OK : DND_E_RANGE;
-    if (g->must_see && !can_see(s, a, t))
+    if (g->must_see && !can_see(s, o, t))
         return DND_E_NO_SIGHT;
-    if (u->range != RANGE_UNLIMITED && cover_between(s, a->pos, a->h.id, t) >= 3)
+    if (u->range != RANGE_UNLIMITED && cover_between(s, o->pos, o->h.id, t) >= 3)
         return DND_E_BLOCKED; // no clear path to the target
     return DND_OK;
 }
@@ -465,7 +472,7 @@ static status pick_entities(session *s, use_ctx *u, const dnd_command *cmd)
 static status pick_place(session *s, use_ctx *u, const dnd_command *cmd, bool direction)
 {
     const target_spec *g = &u->act->tgt;
-    ent *a = E(s, u->actor);
+    ent *a = begins_at(s, u, E(s, u->actor)); // where it all starts from
     const def_id cause = u->spell != 0 ? u->spell : u->action;
     if (cmd != nullptr && cmd->has_point) {
         u->point = (point){.x = cmd->point.x, .y = cmd->point.y, .z = cmd->point.z,
@@ -507,7 +514,7 @@ static status pick_place(session *s, use_ctx *u, const dnd_command *cmd, bool di
             return DND_OK;
     }
     if (!u->has_point && a->pos.map != 0) {
-        const dnd_decision q = {.kind = DND_DECIDE_POINT, .entity = u->actor, .prompt = "point",
+        const dnd_decision q = {.kind = DND_DECIDE_POINT, .entity = u->actor, .prompt = "point", .subject = u->from,
                                 .def = cause, .origin = {a->pos.x, a->pos.y, a->pos.z, a->pos.map, 0},
                                 .range = u->range, .in_sight = g->must_see, .area_shape = (u32)g->area.shape,
                                 .area_size = u->area_size, .area_width = u->area_width};
@@ -563,7 +570,7 @@ static status pick_area(session *s, use_ctx *u, const dnd_command *cmd)
     const bool directional = shape == AREA_CONE || shape == AREA_LINE || shape == AREA_WALL ||
                              (shape == AREA_CUBE && g->area.from_self);
     if (shape == AREA_EMANATION || (g->area.from_self && !directional)) {
-        u->point = a->pos;
+        u->point = begins_at(s, u, a)->pos;
         u->has_point = true;
     } else {
         TRY(pick_place(s, u, cmd, directional));
@@ -588,7 +595,7 @@ static status pick_area(session *s, use_ctx *u, const dnd_command *cmd)
     }
     const area_inst area = {.shape = shape, .origin = u->point, .dir_x = u->dir_x, .dir_y = u->dir_y,
                             .size = u->area_size, .width = u->area_width, .thick = g->area.thick,
-                            .host = shape == AREA_EMANATION ? u->actor : 0};
+                            .host = shape == AREA_EMANATION ? begins_at(s, u, a)->h.id : 0};
     ent_id all[256];
     const u32 n = area_entities(s, &area, all, countof(all));
     ent_id fit[MAX_TARGETS];

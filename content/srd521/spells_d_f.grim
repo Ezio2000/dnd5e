@@ -696,9 +696,11 @@ spell find_familiar "Find Familiar" {
   effect bond "Familiar" {
     duration dispelled
     tags [familiar delivers_touch]
-    flag cant_attack
+    grants [find_familiar.peaceful]
     on death { dismiss(self) }
   }
+  effect peaceful "A Familiar Can't Attack" { secret; active !has(self, sicced); flag cant_attack }
+  effect sicced "Commanded to Attack" { secret } // by those who have made a special pact
   effect master "Familiar's Master" (pet) {
     duration dispelled
     bonus_action share_senses "See through the Familiar's Eyes" {

@@ -68,6 +68,7 @@ typedef struct use_ctx {
     ent_id heightened;  // target with Disadvantage on its save
     ent_id glancing;    // Potent Cantrip: avoided the spell, takes half damage and nothing else
     ent_id courier;     // familiar that delivers a touch spell in the caster's place
+    ent_id from;        // somebody in whose space the spell begins, 0 = in the caster's own
     ent_id diverted_from, diverted_to; // the attack was turned against another creature
     bool doubles;       // the damage dice just rolled show some number twice (Chromatic Orb)
     u64 swap_mask;      // damage types replaced by `swap_to`
@@ -661,6 +662,7 @@ typedef struct action_src {
 [[nodiscard]] u32 possible_targets(session *s, ent *e, const action_src *src, def_id spell, ent_id *out, u32 cap);
 [[nodiscard]] status perform_free(session *s, ent_id who, def_id action, ent_id target, const dnd_command *aim, bool *done);
 [[nodiscard]] bool could_perform(session *s, ent *e, def_id action, ent_id target);
+[[nodiscard]] ent *begins_at(session *s, const use_ctx *u, ent *actor); // whose space it is measured from
 [[nodiscard]] action_src find_action(session *s, ent *e, def_id action);
 [[nodiscard]] u32 list_spells(session *s, ent *e, def_id *out, u32 cap); // castable right now or later
 [[nodiscard]] bool spell_available(session *s, ent *e, def_id spell);

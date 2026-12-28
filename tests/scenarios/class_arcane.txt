@@ -109,3 +109,34 @@ dice 5 5 19
 # Arcane Recovery
 {"op":"short_rest","targets":["$hero"],"choices":{"spend_hit_die":"no","arcane_recovery":"yes","slot":"slot_3","spent_slot":"slot_3"}}
 + spell_slot {"level":3,"left":3}
+
+# --- invocations: casting through a friend's senses, names in the book, a familiar with its master's DC, prerequisites
+seed 8
+{"op":"map","map":1,"width":60,"height":20,"terrain":"floor","light":"bright"}
+{"op":"option","option":"ask_to_fail_saves","value":0}
+@war auto {"op":"create_character","class":"warlock","level":9,"name":"War","at":[5,5],"team":1,"choices":{"ability_method":"manual","abilities.str":10,"abilities.dex":12,"abilities.con":14,"abilities.int":10,"abilities.wis":10,"abilities.cha":15,"warlock.eldritch_invocations.option":[["pact_of_the_blade"],["pact_of_the_tome","pact_of_the_chain"],["thirsting_blade","gaze_of_two_minds"],["investment_of_the_chain_master"],["gift_of_the_protectors"]],"replace_choice":"keep","replace_cantrip":"keep","class_cantrips":["eldritch_blast","mage_hand"]}}
+@pal {"op":"spawn","monster":"guard","at":[6,5],"team":1,"name":"Pal"}
+@giant {"op":"spawn","monster":"hill_giant","at":[24,5],"team":2,"name":"Giant"}
+{"op":"use","actor":"$war","action":"gaze_of_two_minds.share_senses","target":"$pal"}
+{"op":"terrain","terrain":"wall","cells":[[10,0],[10,1],[10,2],[10,3],[10,4],[10,5],[10,6],[10,7],[10,8],[10,9],[10,10],[10,11],[10,12],[10,13],[10,14],[10,15],[10,16],[10,17],[10,18],[10,19]]}
+{"op":"place","actor":"$pal","at":[15,5]}
+{"op":"cast","actor":"$war","spell":"eldritch_blast","target":"$giant","choices":{"cast_from":"own_space"}}
+= {"error":{"reason":"total_cover"}}
+dice 15 6 15 6
+{"op":"cast","actor":"$war","spell":"eldritch_blast","target":"$giant","choices":{"cast_from":"other_space"}}
++ damage {"target":"$giant","amount":6}
+{"op":"use","actor":"$pal","action":"write_name_in_the_book","target":"$war"}
+= {"error":{"reason":"out_of_range"}}
+{"op":"place","actor":"$pal","at":[6,5]}
+{"op":"use","actor":"$pal","action":"write_name_in_the_book","target":"$war"}
+{"op":"damage","target":"$pal","dice":"15","type":"fire"}
++ hp_changed {"target":"$pal","hp":1}
+{"op":"damage","target":"$pal","dice":"15","type":"fire"}
++ died {"who":"$pal"}
+{"op":"unapply","target":"$war","effect":"gaze_of_two_minds.two_minds"}
+@pet {"op":"cast","actor":"$war","spell":"find_familiar","at":[6,6],"choices":{"familiar":"pseudodragon","creature_type":"fey","familiar_gift":"fly"}}
+{"op":"place","actor":"$giant","at":[7,7]}
+dice 15 1 1
+{"op":"use","actor":"$war","action":"pact_of_the_chain.familiar_strikes","target":"$giant","choices":{"eldritch_familiar_damage":"no"}}
++ attack {"attacker":"$pet","target":"$giant"}
+{"op":"level_up","actor":"$war","force":true,"choices":{"fiend_patron.fiendish_resilience.damage":"fire","replace_cantrip":"keep","class_cantrips":"light","replace_spell":"keep","class_spells":"hex"}}

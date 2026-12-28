@@ -245,7 +245,7 @@ static bool point_fits(session *s, const dnd_decision *d, const i64 *v, u32 n)
     if (e == nullptr || from == nullptr)
         return true;
     return (d->range == RANGE_UNLIMITED || distance_point(s, from, p) <= d->range) &&
-           (!d->in_sight || can_see_point(s, e, p));
+           (!d->in_sight || can_see_point(s, e, p) || can_see_point(s, from, p));
 }
 
 bool answer_fits(session *s, const dnd_decision *d, const i64 *v, u32 n)

@@ -112,7 +112,10 @@ feature gaze_of_two_minds "Gaze of Two Minds" {
     use { apply(self, two_minds, until: end_of(self), var: target) }
   }
   effect two_minds "Gaze of Two Minds" (friend) {
-    narrative "You perceive through the creature's senses and may cast spells as if from its space while within 60 feet of it."
+    narrative "You perceive through the creature's senses."
+    on declare when cast_spell != none && !friend.dead && !away(friend) && distance(self, friend) <= 60 {
+      choose "cast_from" { "own_space" { } "other_space" { cast_from(friend) } }
+    }
     bonus_action maintain "Maintain Gaze of Two Minds" {
       use { until_end_of(effect, self) }
     }
@@ -127,24 +130,28 @@ feature gift_of_the_depths "Gift of the Depths" {
 feature gift_of_the_protectors "Gift of the Protectors" {
   requires level_in(warlock) >= 9 && has(self, pact_of_the_tome) "Warlock level 9+, Pact of the Tome"
   vars triggered = 0
-  action write_name "Write a Name on the Page" {
-    target creature willing other where !has(it, protected_name, self)
-    range touch
-    use { apply(target, protected_name) }
-  }
   action erase_name "Erase a Name from the Page" {
     magic
-    target creature other where has(it, protected_name, self)
+    target creature with_self where has(it, protected_name, self)
     range unlimited
     use { remove(target, protected_name) }
   }
+  on long_rest { triggered = 0 }
   effect protected_name "Name in the Book of Shadows" {
     on zero_hp when get_var(effect_on(source, gift_of_the_protectors), 0) == 0 {
       set_var(effect_on(source, gift_of_the_protectors), 0, 1)
       survive()
     }
   }
-  on long_rest { triggered = 0 }
+}
+// The page holds as many names as the warlock's Charisma modifier; whoever wants to be on it spends the action.
+action write_name_in_the_book "Write One's Name in a Book of Shadows" {
+  universal
+  requires !has(self, gift_of_the_protectors.protected_name) "already_written_down"
+  target creature with_self willing where has(it, gift_of_the_protectors)
+    && count(creatures_with(gift_of_the_protectors.protected_name, it)) < max(mod(cha, it), 1)
+  range touch
+  use { apply(self, gift_of_the_protectors.protected_name, by: target, free: true) }
 }
 feature investment_of_the_chain_master "Investment of the Chain Master" {
   requires level_in(warlock) >= 5 && has(self, pact_of_the_chain) "Warlock level 5+, Pact of the Chain"
@@ -152,7 +159,7 @@ feature investment_of_the_chain_master "Investment of the Chain Master" {
   bonus_action command_familiar "Command the Familiar to Attack" {
     target any seen
     range 120
-    use { each f in summons_of(self) where tagged(it, "familiar") { strike(f, target) } }
+    use { each f in summons_of(self) where tagged(it, "familiar") { sic(f, target) } }
   }
   reaction shelter_familiar "Shelter the Familiar" {
     trigger take_damage as observer when has(target, chain_bond, self) && amount > 0
@@ -161,6 +168,7 @@ feature investment_of_the_chain_master "Investment of the Chain Master" {
   effect chain_bond "Investment of the Chain Master" (swims) {
     floor speed.fly swims == 1 ? 0 : 40
     floor speed.swim swims == 1 ? 40 : 0
+    on save_roll as source { set_target_number(source.spell_dc) }
     on damage_roll ask "eldritch_familiar_damage"
       when is_attack && (has_type(bludgeoning) || has_type(piercing) || has_type(slashing)) {
       set_damage_type(pick_damage([necrotic radiant]))
@@ -219,12 +227,20 @@ feature pact_of_the_blade "Pact of the Blade" {
       }
     }
   }
-  // blade, whether it was conjured, and the damage type it deals: -1 = its own
-  effect bonded_blade "Pact Weapon" (blade, conjured, kind) {
+  effect blade_focus "Pact Weapon as a Focus" {
+    secret
+    active held(self) != none && held(self) == pact_weapon()
+    tags [spellcasting_focus]
+  }
+  // blade, whether it was conjured, the damage type it deals: -1 = its own, and since when it has been out of hand
+  effect bonded_blade "Pact Weapon" (blade, conjured, kind, lost) {
     attack_ability [cha] when weapon == blade
     on attack_declared when weapon == blade && !proficient { bonus(pb) }
     on damage_roll when is_attack && weapon == blade && kind >= 0 { set_damage_type(kind) }
-    on turn_start when blade.holder == none { break_bond(self) }
+    grants [pact_of_the_blade.blade_focus]
+    on turn_start|ten_minutes { // gone for a minute or more
+      if blade.holder == self { lost = 0 } else if lost == 0 { lost = now } else if now - lost >= 60 { break_bond(self) }
+    }
     on death { break_bond(self) }
     free_action change_damage "Pact Weapon: Damage Type" {
       use {
@@ -245,18 +261,25 @@ fn break_bond(who: ent) {
   end_effect(e)
   if conjured == 1 { consume(blade) }
 }
+fn sic(familiar: ent, prey: ent) {
+  apply(familiar, find_familiar.sicced, until: this_turn(), free: true)
+  strike(familiar, prey)
+  remove(familiar, find_familiar.sicced)
+}
 feature pact_of_the_chain "Pact of the Chain" {
   tags [special_familiars]
   grant_spell find_familiar at_will
   on declare when cast_spell == find_familiar { as_action() }
-  action familiar_strikes "Pact of the Chain: Familiar Attack" {
+  action familiar_strikes "Pact of the Chain: Familiar Attack" { // with its Reaction
     cost attack
+    requires count(summons_of(self) where tagged(it, "familiar") && !acted(it, 2)) > 0 "no_familiar_with_a_reaction"
     target any seen
     range 120
-    use { each f in summons_of(self) where tagged(it, "familiar") { strike(f, target) } }
+    use { each f in summons_of(self) where tagged(it, "familiar") && !acted(it, 2) { lose_reaction(f); sic(f, target) } }
   }
 }
 feature pact_of_the_tome "Pact of the Tome" {
+  tags [spellcasting_focus]
   choose cantrip 3 lists [bard cleric druid sorcerer warlock wizard] renew rest swap 3
   choose spell 2 lists [bard cleric druid paladin ranger sorcerer warlock wizard] level 1..1 ritual always renew rest swap 2
 }
