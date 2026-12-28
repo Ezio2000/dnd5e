@@ -94,10 +94,12 @@ effect giggling "Fit of Giggles" (sides) {
   on attack_roll { bonus(-dice(1, sides)) }
   on check_roll { bonus(-dice(1, sides)) }
 }
-effect in_a_demiplane "Banished to a Demiplane" {
+effect in_a_demiplane "Banished to a Demiplane" { // whoever banished it decides where it reappears
   conditions [incapacitated]
   on begin { vanish(self) }
-  on end { come_back(self) }
+  on end {
+    if source.hp > 0 && !away(source) { place(self, pick_point(120, by: source)) } else { come_back(self) }
+  }
 }
 effect mummy_rot "Mummy Rot" {
   tags [curse maximum_stays_reduced]

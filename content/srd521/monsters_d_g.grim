@@ -1426,6 +1426,10 @@ monster green_hag "Green Hag" {
   multi claw*2
   trait amphibious
   trait coven_magic(11)
+  trait lasting_disguise "Lasting Disguise" {
+    text "Disguise Self lasts 24 hours."
+    on after_cast when cast_spell == disguise_self { extend(effect_on(self, disguise_self.disguised), 24 hours) }
+  }
   trait mimicry "Mimicry" { text "The hag can mimic animal sounds and humanoid voices. A creature that hears the sounds can tell they are imitations only with a successful DC 14 Wisdom (Insight) check." }
   attack claw "Claw" {
     melee +6 reach 5

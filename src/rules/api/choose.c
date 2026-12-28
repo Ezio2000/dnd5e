@@ -178,7 +178,7 @@ FN(pick_effect)
 }
 FN(pick_point)
 {
-    ent *e = who(c, actor_of(c));
+    ent *e = who(c, a[3] != 0 ? a[3] : actor_of(c));
     if (e == nullptr || e->pos.map == 0 || e->pos.map == MAP_ELSEWHERE) {
         *ret = e != nullptr ? point_pack(e->pos) : 0;
         return DND_OK;
@@ -383,8 +383,8 @@ static const builtin TABLE[] = {
     {"pick_language", 0, "from:ints=0 -> language", pick_language, "Chooses a language."},
     {"pick_direction", 0, "-> int", pick_direction, "Chooses a compass direction: 0 north, 2 east, 4 south, 6 west."},
     {"pick_effect", 0, "from:ints, prompt:str=0 -> effect", pick_effect, "Chooses one of several effects."},
-    {"pick_point", 0, "range:int, seen:bool=1, from:ent=0 -> point", pick_point,
-     "Chooses a point within range of the actor or of another creature."},
+    {"pick_point", 0, "range:int, seen:bool=1, from:ent=0, by:ent=0 -> point", pick_point,
+     "Chooses a point within range of the actor or of another creature; by = who decides instead of the actor."},
     {"pick_monster", 0, "type:ctype, max_cr8:int, max_size:size=5, fly:bool=1 -> monster", pick_monster,
      "Chooses a stat block by creature type and Challenge Rating (in eighths)."},
     {"pick_any_monster", 0, "max_cr8:int, max_size:size=5, except:ints=0, only:ints=0 -> monster", pick_any_monster,

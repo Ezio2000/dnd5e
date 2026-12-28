@@ -205,6 +205,8 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
   "wizard.skill": ["arcana", "history"], "class_equipment": "a"}}
 ```
 
+选项用标签或下标作答，生物用编号或名字，点用坐标，确认用 `true` / `false`。没有自带目标的动作（如“咆哮并攻击一次”）把命令给出的 `target`、`at`、`direction` 交给它所施放的法术或所做的攻击。
+
 同一个问题在一个命令里反复出现时，用列表的列表依次作答，用完后重复最后一个：`"animate_objects": [["large"], ["done"]]`。
 
 答案不合法时发出 `preset_ignored` 事件并照常提问。

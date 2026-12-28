@@ -361,10 +361,28 @@ dice 19
 # --- ... unless a spell protects the body
 @priest {"op":"spawn","monster":"priest","at":[12,14,0,1],"team":1,"controller":1,"name":"Priest"}
 {"op":"apply","target":"$priest","effect":"protection_from_evil_and_good.sheltered"}
-{"op":"advance_time","seconds":60}
+{"op":"short_rest","targets":["$ghost"]}
 {"op":"use","actor":"$ghost","action":"ghost.possession","target":"$man"}
 = {"error":{"reason":"invalid_target"}}
 {"op":"place","actor":"$ghost","at":[12,13,0,1]}
 dice 1
 {"op":"use","actor":"$ghost","action":"ghost.possession","target":"$priest"}
 - condition {"who":"$priest"}
+
+# --- whom a gold dragon banishes comes back where the dragon wants it
+seed 13
+{"op":"map","map":1,"width":60,"height":20,"terrain":"floor","light":"bright"}
+@dragon {"op":"spawn","monster":"adult_gold_dragon","at":[5,5,0,1],"team":2,"controller":2,"name":"Dragon"}
+@man {"op":"spawn","monster":"ogre","at":[20,6,0,1],"team":1,"controller":1,"name":"Man"}
+@other {"op":"spawn","monster":"ogre","at":[25,6,0,1],"team":1,"controller":1,"name":"Other"}
+dice 20 10 5
+{"op":"start_combat"}
+{"op":"end_turn"}
+dice 1
+{"op":"end_turn","choices":{"legendary_action":["adult_gold_dragon.banish"],"targets":"Man"}}
++ teleported {"who":"$man","to":[0,0,0,255]}
+{"op":"end_turn","choices":{"legendary_action":"decline"}}
+= {"status":"pending","decision":{"prompt":"point","entity":"$dragon","controller":2}}
+{"op":"answer","value":[12,15]}
++ teleported {"who":"$man","to":[12,15,0,1]}
++ condition {"who":"$man","condition":"incapacitated","active":null}

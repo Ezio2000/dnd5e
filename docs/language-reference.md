@@ -60,6 +60,7 @@
 | `short_rest` | `self` |  |
 | `long_rest` | `self` |  |
 | `ten_minutes` | `self` |  |
+| `midnight` | `self` |  |
 | `hour` | `self` |  |
 | `dawn` | `self` |  |
 | `day` | `self` |  |
@@ -193,7 +194,7 @@
 
 用于 `flag x` 或 `flags [x y]`。
 
-`cant_act` `no_reaction` `no_bonus_action` `no_concentration` `speed_zero` `cant_speak` `cant_see` `cant_hear` `devils_sight` `cant_cast` `crawl_only` `unaware` `unseen` `cant_approach_source` `cant_harm_source` `no_opportunity` `cant_opportunity` `ignore_difficult` `hover` `breathe_water` `cant_breathe_air` `no_breath` `water_walk` `spider_climb` `evasion` `no_heal` `no_crit_against` `incorporeal` `ethereal` `free_movement` `no_divination` `no_sleep` `maximize_healing` `ignore_loading` `no_close_range_penalty` `no_long_range_penalty` `ignore_cover` `two_weapon_fighting` `cast_in_armor` `somatic_with_hands_full` `cant_move` `controlled` `antimagic` `silenced` `no_teleport` `shared_space` `enterable` `climb_free` `one_action_or_bonus` `one_attack` `move_or_act` `siege` `no_fall_damage` `max_hp_safe` `healed_to_maximum` `no_action` `no_magic_action` `cant_attack` `cant_be_moved` `sees_invisible` `revealed_to_source` `sealed` `no_shapechange` `inside_source` `shield_hovers`
+`cant_act` `no_reaction` `no_bonus_action` `no_concentration` `speed_zero` `cant_speak` `cant_see` `cant_hear` `devils_sight` `cant_cast` `crawl_only` `unaware` `unseen` `cant_approach_source` `cant_harm_source` `no_opportunity` `cant_opportunity` `ignore_difficult` `hover` `breathe_water` `cant_breathe_air` `no_breath` `water_walk` `spider_climb` `evasion` `no_heal` `no_crit_against` `incorporeal` `ethereal` `free_movement` `no_divination` `no_sleep` `maximize_healing` `ignore_loading` `no_close_range_penalty` `no_long_range_penalty` `ignore_cover` `two_weapon_fighting` `cast_in_armor` `somatic_with_hands_full` `cant_move` `controlled` `antimagic` `silenced` `no_teleport` `shared_space` `enterable` `climb_free` `one_action_or_bonus` `one_attack` `move_or_act` `siege` `no_fall_damage` `max_hp_safe` `healed_to_maximum` `no_action` `no_magic_action` `cant_attack` `cant_be_moved` `sees_invisible` `revealed_to_source` `sealed` `untargetable` `no_shapechange` `inside_source` `shield_hovers`
 
 ## 武器属性
 
@@ -221,7 +222,7 @@
 | `pick_language(from:ints=0) -> language` | Chooses a language. |
 | `pick_direction() -> int` | Chooses a compass direction: 0 north, 2 east, 4 south, 6 west. |
 | `pick_effect(from:ints, prompt:str=0) -> effect` | Chooses one of several effects. |
-| `pick_point(range:int, seen:bool=1, from:ent=0) -> point` | Chooses a point within range of the actor or of another creature. |
+| `pick_point(range:int, seen:bool=1, from:ent=0, by:ent=0) -> point` | Chooses a point within range of the actor or of another creature; by = who decides instead of the actor. |
 | `pick_monster(type:ctype, max_cr8:int, max_size:size=5, fly:bool=1) -> monster` | Chooses a stat block by creature type and Challenge Rating (in eighths). |
 | `pick_any_monster(max_cr8:int, max_size:size=5, except:ints=0, only:ints=0) -> monster` | Chooses a stat block of any creature type but the listed ones, or only of these. |
 | `pick_form() -> monster` | Chooses one of the forms learned with `choose form`. |
@@ -276,10 +277,12 @@
 | `occupied(p:point) -> bool` | Something solid or a creature fills the space. |
 | `in_sunlight(t:ent) -> bool` | Stands in sunlight, natural or magical. |
 | `on_terrain(t:ent, what:terrain) -> bool` | Stands on this kind of terrain. |
+| `terrain_near(p:point, what:terrain, feet:int=5) -> bool` | There is such terrain within some feet of a point. |
 | `movement_left(t:ent) -> int` | Feet of movement the creature has left this turn. |
 | `stored_dice(v:var) -> dmg` | Reads dice kept in a variable. |
 | `never_sleeps(t:ent) -> bool` | Doesn't sleep, or is immune to Exhaustion. |
 | `imposes(e:eff, what:effect) -> bool` | The effect confers this condition. |
+| `marked(e:eff, tag:str) -> bool` | The effect has this tag, given or by what it is: curse, poison... |
 | `in_same_zone(a:ent, b:ent, z:zone) -> bool` | Both creatures are inside the zone. |
 | `flagged(t:ent, flag:str) -> bool` | A behaviour flag is set for the creature. |
 | `can_see(a:ent, b:ent) -> bool` | Whether the first creature can see the second. |
@@ -528,7 +531,7 @@
 | `regain_legendary(t:ent, n:int=1)` | Restores legendary action uses. |
 | `inspire(t:ent) -> bool` | Grants Heroic Inspiration. |
 | `concentrate(seconds:int=0)` | The actor must maintain Concentration on what this action brings about. |
-| `cast(s:spell, level:int=0, t:ent=0, at:point=0)` | Casts a spell without slot or components. |
+| `cast(s:spell, level:int=0, t:ent=0, at:point=0, bare:bool=0)` | Casts a spell without a slot or Material components; bare = without any, as items do and stat blocks that say so. |
 | `learn(s:spell)` | Adds an always-prepared spell. |
 | `scale_range(times:int, touch:int=30)` | Multiplies the spell's range.（需要上下文：use） |
 | `add_range(feet:int)` | Extends the spell's range.（需要上下文：use） |

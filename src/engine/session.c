@@ -360,8 +360,8 @@ static i32 option_with_id(const dnd_decision *d, i64 id)
     return -1;
 }
 
-// Turns "yes", "3", "fire_bolt,light", "2,2,5" or "#17" (the option for item or creature 17) into answer values. A
-// semicolon ends the answer.
+// Turns "yes", "3", "fire_bolt,light", "2,2,5", "Ann" (a creature among those offered) or "#17" (the option for item
+// or creature 17) into answer values. A semicolon ends the answer.
 bool parse_answer(session *s, const dnd_decision *d, const char *text, i64 *out, u32 cap, u32 *n)
 {
     *n = 0;
@@ -383,6 +383,12 @@ bool parse_answer(session *s, const dnd_decision *d, const char *text, i64 *out,
         const i32 label = d->kind == DND_DECIDE_OPTION ? match_label(d, w, s->db) : -1;
         if (label >= 0)
             v = label;
+        else if (d->kind == DND_DECIDE_ENTITIES && !parse_int(w, &v)) { // by name
+            const i32 named = match_label(d, w, s->db);
+            if (named < 0)
+                return false;
+            v = d->options[named].entity;
+        }
         else if (d->kind == DND_DECIDE_OPTION && w.n > 1 && w.p[0] == '#') {
             if (!parse_int((sv){w.p + 1, w.n - 1}, &v) || (v = option_with_id(d, v)) < 0)
                 return false;
