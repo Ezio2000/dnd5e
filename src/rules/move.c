@@ -257,6 +257,10 @@ status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mo
         }
         if (approaches_fear(s, e, to))
             return refuse(s, DND_E_BLOCKED, "frightened_of_going_closer", 0, who, 0);
+        if (fly && !e->flying) { // takes off, and needn't fear those it flies away from if it has the knack
+            e->flying = true;
+            mark_dirty(s, e);
+        }
         TRY(provoke(s, who, to));
         e = E(s, who);
         if (e == nullptr || e->dead || !can_afford(s, e, pay, cost))

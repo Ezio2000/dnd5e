@@ -215,32 +215,13 @@ FN(drink)
 // A stat block attack or ability used as part of something else (legendary actions).
 FN(perform_action)
 {
-    session *s = c->s;
-    const ent_id me = actor_of(c);
-    const def_id id = (def_id)a[0];
-    const action_def *d = db_action(s->db, id);
-    ent *e = E(s, me);
-    if (e == nullptr || (d->per != PER_NONE && uses_spent(s, me, 0, id) >= action_uses_max(s, e, id, 0)))
-        return DND_OK;
-    use_ctx u = {.actor = me, .action = id, .act = d, .ability = d->cast_ability, .cost = COST_FREE, .readied = true};
-    inherit_numbers(s, e, &u);
-    if (a[1] != 0) {
-        u.targets[0] = (ent_id)a[1];
-        u.n = 1;
-    }
     // An action that aims at nobody itself hands the aim it was given on to what it is made of.
     const use_ctx *own = own_use(c);
-    const dnd_command *q = a[1] == 0 && own != nullptr && own->act->tgt.kind == TGT_NONE ? own->cmd : nullptr;
-    status st = DND_E_TARGET;
-    if (q != nullptr && (q->target != 0 || q->target_count > 0 || q->has_point || q->dir_x != 0 || q->dir_y != 0)) {
-        use_ctx aimed = u;
-        st = perform(s, &aimed, q);
-    }
-    if (is_refusal(st)) // nobody was named, or somebody who doesn't fit (any more)
-        st = perform(s, &u, nullptr);
-    *ret = st == DND_OK;
-    // Nobody in reach is no reason to undo the rest of the action.
-    return is_refusal(st) ? DND_OK : st;
+    const dnd_command *aim = a[1] == 0 && own != nullptr && own->act->tgt.kind == TGT_NONE ? own->cmd : nullptr;
+    bool done = false;
+    TRY(perform_free(c->s, actor_of(c), (def_id)a[0], (ent_id)a[1], aim, &done));
+    *ret = done;
+    return DND_OK;
 }
 
 // --- damage and healing -------------------------------------------------------------------------------------------------

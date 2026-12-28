@@ -659,6 +659,8 @@ typedef struct action_src {
 [[nodiscard]] u32 list_actions(session *s, ent *e, action_src *out, u32 cap);
 [[nodiscard]] bool aims_at_creatures(const action_def *a);
 [[nodiscard]] u32 possible_targets(session *s, ent *e, const action_src *src, def_id spell, ent_id *out, u32 cap);
+[[nodiscard]] status perform_free(session *s, ent_id who, def_id action, ent_id target, const dnd_command *aim, bool *done);
+[[nodiscard]] bool could_perform(session *s, ent *e, def_id action, ent_id target);
 [[nodiscard]] action_src find_action(session *s, ent *e, def_id action);
 [[nodiscard]] u32 list_spells(session *s, ent *e, def_id *out, u32 cap); // castable right now or later
 [[nodiscard]] bool spell_available(session *s, ent *e, def_id spell);

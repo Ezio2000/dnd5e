@@ -105,7 +105,7 @@ subclass champion "Champion" of fighter {
   feature remarkable_athlete "Remarkable Athlete" {
     advantage init
     advantage check.athletics
-    on attack_done when crit { free_stride(self.speed / 2) }
+    on attack_done when crit { if in_combat && !my_turn { reposition(self.speed / 2, safely: true) } else { free_stride(self.speed / 2) } }
   }
   feature additional_fighting_style "Additional Fighting Style" { choose feat 1 category fighting_style }
   feature heroic_warrior "Heroic Warrior" {

@@ -608,7 +608,6 @@ static vtype parse_symbol(cc *c, vtype want)
         if (sv_is(word, fields[f].name)) {
             cc_next(c);
             require_context(c, fields[f].cx, word);
-            c->asks_source |= f == F_SOURCE;
             emit(c, OP_FIELD, (i32)f, 1);
             return fields[f].type;
         }
@@ -1316,7 +1315,6 @@ static void begin_code(cc *c, u32 cx)
     c->ret = VT_VOID;
     c->in_loop = c->in_apply = c->is_fn = false;
     c->calls = 0;
-    c->asks_source = false;
     c->applied.len = c->saves.len = 0;
     truncate_code(c, 0);
 }

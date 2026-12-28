@@ -18,10 +18,10 @@ dice 15 6 1
 + condition {"who":"$ogre","condition":"stunned","active":true}
 # Flurry of Blows for a Focus Point: two more, with Open Hand riders
 dice 15 6 1 15 6 1
-{"op":"use","actor":"$hero","action":"monk.monks_focus.flurry_of_blows","target":"$ogre","choices":{"stunning_strike":"no","open_hand_technique":"topple","flurry_target":"$ogre"}}
+{"op":"use","actor":"$hero","action":"monk.monks_focus.flurry_of_blows","target":"$ogre","choices":{"unarmed_strike":"damage","stunning_strike":"no","open_hand_technique":"topple","flurry_target":"$ogre"}}
 + resource {"resource":"monk.monks_focus.points","used":2}
 + condition {"who":"$ogre","condition":"prone","active":true}
-{"op":"use","actor":"$hero","action":"monk.martial_arts.bonus_strike","target":"$ogre"}
+{"op":"use","actor":"$hero","action":"monk.martial_arts.bonus_strike","target":"$ogre","choices":{"unarmed_strike":"damage"}}
 = {"status":"no_bonus_action"}
 {"op":"end_turn"}
 {"op":"end_turn"}
@@ -53,3 +53,42 @@ dice 19 19 4 4 10 1 3 3
 dice 10 3 10
 {"op":"start_combat","choices":{"uncanny_metabolism":"yes"}}
 + healing {"target":"$hero","amount":8}
+
+# --- a bonus Unarmed Strike may grapple; an unsuitable weapon in the other hand spoils the martial arts
+seed 9
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+{"op":"option","option":"ask_to_fail_saves","value":0}
+@monk auto {"op":"create_character","class":"monk","level":9,"name":"Monk","at":[5,5],"team":1}
+@thug {"op":"spawn","monster":"tough","at":[6,5],"team":2,"name":"Thug"}
+@dagger {"op":"give_item","target":"$monk","item":"dagger"}
+@axe {"op":"give_item","target":"$monk","item":"battleaxe"}
+{"op":"equip","actor":"$monk","item":"$dagger","slot":"main_hand"}
+dice 1
+{"op":"use","actor":"$monk","action":"monk.martial_arts.bonus_strike","target":"$thug","choices":{"unarmed_strike":"shove","shove":"knock_prone"}}
++ condition {"who":"$thug","condition":"prone","active":true}
+{"op":"equip","actor":"$monk","item":"$axe","slot":"off_hand"}
+{"op":"use","actor":"$monk","action":"monk.martial_arts.bonus_strike","target":"$thug"}
+= {"status":"!ok"}
+{"op":"unequip","actor":"$monk","item":"$axe"}
+# --- up a sheer wall and down again at the end of the turn; its Slow Fall catches the rest
+{"op":"terrain","terrain":"wall","cells":[[10,4],[10,5],[10,6]]}
+{"op":"place","actor":"$monk","at":[8,4]}
+{"op":"place","actor":"$thug","at":[30,10]}
+dice 20 1
+{"op":"start_combat","choices":{"uncanny_metabolism":"no","alert_swap":false}}
+{"op":"move","actor":"$monk","path":[[9,4],[9,4,1],[9,4,2]],"mode":"climb"}
++ moved {"who":"$monk","to":[9,4,2,1],"mode":"walk"}
+- fell {}
+dice 6
+{"op":"end_turn","choices":{"react":"monk.slow_fall.land_softly"}}
++ fell {"who":"$monk","feet":10}
+{"op":"end_combat"}
+# --- an Opportunity Attack can be a grapple: the runaway stays where it is
+{"op":"place","actor":"$thug","at":[9,5]}
+dice 1 20
+{"op":"start_combat","choices":{"uncanny_metabolism":"no","alert_swap":false}}
+dice 1
+{"op":"move","actor":"$thug","to":[20,5],"choices":{"opportunity_attack":"unarmed_grapple"}}
++ condition {"who":"$thug","condition":"grappled","active":true}
+{"op":"sheet","actor":"$thug"}
+= {"sheet":{"position":[9,5,0,1]}}

@@ -724,10 +724,19 @@ status opportunity_attack(session *s, ent_id attacker, ent_id target, bool *made
             opts[n++] = (dnd_option){.label = db_id(s->db, w->def), .def = w->def, .item = w->h.id};
         }
     }
-    if (n == 0 && dist <= 5) {
+    if ((n == 0 || e->monster == 0) && dist <= 5) {
         reqs[n] = (attack_req){.attacker = attacker, .target = target, .opportunity = true,
                                .as_reaction = true};
         opts[n++] = (dnd_option){.label = "unarmed_strike"};
+    }
+    // An Unarmed Strike may also grapple or shove.
+    static const char *const holds[] = {"unarmed_grapple", "unarmed_shove"};
+    for (u32 i = 0; i < countof(holds) && n < countof(opts) - 1 && dist <= 5; i++) {
+        const def_id id = db_find(s->db, K_ACTION, holds[i]);
+        if (id == 0 || !could_perform(s, e, id, target))
+            continue;
+        reqs[n] = (attack_req){};
+        opts[n++] = (dnd_option){.label = holds[i], .def = id};
     }
     if (n == 0)
         return DND_OK;
@@ -742,7 +751,8 @@ status opportunity_attack(session *s, ent_id attacker, ent_id target, bool *made
     atk_ctx *a = arena_new(&s->tmp, atk_ctx);
     if (a == nullptr)
         return DND_E_NOMEM;
-    const status st = attack_prepare(s, &reqs[pick], a);
+    const bool hold = reqs[pick].attacker == 0;
+    const status st = hold ? DND_OK : attack_prepare(s, &reqs[pick], a);
     if (st != DND_OK && !is_refusal(st))
         return st;
     if (st != DND_OK)
@@ -753,5 +763,6 @@ status opportunity_attack(session *s, ent_id attacker, ent_id target, bool *made
     else
         TRY(pay_cost(s, e, COST_REACTION, 1, false, 0, 0));
     *made = true;
-    return attack_resolve(s, a);
+    bool held = false;
+    return hold ? perform_free(s, attacker, opts[pick].def, target, nullptr, &held) : attack_resolve(s, a);
 }

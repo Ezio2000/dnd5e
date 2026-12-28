@@ -438,6 +438,15 @@ action unarmed_shove "Unarmed Strike: Shove" {
   }
 }
 
+// "Whenever you use your Unarmed Strike, choose one of the following options for its effect."
+fn any_unarmed_strike(t: ent) {
+  choose "unarmed_strike" {
+    "damage" { unarmed_strike(self, t) }
+    "grapple" when hands_free() > 0 && !t.is_object && t.size <= self.size + 1 { perform(unarmed_grapple, t) }
+    "shove" when !t.is_object && t.size <= self.size + 1 { perform(unarmed_shove, t) }
+  }
+}
+
 action escape_grapple "Escape a Grapple" {
   universal
   requires has(self, grappled) "not_grappled"

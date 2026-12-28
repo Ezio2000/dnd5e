@@ -699,10 +699,11 @@ FN(held)
     const ent *e = who(c, a[0] != 0 ? a[0] : c->self);
     if (e == nullptr)
         return DND_OK;
-    item_id id = equipped(c->s, e, SLOT_MAIN);
-    if (id == 0)
+    item_id id = equipped(c->s, e, a[1] != 0 ? SLOT_OFF : SLOT_MAIN);
+    if (id == 0 && a[1] == 0)
         id = equipped(c->s, e, SLOT_BOTH);
-    *ret = id;
+    const item *i = item_get(&c->s->w, id);
+    *ret = a[1] == 0 || (i != nullptr && db_item(c->s->db, i->def)->cat == ITEM_WEAPON) ? id : 0;
     return DND_OK;
 }
 FN(owns)
@@ -820,7 +821,7 @@ static const builtin TABLE[] = {
     {"metal_gear", 0, "t:ent, worn:bool=0 -> bool", metal_gear, "Holds a metal weapon or, if worn is true, wears metal armor."},
     {"weapon_is", 0, "w:item, prop:str -> bool", weapon_is, "Weapon property test."},
     {"item_is", 0, "i:item, d:itemdef -> bool", item_is, "Item is of this type."},
-    {"held", 0, "t:ent=0 -> item", held, "Weapon in the main hand."},
+    {"held", 0, "t:ent=0, off:bool=0 -> item", held, "Weapon in the main hand, or the one in the other hand."},
     {"owns", 0, "t:ent, d:itemdef -> item", owns, "An item of this type the creature carries."},
     {"proficient_with", 0, "t:ent, d:itemdef -> bool", proficient_with, "Proficiency with a tool, weapon or armor."},
     {"rule", 0, "o:option -> int", rule, "Value of a rules option."},

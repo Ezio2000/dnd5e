@@ -245,17 +245,20 @@ static status enforce_conditions(session *s, ent_id who, u64 before)
     return DND_OK;
 }
 
-// Some conditions come and go with circumstances: who stands where, who is conscious, what protects whom.
+// Some conditions come and go with circumstances: who stands where, who is conscious, what protects whom. So do wings
+// and the grip on a wall.
 status watch_conditions(session *s)
 {
     FOR_ROWS(&s->w, TB_ENT, ent, e) {
         derive(s, e);
         const u64 before = e->told_conditions;
-        if (before == e->d.conditions)
-            continue;
         const ent_id who = e->h.id;
-        report_conditions(s, e);
-        TRY(enforce_conditions(s, who, before));
+        if (before != e->d.conditions) {
+            report_conditions(s, e);
+            TRY(enforce_conditions(s, who, before));
+        }
+        if ((e = E(s, who)) != nullptr && (e->flying || e->climbing))
+            TRY(settle(s, who));
     }
     return DND_OK;
 }

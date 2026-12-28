@@ -31,6 +31,7 @@ void parse_body(cc *c, prop_fn prop, void *data);
 [[nodiscard]] bool effect_prop(cc *c, sv key, void *data);
 [[nodiscard]] bool action_prop(cc *c, sv key, void *data);
 [[nodiscard]] bool zone_prop(cc *c, sv key, void *data);
+[[nodiscard]] bool may_change(const dnd_content *db, code_ref code); // the last code compiled
 [[nodiscard]] bool spell_prop(cc *c, sv key, void *data);
 [[nodiscard]] bool item_prop(cc *c, sv key, void *data);
 [[nodiscard]] bool monster_prop(cc *c, sv key, void *data);

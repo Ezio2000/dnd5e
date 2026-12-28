@@ -185,7 +185,7 @@ void derive(session *s, ent *e)
     for (eff_id id = e->eff_first; id != 0; id = eff_get(&s->w, id)->next) {
         const effect *x = eff_get(&s->w, id);
         const zone *z = (x->state & EFS_ZONE) ? zone_get(&s->w, x->zone) : nullptr;
-        e->d.fickle |= db_effect(db, x->def)->leans_on_source || (z != nullptr && db_zone(db, z->def)->fickle);
+        e->d.fickle |= db_effect(db, x->def)->fickle || (z != nullptr && db_zone(db, z->def)->fickle);
     }
     derive_triggers(s, e);
 }

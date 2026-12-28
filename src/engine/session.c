@@ -26,6 +26,7 @@ void *new_row(session *s, enum table_id t)
 void emit_event(session *s, const dnd_event *ev)
 {
     const dnd_allocator *a = &s->alloc;
+    s->changes++; // everything that changes is told, so whatever depends on it has to be looked at again
     dnd_event e = *ev;
     e.serial = s->events.len + 1;
     // Breakdown and dice are copied; while the buffers may still move, pointers hold offsets.

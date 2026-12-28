@@ -154,7 +154,7 @@ typedef struct effect_def {
     duration dur;
     flagset stats;      // statistics that it or its conditions modify: bits by stat_id
     code_ref active;    // the whole effect is dormant while this is false
-    bool leans_on_source; // ... which depends on somebody else than its owner
+    bool fickle;        // ... which may happen at any time
     code_ref requires;  // prerequisite (feats, invocations)
     code_ref var_init[EFFECT_VARS];
     var_decl vars[EFFECT_VARS];

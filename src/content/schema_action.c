@@ -376,13 +376,14 @@ bool action_prop(cc *c, sv key, void *data)
 static bool inside_prop(cc *c, sv key, void *data) { return effect_prop(c, key, data); }
 
 // Conditions about what a creature is hold for good; whatever else they ask about may change at any time.
-static bool may_change(const dnd_content *db, code_ref code)
+bool may_change(const dnd_content *db, code_ref code)
 {
     for (u32 i = code.at; i < db->code.len; i++) {
         const enum opcode op = ins_op(db->code.data[i]);
         const i32 arg = ins_arg(db->code.data[i]);
         if (op == OP_CALL || op == OP_HOST || op == OP_FN ||
-            (op == OP_PROP && arg != P_E_TYPE && arg != P_E_SIZE && arg != P_Z_SOURCE))
+            (op == OP_PROP && arg != P_E_TYPE && arg != P_E_SIZE && arg != P_Z_SOURCE) ||
+            (op == OP_FIELD && (arg == F_MY_TURN || arg == F_IN_COMBAT || arg == F_NOW || arg == F_ROUND || arg == F_IN_LAIR)))
             return true;
         i += op == OP_PUSH32 ? 1 : op == OP_PUSH64 ? 2 : 0;
     }

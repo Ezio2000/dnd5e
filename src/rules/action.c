@@ -833,6 +833,42 @@ status perform(session *s, use_ctx *u, const dnd_command *cmd)
     return st;
 }
 
+// An action that is part of something else and costs nothing of its own. Nobody in reach is no reason to undo the rest.
+status perform_free(session *s, ent_id who, def_id action, ent_id target, const dnd_command *aim, bool *done)
+{
+    *done = false;
+    const action_def *d = db_action(s->db, action);
+    ent *e = E(s, who);
+    if (e == nullptr || (d->per != PER_NONE && uses_spent(s, who, 0, action) >= action_uses_max(s, e, action, 0)))
+        return DND_OK;
+    use_ctx u = {.actor = who, .action = action, .act = d, .ability = d->cast_ability, .cost = COST_FREE, .readied = true,
+                 .targets = {target}, .n = target != 0};
+    inherit_numbers(s, e, &u);
+    status st = DND_E_TARGET;
+    if (aim != nullptr && (aim->target != 0 || aim->target_count > 0 || aim->has_point || aim->dir_x != 0 || aim->dir_y != 0)) {
+        use_ctx aimed = u;
+        st = perform(s, &aimed, aim);
+    }
+    if (is_refusal(st)) // nobody was named, or somebody who doesn't fit (any more)
+        st = perform(s, &u, nullptr);
+    *done = st == DND_OK;
+    return is_refusal(st) ? DND_OK : st;
+}
+
+// Whether that would make sense, whatever the action may cost otherwise.
+bool could_perform(session *s, ent *e, def_id action, ent_id target)
+{
+    rctx c = ctx_for_entity(s, e->h.id);
+    if (!vm_test(&c, db_action(s->db, action)->requires))
+        return false;
+    ent_id fits[64];
+    const u32 n = possible_targets(s, e, &(action_src){.action = action}, 0, fits, countof(fits));
+    for (u32 i = 0; i < n; i++)
+        if (fits[i] == target)
+            return true;
+    return false;
+}
+
 // A spell turned back on somebody (Ring of Spell Turning): same numbers, nobody casts or sustains it.
 status bounce_spell(session *s, const use_ctx *spell, ent_id by, ent_id onto)
 {

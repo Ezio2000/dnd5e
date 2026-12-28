@@ -55,12 +55,13 @@ class monk "Monk" {
   feature martial_arts "Martial Arts" {
     tags [nimble_strikes] // Dexterity may set the DC of grapples and shoves
     active unarmored() && (held(self) == none || is_monk_weapon(held(self)))
+      && (held(self, off: true) == none || is_monk_weapon(held(self, off: true)))
     set weapon_dice martial_die(1) when unarmed || is_monk_weapon(weapon)
     attack_ability [dex] when unarmed || is_monk_weapon(weapon)
     bonus_action bonus_strike "Bonus Unarmed Strike" {
       target any
       range touch
-      use { unarmed_strike(self, target) }
+      use { any_unarmed_strike(target) }
     }
   }
   feature unarmored_defense "Unarmored Defense" { set ac 10 + mod(dex) + mod(wis) when unarmored() }
@@ -73,10 +74,10 @@ class monk "Monk" {
       range touch
       use {
         apply(self, flurrying, until: this_turn())
-        unarmed_strike(self, target)
+        any_unarmed_strike(target)
         for i in 2..(has(self, heightened_focus) ? 3 : 2) {
           let foes = creatures_near(self, 5) where !it.dead && !is_ally(self, it)
-          if count(foes) > 0 { unarmed_strike(self, pick_one(foes, "flurry_target")) }
+          if count(foes) > 0 { any_unarmed_strike(pick_one(foes, "flurry_target")) }
         }
         remove(self, flurrying)
       }
@@ -162,7 +163,11 @@ class monk "Monk" {
   feature empowered_strikes "Empowered Strikes" {
     on damage_roll ask "empowered_strikes" when is_attack && unarmed { set_damage_type(force) }
   }
-  feature acrobatic_movement "Acrobatic Movement" { active unarmored(); flags [spider_climb water_walk] }
+  // Up walls and across water, but only while moving: without other support it falls at the end of its turn.
+  feature acrobatic_movement "Acrobatic Movement" {
+    active unarmored() && (!self.in_combat || my_turn)
+    flags [spider_climb water_walk]
+  }
   feature heightened_focus "Heightened Focus" { }
   feature self_restoration "Self-Restoration" {
     tags [fasts_safely]
@@ -246,7 +251,7 @@ subclass warrior_of_the_open_hand "Warrior of the Open Hand" of monk {
     effect vibrations "Lethal Vibrations" { }
     action release "End the Vibrations" {
       cost attack
-      requires has(prey, vibrations, self) "no_vibrations"
+      requires has(prey, vibrations, self) && !away(prey) "no_vibrations"
       use {
         let victim = prey
         prey = none
