@@ -198,6 +198,9 @@ static void write_effects(jw *w, session *s, const ent *e)
         JW_INT(w, "id", f->h.id);
         write_def(w, s, "effect", f->def);
         JW_STR(w, "name", db_name(s->db, f->def));
+        const cast_rec *k = cast_get(&s->w, f->cast);
+        if (k != nullptr)
+            write_def(w, s, "spell", k->spell); // what Dispel Magic and lost Concentration end
         if (f->state & EFS_PERMANENT)
             write_def(w, s, "origin", f->origin);
         if (f->source != e->h.id && f->source != 0)

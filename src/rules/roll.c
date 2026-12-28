@@ -431,7 +431,8 @@ static status gives_in(session *s, const save_req *r, bool *yes)
 {
     const i32 when = option(s, "ask_to_fail_saves"); // 0 never, 1 harmless effects of allies, 2 always
     const ent *by = E(s, r->source), *e = E(s, r->who);
-    const bool harmful = r->use != nullptr && r->use->act != nullptr && (r->use->act->flags & AF_DAMAGES);
+    const bool harmful = r->harmful ||
+                         (r->use != nullptr && r->use->act != nullptr && (r->use->act->flags & AF_DAMAGES));
     const bool friendly = by != nullptr && by != e && is_ally(s, by, e);
     if (when == 0 || (when == 1 && (!friendly || harmful)))
         return DND_OK;

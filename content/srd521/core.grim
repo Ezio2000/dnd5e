@@ -231,6 +231,9 @@ effect readied "Ready" (what, held_slot, kind, subject, range, weapon) {
     when kind == 3 && (subject == 0 || subject == cast_by) { release_readied() }
 }
 
+// A spell whose effect the game master describes takes Concentration like any other and ends when its time is up.
+effect described "Ongoing Spell" { multi; tags [undispellable] }
+
 // A spell that takes a minute or more, cast in combat: the Magic action on every turn, and Concentration. `left` counts
 // the turns still to come, `kept_up` tells whether this turn's action was spent on it.
 effect casting "Casting a Long Spell" (spell, held_slot, left, ritual) {

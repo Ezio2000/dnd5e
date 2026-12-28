@@ -10,7 +10,8 @@ static status save_one(rctx *c, i64 id, i64 ability, i64 dc, i64 adv, bool *ok, 
     }
     save_req r = {.who = (ent_id)id, .ability = (u32)ability, .dc = dc >= 0 ? (i32)dc : dc_in(c),
                   .source = dealer_of(c), .cause = cause_of(c), .magic = magic_now(c), .spell = spell_now(c),
-                  .use = own_use(c), .against = c->against, .adv = (i32)adv};
+                  .use = own_use(c), .against = c->against, .adv = (i32)adv,
+                  .harmful = c->hook && c->harmful};
     const effect *f = eff_get(&c->s->w, c->eff);
     if (f != nullptr && c->hook && f->owner == r.who) // a save against the effect it already suffers from
         r.against |= conditions_of(c->s->db, f->def);

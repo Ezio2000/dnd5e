@@ -449,19 +449,44 @@ FN(take_over)
         z->source = (ent_id)a[1];
     return DND_OK;
 }
-FN(drift_zone) // moves a zone away from its creator (Cloudkill)
+FN(drift_zone) // moves a zone away from its creator (Cloudkill), and those inside with it (Tsunami)
 {
-    zone *z = zone_get(&c->s->w, (zone_id)a[0]);
-    const ent *e = z != nullptr ? E(c->s, z->source) : nullptr;
+    session *s = c->s;
+    zone *z = zone_get(&s->w, (zone_id)a[0]);
+    const ent *e = z != nullptr ? E(s, z->source) : nullptr;
     if (e == nullptr)
         return DND_OK;
     i32 dx = isign(z->pos.x - e->pos.x), dy = isign(z->pos.y - e->pos.y);
     if (dx == 0 && dy == 0)
         dx = 1;
-    point p = z->pos;
-    p.x = (i16)(p.x + dx * a[1] / 5);
-    p.y = (i16)(p.y + dy * a[1] / 5);
-    return map_cell(&c->s->w, p.map, p.x, p.y) != nullptr ? zone_move(c->s, (zone_id)a[0], p) : DND_OK;
+    dx *= (i32)a[1] / 5;
+    dy *= (i32)a[1] / 5;
+    const point p = {.x = (i16)(z->pos.x + dx), .y = (i16)(z->pos.y + dy), .z = z->pos.z, .map = z->pos.map};
+    if (map_cell(&s->w, p.map, p.x, p.y) == nullptr)
+        return DND_OK;
+    ent_id inside[128];
+    u32 n = 0;
+    if (a[2] != 0) {
+        const area_inst area = zone_area(s, z);
+        n = area_entities(s, &area, inside, countof(inside));
+    }
+    TRY(zone_move(s, (zone_id)a[0], p));
+    for (u32 i = 0; i < n; i++) {
+        ent *t = E(s, inside[i]);
+        if (t == nullptr || t->dead || size_of(s, t) > SZ_HUGE || has_flag(s, t, FL_CANT_BE_MOVED))
+            continue;
+        const point from = t->pos;
+        point to = from;
+        to.x = (i16)(to.x + dx);
+        to.y = (i16)(to.y + dy);
+        if (map_cell(&s->w, to.map, to.x, to.y) == nullptr)
+            continue;
+        to = nearest_free(s, t, to);
+        TRY(relocate(s, inside[i], to, true));
+        EMIT(s, PUSHED, pushed, cause_of(c), .who = inside[i], .from = {from.x, from.y, from.z, from.map, 0},
+             .to = {to.x, to.y, to.z, to.map, 0});
+    }
+    return DND_OK;
 }
 FN(pull_zone) // step by step toward a point
 {
@@ -720,7 +745,8 @@ static const builtin TABLE[] = {
     {"nearest_zone", 0, "z:zonedef, feet:int -> zone", nearest_zone, "The closest zone of a kind, whoever made it."},
     {"take_over", 0, "z:zone, t:ent", take_over, "The zone belongs to another creature, which may use its actions."},
     {"pull_zone", 0, "z:zone, to:point, feet:int", pull_zone, "Moves a zone toward a point."},
-    {"drift_zone", 0, "z:zone, feet:int", drift_zone, "Moves a zone away from its creator."},
+    {"drift_zone", 0, "z:zone, feet:int, carry:bool=0", drift_zone,
+     "Moves a zone away from its creator; carry = with the creatures in it that are Huge at most."},
     {"set_zone_size", 0, "z:zone, feet:int", set_zone_size, "Resizes a zone."},
     {"shift_zone", 0, "z:zone, feet:int, dir:int", shift_zone, "Moves a zone in a compass direction."},
     {"turn_zone", 0, "z:zone, dir:int", turn_zone_, "Points a line, cone or wall in a compass direction."},

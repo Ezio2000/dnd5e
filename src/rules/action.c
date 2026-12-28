@@ -787,6 +787,11 @@ static status run_use(session *s, use_ctx *u, const dnd_command *cmd)
     TRY(resolve(s, u));
     if ((db_def(s->db, u->spell != 0 ? u->spell : u->action)->flags & DEFF_NARRATIVE) != 0) {
         const def_id what = u->spell != 0 ? u->spell : u->action;
+        // What the game master describes is sustained like anything else: it takes Concentration and its time runs out.
+        if (u->spell != 0 && u->cast == 0 && (u->concentration || u->seconds != 0)) {
+            const apply_args a = {.def = s->db->wk.described, .source = u->actor, .use = u};
+            TRY(eff_apply(s, u->actor, &a, nullptr));
+        }
         EMIT(s, NARRATIVE, narrative, what, .who = u->actor, .rule = what,
              .text = db_str(s->db, db_def(s->db, what)->text));
     }

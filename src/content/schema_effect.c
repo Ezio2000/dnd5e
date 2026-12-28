@@ -378,6 +378,7 @@ u32 parse_hooks(cc *c, u32 base_cx, hook out[MAX_EVENTS_PER_HOOK])
         }
     }
     h.body = cc_block_code(c, cx);
+    h.damages = (c->calls & AF_DAMAGES) != 0;
     for (u32 i = 0; i < n; i++) {
         h.id = out[i].id;
         out[i] = h;

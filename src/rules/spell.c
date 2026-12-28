@@ -540,6 +540,14 @@ status cast_spell(session *s, ent_id actor, def_id spell, const dnd_command *cmd
     // Metamagic and the like may change cost, range or components before anything is checked.
     TRY(declare_use(s, &u));
     e = E(s, actor);
+    if (sp->act.requires.at != 0) {
+        rctx c = ctx_for_entity(s, actor);
+        c.use = &u;
+        if (!vm_test(&c, sp->act.requires))
+            return refuse(s, DND_E_REQUIREMENT,
+                          sp->act.requires_text != 0 ? db_str(s->db, sp->act.requires_text) : "requirement_not_met",
+                          spell, actor, 0);
+    }
     TRY(check_components(s, e, &u));
     if (!u.free)
         TRY(check_slot(s, e, &u));

@@ -98,6 +98,7 @@ static status run_hooks_of(session *s, eff_id id, def_id def, u32 hid, const rct
         c.zone = f->zone;
         c.cast = f->cast;
         c.hook = true;
+        c.harmful = h->damages;
         if (!vm_test(&c, h->when))
             continue;
         if (h->ask) {
@@ -189,6 +190,7 @@ status run_zone_hooks(session *s, zone_id id, u32 hid, const rctx *tmpl)
         c.zone = id;
         c.cast = z->cast;
         c.hook = true;
+        c.harmful = true; // nobody wants to give in to clouds, storms and traps
         if (!vm_test(&c, h->when))
             continue;
         cast_hold(s, c.cast);

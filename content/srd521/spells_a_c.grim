@@ -424,8 +424,8 @@ spell astral_projection "Astral Projection" {
   range 10
   duration dispelled
   components V S M "for each target one jacinth worth 1,000+ GP and one silver bar worth 100+ GP" cost 1100 gp consumed
-  target creature count 9 willing with_self
-  use { each t in targets { apply(t, projecting) } }
+  target self
+  use { each t in both(self, pick(allies_near(self, 10), 8, "bring_along", optional: true)) { apply(t, projecting) } }
   effect projecting "Astral Projection" {
     conditions [unconscious]
     narrative "The astral form travels the Astral Plane with the creature's statistics and possessions while the body lies in suspended animation."

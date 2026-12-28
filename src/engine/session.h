@@ -208,6 +208,7 @@ typedef struct rctx {
     u64 against;  // conditions applied after the save about to be made (see OP_VS)
     bool *cancel; // set by cancel()
     bool hook;    // an effect or zone reacting to an event: `use` belongs to somebody else
+    bool harmful; // ... with a script that deals damage
 } rctx;
 
 // --- session ------------------------------------------------------------------------------------
@@ -465,6 +466,7 @@ typedef struct save_req {
     use_ctx *use;      // action or spell at work, if any
     u64 against;       // conditions at stake
     i32 adv;           // > 0 Advantage, < 0 Disadvantage
+    bool harmful;      // damage is at stake
 } save_req;
 [[nodiscard]] status saving_throw(session *s, const save_req *r, bool *ok, i32 *margin);
 [[nodiscard]] status give_inspiration(session *s, ent_id who, def_id cause, bool *gained);

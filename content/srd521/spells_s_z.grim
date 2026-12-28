@@ -919,7 +919,7 @@ spell tsunami "Tsunami" {
     on appear { save_half(who, str, 6d10 bludgeoning) }
     on turn_start as source {
       let force_left = power
-      drift_zone(zone, 50)
+      drift_zone(zone, 50, carry: true)
       each t in creatures_in(zone) where it.size <= huge { if !save(t, str) { damage(t, (force_left)d10 bludgeoning) } }
     }
     on turn_end as source { power -= 1; if power <= 0 { end_spell() } }
@@ -1048,8 +1048,8 @@ spell wall_of_force "Wall of Force" {
   use {
     choose "wall_shape" { "panels" { create_zone(barrier) } "dome_or_globe" { create_zone(shell) } }
   }
-  zone barrier "Wall of Force" { tags [undispellable]; area wall 100 10 1; blocks_move; blocks_line }
-  zone shell "Wall of Force (Globe)" { tags [undispellable]; area ring 10 20 1; blocks_move; blocks_line }
+  zone barrier "Wall of Force" { tags [undispellable]; area wall 100 10 1; blocks_move; blocks_line; on appear { push(who, 5) } }
+  zone shell "Wall of Force (Globe)" { tags [undispellable]; area ring 10 20 1; blocks_move; blocks_line; on appear { push(who, 5) } }
 }
 
 spell wall_of_ice "Wall of Ice" {
@@ -1220,8 +1220,8 @@ spell wind_walk "Wind Walk" {
   components V S M "a candle"
   range 30
   duration 8 hours
-  target creature count 11 willing with_self
-  use { each t in targets { apply(t, wisp) } }
+  target self
+  use { each t in both(self, pick(allies_near(self, 30), 10, "bring_along", optional: true)) { apply(t, wisp) } }
   effect wisp "Wind Walk" {
     set speed.fly 300
     cap speed.walk 0

@@ -55,6 +55,7 @@ typedef struct hook {
     bool ask;   // optional benefit: ask the controller (policy may auto-answer)
     str_id prompt;
     code_ref when, body;
+    bool damages;   // the script deals damage
 } hook;
 
 enum duration_kind : u8 {
@@ -668,7 +669,7 @@ typedef struct host_fn {
     X(EFFECT, hidden) X(EFFECT, dying) X(EFFECT, knocked_out) X(EFFECT, readied) X(EFFECT, mounted) \
     X(ACTION, dash) X(ACTION, disengage) X(ACTION, dodge) X(ACTION, help) X(ACTION, hide)          \
     X(ACTION, ready) X(ACTION, attack)                                                             \
-    X(EFFECT, casting)                                                                             \
+    X(EFFECT, casting) X(EFFECT, described)                                                        \
     X(DAMAGE, acid) X(DAMAGE, bludgeoning) X(DAMAGE, cold) X(DAMAGE, fire) X(DAMAGE, force)        \
     X(DAMAGE, lightning) X(DAMAGE, necrotic) X(DAMAGE, piercing) X(DAMAGE, poison)                 \
     X(DAMAGE, psychic) X(DAMAGE, radiant) X(DAMAGE, slashing) X(DAMAGE, thunder)                   \
