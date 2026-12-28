@@ -588,15 +588,11 @@ status equip_now(session *s, ent_id who, item_id id, enum item_slot slot)
     }
     i = item_get(&s->w, id);
     if (i->qty > 1 && slot != SLOT_MAIN) { // wield one of a stack
-        TRY(drop_item(s, id, E(s, who)->pos, 1));
-        FOR_ROWS(&s->w, TB_ITEM, item, k)
-            if (k->owner == 0 && k->thrower == who && k->def == item_get(&s->w, id)->def && k->qty == 1 &&
-                k->slot == SLOT_NONE) {
-                link_item(s, E(s, who), k);
-                i = k;
-                id = k->h.id;
-                EMIT(s, ITEM_GAINED, item_gained, 0, .who = who, .gained = id, .item_type = k->def, .quantity = 1);
-            }
+        EMIT(s, ITEM_LOST, item_lost, 0, .who = who, .lost = id, .item_type = i->def, .quantity = 1);
+        TRY(split_stack(s, id, 1, &id));
+        i = item_get(&s->w, id);
+        link_item(s, E(s, who), i);
+        EMIT(s, ITEM_GAINED, item_gained, 0, .who = who, .gained = id, .item_type = i->def, .quantity = 1);
     }
     i->slot = (u8)slot;
     i->container = 0;

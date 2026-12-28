@@ -104,3 +104,24 @@ dice 15 4
 {"op":"end_turn"}
 {"op":"attack","actor":"$hero","target":"$ogre","item":"$bow"}
 + d20_test {"kind":"attack","advantage":1}
+
+# --- one of a stack is wielded: not the one that was shot and may be anywhere, nor the one that lies where it was thrown
+seed 1
+{"op":"map","map":1,"width":60,"height":20,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"rogue","name":"Hero","at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","background":"criminal","ability_method":"manual","abilities.str":10,"abilities.dex":16,"abilities.con":14,"abilities.int":10,"abilities.wis":10,"abilities.cha":10,"background_increase":"one_each","rogue.weapon_mastery.mastery":"dagger,shortbow","class_equipment":"b"}}
+@ogre {"op":"spawn","monster":"ogre","at":[9,5,0,1],"team":2}
+@bow {"op":"give_item","target":"$hero","item":"shortbow"}
+@arrows {"op":"give_item","target":"$hero","item":"arrow","quantity":3}
+dice 2
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$bow"}
++ item_lost {"item_type":"arrow","quantity":1}
+{"op":"equip","actor":"$hero","item":"$arrows","slot":"off_hand"}
++ item_equipped {"slot":"off_hand"}
+reload
+@darts {"op":"give_item","target":"$hero","item":"dart","quantity":4}
+dice 2
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$darts","mode":"thrown"}
+{"op":"equip","actor":"$hero","item":"$darts","slot":"off_hand"}
++ item_equipped {"slot":"off_hand"}
+{"op":"state"}
+= {"ground_items":[{"item":"dart","position":[9,5,0,1]}]}
