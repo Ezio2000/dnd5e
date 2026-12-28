@@ -189,49 +189,59 @@ fn take_guise(walk_feet: int, climb_feet: int, swim_feet: int, fly_feet: int) {
 }
 
 // --- swallowed ------------------------------------------------------------------------------------------------
-// limit: damage from inside in one turn that may make the swallower regurgitate (0 = never), dc: its
-// save, first and second: damage at the start of each of the swallower's turns.
-effect swallowed "Swallowed" (limit, dc, first, second) {
+// limit: damage from inside in one turn that may make the swallower regurgitate (0 = never), dc: its save, way: feet
+// of movement to crawl out of its carcass, first and second: damage at the start of each of its turns.
+effect inside_a_beast "Swallowed" (limit, dc, way, first, second) {
+  tags [swallowed]
+  duration dispelled
   vars hurt = 0
-  conditions [blinded restrained]
+  conditions [restrained]
   flag inside_source
   on begin { carry(self, source) }
-  on end { set_down(self) }
-  on turn_start as source {
-    damage(self, stored_dice(first))
-    if second != 0 && !self.dead { damage(self, stored_dice(second)) }
-  }
+  on end { if !source.dead { set_down(self) } } // or else it lies in the carcass
   on damaged as dealer when target == source { hurt += amount }
   on turn_end|turn_end as observer when limit > 0 {
     let total = hurt
     hurt = 0
     if total >= limit && !save(source, con, dc) { regurgitate(source) }
   }
-  on death as observer when target == source { apply(self, in_the_carcass, free: true); end }
+  on death as observer when target == source {
+    if has(self, blinded) { apply(self, in_a_dark_carcass, var: way, free: true) }
+    else { apply(self, in_a_carcass, var: way, free: true) }
+    end
+  }
 }
-// Whoever swallowed it is dead: no longer Restrained, it crawls out with 15 feet of movement and ends up Prone.
-effect in_the_carcass "Inside a Carcass" {
-  duration dispelled
+effect swallowed "Swallowed" extends inside_a_beast {
   conditions [blinded]
+  on turn_start as source {
+    damage(self, stored_dice(first))
+    if second != 0 && !self.dead { damage(self, stored_dice(second)) }
+  }
+}
+// Whoever swallowed it is dead: no longer Restrained, it crawls out and ends up Prone.
+effect in_a_carcass "Inside a Carcass" (way) {
+  duration dispelled
   flag inside_source
   on begin { carry(self, source) }
   on end { set_down(self); apply(self, prone, free: true) }
-  action crawl_out "Crawl out of the Carcass" {
-    cost move 15
-    use { remove(self, in_the_carcass) }
+  free_action crawl_out "Crawl out of the Carcass" {
+    requires movement_left(self) >= way "not_enough_movement"
+    use { add_movement(self, -way); end }
   }
 }
-fn swallow(t: ent, limit: int, dc: int, first: dmg, second: dmg) {
+effect in_a_dark_carcass "Inside a Carcass" extends in_a_carcass { conditions [blinded] }
+fn swallow(t: ent, where_to: effect, limit: int, dc: int, way: int, first: dmg, second: dmg = 0) {
   remove(t, grappled)
-  let s = apply(t, swallowed, var: limit, free: true)
+  let s = apply(t, where_to, var: limit, free: true)
   set_var(s, 1, dc)
-  set_var(s, 2, first)
-  set_var(s, 3, second)
+  set_var(s, 2, way)
+  set_var(s, 3, first)
+  set_var(s, 4, second)
 }
 fn regurgitate(host: ent) {
-  each t in carried_by(host) where has(it, swallowed, host) { remove(t, swallowed); apply(t, prone, free: true) }
+  each t in carried_by(host) where tagged(it, "swallowed") { remove_tagged(t, "swallowed"); apply(t, prone, free: true) }
 }
-fn swallowed_by(host: ent) -> int = count(carried_by(host) where has(it, swallowed, host))
+fn swallowed_by(host: ent) -> int = count(carried_by(host) where tagged(it, "swallowed"))
 
 // --- traits ------------------------------------------------------------------------------------------------------
 trait amphibious "Amphibious" { flag breathe_water }

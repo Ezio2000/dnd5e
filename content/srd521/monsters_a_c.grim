@@ -479,7 +479,7 @@ monster behir "Behir" {
     target creature max_size large where has(it, grappled, self)
     range 10
     dc 18
-    use { if !save(target, dex) { swallow(target, 30, 14, 6d6 acid, 0) } }
+    use { if !save(target, dex) { swallow(target, swallowed, 30, 14, 15, 6d6 acid) } }
   }
 }
 

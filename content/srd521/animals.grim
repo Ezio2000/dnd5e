@@ -625,6 +625,7 @@ monster giant_frog "Giant Frog" {
   trait standing_leap(20)
   attack bite "Bite" {
     melee +3 reach 5
+    requires count(carried_by(self)) == 0 "mouth_full"
     hit 1d6 + 2 piercing
     on_hit { if target.size <= medium { grapple(target, 11, 5) } }
   }
@@ -639,9 +640,10 @@ monster giant_frog "Giant Frog" {
     conditions [blinded restrained]
     flag inside_source
     on begin { carry(self, source) }
-    on end { set_down(self) }
-    on turn_end as source { damage(self, 2d4 acid); apply(self, prone, free: true); end }
-    on death as observer when target == source { apply(self, prone, free: true); end }
+    on end { if !source.dead { set_down(self) } }
+    vars began = now
+    on turn_end as source when now > began { damage(self, 2d4 acid); apply(self, prone, free: true); end }
+    on death as observer when target == source { apply(self, in_a_dark_carcass, var: 5, free: true); end }
   }
 }
 
@@ -796,7 +798,7 @@ monster giant_seahorse "Giant Seahorse" {
     extra 2d8 + 2 bludgeoning when charged(self) >= 20
     extra 2d6 + 2 bludgeoning when !(charged(self) >= 20)
   }
-  bonus_action bubble_dash "Bubble Dash" { requires self.in_water "only_underwater"; use { reposition(speed_by(swim) / 2, safely: true, by: swim) } }
+  bonus_action bubble_dash "Bubble Dash" { requires self.underwater "only_underwater"; use { reposition(speed_by(swim) / 2, safely: true, by: swim) } }
 }
 
 monster giant_shark "Giant Shark" {
@@ -847,6 +849,7 @@ monster giant_toad "Giant Toad" {
   trait standing_leap(20)
   attack bite "Bite" {
     melee +4 reach 5
+    requires count(carried_by(self)) == 0 "mouth_full"
     hit 1d6 + 2 piercing, 2d4 poison
     on_hit { if target.size <= medium { grapple(target, 12, 5) } }
   }
@@ -861,9 +864,9 @@ monster giant_toad "Giant Toad" {
     conditions [blinded restrained]
     flag inside_source
     on begin { carry(self, source) }
-    on end { set_down(self) }
+    on end { if !source.dead { set_down(self) } }
     on turn_end as source { damage(self, 3d6 acid) }
-    on death as observer when target == source { apply(self, prone, free: true); end }
+    on death as observer when target == source { apply(self, in_a_dark_carcass, var: 5, free: true); end }
   }
 }
 
@@ -1412,7 +1415,7 @@ monster seahorse "Seahorse" {
   languages none
   cr 0 xp 0 pb 2
   trait water_breathing
-  action bubble_dash "Bubble Dash" { requires self.in_water "only_underwater"; use { reposition(speed_by(swim), safely: true, by: swim) } }
+  action bubble_dash "Bubble Dash" { requires self.underwater "only_underwater"; use { reposition(speed_by(swim), safely: true, by: swim) } }
 }
 
 monster spider "Spider" {

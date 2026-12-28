@@ -272,12 +272,12 @@ monster hydra "Hydra" {
   multi bite*hydra_heads(self)
   trait hold_breath(60)
   trait multiple_heads "Multiple Heads" {
-    vars heads = 5, hurt = 0, lost = 0, burned = false
+    vars heads = 5, hurt = 0, lost = 0, burned = false // hurt: this turn, -1 = it has cost a head already
     on damaged {
       if has_type(fire) { burned = true }
-      hurt += amount
+      if hurt >= 0 { hurt += amount }
       if hurt >= 25 {
-        hurt = 0
+        hurt = -1
         heads -= 1
         lost += 1
         note("head_dies", heads, self)
@@ -543,14 +543,15 @@ monster kraken "Kraken" {
     use {
       if !save(target, dex) {
         damage(target, 3d8 + 10 piercing)
-        if target.size <= large && !target.dead { swallow(target, 50, 25, 7d6 acid, 0) }
+        if target.size <= large && !target.dead { swallow(target, in_the_kraken, 50, 25, 15, 7d6 acid) }
       }
     }
   }
+  effect in_the_kraken "Swallowed" extends inside_a_beast { on turn_start { damage(self, stored_dice(first)) } }
   legendary_action storm_bolt "Storm Bolt" { use { perform(lightning_strike) } }
   legendary_action toxic_ink "Toxic Ink" {
     uses 1 per round
-    requires self.in_water "only_underwater"
+    requires self.underwater "only_underwater"
     area emanation 15
     dc 23
     use {

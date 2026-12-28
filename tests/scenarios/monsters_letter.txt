@@ -386,3 +386,53 @@ dice 1
 {"op":"answer","value":[12,15]}
 + teleported {"who":"$man","to":[12,15,0,1]}
 + condition {"who":"$man","condition":"incapacitated","active":null}
+
+# --- inside a kraken one can see and is hurt on one's own turns; a worm is longer than a kraken; a frog needs its mouth
+seed 14
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
+{"op":"option","option":"ask_to_fail_saves","value":0}
+@kraken {"op":"spawn","monster":"kraken","at":[5,5,0,1],"team":2,"name":"Kraken"}
+@man {"op":"spawn","monster":"hill_giant","at":[10,5,0,1],"team":1,"name":"Man"}
+@knight {"op":"spawn","monster":"stone_golem","at":[10,8,0,1],"team":1,"name":"Golem"}
+{"op":"apply","target":"$knight","effect":"grappled","actor":"$kraken"}
+dice 1 1 1 1
+{"op":"use","actor":"$kraken","action":"kraken.swallow","target":"$knight"}
++ effect_gained {"who":"$knight","effect":"kraken.in_the_kraken"}
++ condition {"who":"$knight","condition":"restrained","active":true}
+- condition {"who":"$knight","condition":"blinded"}
+dice 20 1 10
+{"op":"start_combat","targets":["$kraken","$knight","$man"]}
+{"op":"end_turn","choices":{"legendary_action":"decline"}}
+- damage {"target":"$knight"}
+{"op":"end_turn","choices":{"legendary_action":"decline"}}
++ damage {"target":"$knight","damage_type":"acid"}
+{"op":"end_combat"}
+{"op":"kill","target":"$kraken"}
++ effect_gained {"who":"$knight","effect":"in_a_carcass"}
+{"op":"start_combat","targets":["$knight"]}
+{"op":"move","actor":"$knight","to":[1,1]}
+= {"error":{"reason":"attached_to_somebody"}}
+{"op":"use","actor":"$knight","action":"in_a_carcass.crawl_out"}
++ condition {"who":"$knight","condition":"prone","active":true}
+{"op":"actions","actor":"$knight"}
+= {"economy":{"movement_left":15}}
+{"op":"end_combat"}
+@frog {"op":"spawn","monster":"giant_frog","at":[30,10,0,1],"team":2,"name":"Frog"}
+@imp {"op":"spawn","monster":"kobold_warrior","at":[31,10,0,1],"team":1,"name":"Kobold"}
+@imp2 {"op":"spawn","monster":"kobold_warrior","at":[29,10,0,1],"team":1,"name":"Other"}
+{"op":"set","target":"$imp","property":"hp","value":7}
+{"op":"apply","target":"$imp","effect":"grappled","actor":"$frog"}
+dice 20 5 1
+{"op":"start_combat","targets":["$frog","$imp","$imp2"]}
+{"op":"use","actor":"$frog","action":"giant_frog.swallow","target":"$imp"}
++ condition {"who":"$imp","condition":"blinded","active":true}
+{"op":"use","actor":"$frog","action":"giant_frog.bite","target":"$imp2"}
+= {"error":{"reason":"mouth_full"}}
+{"op":"end_turn"}
+- damage {"target":"$imp"}
+{"op":"end_turn"}
+{"op":"end_turn"}
+dice 1 1
+{"op":"end_turn"}
++ damage {"target":"$imp","damage_type":"acid","amount":2}
++ condition {"who":"$imp","condition":"prone","active":true}

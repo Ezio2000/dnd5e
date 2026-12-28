@@ -399,7 +399,7 @@ monster purple_worm "Purple Worm" {
     target creature max_size large where has(it, grappled, self)
     range 10
     dc 19
-    use { if !save(target, str) { swallow(target, 30, 21, 5d6 acid, 0) } }
+    use { if !save(target, str) { swallow(target, swallowed, 30, 21, 20, 5d6 acid) } }
   }
 }
 
@@ -640,7 +640,7 @@ monster remorhaz "Remorhaz" {
     target creature max_size large where has(it, grappled, self)
     range 10
     dc 19
-    use { if !save(target, str) { swallow(target, 30, 15, 3d6 acid, 3d6 fire) } }
+    use { if !save(target, str) { swallow(target, swallowed, 30, 15, 15, 3d6 acid, 3d6 fire) } }
   }
 }
 
@@ -1654,8 +1654,9 @@ monster tarrasque "Tarrasque" {
     target creature max_size large where has(it, grappled, self)
     range 15
     dc 27
-    use { if !save(target, str) { swallow(target, 60, 20, 16d6 acid, 0) } }
+    use { if !save(target, str) { swallow(target, in_the_tarrasque, 60, 20, 20, 16d6 acid) } }
   }
+  effect in_the_tarrasque "Swallowed" extends swallowed { flag no_teleport }
   legendary_action onslaught "Onslaught" {
     use { reposition(self.speed / 2); choose "onslaught" { "claw" { perform(claw) } "tail" { perform(tail) } } }
   }

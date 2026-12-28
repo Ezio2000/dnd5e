@@ -70,7 +70,7 @@ dice 20 1
 + effect_lost {"who":"$prey","effect":"swallowed"}
 + condition {"who":"$prey","condition":"restrained","active":null}
 - condition {"condition":"blinded"}
-{"op":"use","actor":"$prey","action":"in_the_carcass.crawl_out"}
+{"op":"use","actor":"$prey","action":"in_a_carcass.crawl_out"}
 + condition {"who":"$prey","condition":"blinded","active":null}
 + condition {"who":"$prey","condition":"prone","active":true}
 

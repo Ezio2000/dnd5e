@@ -270,6 +270,7 @@ enum field_id : u8 {
     X(E_SHIELD, "has_shield", VT_ENT, VT_BOOL)                                                     \
     X(E_FLYING, "flying", VT_ENT, VT_BOOL)                                                         \
     X(E_IN_WATER, "in_water", VT_ENT, VT_BOOL)                                                     \
+    X(E_UNDERWATER, "underwater", VT_ENT, VT_BOOL)                                                 \
     X(E_SPELL_MOD, "spell_mod", VT_ENT, VT_INT)                                                    \
     X(E_SPELL_DC, "spell_dc", VT_ENT, VT_INT)                                                      \
     X(E_SPELL_ATTACK, "spell_attack", VT_ENT, VT_INT)                                              \
