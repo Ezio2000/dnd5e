@@ -1,0 +1,60 @@
+# What species bring along.
+seed 8
+{"op":"map","map":1,"width":60,"height":20,"terrain":"floor","light":"dim"}
+{"op":"option","option":"ask_to_fail_saves","value":0}
+# --- a rock gnome keeps three clockwork devices at most; each falls apart after eight hours
+@gnome auto {"op":"create_character","class":"fighter","level":1,"name":"Gnome","at":[5,5],"team":1,"choices":{"species":"gnome","gnomish_lineage.option":"rock_gnome"}}
+{"op":"use","actor":"$gnome","action":"gnomish_lineage.rock_gnome.build_device"}
+{"op":"use","actor":"$gnome","action":"gnomish_lineage.rock_gnome.build_device"}
+{"op":"use","actor":"$gnome","action":"gnomish_lineage.rock_gnome.build_device"}
+{"op":"use","actor":"$gnome","action":"gnomish_lineage.rock_gnome.build_device"}
+= {"error":{"reason":"three_devices_exist"}}
+{"op":"use","actor":"$gnome","action":"gnomish_lineage.rock_gnome.device.dismantle"}
++ item_lost {"item_type":"clockwork_device"}
+{"op":"use","actor":"$gnome","action":"gnomish_lineage.rock_gnome.build_device"}
+{"op":"advance_time","seconds":28800}
++ item_lost {"item_type":"clockwork_device"}
++ effect_lost {"effect":"gnomish_lineage.rock_gnome.device"}
+# --- an orc rushes and gets up again
+@orc auto {"op":"create_character","class":"fighter","level":1,"name":"Orc","at":[8,5],"team":1,"choices":{"species":"orc"}}
+{"op":"use","actor":"$orc","action":"adrenaline_rush.rush"}
++ temp_hp {"target":"$orc","amount":2}
+{"op":"damage","target":"$orc","dice":"16","type":"fire","choices":{"relentless_endurance":"yes"}}
++ hp_changed {"target":"$orc","hp":1}
+# --- a dragonborn breathes in place of an attack, in either shape, as often as its Proficiency Bonus says
+@dragon auto {"op":"create_character","class":"fighter","level":5,"name":"Dragon","at":[20,10],"team":1,"choices":{"species":"dragonborn","draconic_ancestry.option":"silver"}}
+@ogre {"op":"spawn","monster":"ogre","at":[22,10],"team":2,"name":"Ogre"}
+dice 5 5 1
+{"op":"use","actor":"$dragon","action":"breath_weapon.breath_cone","direction":[1,0]}
++ damage {"target":"$ogre","amount":10,"damage_type":"cold"}
+dice 5 5 20
+{"op":"use","actor":"$dragon","action":"breath_weapon.breath_line","direction":[1,0]}
++ damage {"target":"$ogre","amount":5}
+{"op":"sheet","actor":"$dragon"}
+= {"sheet":{"resistances":["cold"]}}
+{"op":"use","actor":"$dragon","action":"draconic_flight.spread_wings"}
+{"op":"sheet","actor":"$dragon"}
+= {"sheet":{"speeds":{"walk":30,"fly":30}}}
+{"op":"apply","target":"$dragon","effect":"stunned"}
++ effect_lost {"effect":"draconic_flight.spectral_wings"}
+# --- a goliath grows, and its blows topple
+@goliath auto {"op":"create_character","class":"fighter","level":5,"name":"Goliath","at":[30,10],"team":1,"choices":{"species":"goliath","giant_ancestry.option":"hills_tumble"}}
+{"op":"use","actor":"$goliath","action":"large_form.grow"}
+{"op":"sheet","actor":"$goliath"}
+= {"sheet":{"size":"large","speeds":{"walk":45}}}
+{"op":"place","actor":"$ogre","at":[32,10]}
+dice 15 1
+{"op":"attack","actor":"$goliath","target":"$ogre","choices":{"hills_tumble":"yes"}}
++ condition {"who":"$ogre","condition":"prone","active":true}
+# --- a halfling rolls a 1 again; a human wakes inspired; elves sleep four hours and can't be put to sleep
+@halfling auto {"op":"create_character","class":"fighter","level":1,"name":"Halfling","at":[40,10],"team":1,"choices":{"species":"halfling"}}
+dice 1 15
+{"op":"check","actor":"$halfling","skill":"arcana","dc":10}
++ check_result {"success":true}
+@human auto {"op":"create_character","class":"fighter","level":1,"name":"Human","at":[42,10],"team":1,"choices":{"species":"human"}}
+{"op":"long_rest","targets":["$human"]}
+{"op":"sheet","actor":"$human"}
+= {"sheet":{"inspired":true}}
+@elf auto {"op":"create_character","class":"fighter","level":3,"name":"Elf","at":[44,10],"team":1,"choices":{"species":"elf","elven_lineage.option":"drow","elven_lineage.ability":"wis"}}
+{"op":"sheet","actor":"$elf"}
+= {"sheet":{"senses":{"darkvision":120},"spells":[{"spell":"faerie_fire","ability":"wis"}]}}

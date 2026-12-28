@@ -128,10 +128,20 @@ trait gnomish_lineage "Gnomish Lineage" {
     grant_spell prestidigitation
     action build_device "Build a Clockwork Device" {
       time 10 minutes
-      uses 3 per long
-      narrative "A Tiny clockwork device (AC 5, 1 HP) produces one Prestidigitation effect as a Bonus Action by touch. It lasts 8 hours; at most three exist at a time."
+      requires count(sources_of(self, gnomish_lineage.rock_gnome.device)) < 3 "three_devices_exist"
+      narrative "Say which effect of Prestidigitation the device will produce."
+      use { apply(self, device, dur: 8 hours, var: give(self, clockwork_device)) }
+    }
+    effect device "Clockwork Device" (thing) { // falls apart after 8 hours
+      multi
+      on end { consume(thing) }
+      action dismantle "Dismantle a Clockwork Device" { utilize; use { end_effect(effect) } }
     }
   }
+}
+item clockwork_device "Clockwork Device" { // Tiny; AC 5, 1 Hit Point
+  weight 0
+  bonus_action activate "Activate the Clockwork Device" { narrative "The device produces its effect, chosen when it was built." }
 }
 
 // --- goliath ----------------------------------------------------------------------------------------
@@ -230,7 +240,7 @@ species orc "Orc" {
 trait adrenaline_rush "Adrenaline Rush" {
   bonus_action rush "Adrenaline Rush" {
     uses pb per short
-    use { add_movement(self, travel_speed()); temp_hp(self, pb) }
+    use { perform(dash); temp_hp(self, pb) }
   }
 }
 trait relentless_endurance "Relentless Endurance" {
