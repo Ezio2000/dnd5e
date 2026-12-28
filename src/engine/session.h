@@ -82,6 +82,7 @@ typedef struct use_ctx {
     i32 extra_targets;
     i32 spread;           // extra targets must be within this many feet of the first
     cast_id cast;      // created on demand for lasting consequences
+    const dnd_command *cmd; // who asked for it, with the aim for a spell that the action casts
     struct rctx *trigger; // event this action responds to
     struct atk_ctx *attack; // latest attack; its critical hit applies to the damage that follows
 } use_ctx;
@@ -158,7 +159,8 @@ struct atk_ctx {
     bool weapon, spell, unarmed, extra_light, opportunity, thrown, two_hands;
     item_id item;
     item_id ammo;       // piece of ammunition used
-    def_id ammo_def;
+    def_id ammo_def, ammo_base;
+    bool ammo_lost, ammo_plain; // destroyed; no longer magical
     def_id item_def;    // weapon definition (mundane base), 0 for others
     def_id action;      // stat block attack
     u32 wprops;
@@ -241,6 +243,7 @@ struct dnd_session {
     bool running, has_pending;
     bool resumed;          // the recorded answers come from a saved game: check them
     u32 shoving;           // > 0 while a creature is moved against its will
+    u32 changes;           // counts whatever may alter derived facts
     u8 potency;            // strength of the potion being drunk, see use_ctx
     vec(i64) answers;       // all recorded answers, flattened
     vec(u32) answer_end;    // answers of decision i end here
@@ -601,7 +604,9 @@ void inherit_numbers(session *s, const ent *e, use_ctx *u); // from the effect o
 [[nodiscard]] status use_action(session *s, ent_id actor, def_id action, const dnd_command *cmd);
 [[nodiscard]] status cast_spell(session *s, ent_id actor, def_id spell, const dnd_command *cmd);
 [[nodiscard]] status cast_free(session *s, use_ctx *parent, ent_id actor, def_id spell, i32 level,
-                               const ent_id *targets, u32 n, point at, bool has_point, rctx *trigger);
+                               const ent_id *targets, u32 n, point at, bool has_point, rctx *trigger, const dnd_command *cmd);
+// What an action aims at: for one that simply casts a spell, what the spell does.
+[[nodiscard]] const action_def *aimed_as(const session *s, const action_def *a);
 [[nodiscard]] status offer_reactions(session *s, event_id ev, u32 role, ent_id who, rctx *trigger);
 typedef struct action_src {
     def_id action;
@@ -741,6 +746,11 @@ void hold_weapon(session *s, ent *e, item_id id); // monsters: no hands are coun
 [[nodiscard]] i32 item_value(session *s, def_id def, def_id base); // copper pieces, -1 = not for sale
 [[nodiscard]] status drop_held(session *s, ent_id who);
 [[nodiscard]] status drop_item(session *s, item_id id, point at, i32 qty);
+// Ammunition shot in a fight can be searched for afterwards: half of it turns up, the rest is lost.
+[[nodiscard]] status leave_ammunition(session *s, ent_id who, def_id def, def_id base);
+[[nodiscard]] i32 spent_ammunition(session *s, ent_id who);
+[[nodiscard]] status gather_ammunition(session *s, ent_id who);
+void forget_ammunition(session *s, ent_id who); // 0 = everybody's
 [[nodiscard]] status burn_items(session *s, i64 seconds);
 [[nodiscard]] status put_out(session *s, item_id id); // a light goes out
 [[nodiscard]] status recharge_items(session *s, enum usage_per when);

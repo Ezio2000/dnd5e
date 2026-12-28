@@ -157,6 +157,8 @@ FN(corrode_weapon)
     note(s, i->owner, "weapon_corrodes", i->def, i->bonus);
     return i->bonus <= -5 ? take_item(s, i->h.id, 1) : DND_OK;
 }
+FN(spent_ammunition_) { *ret = spent_ammunition(c->s, (ent_id)a[0]); return DND_OK; }
+FN(gather_ammunition_) { return gather_ammunition(c->s, (ent_id)a[0]); }
 FN(retrieve) { return take_up_item(c->s, actor_of(c), (item_id)a[0]); }
 FN(set_weather)
 {
@@ -281,6 +283,8 @@ static const builtin TABLE[] = {
     {"corrode_armor", 0, "t:ent", corrode_armor, "Worn nonmagical armor loses 1 AC; at AC 10 it is destroyed."},
     {"corrode_weapon", 0, "i:item", corrode_weapon, "A nonmagical weapon takes -1 to attack rolls; at -5 it is destroyed."},
     {"retrieve", 0, "i:item", retrieve, "An item lying anywhere comes to the actor."},
+    {"spent_ammunition", 0, "t:ent -> int", spent_ammunition_, "Pieces of ammunition it has shot and not searched for."},
+    {"gather_ammunition", 0, "t:ent", gather_ammunition_, "Recovers half of them; the rest is lost."},
     {"put_down", 0, "i:item, at:point", put_down, "The item leaves its owner and lies there."},
     {"lose_belongings", 0, "t:ent, magic:bool", lose_belongings,
      "All magic items of a creature vanish, or else its money and everything nonmagical."},

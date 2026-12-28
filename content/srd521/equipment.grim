@@ -8,6 +8,13 @@ ammunition bolt "Bolt" { cost 1 gp; weight 3/40; bundle 20 }
 ammunition firearm_bullet "Firearm Bullet" { cost 3 gp; weight 1/5; bundle 10 }
 ammunition sling_bullet "Sling Bullet" { cost 4 cp; weight 3/40; bundle 20 }
 ammunition needle "Needle" { cost 1 gp; weight 1/50; bundle 50 }
+action recover_ammunition "Recover Ammunition" {
+  universal
+  text "After a fight: half of the ammunition used in it, rounded down. The rest is lost."
+  requires spent_ammunition(self) > 0 "nothing_was_shot"
+  time 1 minute
+  use { gather_ammunition(self) }
+}
 
 // --- simple melee weapons -------------------------------------------------------------------------
 weapon club "Club" { simple melee; damage 1d4 bludgeoning; props light; mastery slow; weight 2; cost 1 sp }

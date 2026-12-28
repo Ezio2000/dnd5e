@@ -135,7 +135,7 @@ static status query_state(session *s, jw *w)
     jw_key(w, "ground_items");
     jw_open(w, '[');
     FOR_ROWS(&s->w, TB_ITEM, item, i)
-        if (i->owner == 0) {
+        if (i->owner == 0 && !i->spent) {
             jw_open(w, '{');
             JW_INT(w, "id", i->h.id);
             write_def(w, s, "item", i->def);
@@ -455,6 +455,8 @@ static status query_sheet(session *s, ent *e, jw *w)
     write_magic(w, s, e);
     write_effects(w, s, e);
     write_items(w, s, e);
+    if (spent_ammunition(s, e->h.id) > 0)
+        JW_INT(w, "spent_ammunition", spent_ammunition(s, e->h.id));
     JW_INT(w, "carried_lb", carried_weight(s, e) / 100);
     JW_INT(w, "capacity_lb", carry_capacity(s, e));
     jw_close(w, '}');
@@ -499,7 +501,7 @@ static void write_item_spells(jw *w, session *s, ent *e)
 
 static void write_missing_target(jw *w, session *s, ent *e, const action_src *src, def_id spell)
 {
-    const action_def *a = spell != 0 ? &db_spell(s->db, spell)->act : db_action(s->db, src->action);
+    const action_def *a = spell != 0 ? &db_spell(s->db, spell)->act : aimed_as(s, db_action(s->db, src->action));
     ent_id one;
     if (a->triggers.n == 0 && aims_at_creatures(a) && possible_targets(s, e, src, spell, &one, 1) == 0)
         JW_BOOL(w, "no_target", true); // nobody around it could be aimed at
@@ -567,7 +569,7 @@ static status query_actions(session *s, ent *e, jw *w)
             JW_INT(w, "uses_left", imax(max - uses_spent(s, holder, counter, key), 0));
             JW_INT(w, "uses_maximum", max);
         }
-        write_target_spec(w, a);
+        write_target_spec(w, aimed_as(s, a));
         write_missing_target(w, s, e, &src[i], 0);
         jw_close(w, '}');
     }

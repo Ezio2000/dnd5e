@@ -73,11 +73,14 @@ fn wound(t: ent, count: int, sides: int, dc: int) {
 }
 
 // Seized with a further effect that lasts exactly as long as the grapple.
-fn seize_with(t: ent, dc: int, reach: int, what: effect) {
-  let g = grapple(t, dc, reach)
+fn seize_with(t: ent, dc: int, reach: int, what: effect, limbs: int = 0) {
+  let g = grapple(t, dc, reach, limbs: limbs)
   if g != none { apply(t, what, tied_to: g, free: true) }
 }
-fn restrain_in_grapple(t: ent, dc: int, reach: int) { seize_with(t, dc, reach, held_tight) }
+fn restrain_in_grapple(t: ent, dc: int, reach: int, limbs: int = 0) { seize_with(t, dc, reach, held_tight, limbs) }
+
+// "While holding a weapon": Parry and the like.
+fn armed(t: ent) -> bool = held(t) != none
 
 fn hurt_max_hp(t: ent, n: int) { if n > 0 { drain_max_hp(t, n) } }
 
@@ -135,9 +138,14 @@ fn strike_web(t: ent) {
   }
 }
 
-// --- oozes that split ---------------------------------------------------------------------------------------
+// --- oozes that corrode and split ---------------------------------------------------------------------------------------
 effect shrunk "Split" { duration dispelled; max_stacks 5; bonus size -effect.stacks }
+fn corrode_what_hit() {
+  if melee || thrown { corrode_weapon(weapon) } else if weapon != none { destroy_ammunition() }
+}
 fn can_split(t: ent) -> bool = t.size >= medium && t.hp >= 10
+// A reaction to losing half its Hit Points, or to lightning and blades even where they don't hurt.
+fn torn_apart() -> bool = can_split(self) && (has_type(lightning) || has_type(slashing) || self.bloodied && (self.hp + amount) * 2 > self.max_hp)
 fn split_in_two(t: ent) {
   let each_hp = t.hp / 2
   let times = effect_on(t, shrunk).stacks + 1
@@ -193,7 +201,19 @@ effect swallowed "Swallowed" (limit, dc, first, second) {
     hurt = 0
     if total >= limit && !save(source, con, dc) { regurgitate(source) }
   }
-  on death as observer when target == source { apply(self, prone, free: true); end }
+  on death as observer when target == source { apply(self, in_the_carcass, free: true); end }
+}
+// Whoever swallowed it is dead: no longer Restrained, it crawls out with 15 feet of movement and ends up Prone.
+effect in_the_carcass "Inside a Carcass" {
+  duration dispelled
+  conditions [blinded]
+  flag inside_source
+  on begin { carry(self, source) }
+  on end { set_down(self); apply(self, prone, free: true) }
+  action crawl_out "Crawl out of the Carcass" {
+    cost move 15
+    use { remove(self, in_the_carcass) }
+  }
 }
 fn swallow(t: ent, limit: int, dc: int, first: dmg, second: dmg) {
   remove(t, grappled)
@@ -307,9 +327,12 @@ trait inscrutable "Inscrutable" {
 // Immune to one damage type, which heals it instead.
 trait absorbs "Absorption" (kind) { on take_damage when dealt_type(kind) > 0 { heal(self, dealt_type(kind)) } }
 
-// At the end of its turns everything nearby burns.
+// At the end of its turns everything nearby burns, or only what it wants to while it is able to choose.
 trait fire_aura "Fire Aura" (feet, count, sides) {
-  on turn_end when !has(self, incapacitated) { damage_all(creatures_near(self, feet), typed(dice(count, sides), fire)) }
+  on turn_end { damage_all(creatures_near(self, feet), typed(dice(count, sides), fire)) }
+}
+trait chosen_fire_aura "Fire Aura" (feet, count, sides) {
+  on turn_end when !has(self, incapacitated) { damage_all(enemies_near(self, feet), typed(dice(count, sides), fire)) }
 }
 
 // --- frequent actions ---------------------------------------------------------------------------------------------

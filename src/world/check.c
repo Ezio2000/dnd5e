@@ -197,8 +197,8 @@ static bool item_sound(const checker *c, const item *i)
 {
     static const u16 flags[] = {offsetof(item, identified), offsetof(item, lit),
                                 offsetof(item, curse_broken), offsetof(item, has_vars),
-                                offsetof(item, hooded)};
-    return BOOLS(i, flags) && i->def != 0 && of_kind(c, i->def, K_ITEM) && of_kind(c, i->base, K_ITEM) && i->qty > 0 &&
+                                offsetof(item, hooded), offsetof(item, spent)};
+    return BOOLS(i, flags) && (!i->spent || (i->owner == 0 && ent_get(c->w, i->thrower) != nullptr)) && i->def != 0 && of_kind(c, i->def, K_ITEM) && of_kind(c, i->base, K_ITEM) && i->qty > 0 &&
            i->qty <= INT32_MAX / 2 && i->slot < SLOT_COUNT && of_kind(c, i->spell, K_SPELL) && i->spell_level <= 9 &&
            index_of(c, i->spell_ability, K_ABILITY) && (i->owner == 0 || ent_get(c->w, i->owner) != nullptr) &&
            (i->attuned_to == 0 || ent_get(c->w, i->attuned_to) != nullptr) && when(i->parted);

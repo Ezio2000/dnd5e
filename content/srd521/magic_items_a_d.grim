@@ -8,73 +8,76 @@ armor adamantine_armor "Adamantine Armor" {
 ammunition ammunition_1 "+1 Ammunition" {
   rarity uncommon; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
   magic_bonus 1
+  on attack_done when hit { plain_ammunition() }
 }
 
 ammunition ammunition_2 "+2 Ammunition" {
   rarity rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
   magic_bonus 2
+  on attack_done when hit { plain_ammunition() }
 }
 
 ammunition ammunition_3 "+3 Ammunition" {
   rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
   magic_bonus 3
+  on attack_done when hit { plain_ammunition() }
 }
 
 ammunition ammunition_of_slaying_aberration "Ammunition of Slaying (Aberration)" {
   rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
-  on attack_done when hit && target.type == aberration { save_half(target, con, 6d10 force, 17) }
+  on attack_done when hit && target.type == aberration { save_half(target, con, 6d10 force, 17); plain_ammunition() }
 }
 ammunition ammunition_of_slaying_beast "Ammunition of Slaying (Beast)" {
   rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
-  on attack_done when hit && target.type == beast { save_half(target, con, 6d10 force, 17) }
+  on attack_done when hit && target.type == beast { save_half(target, con, 6d10 force, 17); plain_ammunition() }
 }
 ammunition ammunition_of_slaying_celestial "Ammunition of Slaying (Celestial)" {
   rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
-  on attack_done when hit && target.type == celestial { save_half(target, con, 6d10 force, 17) }
+  on attack_done when hit && target.type == celestial { save_half(target, con, 6d10 force, 17); plain_ammunition() }
 }
 ammunition ammunition_of_slaying_construct "Ammunition of Slaying (Construct)" {
   rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
-  on attack_done when hit && target.type == construct { save_half(target, con, 6d10 force, 17) }
+  on attack_done when hit && target.type == construct { save_half(target, con, 6d10 force, 17); plain_ammunition() }
 }
 ammunition ammunition_of_slaying_dragon "Ammunition of Slaying (Dragon)" {
   rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
-  on attack_done when hit && target.type == dragon { save_half(target, con, 6d10 force, 17) }
+  on attack_done when hit && target.type == dragon { save_half(target, con, 6d10 force, 17); plain_ammunition() }
 }
 ammunition ammunition_of_slaying_elemental "Ammunition of Slaying (Elemental)" {
   rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
-  on attack_done when hit && target.type == elemental { save_half(target, con, 6d10 force, 17) }
+  on attack_done when hit && target.type == elemental { save_half(target, con, 6d10 force, 17); plain_ammunition() }
 }
 ammunition ammunition_of_slaying_fey "Ammunition of Slaying (Fey)" {
   rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
-  on attack_done when hit && target.type == fey { save_half(target, con, 6d10 force, 17) }
+  on attack_done when hit && target.type == fey { save_half(target, con, 6d10 force, 17); plain_ammunition() }
 }
 ammunition ammunition_of_slaying_fiend "Ammunition of Slaying (Fiend)" {
   rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
-  on attack_done when hit && target.type == fiend { save_half(target, con, 6d10 force, 17) }
+  on attack_done when hit && target.type == fiend { save_half(target, con, 6d10 force, 17); plain_ammunition() }
 }
 ammunition ammunition_of_slaying_giant "Ammunition of Slaying (Giant)" {
   rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
-  on attack_done when hit && target.type == giant { save_half(target, con, 6d10 force, 17) }
+  on attack_done when hit && target.type == giant { save_half(target, con, 6d10 force, 17); plain_ammunition() }
 }
 ammunition ammunition_of_slaying_humanoid "Ammunition of Slaying (Humanoid)" {
   rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
-  on attack_done when hit && target.type == humanoid { save_half(target, con, 6d10 force, 17) }
+  on attack_done when hit && target.type == humanoid { save_half(target, con, 6d10 force, 17); plain_ammunition() }
 }
 ammunition ammunition_of_slaying_monstrosity "Ammunition of Slaying (Monstrosity)" {
   rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
-  on attack_done when hit && target.type == monstrosity { save_half(target, con, 6d10 force, 17) }
+  on attack_done when hit && target.type == monstrosity { save_half(target, con, 6d10 force, 17); plain_ammunition() }
 }
 ammunition ammunition_of_slaying_ooze "Ammunition of Slaying (Ooze)" {
   rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
-  on attack_done when hit && target.type == ooze { save_half(target, con, 6d10 force, 17) }
+  on attack_done when hit && target.type == ooze { save_half(target, con, 6d10 force, 17); plain_ammunition() }
 }
 ammunition ammunition_of_slaying_plant "Ammunition of Slaying (Plant)" {
   rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
-  on attack_done when hit && target.type == plant { save_half(target, con, 6d10 force, 17) }
+  on attack_done when hit && target.type == plant { save_half(target, con, 6d10 force, 17); plain_ammunition() }
 }
 ammunition ammunition_of_slaying_undead "Ammunition of Slaying (Undead)" {
   rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
-  on attack_done when hit && target.type == undead { save_half(target, con, 6d10 force, 17) }
+  on attack_done when hit && target.type == undead { save_half(target, con, 6d10 force, 17); plain_ammunition() }
 }
 
 wondrous amulet_of_health "Amulet of Health" {

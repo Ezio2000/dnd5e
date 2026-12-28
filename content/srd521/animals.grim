@@ -533,7 +533,7 @@ monster giant_crab "Giant Crab" {
   attack claw "Claw" {
     melee +3 reach 5
     hit 1d6 + 1 bludgeoning
-    on_hit { if target.size <= medium { grapple(target, 11, 5) } }
+    on_hit { if target.size <= medium { grapple(target, 11, 5, limbs: 2) } }
   }
 }
 
@@ -712,7 +712,7 @@ monster giant_octopus "Giant Octopus" {
   attack tentacles "Tentacles" {
     melee +5 reach 10
     hit 2d6 + 3 bludgeoning
-    on_hit { if target.size <= medium { restrain_in_grapple(target, 13, 10) } }
+    on_hit { if target.size <= medium { restrain_in_grapple(target, 13, 10, limbs: 1) } }
   }
   reaction ink_cloud "Ink Cloud" {
     uses 1 per day
@@ -774,7 +774,7 @@ monster giant_scorpion "Giant Scorpion" {
   attack claw "Claw" {
     melee +5 reach 5
     hit 1d6 + 3 bludgeoning
-    on_hit { if target.size <= large { grapple(target, 13, 5) } }
+    on_hit { if target.size <= large { grapple(target, 13, 5, limbs: 2) } }
   }
   attack sting "Sting" {
     melee +5 reach 5

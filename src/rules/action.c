@@ -356,10 +356,15 @@ bool aims_at_creatures(const action_def *a)
 }
 
 // Whom the action or spell could be aimed at right now. For menus: nothing is asked and nothing changes.
+const action_def *aimed_as(const session *s, const action_def *a)
+{
+    return a->casts != 0 && a->tgt.kind == TGT_NONE ? &db_spell(s->db, a->casts)->act : a;
+}
+
 u32 possible_targets(session *s, ent *e, const action_src *src, def_id spell, ent_id *out, u32 cap)
 {
     const spell_def *sp = spell != 0 ? db_spell(s->db, spell) : nullptr;
-    const action_def *a = sp != nullptr ? &sp->act : db_action(s->db, src->action);
+    const action_def *a = sp != nullptr ? &sp->act : aimed_as(s, db_action(s->db, src->action));
     use_ctx u = {.actor = e->h.id, .act = a, .spell = spell, .sp = sp, .ability = a->cast_ability};
     if (sp != nullptr) {
         const spell_access k = find_spell(s, e, spell);
@@ -706,7 +711,7 @@ static status resolve(session *s, use_ctx *u)
         i32 level = 0;
         TRY(num_eval(&c, u->act->cast_level, &level));
         return cast_free(s, u, u->actor, u->act->casts, level, u->targets, u->n, u->point, u->has_point,
-                         u->trigger);
+                         u->trigger, u->act->tgt.kind == TGT_NONE ? u->cmd : nullptr);
     }
     TRY(vm_run(&c, u->act->use, nullptr));
     if (u->attack != nullptr) {
@@ -808,6 +813,7 @@ status perform(session *s, use_ctx *u, const dnd_command *cmd)
     const cast_id ongoing = u->cast; // an action that is part of a spell cast before
     cast_hold(s, ongoing);
     u->under_way = true;
+    u->cmd = cmd;
     const status st = run_use(s, u, cmd);
     u->under_way = false;
     if ((u->opened || ongoing != 0) && (st == DND_OK || is_refusal(st)))

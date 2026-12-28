@@ -228,7 +228,16 @@ FN(perform_action)
         u.targets[0] = (ent_id)a[1];
         u.n = 1;
     }
-    const status st = perform(s, &u, nullptr);
+    // An action that aims at nobody itself hands the aim it was given on to what it is made of.
+    const use_ctx *own = own_use(c);
+    const dnd_command *q = a[1] == 0 && own != nullptr && own->act->tgt.kind == TGT_NONE ? own->cmd : nullptr;
+    status st = DND_E_TARGET;
+    if (q != nullptr && (q->target != 0 || q->target_count > 0 || q->has_point || q->dir_x != 0 || q->dir_y != 0)) {
+        use_ctx aimed = u;
+        st = perform(s, &aimed, q);
+    }
+    if (is_refusal(st)) // nobody was named, or somebody who doesn't fit (any more)
+        st = perform(s, &u, nullptr);
     *ret = st == DND_OK;
     // Nobody in reach is no reason to undo the rest of the action.
     return is_refusal(st) ? DND_OK : st;
@@ -529,6 +538,8 @@ FN(fail)
 }
 FN(crit) { c->atk->crit = c->atk->hit = true; return DND_OK; }
 FN(cancel_crit) { c->atk->crit = false; return DND_OK; }
+FN(destroy_ammunition) { c->atk->ammo_lost = true; return DND_OK; }
+FN(plain_ammunition) { c->atk->ammo_plain = true; return DND_OK; }
 FN(ignore_cover)
 {
     if (c->atk != nullptr && c->atk->cover <= (u32)a[0])
@@ -738,6 +749,8 @@ static const builtin TABLE[] = {
     {"fail", CX_TEST, "", fail, "The test fails."},
     {"crit", CX_ATK, "", crit, "This hit is a Critical Hit."},
     {"cancel_crit", CX_ATK, "", cancel_crit, "This hit is an ordinary hit."},
+    {"destroy_ammunition", CX_ATK, "", destroy_ammunition, "The piece of ammunition shot can't be recovered."},
+    {"plain_ammunition", CX_ATK, "", plain_ammunition, "The piece of ammunition shot is no longer magical."},
     {"ignore_cover", CX_ATK, "most:int=2", ignore_cover,
      "In attack_declared: Half Cover (1) or up to Three-Quarters Cover (2) doesn't protect the target."},
     {"ignore_long_range", CX_ATK, "", ignore_long_range, "In attack_declared: no Disadvantage due to long range."},

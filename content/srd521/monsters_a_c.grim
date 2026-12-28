@@ -27,13 +27,13 @@ monster aboleth "Aboleth" {
     duration dispelled
     flag breathe_water
     on heal when !self.in_water { set_healing(0) }
-    on hour when !self.in_water { damage(self, 6d12 acid) } // 1d12 every 10 minutes
+    on ten_minutes when !self.in_water { damage(self, 1d12 acid) }
   }
   trait probing_telepathy "Probing Telepathy" { text "If a creature the aboleth can see communicates telepathically with the aboleth, the aboleth learns the creature's greatest desires." }
   attack tentacle "Tentacle" {
     melee +9 reach 15
     hit 2d6 + 5 bludgeoning
-    on_hit { if target.size <= large { grapple(target, 14, 15) } }
+    on_hit { if target.size <= large { grapple(target, 14, 15, limbs: 4) } }
   }
   action consume_memories "Consume Memories" {
     target creature where has(it, dominated, self) || has(it, charmed, self) || has(it, grappled, self)
@@ -51,10 +51,13 @@ monster aboleth "Aboleth" {
   effect dominated "Dominated Mind" {
     duration dispelled
     conditions [charmed]
-    flag controlled
-    on damaged|day { if save(self, wis) { end } }
+    grants [under_control]
+    on damaged { if save(self, wis) { end } }
+    on day when distance(self, source) >= 5280 { if save(self, wis) { end } }
     on death as observer when target == source { end }
+    on turn_start|hour when away(source) != away(self) { end } // one of them is on another plane
   }
+  effect under_control "Under the Aboleth's Control" { active distance(self, source) <= 60; flag controlled }
   legendary_action lash "Lash" {
     use { perform(tentacle) }
   }
@@ -263,7 +266,7 @@ monster azer_sentinel "Azer Sentinel" {
   senses passive 11
   languages [primordial] note "Primordial (Ignan)"
   cr 2 xp 450 pb 2
-  trait fire_aura(5, 1, 10)
+  trait chosen_fire_aura(5, 1, 10)
   trait illumination(10, 10)
   attack burning_hammer "Burning Hammer" {
     melee +5 reach 5
@@ -350,7 +353,7 @@ monster bandit_captain "Bandit Captain" {
     ranged +5 range 30 90
     hit 1d10 + 3 piercing
   }
-  reaction parry "Parry" { trigger attack_hit as target when melee; use { apply(self, parrying, var: 2) } }
+  reaction parry "Parry" { trigger attack_hit as target when melee && armed(self); use { apply(self, parrying, var: 2) } }
 }
 
 monster barbed_devil "Barbed Devil" {
@@ -383,7 +386,7 @@ monster barbed_devil "Barbed Devil" {
   attack claws "Claws" {
     melee +6 reach 5
     hit 2d6 + 3 piercing
-    on_hit { if target.size <= large { grapple(target, 13, 5) } }
+    on_hit { if target.size <= large { grapple(target, 13, 5, limbs: 1) } }
   }
   attack tail "Tail" {
     melee +6 reach 10
@@ -658,15 +661,13 @@ monster black_pudding "Black Pudding" {
   trait amorphous
   trait corrosive_form "Corrosive Form" {
     text "In 1 minute, the pudding can eat through 2 feet of nonmagical wood or metal. Mending repairs a corroded weapon."
-    on attack_done as target when hit && melee {
-      damage(attacker, 1d8 acid)
-      if weapon != none { corrode_weapon(weapon) }
-    }
+    on attack_done as target when hit && melee { damage(attacker, 1d8 acid) }
+    on damaged when is_attack { corrode_what_hit() }
   }
   trait spider_climb
   attack dissolving_pseudopod "Dissolving Pseudopod" { melee +5 reach 10; hit 4d6 + 3 acid; on_hit { corrode_armor(target) } }
   reaction split "Split" {
-    trigger damaged when can_split(self) && (self.bloodied || has_type(lightning) || has_type(slashing))
+    trigger damaged when torn_apart() | unhurt when torn_apart()
     use { split_in_two(self) }
   }
 }
@@ -1320,7 +1321,7 @@ monster chain_devil "Chain Devil" {
   attack chain "Chain" {
     melee +7 reach 10
     hit 2d6 + 4 slashing
-    on_hit { if target.size <= large { restrain_in_grapple(target, 14, 10) } }
+    on_hit { if target.size <= large { restrain_in_grapple(target, 14, 10, limbs: 2) } }
   }
   action conjure_infernal_chain "Conjure Infernal Chain" {
     target creature other seen
@@ -1394,7 +1395,7 @@ monster chuul "Chuul" {
   attack pincer "Pincer" {
     melee +6 reach 10
     hit 1d10 + 4 bludgeoning
-    on_hit { if target.size <= large { grapple(target, 14, 10) } }
+    on_hit { if target.size <= large { grapple(target, 14, 10, limbs: 2) } }
   }
   action paralyzing_tentacles "Paralyzing Tentacles" {
     target creature where has(it, grappled, self)

@@ -83,6 +83,7 @@ constexpr u32 EV_ROLES = 3;
     X(DAMAGE_ROLLED, "damage_rolled", CX_DMG | CX_ATK, "dealer", "target", "observer")             \
     X(TAKE_DAMAGE, "take_damage", CX_DMG | CX_ATK, "target", "dealer", "observer")                 \
     X(DAMAGED, "damaged", CX_DMG | CX_ATK, "target", "dealer", "observer")                         \
+    X(UNHURT, "unhurt", CX_DMG | CX_ATK, "target", "dealer", "observer")                           \
     X(ZERO_HP, "zero_hp", CX_DMG | CX_ATK, "target", "dealer", "observer")                         \
     X(DEATH, "death", CX_DMG | CX_ATK, "target", "dealer", "observer")                             \
     X(HEAL, "heal", CX_HEAL, "target", "healer", "observer")                                       \

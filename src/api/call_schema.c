@@ -55,7 +55,7 @@ static const op_doc COMMANDS[] = {
      "range:int target:creature trigger:text",
      "Readies an action, an attack (action attack, with a weapon as item), a spell or, without any of them, movement "
      "until something happens within `range` feet. target = the only creature it waits for."},
-    {"trigger_ready", "actor:creature! target:creature at:point",
+    {"trigger_ready", "actor:creature! target:creature targets:creatures at:point direction:direction",
      "What the creature was waiting for happens now. target, at = whom or where it strikes, or where it moves."},
     {"stand", "actor:creature!", "Stands up."},
     {"drop_prone", "actor:creature!", "Drops prone."},

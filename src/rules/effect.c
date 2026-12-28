@@ -520,9 +520,9 @@ static status back_in_the_world(session *s, ent_id who, def_id from)
         return DND_OK;
     const point here = e->pos, to = nearest_free(s, e, here);
     const i32 feet = point_distance(here, to);
-    TRY(relocate(s, who, to, true));
     EMIT(s, TELEPORTED, teleported, from, .who = who, .from = {here.x, here.y, here.z, here.map, 0},
          .to = {to.x, to.y, to.z, to.map, 0});
+    TRY(relocate(s, who, to, true));
     if (!db_has_tag(s->db, from, str_find(&s->db->strings, SV("painful_return"))))
         return DND_OK;
     return deal_simple(s, who, 0, dice_make(0, 1, 2 * feet), db_index(s->db, s->db->wk.force), from, false, nullptr);
@@ -539,8 +539,6 @@ status eff_remove(session *s, eff_id id)
     const bool quiet = (f->state & (EFS_PERMANENT | EFS_ITEM | EFS_ZONE)) != 0, waited = f->state & EFS_OUTDONE;
     ent *e = E(s, owner);
     if (e != nullptr) {
-        derive(s, e);
-        const u64 before = e->d.conditions;
         rctx c = ctx_for_effect(s, f);
         if (!waited)
             TRY(run_effect_hooks(s, id, hook_id(EV_END, 0), &c));
@@ -548,6 +546,8 @@ status eff_remove(session *s, eff_id id)
         e = E(s, owner);
         if (f == nullptr || e == nullptr)
             return DND_OK;
+        derive(s, e);
+        const u64 before = e->d.conditions;
         item *thing = (f->state & EFS_ITEM) ? item_get(&s->w, f->item) : nullptr;
         if (thing != nullptr && db_item(s->db, thing->def)->effect == def) {
             memcpy(thing->vars, f->vars, sizeof thing->vars);

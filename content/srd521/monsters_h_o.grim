@@ -474,7 +474,7 @@ monster knight "Knight" {
     ranged +2 range 100 400
     hit 2d10 piercing, 1d8 radiant
   }
-  reaction parry "Parry" { trigger attack_hit as target when melee; use { apply(self, parrying, var: 2) } }
+  reaction parry "Parry" { trigger attack_hit as target when melee && armed(self); use { apply(self, parrying, var: 2) } }
 }
 
 monster kobold_warrior "Kobold Warrior" {
@@ -514,7 +514,7 @@ monster kraken "Kraken" {
   attack tentacle "Tentacle" {
     melee +17 reach 30
     hit 4d6 + 10 bludgeoning
-    on_hit { restrain_in_grapple(target, 20, 30) }
+    on_hit { restrain_in_grapple(target, 20, 30, limbs: 10) }
   }
   action fling "Fling" {
     target creature max_size large where has(it, grappled, self)
@@ -1181,7 +1181,7 @@ monster noble "Noble" {
     melee +3 reach 5
     hit 1d8 + 1 piercing
   }
-  reaction parry "Parry" { trigger attack_hit as target when melee; use { apply(self, parrying, var: 2) } }
+  reaction parry "Parry" { trigger attack_hit as target when melee && armed(self); use { apply(self, parrying, var: 2) } }
 }
 
 monster ochre_jelly "Ochre Jelly" {
@@ -1202,7 +1202,7 @@ monster ochre_jelly "Ochre Jelly" {
     hit 3d6 + 2 acid
   }
   reaction split "Split" {
-    trigger damaged when can_split(self) && (self.bloodied || has_type(lightning) || has_type(slashing))
+    trigger damaged when torn_apart() | unhurt when torn_apart()
     use { split_in_two(self) }
   }
 }
@@ -1285,7 +1285,7 @@ monster otyugh "Otyugh" {
   attack tentacle "Tentacle" {
     melee +6 reach 10
     hit 2d8 + 3 piercing
-    on_hit { if target.size <= medium { grapple(target, 13, 10) } }
+    on_hit { if target.size <= medium { grapple(target, 13, 10, limbs: 2) } }
   }
   action tentacle_slam "Tentacle Slam" {
     target creature any_number where has(it, grappled, self)

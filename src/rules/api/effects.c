@@ -104,7 +104,15 @@ FN(until_end_of) // the effect now lasts until the end of the creature's next tu
 }
 FN(grapple)
 {
-    // Seizes a creature: escape DC and the reach within which it can be held.
+    // Seizes a creature: escape DC and the reach within which it can be held; with `limbs` only so many at a time.
+    if (a[4] > 0) {
+        const ent_id by = a[3] != 0 ? (ent_id)a[3] : dealer_of(c);
+        i64 busy = 0;
+        FOR_ROWS(&c->s->w, TB_EFFECT, effect, f)
+            busy += f->def == c->s->db->wk.grappled && f->source == by && f->owner != (ent_id)a[0];
+        if (busy >= a[4])
+            return DND_OK;
+    }
     const apply_args k = {.def = c->s->db->wk.grappled, .source = a[3] != 0 ? (ent_id)a[3] : dealer_of(c),
                           .dc = (i32)a[1], .vars = {a[2]}, .n_vars = 1, .no_cast = true};
     eff_id id = 0;
@@ -310,7 +318,8 @@ static const builtin TABLE[] = {
     {"remove_by_type", 0, "t:ent, what:effect, types:ints -> bool", remove_by_type,
      "Ends a condition imposed by creatures of the listed types."},
     {"lose_stack", 0, "e:eff", lose_stack, "One level less of a stacking effect; it ends with the last one."},
-    {"grapple", 0, "t:ent, dc:int, reach:int=5, by:ent=0 -> eff", grapple, "Seizes a creature."},
+    {"grapple", 0, "t:ent, dc:int, reach:int=5, by:ent=0, limbs:int=0 -> eff", grapple,
+     "Seizes a creature, at most `limbs` of them at a time if given."},
     {"dispel", 0, "t:ent, level:int -> bool", dispel, "Dispel Magic on a creature."},
     {"dispel_at", 0, "p:point, level:int -> bool", dispel_at, "Dispel Magic on the spells that cover a point."},
     {"dispel_zone", 0, "z:zone", dispel_zone, "Ends the spell that made a zone."},

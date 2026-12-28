@@ -512,7 +512,11 @@ status attack_finish(session *s, atk_ctx *a)
     fire_args all = {.role = {a->attacker, a->target}, .ctx = {.s = s, .atk = a, .test = &a->test,
                                                                .dmg = &a->dmg, .use = a->use},
                      .observers = true, .reactions = true};
-    return fire(s, EV_ATTACK_DONE, &all);
+    TRY(fire(s, EV_ATTACK_DONE, &all));
+    if (a->ammo == 0 || a->ammo_lost || E(s, a->attacker) == nullptr)
+        return DND_OK;
+    const bool plain = a->ammo_plain && a->ammo_base != 0;
+    return leave_ammunition(s, a->attacker, plain ? a->ammo_base : a->ammo_def, plain ? 0 : a->ammo_base);
 }
 
 static status spend_ammunition(session *s, atk_ctx *a)
@@ -530,7 +534,11 @@ static status spend_ammunition(session *s, atk_ctx *a)
             return DND_OK;
         return drop_item(s, a->item, t != nullptr ? t->pos : e->pos, 1);
     }
-    return a->ammo != 0 ? take_item(s, a->ammo, 1) : DND_OK;
+    const item *shot = item_get(&s->w, a->ammo);
+    if (shot == nullptr)
+        return DND_OK;
+    a->ammo_base = shot->base;
+    return take_item(s, a->ammo, 1);
 }
 
 status attack_resolve(session *s, atk_ctx *a)

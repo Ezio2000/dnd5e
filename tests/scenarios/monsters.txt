@@ -68,6 +68,10 @@ dice 20 1
 + damage {"target":"$prey","damage_type":"acid"}
 {"op":"kill","target":"$worm"}
 + effect_lost {"who":"$prey","effect":"swallowed"}
++ condition {"who":"$prey","condition":"restrained","active":null}
+- condition {"condition":"blinded"}
+{"op":"use","actor":"$prey","action":"in_the_carcass.crawl_out"}
++ condition {"who":"$prey","condition":"blinded","active":null}
 + condition {"who":"$prey","condition":"prone","active":true}
 
 # Undead Fortitude: DC 5 + damage, not against radiant damage or critical hits
@@ -97,12 +101,15 @@ seed 1
 seed 1
 {"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
 @pudding {"op":"spawn","monster":"black_pudding","at":[5,5,0,1]}
-{"op":"damage","target":"$pudding","dice":"10","type":"lightning","choices":{"react":"split"}}
+{"op":"damage","target":"$pudding","dice":"10","type":"lightning","choices":{"react":"black_pudding.split"}}
 + damage {"amount":0}
-{"op":"damage","target":"$pudding","dice":"40","type":"force","choices":{"react":"black_pudding.split"}}
 + entity_added {"name":"Black Pudding"}
 {"op":"sheet","actor":"$pudding"}
-= {"sheet":{"hp":14,"size":"medium"}}
+= {"sheet":{"hp":34,"size":"medium"}}
+{"op":"damage","target":"$pudding","dice":"20","type":"force","choices":{"react":"black_pudding.split"}}
++ entity_added {"name":"Black Pudding"}
+{"op":"sheet","actor":"$pudding"}
+= {"sheet":{"hp":7,"size":"small"}}
 
 # Pack Tactics and a charge
 seed 1

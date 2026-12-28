@@ -447,6 +447,7 @@ status travel(session *s, const dnd_command *c)
                           pace == 2 ? -1 : pace == 0 ? 1 : 0, &ok, nullptr));
         EMIT(s, CHECK_RESULT, check_result, c->def, .who = c->actor, .purpose = "forage", .success = ok);
     }
+    forget_ammunition(s, 0); // it stays behind
     i32 feet = 0;
     TRY(roll_dice(s, 0, "encounter_distance", b->distance, &feet));
     note(s, c->actor, "encounter_distance", c->def, feet * 10);

@@ -427,15 +427,14 @@ static bool from_preset(session *s, const dnd_decision *d, i64 *out, u32 cap, u3
 // Who decides for a creature: its player, or whoever has taken control of it (Dominate Person...).
 u32 controller_of(session *s, const ent *e)
 {
-    for (eff_id id = e->eff_first; id != 0;) {
-        const effect *f = eff_get(&s->w, id);
-        if (flag_in(db_effect(s->db, f->def)->flags, FL_CONTROLLED) &&
-            !(f->state & (EFS_ENDING | EFS_DORMANT | EFS_OUTDONE))) {
+    effect *f;
+    def_id def;
+    const effect_def *d;
+    for (eff_iter it = eff_begin(s, e); (d = eff_next(&it, &f, &def)) != nullptr;)
+        if (flag_in(d->flags, FL_CONTROLLED) && !(f->state & EFS_ENDING)) {
             const ent *master = f->source != e->h.id ? E(s, f->source) : nullptr;
             return master != nullptr ? master->controller : 0; // possessed by nobody in play: the game master
         }
-        id = f->next;
-    }
     return e->controller;
 }
 

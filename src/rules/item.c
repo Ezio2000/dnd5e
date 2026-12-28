@@ -357,6 +357,52 @@ status drop_item(session *s, item_id id, point at, i32 qty)
     return move_contents(s, id, 0, at, 0);
 }
 
+// --- spent ammunition ---------------------------------------------------------------------------------------------------
+status leave_ammunition(session *s, ent_id who, def_id def, def_id base)
+{
+    FOR_ROWS(&s->w, TB_ITEM, item, i)
+        if (i->spent && i->thrower == who && i->def == def && i->base == base) {
+            i->qty++;
+            return DND_OK;
+        }
+    NEW_ROW(s, TB_ITEM, item, k);
+    const row_hdr h = k->h;
+    *k = (item){.h = h, .def = def, .base = base, .qty = 1, .identified = true, .spent = true, .thrower = who,
+                .pos = {.map = MAP_ELSEWHERE}};
+    return DND_OK;
+}
+
+i32 spent_ammunition(session *s, ent_id who)
+{
+    i32 n = 0;
+    FOR_ROWS(&s->w, TB_ITEM, item, i)
+        if (i->spent && i->thrower == who)
+            n += i->qty;
+    return n;
+}
+
+void forget_ammunition(session *s, ent_id who)
+{
+    FOR_ROWS(&s->w, TB_ITEM, item, i)
+        if (i->spent && (who == 0 || i->thrower == who))
+            row_free(&s->w, TB_ITEM, i->h.id);
+}
+
+status gather_ammunition(session *s, ent_id who)
+{
+    i32 left = spent_ammunition(s, who) / 2;
+    for (u32 pass = 0; pass < 2; pass++) // half of every kind, then what rounding has left over
+        FOR_ROWS(&s->w, TB_ITEM, item, i) {
+            if (!i->spent || i->thrower != who)
+                continue;
+            const i32 n = imin(pass == 0 ? i->qty / 2 : i->qty % 2, left);
+            left -= n;
+            TRY(give_item(s, who, i->def, i->base, n, nullptr));
+        }
+    forget_ammunition(s, who);
+    return DND_OK;
+}
+
 status drop_held(session *s, ent_id who)
 {
     static const enum item_slot hands[] = {SLOT_MAIN, SLOT_OFF, SLOT_BOTH};

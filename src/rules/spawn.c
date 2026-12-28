@@ -130,6 +130,7 @@ status remove_entity(session *s, ent_id who)
         row_free(&s->w, TB_ITEM, id);
         id = next;
     }
+    forget_ammunition(s, who);
     FOR_ROWS(&s->w, TB_ITEM, item, i)
         if (i->attuned_to == who)
             i->attuned_to = 0;

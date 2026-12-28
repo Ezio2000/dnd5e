@@ -227,7 +227,7 @@ FN(cast)
     const bool responds = db_def(c->s->db, (def_id)a[0])->kind == K_SPELL &&
                           db_spell(c->s->db, (def_id)a[0])->act.triggers.n > 0;
     return cast_free(c->s, u != nullptr ? u : &parent, actor_of(c), (def_id)a[0], (i32)a[1], &t, t != 0, p,
-                     a[3] != 0, responds && u != nullptr ? u->trigger : nullptr);
+                     a[3] != 0, responds && u != nullptr ? u->trigger : nullptr, nullptr);
 }
 FN(learn)
 {

@@ -1,0 +1,185 @@
+| monster duelist "Duelist" {
+|   size medium; type humanoid; alignment "Neutral"; ac 12; init +1; hp 22 4d8+4; speed 30; abilities 12 12 12 10 10 10
+|   senses passive 10; languages [common]; cr 1/2 xp 100 pb 2
+|   attack stab "Stab" { melee +4 reach 5; hit 1d8 + 2 piercing }
+|   action advance "Advance" { use { reposition(15); perform(stab) } }
+| }
+# What the stat blocks say in passing: how many limbs hold somebody, what a monster needs for its tricks, who is spared.
+# --- an aboleth has four tentacles, a barbed devil only one pair of claws
+seed 1
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@devil {"op":"spawn","monster":"barbed_devil","at":[10,10,0,1],"team":2,"name":"Devil"}
+@ann {"op":"spawn","monster":"ogre","at":[11,10,0,1],"team":1,"name":"Ann"}
+@bob {"op":"spawn","monster":"ogre","at":[8,10,0,1],"team":1,"name":"Bob"}
+dice 19
+{"op":"use","actor":"$devil","action":"barbed_devil.claws","target":"$ann"}
++ condition {"who":"$ann","condition":"grappled","active":true}
+{"op":"heal","target":"$ann","dice":"99"}
+dice 19
+{"op":"use","actor":"$devil","action":"barbed_devil.claws","target":"$bob"}
++ damage {"target":"$bob","damage_type":"piercing"}
+- condition {"who":"$bob","condition":"grappled"}
+{"op":"unapply","target":"$ann","effect":"grappled"}
+{"op":"heal","target":"$bob","dice":"99"}
+dice 19
+{"op":"use","actor":"$devil","action":"barbed_devil.claws","target":"$bob"}
++ condition {"who":"$bob","condition":"grappled","active":true}
+
+# --- no parrying without a weapon in hand
+seed 2
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@knight {"op":"spawn","monster":"knight","at":[10,10,0,1],"team":2,"name":"Knight"}
+@ogre {"op":"spawn","monster":"ogre","at":[11,10,0,1],"team":1,"name":"Ogre"}
+dice 13
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$knight"}
+= {"status":"pending","decision":{"prompt":"react","entity":"$knight","options":[{"label":"knight.parry"},{"label":"decline"}]}}
+{"op":"answer","value":0}
++ attack {"hit":null}
+{"op":"sheet","actor":"$knight"}
+{"op":"apply","target":"$knight","effect":"unconscious"}
+{"op":"unapply","target":"$knight","effect":"unconscious"}
+{"op":"unapply","target":"$knight","effect":"prone"}
+dice 13
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$knight"}
+= {"status":"ok"}
++ attack {"hit":true}
+
+# --- the azer burns whom it likes while it can choose, the balor burns everybody
+seed 3
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@azer {"op":"spawn","monster":"azer_sentinel","at":[10,10,0,1],"team":1,"name":"Azer"}
+@pal {"op":"spawn","monster":"ogre","at":[9,10,0,1],"team":1,"name":"Pal"}
+@foe {"op":"spawn","monster":"ogre","at":[11,10,0,1],"team":2,"name":"Foe"}
+dice 20 10 1
+{"op":"start_combat"}
+{"op":"end_turn"}
++ damage {"target":"$foe","damage_type":"fire"}
+- damage {"target":"$pal"}
+{"op":"remove","target":"$azer"}
+{"op":"end_combat"}
+@balor {"op":"spawn","monster":"balor","at":[20,5,0,1],"team":1,"name":"Balor"}
+{"op":"place","actor":"$foe","at":[18,5,0,1]}
+{"op":"place","actor":"$pal","at":[23,5,0,1]}
+dice 20 10 1
+{"op":"start_combat"}
+{"op":"apply","target":"$balor","effect":"stunned"}
+{"op":"end_turn"}
++ damage {"target":"$foe","damage_type":"fire"}
++ damage {"target":"$pal","damage_type":"fire"}
+
+# --- a pudding splits when lightning or a blade touches it, although neither hurts, and when it becomes Bloodied
+seed 4
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@pudding {"op":"spawn","monster":"black_pudding","at":[10,10,0,1],"team":2,"name":"Pudding"}
+{"op":"damage","target":"$pudding","dice":"8","type":"bludgeoning"}
+= {"status":"ok"}
+{"op":"damage","target":"$pudding","dice":"5","type":"slashing"}
+= {"status":"pending","decision":{"prompt":"react","entity":"$pudding"}}
++ damage {"target":"$pudding","amount":0,"immune":true}
+{"op":"answer","value":0}
++ entity_added {"name":"Pudding"}
++ hp_changed {"target":"$pudding","hp":30}
+{"op":"sheet","actor":"$pudding"}
+= {"sheet":{"size":"medium","hp":30,"max_hp":30}}
+{"op":"damage","target":"$pudding","dice":"14","type":"fire"}
+= {"status":"ok"}
+{"op":"damage","target":"$pudding","dice":"2","type":"fire","choices":{"react":"decline"}}
+= {"status":"ok"}
+- entity_added {}
+{"op":"damage","target":"$pudding","dice":"2","type":"fire"}
+= {"status":"ok"}
+
+# --- acid eats what hits it: weapons a little at a time, ammunition at once; half of the other arrows are found again
+seed 5
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@pudding {"op":"spawn","monster":"black_pudding","at":[10,10,0,1],"team":2,"name":"Pudding"}
+@ogre {"op":"spawn","monster":"ogre","at":[16,4,0,1],"team":2,"name":"Ogre"}
+@rae auto {"op":"create_character","class":"ranger","level":5,"name":"Rae","at":[10,4,0,1],"team":1}
+@bow {"op":"give_item","target":"$rae","item":"longbow"}
+@arrows {"op":"give_item","target":"$rae","item":"ammunition_1","base":"arrow","quantity":9}
+{"op":"option","option":"strict_hands","value":0}
+{"op":"equip","actor":"$rae","item":"$bow"}
+{"op":"use","actor":"$rae","action":"recover_ammunition"}
+= {"error":{"reason":"nothing_was_shot"}}
+dice 15
+{"op":"attack","actor":"$rae","target":"$pudding","item":"$bow","ammunition":"$arrows"}
++ attack {"hit":true}
+{"op":"sheet","actor":"$rae"}
+= {"sheet":{"spent_ammunition":null}}
+dice 15
+{"op":"attack","actor":"$rae","target":"$ogre","item":"$bow","ammunition":"$arrows"}
++ attack {"hit":true}
+dice 15
+{"op":"attack","actor":"$rae","target":"$ogre","item":"$bow","ammunition":"$arrows"}
++ attack {"hit":true}
+dice 2
+{"op":"attack","actor":"$rae","target":"$ogre","item":"$bow","ammunition":"$arrows"}
++ attack {"hit":null}
+dice 2
+{"op":"attack","actor":"$rae","target":"$ogre","item":"$bow","ammunition":"$arrows"}
++ attack {"hit":null}
+{"op":"sheet","actor":"$rae"}
+= {"sheet":{"spent_ammunition":4}}
+{"op":"use","actor":"$rae","action":"recover_ammunition"}
++ item_gained {"who":"$rae","item_type":"arrow","quantity":1}
++ item_gained {"who":"$rae","item_type":"ammunition_1","quantity":1}
++ time_passed {"seconds":60}
+{"op":"use","actor":"$rae","action":"recover_ammunition"}
+= {"error":{"reason":"nothing_was_shot"}}
+
+# --- a dominated mind obeys only within 60 feet, and once a day it may resist if it is a mile away
+seed 6
+{"op":"map","map":1,"width":60,"height":20,"terrain":"floor","light":"bright"}
+@fish {"op":"spawn","monster":"aboleth","at":[10,10,0,1],"team":2,"controller":2,"name":"Aboleth"}
+@man {"op":"spawn","monster":"commoner","at":[15,10,0,1],"team":1,"controller":1,"name":"Man"}
+dice 1
+{"op":"use","actor":"$fish","action":"aboleth.dominate_mind","target":"$man"}
++ condition {"who":"$man","condition":"charmed","active":true}
+{"op":"state"}
+= {"entities":[{},{"id":"$man","controller":2}]}
+{"op":"place","actor":"$man","at":[40,10,0,1]}
+{"op":"state"}
+= {"entities":[{},{"id":"$man","controller":1}]}
+{"op":"advance_time","seconds":90000}
+- d20_test {"who":"$man","kind":"save"}
+{"op":"map","map":2,"width":20,"height":20,"terrain":"floor","light":"bright"}
+{"op":"place","actor":"$man","at":[1,1,0,2]}
+{"op":"advance_time","seconds":90000}
++ d20_test {"who":"$man","kind":"save"}
+
+# --- an action that casts a spell is aimed like the spell
+seed 7
+{"op":"map","map":1,"width":60,"height":20,"terrain":"floor","light":"bright"}
+@dragon {"op":"spawn","monster":"adult_black_dragon","at":[10,10,0,1],"team":2,"name":"Dragon"}
+@man {"op":"spawn","monster":"ogre","at":[18,11,0,1],"team":1,"name":"Man"}
+{"op":"actions","actor":"$dragon"}
+{"op":"use","actor":"$dragon","action":"adult_black_dragon.cast_acid_arrow","target":"$man"}
++ spell_cast {"spell":"acid_arrow","level":3}
++ attack {"attacker":"$dragon","target":"$man"}
+{"op":"targets","actor":"$dragon","action":"adult_black_dragon.cast_acid_arrow"}
+= {"targets":["$dragon","$man"]}
+{"op":"place","actor":"$man","at":[55,11,0,1]}
+{"op":"use","actor":"$dragon","action":"adult_black_dragon.cast_acid_arrow","target":"$man"}
+= {"error":{"reason":"out_of_range"}}
+@blue {"op":"spawn","monster":"adult_blue_dragon","at":[10,3,0,1],"team":2,"name":"Blue"}
+{"op":"use","actor":"$blue","action":"adult_blue_dragon.cast_shatter","at":[55,11,0,1]}
+= {"error":{"reason":"out_of_range"}}
+{"op":"place","actor":"$man","at":[20,10,0,1]}
+{"op":"use","actor":"$blue","action":"adult_blue_dragon.cast_shatter","at":[20,10,0,1]}
++ d20_test {"who":"$man","kind":"save"}
+# ... and one that is made of another action hands its aim on; a victim that doesn't fit is asked for again
+@far {"op":"spawn","monster":"ogre","at":[13,3,0,1],"team":1,"name":"Far"}
+dice 20 1 2
+{"op":"start_combat","targets":["$man","$blue","$far"]}
+{"op":"end_turn","choices":{"legendary_action":"adult_blue_dragon.tail_swipe","targets":"Far"}}
++ attack {"attacker":"$blue","target":"$far"}
+{"op":"end_combat"}
+@duelist {"op":"spawn","monster":"duelist","at":[30,10,0,1],"team":2,"name":"Duelist"}
+@near {"op":"spawn","monster":"ogre","at":[31,10,0,1],"team":1,"name":"Near"}
+@other {"op":"spawn","monster":"ogre","at":[28,10,0,1],"team":1,"name":"Other"}
+{"op":"use","actor":"$duelist","action":"duelist.advance","target":"$other","choices":{"move_to":[30,11]}}
++ attack {"attacker":"$duelist","target":"$other"}
+{"op":"use","actor":"$duelist","action":"duelist.advance","target":"$far","choices":{"move_to":[30,10]}}
+= {"status":"pending","decision":{"prompt":"targets","entity":"$duelist"}}
+{"op":"answer","value":["$near"]}
++ attack {"attacker":"$duelist","target":"$near"}

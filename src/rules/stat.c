@@ -69,7 +69,11 @@ const monster_def *stat_block(session *s, ent *e)
 }
 
 // --- derived facts ------------------------------------------------------------------------------------
-void mark_dirty(session *, ent *e) { e->d.valid = false; }
+void mark_dirty(session *s, ent *e)
+{
+    e->d.valid = false;
+    s->changes++;
+}
 
 bool mod_applies(session *s, const effect *f, const modifier *m, const rctx *c)
 {
@@ -95,12 +99,12 @@ static u64 picked_bit(session *s, const ent *e, const effect *f, const modifier 
 
 void derive(session *s, ent *e)
 {
-    if (e->d.valid)
+    if (e->d.valid && (!e->d.fickle || e->d.seen == s->changes))
         return;
     const dnd_content *db = s->db;
     const monster_def *m = stat_block(s, e);
     // Marked valid first: `when` conditions evaluated below may ask for derived facts themselves.
-    e->d = (derived){.valid = true};
+    e->d = (derived){.valid = true, .seen = s->changes};
     if (m != nullptr) {
         e->d.cond_immune = m->cond_immune;
         e->d.languages = m->languages;
@@ -162,6 +166,8 @@ void derive(session *s, ent *e)
         default: break;
         }
     }
+    for (eff_id id = e->eff_first; id != 0; id = eff_get(&s->w, id)->next)
+        e->d.fickle |= db_effect(db, eff_get(&s->w, id)->def)->leans_on_source;
     derive_triggers(s, e);
 }
 

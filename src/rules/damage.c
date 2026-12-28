@@ -238,8 +238,10 @@ status dmg_apply(session *s, dmg_ctx *d, ent_id target, i32 num_, i32 den_, use_
              .immune = (immune & bit) != 0, .critical = d->crit);
         first = false;
     }
-    if (total <= 0)
-        return DND_OK;
+    if (total <= 0) { // subjected to damage that came to nothing
+        a.reactions = true;
+        return fire(s, EV_UNHURT, &a);
+    }
     mark_dirty(s, e);
     if (was_down && e->kind == ENT_CREATURE) {
         TRY(hurt_while_down(s, d, e, loss));

@@ -849,7 +849,7 @@ monster glabrezu "Glabrezu" {
   attack pincer "Pincer" {
     melee +9 reach 10
     hit 2d10 + 5 slashing
-    on_hit { if target.size <= medium { grapple(target, 15, 10) } }
+    on_hit { if target.size <= medium { grapple(target, 15, 10, limbs: 2) } }
   }
   action pummel "Pummel" {
     target creature where has(it, grappled, self)
@@ -886,7 +886,7 @@ monster gladiator "Gladiator" {
     dc 15
     use { each t in save_negates(targets, str, 2d4 + 4 bludgeoning) { if t.size <= medium { apply(t, prone) } } }
   }
-  reaction parry "Parry" { trigger attack_hit as target when melee; use { apply(self, parrying, var: 3) } }
+  reaction parry "Parry" { trigger attack_hit as target when melee && armed(self); use { apply(self, parrying, var: 3) } }
 }
 
 monster gnoll_warrior "Gnoll Warrior" {
@@ -1193,7 +1193,7 @@ monster gray_ooze "Gray Ooze" {
   trait amorphous
   trait corrosive_form "Corrosive Form" {
     text "The ooze can eat through 2-inch-thick, nonmagical metal or wood in 1 round. Mending repairs a corroded weapon."
-    on attack_done as target when hit && melee && weapon != none { corrode_weapon(weapon) }
+    on damaged when is_attack { corrode_what_hit() }
   }
   attack pseudopod "Pseudopod" { melee +3 reach 5; hit 2d8 + 1 acid; on_hit { corrode_armor(target) } }
 }
@@ -1387,7 +1387,7 @@ monster grick "Grick" {
   attack tentacles "Tentacles" {
     melee +4 reach 5
     hit 1d10 + 2 slashing
-    on_hit { if target.size <= medium { grapple(target, 12, 5) } }
+    on_hit { if target.size <= medium { grapple(target, 12, 5, limbs: 1) } }
   }
 }
 
@@ -1401,7 +1401,7 @@ monster griffon "Griffon" {
   languages none
   cr 2 xp 450 pb 2
   multi rend*2
-  attack rend "Rend" { melee +6 reach 5; hit 1d8 + 4 piercing; on_hit { if target.size <= medium { grapple(target, 14, 5) } } }
+  attack rend "Rend" { melee +6 reach 5; hit 1d8 + 4 piercing; on_hit { if target.size <= medium { grapple(target, 14, 5, limbs: 1) } } }
 }
 
 monster grimlock "Grimlock" {

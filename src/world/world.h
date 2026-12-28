@@ -65,6 +65,8 @@ typedef struct derived {
     u8 exhaustion;
     bool unhindered; // magic can't reduce its Speed
     bool valid;
+    bool fickle; // depends on other creatures: only as good as the count of changes it was made at
+    u32 seen;
 } derived;
 
 typedef struct turn_state {
@@ -238,6 +240,7 @@ typedef struct item {
     i32 qty;
     u8 slot;         // item_slot while equipped
     bool identified, lit, curse_broken, hooded;
+    bool spent;        // ammunition that `thrower` has shot and may find again: out of sight, on no map
     ent_id attuned_to; // who has a bond with it, wherever it is
     i64 parted;        // when it was last near that creature, once out of its hands
     i16 charges;

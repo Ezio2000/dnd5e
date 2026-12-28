@@ -285,6 +285,7 @@ status relocate(session *s, ent_id who, point to, bool forced)
             EMIT(s, PUSHED, pushed, 0, .who = who, .from = pub(from), .to = pub(to));
     }
     e->pos = to;
+    s->changes++;
     if (e->rider != 0 && E(s, e->rider) != nullptr)
         taken_along(s, E(s, e->rider), to);
     bool carries = false;
@@ -516,7 +517,6 @@ status push_entity(session *s, ent_id who, point from, i32 feet, bool toward)
             feet -= 10;
         }
     }
-    const point start = e->pos;
     for (i32 i = 0; i < feet / STEP; i++) {
         e = E(s, who);
         i32 dx = e->pos.x - from.x, dy = e->pos.y - from.y;
@@ -550,9 +550,6 @@ status push_entity(session *s, ent_id who, point from, i32 feet, bool toward)
         if (!e->flying && e->pos.z > height_at(s, e->pos))
             break; // over the edge
     }
-    e = E(s, who);
-    if (e->pos.x != start.x || e->pos.y != start.y)
-        EMIT(s, PUSHED, pushed, 0, .who = who, .from = pub(start), .to = pub(e->pos));
     return settle(s, who);
 }
 
@@ -582,6 +579,7 @@ status settle(session *s, ent_id who)
     to.z = (i16)ground;
     if (!can_stand(s, e, to, false))
         to = nearest_free(s, e, to);
+    EMIT(s, MOVED, moved, 0, .who = who, .from = pub(e->pos), .to = pub(to), .mode = "fall");
     TRY(relocate(s, who, to, true));
     return fall(s, who, feet);
 }

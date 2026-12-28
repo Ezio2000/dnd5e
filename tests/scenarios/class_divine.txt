@@ -67,3 +67,19 @@ dice 18 8 5 5 5
 {"op":"use","actor":"$hero","action":"oath_of_devotion.sacred_weapon.consecrate"}
 {"op":"attack","actor":"$hero","target":"$fiend","item":"$sword","choices":{"react":"decline","sacred_weapon_radiant":"yes"}}
 + d20_test {"kind":"attack","terms":[{"from":"oath_of_devotion.sacred_weapon.blessed_blade","value":3}]}
+
+# --- the paladin's aura is only as good as the paladin: its gifts end the moment it can't act
+seed 9
+{"op":"map","map":1,"width":30,"height":20,"terrain":"floor","light":"bright"}
+@pal auto {"op":"create_character","class":"paladin","level":10,"name":"Pal","at":[5,5,0,1],"team":1}
+@friend {"op":"spawn","monster":"guard","at":[16,5,0,1],"team":1,"name":"Friend"}
+{"op":"apply","target":"$friend","effect":"frightened"}
+{"op":"place","actor":"$friend","at":[6,5,0,1]}
+{"op":"state"}
+= {"entities":[{},{"id":"$friend","conditions":null}]}
+{"op":"apply","target":"$pal","effect":"stunned"}
+{"op":"state"}
+= {"entities":[{},{"id":"$friend","conditions":["frightened"]}]}
+{"op":"unapply","target":"$pal","effect":"stunned"}
+{"op":"state"}
+= {"entities":[{},{"id":"$friend","conditions":null}]}

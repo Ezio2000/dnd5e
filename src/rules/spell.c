@@ -580,7 +580,7 @@ status cast_spell(session *s, ent_id actor, def_id spell, const dnd_command *cmd
 }
 
 status cast_free(session *s, use_ctx *parent, ent_id actor, def_id spell, i32 level, const ent_id *targets,
-                 u32 n, point at, bool has_point, rctx *trigger)
+                 u32 n, point at, bool has_point, rctx *trigger, const dnd_command *cmd)
 {
     if (E(s, actor) == nullptr || spell == 0)
         return DND_OK;
@@ -604,7 +604,7 @@ status cast_free(session *s, use_ctx *parent, ent_id actor, def_id spell, i32 le
         u.point = at;
         u.has_point = true;
     }
-    return perform(s, &u, nullptr);
+    return perform(s, &u, cmd);
 }
 
 bool spell_available(session *s, ent *e, def_id spell)
@@ -764,12 +764,8 @@ status release_ready(session *s, ent_id who, const dnd_command *cmd, rctx *trigg
         use_ctx parent = {.ability = k != nullptr ? k->ability : NO_INDEX, .dc = f->dc, .atk = f->atk,
                           .mod = k != nullptr ? k->mod : 0};
         TRY(eff_remove(s, id));
-        const ent_id one = cmd != nullptr ? cmd->target : trigger != nullptr ? trigger_subject(who, trigger) : 0;
-        const point at = cmd != nullptr ? (point){.x = cmd->point.x, .y = cmd->point.y, .z = cmd->point.z,
-                                                  .map = E(s, who)->pos.map}
-                                        : (point){};
-        return cast_free(s, &parent, who, what, slot, &one, one != 0, at,
-                         cmd != nullptr && cmd->has_point, nullptr);
+        const ent_id one = cmd == nullptr && trigger != nullptr ? trigger_subject(who, trigger) : 0;
+        return cast_free(s, &parent, who, what, slot, &one, one != 0, (point){}, false, nullptr, cmd);
     }
     TRY(eff_remove(s, id));
     e = E(s, who);
