@@ -18,6 +18,10 @@ fn free_stride(feet: int) {
   add_movement(self, feet)
   apply(self, unhindered_stride, until: this_turn(), var: feet)
 }
+// The same right after something that may also happen on somebody else's turn.
+fn stride_at_once(feet: int) {
+  if in_combat && !my_turn { reposition(feet, safely: true) } else { free_stride(feet) }
+}
 effect unhindered_stride "Unhindered Stride" (feet) {
   flag no_opportunity
   on moved { feet -= 5; if feet <= 0 { end } }

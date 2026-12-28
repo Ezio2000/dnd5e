@@ -62,3 +62,18 @@ dice 2
 dice 2
 {"op":"check","actor":"$hero","skill":"arcana","dc":15}
 + d20_test {"total":2,"success":null}
+
+# --- two Devious Strikes at once: 9d6 less 5
+seed 6
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+{"op":"option","option":"ask_to_fail_saves","value":0}
+@rogue auto {"op":"create_character","class":"rogue","level":17,"name":"Rogue","at":[5,5],"team":1}
+@pal {"op":"spawn","monster":"guard","at":[7,6],"team":1,"name":"Pal"}
+@giant {"op":"spawn","monster":"hill_giant","at":[6,3],"team":2,"name":"Giant"}
+@blade {"op":"give_item","target":"$rogue","item":"rapier"}
+{"op":"equip","actor":"$rogue","item":"$blade"}
+dice 15 3 1 1 1 1 2 2
+{"op":"attack","actor":"$rogue","target":"$giant","item":"$blade","choices":{"sneak_attack":"yes","cunning_strike":[["daze"],["obscure"]]}}
++ damage {"target":"$giant","amount":9}
++ effect_gained {"who":"$giant","effect":"rogue.sneak_attack.dazed"}
++ condition {"who":"$giant","condition":"blinded","active":true}

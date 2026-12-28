@@ -40,54 +40,48 @@ class rogue "Rogue" {
 
   feature expertise "Expertise" { choose expertise class_level >= 6 ? 4 : 2 }
 
-  // Cunning Strike riders are chosen on the hit, paid for with dice, and take effect after the damage.
+  // Cunning Strike riders are chosen on the hit, paid for with dice, and take effect after the damage. `riders` is the sum
+  // of those chosen: 1 poison, 2 trip, 4 withdraw, 8 daze, 16 knock out, 32 obscure, 64 stealth attack.
   feature sneak_attack "Sneak Attack" {
-    vars poison = 0, trip = 0, withdraw = 0, devious = 0, conceal = 0, stealth = 0
+    vars riders = 0, stealth = 0
     on attack_declared { stealth = effect_on(self, hidden).dc }
     on attack_hit once turn ask "sneak_attack"
       when (finesse || weapon_is(weapon, "ranged")) && with_weapon
            && (has_advantage || (!has_disadvantage && count(helpers(target)) > 0)) {
       let left = (class_level + 1) / 2
       let picks = has(self, improved_cunning_strike) ? 2 : has(self, cunning_strike) ? 1 : 0
+      riders = 0
       while picks > 0 {
         picks -= 1
         choose "cunning_strike" {
           "none" { picks = 0 }
-          "poison" when poison == 0 && left >= 1 && owns(self, poisoners_kit) != none { poison = 1; left -= 1 }
-          "trip" when trip == 0 && left >= 1 && target.size <= large { trip = 1; left -= 1 }
-          "withdraw" when withdraw == 0 && left >= 1 { withdraw = 1; left -= 1 }
-          "stealth_attack" when conceal == 0 && left >= 1 && stealth > 0 && has(self, thief.supreme_sneak) {
-            conceal = 1
+          "poison" when !rides(riders, 1) && left >= 1 && owns(self, poisoners_kit) != none { riders += 1; left -= 1 }
+          "trip" when !rides(riders, 2) && left >= 1 && target.size <= large { riders += 2; left -= 1 }
+          "withdraw" when !rides(riders, 4) && left >= 1 { riders += 4; left -= 1 }
+          "stealth_attack" when !rides(riders, 64) && left >= 1 && stealth > 0 && has(self, thief.supreme_sneak) {
+            riders += 64
             left -= 1
           }
-          "daze" when devious == 0 && left >= 2 && has(self, devious_strikes) { devious = 1; left -= 2 }
-          "knock_out" when devious == 0 && left >= 6 && has(self, devious_strikes) { devious = 2; left -= 6 }
-          "obscure" when devious == 0 && left >= 3 && has(self, devious_strikes) { devious = 3; left -= 3 }
+          "daze" when !rides(riders, 8) && left >= 2 && has(self, devious_strikes) { riders += 8; left -= 2 }
+          "knock_out" when !rides(riders, 16) && left >= 6 && has(self, devious_strikes) { riders += 16; left -= 6 }
+          "obscure" when !rides(riders, 32) && left >= 3 && has(self, devious_strikes) { riders += 32; left -= 3 }
         }
       }
       if left > 0 { add_damage((left)d6) }
     }
-    on attack_done when poison + trip + withdraw + devious + conceal > 0 {
-      let p = poison
-      let t = trip
-      let w = withdraw
-      let d = devious
-      let c = conceal
-      poison = 0
-      trip = 0
-      withdraw = 0
-      devious = 0
-      conceal = 0
+    on attack_done when riders > 0 {
+      let r = riders
+      riders = 0
       let need = 8 + mod(dex) + pb
       if !target.dead && !target.is_object {
-        if p > 0 && !save(target, con, need) { apply(target, toxin, dur: 1 minute, dc: need) }
-        if t > 0 && !save(target, dex, need) { apply(target, prone) }
-        if d == 1 && !save(target, con, need) { apply(target, dazed, until: end_of(target)) }
-        if d == 2 && !save(target, con, need) { apply(target, knocked_senseless, dur: 1 minute, dc: need) }
-        if d == 3 && !save(target, dex, need) { apply(target, blinded, until: end_of(target)) }
+        if rides(r, 1) && !save(target, con, need) { apply(target, toxin, dur: 1 minute, dc: need) }
+        if rides(r, 2) && !save(target, dex, need) { apply(target, prone) }
+        if rides(r, 8) && !save(target, con, need) { apply(target, dazed, until: end_of(target)) }
+        if rides(r, 16) && !save(target, con, need) { apply(target, knocked_senseless, dur: 1 minute, dc: need) }
+        if rides(r, 32) && !save(target, dex, need) { apply(target, blinded, until: end_of(target)) }
       }
-      if w > 0 { free_stride(self.speed / 2) }
-      if c > 0 { hide(self, stealth); apply(self, slipping_back, until: this_turn()) }
+      if rides(r, 4) { stride_at_once(self.speed / 2) }
+      if rides(r, 64) { hide(self, stealth); apply(self, slipping_back, until: this_turn()) }
     }
     effect toxin "Poisoned by Cunning Strike" { conditions [poisoned]; save_ends con }
     effect dazed "Dazed" { flag move_or_act }
@@ -148,6 +142,8 @@ class rogue "Rogue" {
     on d20_rolled once short ask "stroke_of_luck" when !success { set_d20(20) }
   }
 }
+
+fn rides(riders: int, one: int) -> bool = riders / one % 2 == 1
 
 // Allies whose presence next to the target makes a Sneak Attack possible.
 fn helpers(prey: ent) -> ents =
