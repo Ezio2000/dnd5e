@@ -61,7 +61,7 @@ patch monster ogre { hp 90; resist [fire] }
 
 ## 构建
 
-需要 GCC ≥ 15 或 Clang ≥ 19（用到了 C23 的 `#embed` 与 `constexpr`）、CMake ≥ 3.25、Ninja。
+需要 GCC ≥ 15 或 Clang ≥ 19（用到了 C23 的 `#embed` 与 `constexpr`）、CMake ≥ 3.25、Ninja。系统默认的编译器较旧时，在第一条命令前指明，如 `CC=gcc-15 cmake --preset release`。
 
 ```sh
 cmake --preset release && cmake --build --preset release     # 库、工具、示例、测试
