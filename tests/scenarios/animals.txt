@@ -1,0 +1,48 @@
+# What sets some beasts apart.
+seed 1
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
+{"op":"option","option":"ask_to_fail_saves","value":0}
+# --- a tyrannosaurus can't lash with its tail what it holds in its jaws, the others it can
+@rex {"op":"spawn","monster":"tyrannosaurus_rex","at":[5,5,0,1],"team":2,"name":"Rex"}
+@held {"op":"spawn","monster":"ogre","at":[8,5,0,1],"team":1,"name":"Held"}
+@free {"op":"spawn","monster":"ogre","at":[8,8,0,1],"team":1,"name":"Free"}
+dice 15 1 1 1 1
+{"op":"use","actor":"$rex","action":"tyrannosaurus_rex.bite","target":"$held"}
++ condition {"who":"$held","condition":"restrained","active":true}
+{"op":"use","actor":"$rex","action":"tyrannosaurus_rex.tail","target":"$held"}
+= {"error":{"reason":"invalid_target"}}
+dice 15 1 1 1 1
+{"op":"use","actor":"$rex","action":"tyrannosaurus_rex.tail","target":"$free"}
++ condition {"who":"$free","condition":"prone","active":true}
+# --- so can't a giant crocodile
+@croc {"op":"spawn","monster":"giant_crocodile","at":[20,5,0,1],"team":2,"name":"Croc"}
+@prey {"op":"spawn","monster":"ogre","at":[23,5,0,1],"team":1,"name":"Prey"}
+dice 15 1 1 1
+{"op":"use","actor":"$croc","action":"giant_crocodile.bite","target":"$prey"}
++ condition {"who":"$prey","condition":"grappled","active":true}
+{"op":"use","actor":"$croc","action":"giant_crocodile.tail","target":"$prey"}
+= {"error":{"reason":"invalid_target"}}
+# --- an octopus releases its ink only while it is underwater
+@octo {"op":"spawn","monster":"giant_octopus","at":[40,5,0,1],"team":2,"name":"Octo"}
+{"op":"damage","target":"$octo","dice":"3","type":"slashing"}
+= {"status":"ok"}
+{"op":"terrain","terrain":"deep_water","cells":[[45,5,0,1],[46,5,0,1],[47,5,0,1],[48,5,0,1],[49,5,0,1],[50,5,0,1],[51,5,0,1],[52,5,0,1],[45,6,0,1],[46,6,0,1],[47,6,0,1],[48,6,0,1],[49,6,0,1],[50,6,0,1],[51,6,0,1],[52,6,0,1],[45,7,0,1],[46,7,0,1],[47,7,0,1],[48,7,0,1],[49,7,0,1],[50,7,0,1],[51,7,0,1],[52,7,0,1],[45,8,0,1],[46,8,0,1],[47,8,0,1],[48,8,0,1],[49,8,0,1],[50,8,0,1],[51,8,0,1],[52,8,0,1],[45,9,0,1],[46,9,0,1],[47,9,0,1],[48,9,0,1],[49,9,0,1],[50,9,0,1],[51,9,0,1],[52,9,0,1]]}
+{"op":"place","actor":"$octo","at":[46,6,0,1]}
+{"op":"damage","target":"$octo","dice":"3","type":"slashing","choices":{"react":"giant_octopus.ink_cloud","move_to":[50,8]}}
++ zone_added {"zone_type":"giant_octopus.ink","size":10}
++ moved {"who":"$octo","mode":"swim"}
+# --- a boar in its fury, a charging elk
+@boar {"op":"spawn","monster":"boar","at":[5,20,0,1],"team":2,"name":"Boar"}
+@knight {"op":"spawn","monster":"knight","at":[6,20,0,1],"team":1,"name":"Knight"}
+{"op":"use","actor":"$boar","action":"boar.gore","target":"$knight"}
++ d20_test {"who":"$boar","advantage":0}
+{"op":"set","target":"$boar","property":"hp","value":6}
+{"op":"use","actor":"$boar","action":"boar.gore","target":"$knight"}
++ d20_test {"who":"$boar","advantage":1}
+@elk {"op":"spawn","monster":"elk","at":[14,20,0,1],"team":2,"name":"Elk"}
+@squire {"op":"spawn","monster":"ogre","at":[22,20,0,1],"team":1,"name":"Squire"}
+{"op":"move","actor":"$elk","to":[20,20]}
+dice 18 6 6
+{"op":"use","actor":"$elk","action":"elk.ram","target":"$squire"}
++ damage {"target":"$squire","amount":15}
++ condition {"who":"$squire","condition":"prone","active":true}

@@ -555,6 +555,7 @@ monster giant_crocodile "Giant Crocodile" {
   }
   attack tail "Tail" {
     melee +8 reach 10
+    target any where !has(it, held_tight, self) // not what it holds in its jaws
     hit 3d8 + 5 bludgeoning
     on_hit { if target.size <= large { apply(target, prone) } }
   }
@@ -718,8 +719,8 @@ monster giant_octopus "Giant Octopus" {
   }
   reaction ink_cloud "Ink Cloud" {
     uses 1 per day
-    trigger damaged when self.in_water
-    use { create_zone(ink, dur: 1 minute); reposition(speed_by(swim), safely: true, by: swim) }
+    trigger damaged when self.underwater
+    use { create_zone(ink, dur: 1 minute); reposition(speed_by(swim), by: swim) }
   }
   zone ink "Ink Cloud" { area cube 10; obscured heavy }
 }
@@ -1175,8 +1176,8 @@ monster octopus "Octopus" {
   }
   reaction ink_cloud "Ink Cloud" {
     uses 1 per day
-    trigger turn_end as observer when self.in_water && distance(self, who) <= 5 && is_enemy(self, who)
-    use { create_zone(ink, dur: 1 minute); reposition(speed_by(swim), safely: true, by: swim) }
+    trigger turn_end as observer when self.underwater && distance(self, who) <= 5 && is_enemy(self, who)
+    use { create_zone(ink, dur: 1 minute); reposition(speed_by(swim), by: swim) }
   }
   zone ink "Ink Cloud" { area cube 5; obscured heavy }
 }
@@ -1609,6 +1610,7 @@ monster tyrannosaurus_rex "Tyrannosaurus Rex" {
   }
   attack tail "Tail" {
     melee +10 reach 15
+    target any where !has(it, held_tight, self) // not what it holds in its jaws
     hit 4d8 + 7 bludgeoning
     on_hit { if target.size <= huge { apply(target, prone) } }
   }
