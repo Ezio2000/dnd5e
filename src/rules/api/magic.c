@@ -44,7 +44,11 @@ FN(store_spell_)
 }
 FN(cool_down_) // the action may have started a cooldown of its own already
 {
-    return cool_down(c->s, c->self, usage_item(c->s, (def_id)a[0], c->item), (def_id)a[0], a[1]);
+    const def_id act = (def_id)a[0];
+    i32 seconds = sat_i32(a[1]);
+    if (seconds == 0 && db_action(c->s->db, act)->per == PER_COOLDOWN)
+        TRY(num_eval(c, db_action(c->s->db, act)->uses, &seconds));
+    return seconds == 0 ? DND_OK : cool_down(c->s, c->self, usage_item(c->s, act, c->item), act, seconds);
 }
 FN(highest_slot)
 {
@@ -388,11 +392,14 @@ FN(damage_types)
 FN(protect)
 {
     ent_id ids[256];
-    const u32 n = c->use != nullptr ? ids_of(c, a[0], ids, countof(ids)) : 0;
+    use_ctx *u = !c->hook && c->use != nullptr && c->use->trigger != nullptr && c->use->trigger->use != nullptr
+                     ? c->use->trigger->use // a Reaction shields from what it responds to
+                     : c->use;
+    const u32 n = u != nullptr ? ids_of(c, a[0], ids, countof(ids)) : 0;
     for (u32 i = 0; i < n; i++)
-        for (u32 k = 0; k < c->use->n; k++)
-            if (c->use->targets[k] == ids[i])
-                c->use->protected_mask |= bit64(k);
+        for (u32 k = 0; k < u->n; k++)
+            if (u->targets[k] == ids[i])
+                u->protected_mask |= bit64(k);
     return DND_OK;
 }
 FN(bounce)
@@ -429,7 +436,7 @@ static const builtin TABLE[] = {
     {"regain", 0, "r:resource, n:int=1", regain, "Restores a resource."},
     {"regain_uses", 0, "a:action, n:int=1", regain_uses, "Restores uses of an action."},
     {"uses_left", 0, "a:action -> int", uses_left, "Uses of an action remaining."},
-    {"cool_down", 0, "a:action, seconds:int", cool_down_, "The action can't be used again for a while."},
+    {"cool_down", 0, "a:action, seconds:int=0", cool_down_, "The action can't be used again for a while: as long as after using it, unless told otherwise."},
     {"store_spell", 0, "i:item, by:ent, most:int -> bool", store_spell_,
      "A creature casts a spell of at most this level into an item; it is then cast from the `stored_spell` inside."},
     {"stored_levels", 0, "i:item -> int", stored_levels_, "Levels of the spells stored in an item."},

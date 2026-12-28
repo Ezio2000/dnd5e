@@ -404,7 +404,9 @@ typedef struct item_cast {
     i8 dc, attack; // 0 = the user's own
     u8 per;        // own usage limit instead of charges
     u8 uses;
+    u8 area;       // feet, if the item changes the size of the spell's area
     bool self_only;
+    code_ref filter; // only these creatures can be its targets
 } item_cast;
 
 typedef struct tool_use {

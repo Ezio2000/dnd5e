@@ -80,8 +80,18 @@ armor shield_of_the_cavalier "Shield of the Cavalier" {
   reaction protective_field "Protective Field" {
     uses 1 per dawn
     trigger attack_declared as target | attack_declared as observer when is_ally(self, target) && target != self && distance(self, target) <= 5 && can_see(self, target)
-    use { concentrate(1 minute); create_zone(protective_field, at: self.point); cancel() }
+    use { put_up_the_field(); cancel() }
   }
+  reaction field_against_area "Protective Field against an Area of Effect" {
+    shares protective_field
+    trigger save_rolled when by_area | save_rolled as observer when by_area && is_ally(self, roller) && roller != self && distance(self, roller) <= 5 && can_see(self, roller)
+    use { protect(both(self, creatures_near(self, 5) where it.size <= medium)); put_up_the_field(); succeed() }
+  }
+}
+fn put_up_the_field() {
+  concentrate(1 minute)
+  each t in creatures_near(self, 5) where it.size > medium { push(t, 10) } // not completely inside
+  create_zone(protective_field, at: self.point)
 }
 zone protective_field "Protective Field" { area sphere 5; affects any; blocks_move; confines; blocks_line; wards_spells 9 }
 
@@ -313,13 +323,16 @@ staff staff_of_the_woodlands "Staff of the Woodlands" {
   casts wall_of_thorns charges 6
   action tree_form "Tree Form" {
     magic; charges 1; target point ground; range 5
-    use { summon(woodland_tree, at: point) }
+    use { hand_over(item, summon(woodland_tree, at: point)) } // the tree is the staff
   }
 }
 object woodland_tree "Staff of the Woodlands (Tree)" {
   text "A healthy tree, 60 feet tall with a trunk 5 feet in diameter. It radiates a faint aura of Transmutation magic."
   size medium; ac 15; hp 60; speed 0; abilities 1 1 10 1 1 1
-  action revert "Return the Staff to Its Normal Form" { magic; use { dismiss(thing) } }
+  action revert "Return the Staff to Its Normal Form" {
+    magic
+    use { hand_over(owns(thing, staff_of_the_woodlands), self); dismiss(thing) }
+  }
 }
 
 staff staff_of_thunder_and_lightning "Staff of Thunder and Lightning" {
@@ -363,7 +376,7 @@ wondrous stone_of_controlling_earth_elementals "Stone of Controlling Earth Eleme
   weight 5
   action summon_elemental "Summon an Earth Elemental" {
     magic; uses 1 per dawn; target point; range 30
-    use { call_creature(earth_elemental, point, 1 hour) }
+    use { call_creature(earth_elemental, point, 1 hour, 1) }
   }
 }
 
@@ -465,8 +478,8 @@ weapon thunderous_greatclub "Thunderous Greatclub" {
   action clap_of_thunder "Clap of Thunder" {
     magic; dc 15
     area cone 30
-    text "Audible out to 300 feet. Nonmagical objects in the Cone take 3d8 Thunder damage."
-    use { each t in targets { if !save(t, str) { apply(t, prone) } } }
+    text "Audible out to 300 feet."
+    use { each t in targets { if t.is_object { damage(t, 3d8 thunder) } else if !save(t, str) { apply(t, prone) } } }
   }
   action earthquake "Earthquake" {
     magic; uses 1 per dawn; dc 20
@@ -504,8 +517,7 @@ wondrous tome_of_understanding "Tome of Understanding" {
 weapon trident_of_fish_command "Trident of Fish Command" {
   rarity uncommon; attunement; base [trident]; slot main_hand
   charges 3; recharge 1d3 dawn
-  text "Only Beasts that have a Swim Speed can be dominated."
-  casts dominate_beast dc 15 charges 1
+  casts dominate_beast dc 15 charges 1 where speed_by(swim, it) > 0
 }
 
 wondrous universal_solvent "Universal Solvent" {
@@ -555,13 +567,9 @@ effect detecting_enemies "Enemy Detection" {
 wand wand_of_fear "Wand of Fear" {
   rarity rare; attunement; slot main_hand; focus arcane; weight 1
   charges 7; recharge 1d6+1 dawn; fragile
-  text "Command can only be used to order a creature to flee or grovel. Fear fills a 60-foot Cone."
+  text "Command can only be used to order a creature to flee or grovel."
   casts command dc 15 charges 1
-  action fear "Fear (60-foot Cone)" {
-    magic; charges 3; dc 15
-    area cone 60
-    use { concentrate(1 minute); each t in targets { if !save(t, wis) { drop_held(t); apply(t, fear.terrified) } } }
-  }
+  casts fear dc 15 charges 3 area 60
 }
 
 wand wand_of_fireballs "Wand of Fireballs" {
@@ -686,7 +694,7 @@ table wonders "Wand of Wonder Effects" {
   row 83..87 "you turn Invisible" { cast(invisibility, 0, self) }
   row 88..92 "a stream of gems, each worth 1 GP" {
     let gems = roll(1d4) * 10
-    let hit = creatures_at(point, 5)
+    let hit = creatures_in_line(self, point, 30)
     let n = max(1, count(hit))
     each t in hit { damage(t, typed(dice(0, 1) + gems / n, bludgeoning)) }
     note("gems_worth_1_gp", gems)
@@ -786,9 +794,8 @@ wondrous winged_boots "Winged Boots" {
   action take_wing "Sprout Wings" { magic; charges 1; use { apply(self, winged_boots_, dur: 1 hour) } }
 }
 effect winged_boots_ "Winged Boots" {
-  text "If you are flying when the duration expires, you descend 30 feet per round until you land."
   floor speed.fly 30
-  flag no_fall_damage
+  on end { if self.flying { apply(self, feather_fall.drifting, dur: 1 minute, free: true) } } // 30 feet per round
 }
 
 wondrous wings_of_flying "Wings of Flying" {

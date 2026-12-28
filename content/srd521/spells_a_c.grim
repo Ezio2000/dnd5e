@@ -887,12 +887,13 @@ spell command "Command" {
   range 60
   target creature count 1 + up seen
   use {
+    let by_wand = item_is(item, wand_of_fear) // which knows only two commands
     choose "command" {
-      "approach" { each t in targets { if !save(t, wis) { apply(t, approaching, until: end_of(t)) } } }
-      "drop" { each t in targets { if !save(t, wis) { apply(t, dropping, until: end_of(t)) } } }
+      "approach" when !by_wand { each t in targets { if !save(t, wis) { apply(t, approaching, until: end_of(t)) } } }
+      "drop" when !by_wand { each t in targets { if !save(t, wis) { apply(t, dropping, until: end_of(t)) } } }
       "flee" { each t in targets { if !save(t, wis) { apply(t, fleeing, until: end_of(t)) } } }
       "grovel" { each t in targets { if !save(t, wis) { apply(t, groveling, until: end_of(t)) } } }
-      "halt" { each t in targets { if !save(t, wis) { apply(t, halting, until: end_of(t)) } } }
+      "halt" when !by_wand { each t in targets { if !save(t, wis) { apply(t, halting, until: end_of(t)) } } }
     }
   }
   effect approaching "Commanded: Approach" {

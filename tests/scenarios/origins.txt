@@ -30,6 +30,11 @@ dice 5 5 1
 dice 5 5 20
 {"op":"use","actor":"$dragon","action":"breath_weapon.breath_line","direction":[1,0]}
 + damage {"target":"$ogre","amount":5}
+{"op":"use","actor":"$dragon","action":"breath_weapon.breath_line","direction":[1,0]}
+{"op":"use","actor":"$dragon","action":"breath_weapon.breath_line","direction":[1,0]}
+= {"status":"no_uses_left"}
+{"op":"use","actor":"$dragon","action":"breath_weapon.breath_cone","direction":[1,0]}
+= {"status":"no_uses_left"}
 {"op":"sheet","actor":"$dragon"}
 = {"sheet":{"resistances":["cold"]}}
 {"op":"use","actor":"$dragon","action":"draconic_flight.spread_wings"}

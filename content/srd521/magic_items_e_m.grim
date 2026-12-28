@@ -9,27 +9,29 @@ wondrous efficient_quiver "Efficient Quiver" {
 
 wondrous efreeti_bottle "Efreeti Bottle" {
   rarity very_rare
-  weight 1; slot carried
-  vars mood = 0 // 0: never opened, else the number of times the efreeti has served
+  weight 1; slot carried; charges 4
+  text "The charges are the times it can still be opened: whoever dwells inside serves three times at most."
   action open_bottle "Open the Bottle" {
-    magic; uses 1 per dawn
-    use {
-      create_zone(bottle_smoke, at: self.point, until: end_of(self))
-      let r = mood == 0 ? roll_on(efreeti_mood) : 2
-      if r == 1 {
-        let foe = summon(efreeti, at: self.point)
-        set_side(foe, none)
-        apply(foe, called_servant, dur: 5 rounds, free: true)
-        turn_mundane(item)
-      }
-      else if r == 10 {
-        let servant = call_creature(efreeti, self.point, 1 hour)
-        apply(servant, one_wish, free: true)
-        turn_mundane(item)
-      }
-      else if mood == 3 { narrate("The efreeti escapes and disappears, and the bottle loses its magic."); turn_mundane(item) }
-      else { mood += 1; call_creature(efreeti, self.point, 1 hour) }
+    magic; cooldown 1 day
+    use { apply(self, smoking_bottle, until: this_turn(), free: true) }
+  }
+}
+effect smoking_bottle "Smoke from an Efreeti Bottle" {
+  on begin { create_zone(bottle_smoke, at: self.point, until: this_turn()) }
+  on end { // in a flash of harmless fire an efreeti appears
+    let r = item.charges == 4 ? roll_on(efreeti_mood) : 2
+    if r == 1 {
+      let foe = summon(efreeti, at: self.point)
+      set_side(foe, none)
+      apply(foe, called_servant, dur: 5 rounds, free: true)
+      turn_mundane(item)
     }
+    else if r == 10 {
+      apply(call_creature(efreeti, self.point, 1 hour), one_wish, free: true)
+      turn_mundane(item)
+    }
+    else if item.charges == 1 { narrate("The efreeti escapes and disappears, and the bottle loses its magic."); turn_mundane(item) }
+    else { use_charges(item); call_creature(efreeti, self.point, 1 hour) }
   }
 }
 zone bottle_smoke "Thick Smoke" { area emanation 10; obscured heavy }
@@ -47,25 +49,25 @@ table efreeti_mood "Efreeti Bottle" {
 wondrous elemental_gem_air "Elemental Gem (Blue Sapphire)" {
   rarity uncommon
   consumable; weight 0
-  action break_gem "Break the Gem" { utilize; use { call_creature(air_elemental, self.point, 1 hour) } }
+  action break_gem "Break the Gem" { utilize; use { call_creature(air_elemental, self.point, 1 hour, 1) } }
 }
 
 wondrous elemental_gem_water "Elemental Gem (Emerald)" {
   rarity uncommon
   consumable; weight 0
-  action break_gem "Break the Gem" { utilize; use { call_creature(water_elemental, self.point, 1 hour) } }
+  action break_gem "Break the Gem" { utilize; use { call_creature(water_elemental, self.point, 1 hour, 1) } }
 }
 
 wondrous elemental_gem_fire "Elemental Gem (Red Corundum)" {
   rarity uncommon
   consumable; weight 0
-  action break_gem "Break the Gem" { utilize; use { call_creature(fire_elemental, self.point, 1 hour) } }
+  action break_gem "Break the Gem" { utilize; use { call_creature(fire_elemental, self.point, 1 hour, 1) } }
 }
 
 wondrous elemental_gem_earth "Elemental Gem (Yellow Diamond)" {
   rarity uncommon
   consumable; weight 0
-  action break_gem "Break the Gem" { utilize; use { call_creature(earth_elemental, self.point, 1 hour) } }
+  action break_gem "Break the Gem" { utilize; use { call_creature(earth_elemental, self.point, 1 hour, 1) } }
 }
 
 potion elixir_of_health "Elixir of Health" {
@@ -176,7 +178,7 @@ wondrous feather_token_bird "Feather Token (Bird)" {
   consumable; weight 0
   action toss "Toss the Token" {
     magic; target point; range 5
-    use { apply(call_creature(roc, point, 1 day), feathered_carrier, free: true) }
+    use { apply(call_creature(roc, point, 1 day, 2), feathered_carrier, free: true) }
   }
 }
 effect feathered_carrier "Giant Bird" {
@@ -231,7 +233,7 @@ effect floating_whip "Floating Whip" (at) {
     use { at = target.point; if spell_attack(target, melee: true) { damage(target, 1d6 + 5 force) } }
   }
   action dismiss_whip "Dismiss the Whip" { magic; use { remove(self, floating_whip) } }
-  on turn_end when has(self, incapacitated) { end }
+  on gained when has(self, incapacitated) { end }
 }
 
 wondrous figurine_bronze_griffon "Figurine of Wondrous Power (Bronze Griffon)" {
@@ -280,20 +282,21 @@ wondrous figurine_goat_of_terror "Figurine of Wondrous Power (Ivory Goat of Terr
     magic; cooldown 15 days; target point ground; range 60
     use { apply(bring_to_life(giant_goat, point, 3 hours), goat_of_terror, var: self, free: true) }
   }
-}
-effect goat_of_terror "Goat of Terror" (rider) {
-  duration dispelled
-  flag cant_attack
-  vars horns = 0
-  on begin { create_zone(terrifying_goat, on: self) }
-  action remove_horn "Offer a Horn" {
-    magic; requires horns < 2 "no_horns_left"
+  action remove_horn "Remove a Horn of the Goat" {
+    magic; target creature other where has(it, goat_of_terror, self) && get_var(effect_on(it, goat_of_terror), 1) < 2; range touch
     use {
-      horns += 1
-      let blade = give(rider, horns == 1 ? item@goat_horn_lance : item@goat_horn_sword)
-      note("horn_removed", horns, rider)
+      let goat = effect_on(target, goat_of_terror)
+      let taken = get_var(goat, 1)
+      give(self, taken == 0 ? item@goat_horn_lance : item@goat_horn_sword)
+      set_var(goat, 1, taken + 1)
     }
   }
+}
+effect goat_of_terror "Goat of Terror" (rider: ent) {
+  vars horns = 0 // taken off
+  duration dispelled
+  flag cant_attack
+  on begin { create_zone(terrifying_goat, on: self) }
   on end {
     let one = owns(rider, goat_horn_lance)
     if one != none { consume(one) }
@@ -368,6 +371,7 @@ effect unruly_steed "Unruly Steed" {
   text "Ignores all orders, even the command to turn back into a figurine. Whoever mounts it is carried off to the plane of Hades."
   duration dispelled
   flag controlled
+  tags [unruly]
   on turn_start|turn_end when source.mount == self { send_away(source); dismiss(self) }
 }
 
@@ -556,8 +560,10 @@ wondrous hat_of_many_spells "Hat of Many Spells" {
   action pull_a_spell "Pull an Unknown Spell out of the Hat" {
     uses 1 per short
     use {
-      let what = pick_spell(wizard, 9, 1)
-      if what != none && lose_slot(what.level) {
+      let what = pick_spell(wizard, highest_slot(), 1)
+      if what != none {
+        if what.cost > 1000 gp { refuse("material_too_costly") }
+        if !lose_slot(what.level) { refuse("no_spell_slot") }
         if check(self, arcana, 10 + what.level) { cast(what, what.level) }
         else { regain_uses(hat_of_many_spells.pull_a_spell); roll_on(hat_mishaps) }
       }
@@ -568,7 +574,13 @@ table hat_mishaps "Hat of Many Spells" {
   dice 1d100
   row 1..50 "a random spell" {
     let r = roll(1d10)
-    if r <= 2 { cast(enlarge_reduce) }
+    if r <= 2 {
+      let t = pick_one(both(self, creatures_near(self, 30) where can_see(self, it)), "target")
+      if is_ally(self, t) || !save(t, con) {
+        concentrate(1 minute)
+        apply(t, r == 1 ? effect@enlarge_reduce.enlarged : effect@enlarge_reduce.reduced)
+      }
+    }
     if r == 3 { cast(faerie_fire) }
     if r == 4 { cast(fireball) }
     if r == 5 { cast(gust_of_wind) }
@@ -911,13 +923,17 @@ wondrous iron_bands "Iron Bands" {
 effect bound_in_iron "Iron Bands" (bands) {
   duration dispelled
   while restrained
-  vars retry = 0
-  action break_bands "Break the Iron Bands" {
-    requires now >= retry "failed_within_24_hours"
-    use {
-      if check(self, athletics, 20) { consume(bands); remove(self, bound_in_iron) }
-      else { retry = now + 1 day }
-    }
+}
+action break_iron_bands "Break the Iron Bands" {
+  universal
+  requires !immunized(self, "iron_bands") "failed_within_24_hours"
+  target creature with_self where has(it, bound_in_iron); range touch
+  use {
+    if check(self, athletics, 20) {
+      let bands: item = get_var(effect_on(target, bound_in_iron), 0)
+      remove(target, bound_in_iron)
+      consume(bands)
+    } else { immunize(self, "iron_bands") }
   }
 }
 
@@ -980,8 +996,12 @@ weapon javelin_of_lightning "Javelin of Lightning" {
 
 wondrous lantern_of_revealing "Lantern of Revealing" {
   rarity uncommon
-  weight 2; light 30 30; burns 6 hours; fuel oil; while_lit; slot carried
-  on begin { create_zone(revealing_light, on: self) }
+  weight 2; light 30 30; burns 6 hours; fuel oil; while_lit; slot carried; hood 5
+  on begin when !item.hooded { create_zone(revealing_light, on: self) }
+  action set_hood "Lower or Raise the Hood" {
+    utilize
+    use { if toggle_hood(item) { end_zone(my_zone(revealing_light)) } else { create_zone(revealing_light, on: self) } }
+  }
 }
 zone revealing_light "Light of a Lantern of Revealing" { area emanation 30; affects any; inside { immune_condition invisible } }
 
@@ -1052,31 +1072,36 @@ wondrous manual_of_gainful_exercise "Manual of Gainful Exercise" {
 wondrous manual_of_clay_golems "Manual of Golems (Clay Golem)" {
   rarity very_rare
   weight 5
-  action build "Create a Clay Golem" { time 30 days; use { build_golem(clay_golem, 65000 gp, item) } }
+  action read "Read the Manual" { utilize; use { read_of_golems() } }
+  action build "Create a Clay Golem" { requires slots(5) >= 2 "needs_two_level_5_spell_slots"; time 30 days; use { build_golem(clay_golem, 65000 gp, item) } }
 }
 // Whoever can't use the manual but tries to read it is hurt by it.
+fn read_of_golems() {
+  if slots(5) < 2 { damage(self, 6d6 psychic) } else { narrate("The manual can be deciphered and used.") }
+}
 fn build_golem(what: monster, price: int, manual: item) {
-  if slots(5) < 2 { damage(self, 6d6 psychic) }
-  else if pay(self, price) { summon(what, at: self.point); consume(manual) }
-  else { note("cannot_pay_for_supplies", price) }
+  if pay(self, price) { summon(what, at: self.point); consume(manual) } else { refuse("cannot_pay_for_supplies") }
 }
 
 wondrous manual_of_flesh_golems "Manual of Golems (Flesh Golem)" {
   rarity very_rare
   weight 5
-  action build "Create a Flesh Golem" { time 60 days; use { build_golem(flesh_golem, 50000 gp, item) } }
+  action read "Read the Manual" { utilize; use { read_of_golems() } }
+  action build "Create a Flesh Golem" { requires slots(5) >= 2 "needs_two_level_5_spell_slots"; time 60 days; use { build_golem(flesh_golem, 50000 gp, item) } }
 }
 
 wondrous manual_of_iron_golems "Manual of Golems (Iron Golem)" {
   rarity very_rare
   weight 5
-  action build "Create an Iron Golem" { time 120 days; use { build_golem(iron_golem, 100000 gp, item) } }
+  action read "Read the Manual" { utilize; use { read_of_golems() } }
+  action build "Create an Iron Golem" { requires slots(5) >= 2 "needs_two_level_5_spell_slots"; time 120 days; use { build_golem(iron_golem, 100000 gp, item) } }
 }
 
 wondrous manual_of_stone_golems "Manual of Golems (Stone Golem)" {
   rarity very_rare
   weight 5
-  action build "Create a Stone Golem" { time 90 days; use { build_golem(stone_golem, 80000 gp, item) } }
+  action read "Read the Manual" { utilize; use { read_of_golems() } }
+  action build "Create a Stone Golem" { requires slots(5) >= 2 "needs_two_level_5_spell_slots"; time 90 days; use { build_golem(stone_golem, 80000 gp, item) } }
 }
 
 wondrous manual_of_quickness_of_action "Manual of Quickness of Action" {
@@ -1128,7 +1153,10 @@ effect reflecting "Activated Mirror" { duration dispelled; on begin { create_zon
 zone life_trap "Mirror of Life Trapping" {
   area emanation 30; affects any
   on appear|enter|start_inside when who != source && !who.is_object && who.type != construct && can_see(who, zone.host) {
-    if !save(who, cha, 15) { apply(who, mirror_cell, tied_to: effect_on(zone.host, life_trapping_mirror.cells), free: true) }
+    if !save(who, cha, 15) {
+      if count(creatures_with(mirror_cell)) >= 12 { remove(random_of(creatures_with(mirror_cell)), mirror_cell) } // all cells are taken
+      apply(who, mirror_cell, tied_to: effect_on(zone.host, life_trapping_mirror.cells), free: true)
+    }
   }
 }
 effect mirror_cell "Trapped in a Mirror" {

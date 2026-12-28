@@ -528,31 +528,20 @@ FN(take_over)
         z->source = (ent_id)a[1];
     return DND_OK;
 }
-FN(drift_zone) // moves a zone away from its creator (Cloudkill), and those inside with it (Tsunami)
+// Moves a zone by some cells, with those in `inside` as far as they are no larger than `most`. A shell of force carries
+// them exactly along, from anything else they may find themselves next to where they were taken.
+static status sweep_along(rctx *c, zone_id id, i32 dx, i32 dy, const ent_id *inside, u32 n, i32 most, bool shell)
 {
     session *s = c->s;
-    zone *z = zone_get(&s->w, (zone_id)a[0]);
-    const ent *e = z != nullptr ? E(s, z->source) : nullptr;
-    if (e == nullptr)
-        return DND_OK;
-    i32 dx = isign(z->pos.x - e->pos.x), dy = isign(z->pos.y - e->pos.y);
-    if (dx == 0 && dy == 0)
-        dx = 1;
-    dx *= (i32)a[1] / 5;
-    dy *= (i32)a[1] / 5;
-    const point p = {.x = (i16)(z->pos.x + dx), .y = (i16)(z->pos.y + dy), .z = z->pos.z, .map = z->pos.map};
+    point p = zone_get(&s->w, id)->pos;
+    p.x = (i16)(p.x + dx);
+    p.y = (i16)(p.y + dy);
     if (map_cell(&s->w, p.map, p.x, p.y) == nullptr)
         return DND_OK;
-    ent_id inside[128];
-    u32 n = 0;
-    if (a[2] != 0) {
-        const area_inst area = zone_area(s, z);
-        n = area_entities(s, &area, inside, countof(inside));
-    }
-    TRY(zone_move(s, (zone_id)a[0], p));
+    TRY(zone_move(s, id, p));
     for (u32 i = 0; i < n; i++) {
         ent *t = E(s, inside[i]);
-        if (t == nullptr || t->dead || size_of(s, t) > SZ_HUGE || has_flag(s, t, FL_CANT_BE_MOVED))
+        if (t == nullptr || t->dead || size_of(s, t) > most || has_flag(s, t, FL_CANT_BE_MOVED))
             continue;
         const point from = t->pos;
         point to = from;
@@ -560,12 +549,78 @@ FN(drift_zone) // moves a zone away from its creator (Cloudkill), and those insi
         to.y = (i16)(to.y + dy);
         if (map_cell(&s->w, to.map, to.x, to.y) == nullptr)
             continue;
-        to = nearest_free(s, t, to);
+        to = shell ? to : nearest_free(s, t, to);
         EMIT(s, PUSHED, pushed, cause_of(c), .who = inside[i], .from = {from.x, from.y, from.z, from.map, 0},
              .to = {to.x, to.y, to.z, to.map, 0});
         TRY(relocate(s, inside[i], to, true));
     }
     return DND_OK;
+}
+FN(drift_zone) // moves a zone away from its creator (Cloudkill), and those inside with it (Tsunami)
+{
+    const zone *z = zone_get(&c->s->w, (zone_id)a[0]);
+    const ent *e = z != nullptr ? E(c->s, z->source) : nullptr;
+    if (e == nullptr)
+        return DND_OK;
+    i32 dx = isign(z->pos.x - e->pos.x);
+    const i32 dy = isign(z->pos.y - e->pos.y), cells = (i32)a[1] / 5;
+    if (dx == 0 && dy == 0)
+        dx = 1;
+    ent_id inside[128];
+    const area_inst area = zone_area(c->s, z);
+    const u32 n = a[2] != 0 ? area_entities(c->s, &area, inside, countof(inside)) : 0;
+    return sweep_along(c, (zone_id)a[0], dx * cells, dy * cells, inside, n, SZ_HUGE, false);
+}
+// Could a shell with these creatures in it lie there? Not on anybody else, nor with them inside a wall.
+static bool shell_fits(session *s, const area_inst *shell, const ent_id *inside, u32 n, i32 dx, i32 dy)
+{
+    ent_id touched[128];
+    const u32 k = area_entities(s, shell, touched, countof(touched));
+    for (u32 i = 0; i < k; i++) {
+        bool with_us = E(s, touched[i])->dead;
+        for (u32 j = 0; j < n; j++)
+            with_us |= inside[j] == touched[i];
+        if (!with_us)
+            return false;
+    }
+    for (u32 i = 0; i < n; i++) {
+        ent *t = E(s, inside[i]);
+        const i32 wide = space_of(s, t);
+        for (i32 c = 0; c < wide * wide; c++) {
+            point q = t->pos;
+            q.x = (i16)(q.x + dx + c % wide);
+            q.y = (i16)(q.y + dy + c / wide);
+            const terrain_def *ground = terrain_at(s, q);
+            if (ground == nullptr || ground->blocks_move || height_at(s, q) > q.z)
+                return false;
+        }
+    }
+    return true;
+}
+FN(roll_zone) // a hollow sphere rolls until something solid is in its way, whoever is inside comes along
+{
+    session *s = c->s;
+    const point to = point_unpack(a[1]);
+    const zone *z = zone_get(&s->w, (zone_id)a[0]);
+    if (z == nullptr || z->pos.map != to.map)
+        return DND_OK;
+    const point from = z->pos;
+    ent_id inside[128];
+    const area_inst area = zone_area(s, z);
+    const u32 n = area_entities(s, &area, inside, countof(inside));
+    const i32 steps = imax(iabs(to.x - from.x), iabs(to.y - from.y));
+    i32 dx = 0, dy = 0;
+    for (i32 i = 1; i <= steps; i++) {
+        const i32 x = (to.x - from.x) * i / steps, y = (to.y - from.y) * i / steps;
+        area_inst there = area;
+        there.origin.x = (i16)(from.x + x);
+        there.origin.y = (i16)(from.y + y);
+        if (!shell_fits(s, &there, inside, n, x, y))
+            break;
+        dx = x;
+        dy = y;
+    }
+    return dx == 0 && dy == 0 ? DND_OK : sweep_along(c, (zone_id)a[0], dx, dy, inside, n, SZ_GARGANTUAN, true);
 }
 FN(pull_zone) // step by step toward a point
 {
@@ -581,6 +636,14 @@ FN(pull_zone) // step by step toward a point
             return DND_OK;
         TRY(zone_move(c->s, (zone_id)a[0], p));
     }
+    return DND_OK;
+}
+FN(beside)
+{
+    point p = point_unpack(a[0]);
+    p.x = (i16)(p.x + COMPASS[a[2] & 7][0] * a[1] / 5);
+    p.y = (i16)(p.y + COMPASS[a[2] & 7][1] * a[1] / 5);
+    *ret = map_cell(&c->s->w, p.map, p.x, p.y) != nullptr ? point_pack(p) : a[0];
     return DND_OK;
 }
 FN(shift_zone)
@@ -697,7 +760,24 @@ FN(summon)
     *ret = id;
     return DND_OK;
 }
-FN(dismiss_) { return remove_entity(c->s, (ent_id)a[0]); }
+FN(dismiss_) // what it was here for ends first
+{
+    session *s = c->s;
+    const u32 end = hook_id(EV_END, 0);
+    for (bool again = true; again;) {
+        again = false;
+        const ent *e = E(s, (ent_id)a[0]);
+        for (eff_id id = e != nullptr ? e->eff_first : 0; id != 0 && !again;) {
+            const effect *f = eff_get(&s->w, id);
+            if (!(f->state & EFS_ENDING) && db_effect(s->db, f->def)->hook_mask[end / 64] & bit64(end % 64)) {
+                TRY(eff_remove(s, id));
+                again = eff_get(&s->w, id) == nullptr; // the list has changed
+            }
+            id = again ? 0 : f->next;
+        }
+    }
+    return remove_entity(s, (ent_id)a[0]);
+}
 FN(transform)
 {
     // Must run inside the effect that sustains the new shape; ending the effect reverts it.
@@ -820,6 +900,7 @@ static const builtin TABLE[] = {
     {"facing", 0, "z:zone -> int", facing, "Compass direction (0 north, clockwise) in which a zone points."},
     {"step", 0, "t:ent, dir:int -> bool", step_,
      "Moves 5 feet in a compass direction, through other creatures' spaces; false if something solid is in the way."},
+    {"beside", 0, "p:point, feet:int, dir:int -> point", beside, "The point some feet away in a compass direction."},
     {"set_terrain", 0, "at:point, feet:int, what:terrain", set_terrain, "Changes the ground in a square around a point."},
     {"dig", 0, "at:point, feet:int, depth:int", dig, "Lowers the ground in a square; whoever stands there falls."},
     {"end_zone", 0, "z:zone", end_zone, "Removes a zone."},
@@ -830,6 +911,8 @@ static const builtin TABLE[] = {
     {"pull_zone", 0, "z:zone, to:point, feet:int", pull_zone, "Moves a zone toward a point."},
     {"drift_zone", 0, "z:zone, feet:int, carry:bool=0", drift_zone,
      "Moves a zone away from its creator; carry = with the creatures in it that are Huge at most."},
+    {"roll_zone", 0, "z:zone, to:point", roll_zone,
+     "Moves a zone toward a point until something solid stops it, with everybody inside."},
     {"set_zone_size", 0, "z:zone, feet:int", set_zone_size, "Resizes a zone."},
     {"shift_zone", 0, "z:zone, feet:int, dir:int", shift_zone, "Moves a zone in a compass direction."},
     {"turn_zone", 0, "z:zone, dir:int", turn_zone_, "Points a line, cone or wall in a compass direction."},

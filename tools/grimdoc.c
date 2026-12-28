@@ -22,6 +22,7 @@ static const gloss FIELD_NOTES[] = {
     {"in_lair", "所在地图是巢穴"}, {"actor", "执行动作或施法的生物"}, {"targets", "选定的目标"}, {"target", "其中第一个"},
     {"point", "选定的位置"}, {"cast_by", "被回应的法术由谁施放"}, {"cast_spell", "被回应的法术"},
     {"cast_slot", "被回应的法术的环阶"}, {"targets_only_me", "该法术只以自己为目标"},
+    {"by_area", "被回应的法术或动作影响一片区域"},
     {"slot_expended", "消耗的法术位环阶；戏法与免费施放为 0"}, {"charges_spent", "消耗的充能"},
     {"spell_seconds", "法术持续的秒数"}, {"d20", "生效的那枚 d20"}, {"total", "骰值加上加值"}, {"target_number", "DC 或 AC"},
     {"vs_magic", "对抗任何魔法"}, {"vs_concentration", "为维持专注而做的豁免"}, {"relies_on_sight", "依赖视觉的检定"},

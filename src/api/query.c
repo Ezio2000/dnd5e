@@ -77,9 +77,10 @@ uint32_t dnd_list_actions(dnd_session *s, dnd_id creature, dnd_action_info *out,
         if (count++ >= capacity || out == nullptr)
             continue;
         const status st = action_ready(s, e, &src[i]);
-        const bool counted = a->per != PER_NONE && a->per != PER_TURN && a->per != PER_COOLDOWN;
+        const def_id key = usage_key(s, src[i].action);
+        const enum usage_per per = db_action(s->db, key)->per;
+        const bool counted = per != PER_NONE && per != PER_TURN && per != PER_COOLDOWN;
         const i32 max = counted ? action_uses_max(s, e, src[i].action, src[i].via) : -1;
-        const def_id key = a->shared_use != 0 ? a->shared_use : src[i].action;
         const i32 spent = counted ? uses_spent(s, src[i].object != 0 ? src[i].object : creature,
                                                usage_item(s, src[i].action, src[i].item), key)
                                   : 0;

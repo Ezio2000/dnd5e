@@ -527,6 +527,24 @@ FN(creatures_in_cube) // centered on the point, as far as an even number of cell
     const u32 n = area_entities(c->s, &area, ids, countof(ids));
     return give_ids(c, ids, same_plane(c->s, who(c, actor_of(c)), ids, n), ret);
 }
+FN(creatures_in_line) // from a creature toward a point
+{
+    ent *e = who(c, a[0]);
+    const point to = point_unpack(a[1]);
+    ent_id ids[256];
+    u32 n = 0;
+    if (e != nullptr && (e->pos.x != to.x || e->pos.y != to.y)) {
+        const area_inst area = {.shape = AREA_LINE, .origin = e->pos, .dir_x = 2 * (to.x - e->pos.x),
+                                .dir_y = 2 * (to.y - e->pos.y), .size = (i32)a[2], .width = (i32)a[3]};
+        n = area_entities(c->s, &area, ids, countof(ids));
+        u32 k = 0;
+        for (u32 i = 0; i < n; i++)
+            if (ids[i] != e->h.id)
+                ids[k++] = ids[i];
+        n = k;
+    }
+    return give_ids(c, ids, same_plane(c->s, e, ids, n), ret);
+}
 FN(creatures_in)
 {
     const zone *z = zone_get(&c->s->w, (zone_id)a[0]);
@@ -821,6 +839,8 @@ static const builtin TABLE[] = {
     {"enemies_near", 0, "t:ent, feet:int -> ents", enemies_near, "Enemies within a distance."},
     {"creatures_at", 0, "p:point, radius:int -> ents", creatures_at, "Creatures in a sphere."},
     {"creatures_in_cube", 0, "p:point, side:int -> ents", creatures_in_cube, "Creatures in a cube around a point."},
+    {"creatures_in_line", 0, "from:ent, to:point, length:int, width:int=5 -> ents", creatures_in_line,
+     "Other creatures in a line that starts at a creature and points toward a place."},
     {"creatures_in", 0, "z:zone -> ents", creatures_in, "Creatures inside a zone."},
     {"level_in", 0, "k:class, of:ent=0 -> int", level_in, "Levels in a class."},
     {"col", CX_EFF, "name:str -> int", col, "Class table column at the current class level."},

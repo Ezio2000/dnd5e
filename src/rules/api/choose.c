@@ -304,7 +304,7 @@ FN(pick_any_spell)
     u32 n = 0;
     for (u32 i = 0; i < total; i++) {
         const def_id id = db->by_kind[K_SPELL].data[i];
-        if (db_spell(db, id)->level <= a[0] && db_spell(db, id)->act.triggers.n == 0)
+        if (db_spell(db, id)->level <= a[0] && db_spell(db, id)->level >= a[1] && db_spell(db, id)->act.triggers.n == 0)
             o[n++] = (dnd_option){.label = db_id(db, id), .def = id, .value = id};
     }
     return ask_spell(c, o, n, ret);
@@ -393,7 +393,7 @@ static const builtin TABLE[] = {
     {"pick_spell", 0, "list:class, max:int, min:int=0 -> spell", pick_spell,
      "Chooses a spell of a class list by level; spells cast as Reactions are left out."},
     {"pick_prepared", 0, "max:int -> spell", pick_prepared, "Chooses one of the actor's own leveled spells."},
-    {"pick_any_spell", 0, "max:int -> spell", pick_any_spell, "Chooses any spell up to a level."},
+    {"pick_any_spell", 0, "max:int, min:int=0 -> spell", pick_any_spell, "Chooses any spell of these levels."},
     {"pick_item", 0, "filter:int=0, of:ent=0, except:item=0 -> item", pick_item,
      "Chooses a carried item: 0 any, 1 weapon, 2 armor, 3 magic item, 4 nonmagical weapon, "
      "5 nonmagical ammunition or blade, 6 potion, 7 weapon or ammunition."},

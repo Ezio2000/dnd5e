@@ -101,6 +101,9 @@ bool db_has_tag(const dnd_content *db, def_id id, str_id tag)
     for (u32 i = 0; i < d->tags.n; i++)
         if (d->tags.p[i] == tag)
             return true;
+    const defn *of = db_def(db, d->parent);
+    if (d->kind == K_EFFECT && of->kind == K_ITEM && ((const item_def *)of->data)->effect == id)
+        return db_has_tag(db, d->parent, tag); // the tags of an item hold for whoever wears it
     return d->kind == K_EFFECT && d->cat >= CAT_CURSE && sv_is(sv_from(db_str(db, tag)), categories[d->cat]);
 }
 

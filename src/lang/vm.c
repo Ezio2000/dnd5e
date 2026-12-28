@@ -277,6 +277,7 @@ static status field_get(rctx *c, enum field_id f, i64 *out)
     case F_CAST_SPELL:
     case F_CAST_SLOT:
     case F_ALONE_TARGETED:
+    case F_BY_AREA:
     case F_WITH_COMPONENTS:
     case F_WITH_GESTURES:
     case F_DEALS_DAMAGE: {
@@ -293,6 +294,7 @@ static status field_get(rctx *c, enum field_id f, i64 *out)
             : f == F_CAST_SLOT       ? u->slot
             : f == F_ALONE_TARGETED  ? u->n == 1 && u->targets[0] == c->self && u->act != nullptr &&
                                            (u->act->tgt.kind == TGT_CREATURE || u->act->tgt.kind == TGT_ANY)
+            : f == F_BY_AREA         ? u->act != nullptr && u->act->tgt.kind == TGT_AREA
             : f == F_WITH_COMPONENTS ? parts != 0
             : f == F_WITH_GESTURES   ? (parts & COMP_S) != 0
                                      : (u->act->flags & (AF_DAMAGES | AF_STRIKES)) != 0;
@@ -472,6 +474,7 @@ static i64 prop_get(session *s, enum prop_id p, i64 ref)
         return i != nullptr && (db_item(db, i->def)->rarity != RARITY_NONE || i->bonus > 0);
     case P_I_HOLDER: return i != nullptr ? i->owner : 0;
     case P_I_EQUIPPED: return i != nullptr && i->slot != SLOT_NONE;
+    case P_I_HOODED: return i != nullptr && i->hooded;
     case P_F_SOURCE: return f != nullptr ? f->source : 0;
     case P_F_TARGET: return f != nullptr ? f->owner : 0;
     case P_F_DEF: return f != nullptr ? f->def : 0;
@@ -492,6 +495,7 @@ static i64 prop_get(session *s, enum prop_id p, i64 ref)
     case P_S_SCHOOL: return ref != 0 ? db_spell(db, (def_id)ref)->school : NO_INDEX;
     case P_S_CONCENTRATION: return ref != 0 && db_spell(db, (def_id)ref)->dur.concentration;
     case P_S_RITUAL: return ref != 0 && db_spell(db, (def_id)ref)->ritual;
+    case P_S_COST: return ref != 0 ? db_spell(db, (def_id)ref)->material_cp : 0;
     case P_M_CR: return ref != 0 ? db_monster(db, (def_id)ref)->cr8 / 8 : 0;
     case P_M_CR8: return ref != 0 ? db_monster(db, (def_id)ref)->cr8 : 0;
     case P_M_SIZE: return ref != 0 ? db_monster(db, (def_id)ref)->size : 0;

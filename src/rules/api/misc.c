@@ -9,6 +9,16 @@ FN(give)
     *ret = id;
     return DND_OK;
 }
+FN(give_scroll)
+{
+    item_id id = 0;
+    if (a[1] == 0)
+        return DND_OK;
+    TRY(give_item(c->s, (ent_id)a[0], c->s->db->wk.spell_scroll, 0, 1, &id));
+    inscribe(c->s, id, (def_id)a[1]);
+    *ret = id;
+    return DND_OK;
+}
 FN(consume_item) { return take_item(c->s, (item_id)a[0], (i32)a[1]); }
 FN(pick_weapon_type) // a mundane weapon with these properties
 {
@@ -273,6 +283,7 @@ FN(swap_initiative)
 static const builtin TABLE[] = {
     // items
     {"give", 0, "t:ent, d:itemdef, n:int=1 -> item", give, "Puts items into a creature's possession."},
+    {"give_scroll", 0, "t:ent, s:spell -> item", give_scroll, "Puts a Spell Scroll into a creature's possession."},
     {"consume", 0, "i:item, n:int=1", consume_item, "Uses up an item."},
     {"equip", 0, "t:ent, i:item", equip, "Takes an item in hand or puts it on."},
     {"pick_weapon_type", 0, "melee:bool=1 -> itemdef", pick_weapon_type, "Chooses a nonmagical kind of weapon."},

@@ -1,0 +1,384 @@
+# Magic items to the letter of the SRD: what their descriptions add to the plain spells and bonuses.
+{"op":"map","map":1,"width":80,"height":40,"terrain":"floor","light":"bright"}
+@mage auto {"op":"create_character","class":"wizard","name":"Mage","level":9,"at":[10,10],"team":1,"choices":{"species":"human","ability_method":"manual","abilities.str":10,"abilities.dex":14,"abilities.con":14,"abilities.int":18,"abilities.wis":12,"abilities.cha":10,"increase_by_two":"int","increase_by_one":"con"}}
+@friend {"op":"spawn","monster":"knight","at":[9,10],"team":1,"name":"Friend"}
+{"op":"set","target":"$friend","property":"hp","value":300}
+@rival auto {"op":"create_character","class":"wizard","name":"Rival","level":9,"at":[20,10],"team":2,"choices":{"species":"human","ability_method":"manual","abilities.str":10,"abilities.dex":14,"abilities.con":14,"abilities.int":18,"abilities.wis":12,"abilities.cha":10,"increase_by_two":"int","increase_by_one":"con","spellbook_spells":["magic_missile","mage_armor","shield","sleep","jump","fog_cloud"],"class_spells":["magic_missile"]}}
+{"op":"prepare","actor":"$rival","class":"wizard","spells":["magic_missile"]}
+mark
+
+# --- Cube of Force: the Shield face also stops Magic Missile
+@cube {"op":"give_item","target":"$mage","item":"cube_of_force"}
+{"op":"attune","actor":"$mage","item":"$cube","now":1}
+{"op":"cast","actor":"$rival","spell":"magic_missile","level":1,"targets":["$mage","$mage","$mage"],"choices":{"react":"cube_of_force.shield_face"}}
++ effect_gained {"who":"$mage","effect":"shield.shielded"}
++ damage {"target":"$mage","amount":0}
+{"op":"sheet","actor":"$mage"}
+= {"sheet":{"items":[{"item":"cube_of_force","charges":9}]}}
+
+# --- Cloak of Arachnida: its Web fills two 20-foot Cubes
+back
+@cloak {"op":"give_item","target":"$mage","item":"cloak_of_arachnida"}
+{"op":"attune","actor":"$mage","item":"$cloak","now":1}
+{"op":"equip","actor":"$mage","item":"$cloak"}
+{"op":"cast","actor":"$mage","spell":"web","item":"$cloak","at":[20,8],"choices":{"compass_direction":"east"}}
++ zone_added {"zone_type":"web.webs","at":[20,8,0,1]}
++ zone_added {"zone_type":"web.webs","at":[24,8,0,1]}
+{"op":"cast","actor":"$mage","spell":"web","item":"$cloak","at":[20,8]}
+= {"status":"no_uses_left"}
+
+# --- Wand of Fear: a 60-foot Cone, and a Command that knows only two words
+back
+@wand {"op":"give_item","target":"$mage","item":"wand_of_fear"}
+{"op":"attune","actor":"$mage","item":"$wand","now":1}
+{"op":"equip","actor":"$mage","item":"$wand"}
+{"op":"cast","actor":"$mage","spell":"command","item":"$wand","target":"$rival"}
+= {"status":"pending","decision":{"prompt":"command","options":[{"label":"flee"},{"label":"grovel"}]}}
+{"op":"cancel"}
+dice 2
+{"op":"cast","actor":"$mage","spell":"fear","item":"$wand","direction":[1,0]}
++ d20_test {"who":"$rival","target_number":15}
++ effect_gained {"who":"$rival","effect":"fear.terrified"}
+
+# --- Trident of Fish Command: only Beasts that swim
+back
+@trident {"op":"give_item","target":"$mage","item":"trident_of_fish_command"}
+{"op":"attune","actor":"$mage","item":"$trident","now":1}
+{"op":"equip","actor":"$mage","item":"$trident"}
+@wolf {"op":"spawn","monster":"wolf","at":[14,10],"team":2,"name":"Wolf"}
+@crocodile {"op":"spawn","monster":"crocodile","at":[14,13],"team":2,"name":"Crocodile"}
+{"op":"targets","actor":"$mage","spell":"dominate_beast","item":"$trident"}
+= {"targets":["$crocodile"]}
+{"op":"cast","actor":"$mage","spell":"dominate_beast","item":"$trident","target":"$wolf"}
+= {"status":"invalid_target"}
+dice 2
+{"op":"cast","actor":"$mage","spell":"dominate_beast","item":"$trident","target":"$crocodile"}
++ d20_test {"who":"$crocodile","target_number":15}
++ effect_gained {"who":"$crocodile","effect":"dominated"}
+
+# --- Iron Bands: anybody in reach may try to break them, once a day
+back
+@bands {"op":"give_item","target":"$rival","item":"iron_bands"}
+dice 19
+{"op":"use","actor":"$rival","action":"iron_bands.throw_sphere","item":"$bands","target":"$mage"}
++ effect_gained {"who":"$mage","effect":"bound_in_iron"}
+dice 2
+{"op":"use","actor":"$mage","action":"break_iron_bands","target":"$mage"}
+- effect_lost {"effect":"bound_in_iron"}
+{"op":"use","actor":"$mage","action":"break_iron_bands","target":"$mage"}
+= {"error":{"reason":"failed_within_24_hours"}}
+dice 20
+{"op":"use","actor":"$friend","action":"break_iron_bands","target":"$mage"}
++ effect_lost {"who":"$mage","effect":"bound_in_iron"}
++ item_lost {"item_type":"iron_bands"}
+
+# --- Lantern of Revealing: with its hood down it reveals nothing
+back
+@lantern {"op":"give_item","target":"$mage","item":"lantern_of_revealing"}
+{"op":"give_item","target":"$mage","item":"oil"}
+@spy {"op":"spawn","monster":"bandit","at":[13,10],"team":2,"name":"Spy"}
+{"op":"apply","target":"$spy","effect":"invisible","seconds":36000}
+{"op":"light_item","actor":"$mage","item":"$lantern","on":1}
+{"op":"can_see","actor":"$mage","target":"$spy"}
+= {"visible":true}
+{"op":"use","actor":"$mage","action":"lantern_of_revealing.set_hood","item":"$lantern"}
+{"op":"can_see","actor":"$mage","target":"$spy"}
+= {"visible":false}
+{"op":"use","actor":"$mage","action":"lantern_of_revealing.set_hood","item":"$lantern"}
+{"op":"can_see","actor":"$mage","target":"$spy"}
+= {"visible":true}
+
+# --- Manual of Golems: whoever can't use it is hurt just by reading; a wizard with two level 5 slots could build
+back
+@manual {"op":"give_item","target":"$friend","item":"manual_of_clay_golems"}
+dice 6 6 6 6 6 6
+{"op":"use","actor":"$friend","action":"manual_of_clay_golems.read","item":"$manual"}
++ damage {"target":"$friend","amount":36,"damage_type":"psychic"}
+{"op":"use","actor":"$friend","action":"manual_of_clay_golems.build","item":"$manual"}
+= {"error":{"reason":"needs_two_level_5_spell_slots"}}
+
+# --- Winged Boots let their wearer down gently
+back
+@boots {"op":"give_item","target":"$mage","item":"winged_boots"}
+{"op":"attune","actor":"$mage","item":"$boots","now":1}
+{"op":"equip","actor":"$mage","item":"$boots"}
+{"op":"use","actor":"$mage","action":"winged_boots.take_wing","item":"$boots"}
+{"op":"move","actor":"$mage","to":[12,10,4],"mode":"fly"}
+{"op":"advance_time","seconds":3600}
++ effect_lost {"effect":"winged_boots_"}
+- damage {"target":"$mage"}
+
+# --- Boots of Striding and Springing carry any weight at full Speed
+back
+@boots {"op":"give_item","target":"$mage","item":"boots_of_striding_and_springing"}
+{"op":"give_item","target":"$mage","item":"plate_armor","quantity":3}
+{"op":"sheet","actor":"$mage"}
+= {"sheet":{"speeds":{"walk":5}}}
+{"op":"attune","actor":"$mage","item":"$boots","now":1}
+{"op":"equip","actor":"$mage","item":"$boots"}
+{"op":"sheet","actor":"$mage"}
+= {"sheet":{"speeds":{"walk":30}}}
+
+# --- Carpet of Flying: 200 pounds at 80 feet, up to twice that at 40, and no more
+back
+@carpet {"op":"give_item","target":"$mage","item":"carpet_of_flying_small"}
+{"op":"use","actor":"$mage","action":"carpet_of_flying_small.hover","item":"$carpet"}
+{"op":"sheet","actor":"$mage"}
+= {"sheet":{"speeds":{"fly":80}}}
+{"op":"give_item","target":"$mage","item":"plate_armor","quantity":4}
+{"op":"sheet","actor":"$mage"}
+= {"sheet":{"speeds":{"fly":40}}}
+{"op":"give_item","target":"$mage","item":"plate_armor","quantity":4}
+{"op":"sheet","actor":"$mage"}
+= {"sheet":{"speeds":{"fly":null}}}
+
+# --- Bead of Force: those inside roll their sphere along
+back
+@bead {"op":"give_item","target":"$rival","item":"bead_of_force"}
+dice 1 1 1 1 1 2 2
+{"op":"use","actor":"$rival","action":"bead_of_force.throw","item":"$bead","at":[10,10]}
++ zone_added {"zone_type":"force_bubble"}
++ effect_gained {"who":"$mage","effect":"in_a_force_bubble"}
++ effect_gained {"who":"$friend","effect":"in_a_force_bubble"}
+{"op":"use","actor":"$mage","action":"in_a_force_bubble.roll_along","at":[20,10]}
+= {"error":{"reason":"too_far"}}
+{"op":"use","actor":"$mage","action":"in_a_force_bubble.roll_along","at":[13,10]}
++ zone_moved {"at":[13,10,0,1]}
++ pushed {"who":"$mage","to":[13,10,0,1]}
++ pushed {"who":"$friend","to":[12,10,0,1]}
+
+# --- Belt of Dwarvenkind charms dwarves
+back
+@belt {"op":"give_item","target":"$mage","item":"belt_of_dwarvenkind"}
+{"op":"attune","actor":"$mage","item":"$belt","now":1}
+{"op":"equip","actor":"$mage","item":"$belt"}
+@dwarf auto {"op":"create_character","class":"fighter","level":1,"name":"Dwarf","at":[12,12],"team":1,"choices":{"species":"dwarf"}}
+{"op":"check","actor":"$mage","skill":"persuasion","dc":10,"target":"$dwarf"}
++ d20_test {"advantage":1}
+{"op":"check","actor":"$mage","skill":"persuasion","dc":10,"target":"$rival"}
++ d20_test {"advantage":0}
+
+# --- Bag of Beans: an odd roll makes the treant evil
+back
+@beans {"op":"give_item","target":"$mage","item":"bag_of_beans"}
+dice 15 3
+@odd {"op":"use","actor":"$mage","action":"bag_of_beans.plant","item":"$beans","at":[11,11]}
++ entity_added {"cause":"treant"}
++ table_rolled {"result":15}
+
+# --- Elemental Gem: the servant leaves with a Bonus Action, wherever it is
+back
+@gem {"op":"give_item","target":"$mage","item":"elemental_gem_air"}
+{"op":"use","actor":"$mage","action":"elemental_gem_air.break_gem","item":"$gem"}
++ entity_added {"cause":"air_elemental"}
+{"op":"use","actor":"$mage","action":"send_back"}
+= {"error":{"reason":"nobody_to_dismiss"}}
+{"op":"use","actor":"$mage","action":"dismiss_called_creature"}
++ entity_removed {}
+
+# --- Goat of Terror: a horn makes a +1 Lance, the other a +2 Longsword; both vanish with the goat
+back
+@figurine {"op":"give_item","target":"$mage","item":"figurine_goat_of_terror"}
+{"op":"use","actor":"$mage","action":"figurine_goat_of_terror.throw_figurine","item":"$figurine","at":[11,10]}
+{"op":"use","actor":"$mage","action":"figurine_goat_of_terror.remove_horn","item":"$figurine"}
++ item_gained {"item_type":"goat_horn_lance"}
+{"op":"use","actor":"$mage","action":"figurine_goat_of_terror.remove_horn","item":"$figurine"}
++ item_gained {"item_type":"goat_horn_sword"}
+{"op":"use","actor":"$mage","action":"figurine_goat_of_terror.remove_horn","item":"$figurine"}
+= {"error":{"reason":"no_valid_target"}}
+{"op":"use","actor":"$mage","action":"send_back"}
++ item_lost {"item_type":"goat_horn_lance"}
++ item_lost {"item_type":"goat_horn_sword"}
++ entity_removed {}
+
+# --- Feather Token (Whip): gone as soon as its owner is Incapacitated
+back
+@token {"op":"give_item","target":"$mage","item":"feather_token_whip"}
+{"op":"use","actor":"$mage","action":"feather_token_whip.toss","item":"$token","at":[12,10]}
++ effect_gained {"effect":"floating_whip"}
+{"op":"apply","target":"$mage","effect":"stunned","seconds":6}
++ effect_lost {"effect":"floating_whip"}
+
+# --- Staff of the Woodlands: the tree is the staff, so nobody holds it meanwhile
+back
+@druid auto {"op":"create_character","class":"druid","name":"Druid","level":5,"at":[12,14],"team":1}
+@staff {"op":"give_item","target":"$druid","item":"staff_of_the_woodlands"}
+{"op":"attune","actor":"$druid","item":"$staff","now":1}
+{"op":"equip","actor":"$druid","item":"$staff"}
+{"op":"use","actor":"$druid","action":"staff_of_the_woodlands.tree_form","item":"$staff","at":[13,14]}
++ entity_added {"cause":"woodland_tree"}
+{"op":"cast","actor":"$druid","spell":"speak_with_animals","item":"$staff"}
+= {"status":"not_found"}
+{"op":"use","actor":"$druid","action":"woodland_tree.revert"}
++ item_gained {"who":"$druid","item_type":"staff_of_the_woodlands"}
++ entity_removed {}
+{"op":"sheet","actor":"$druid"}
+= {"sheet":{"items":[{"item":"staff_of_the_woodlands","charges":5}]}}
+
+# --- the same sphere stops at a wall, and at whoever stands in its way
+back
+@bead {"op":"give_item","target":"$rival","item":"bead_of_force"}
+@guard {"op":"spawn","monster":"guard","at":[14,10],"team":2,"name":"Guard"}
+dice 1 1 1 1 1 2 2
+{"op":"use","actor":"$rival","action":"bead_of_force.throw","item":"$bead","at":[10,10]}
+{"op":"use","actor":"$mage","action":"in_a_force_bubble.roll_along","at":[13,10]}
++ zone_moved {"at":[11,10,0,1]}
+{"op":"terrain","map":1,"cells":[[11,7]],"terrain":"wall"}
+{"op":"use","actor":"$friend","action":"in_a_force_bubble.roll_along","at":[11,7]}
++ zone_moved {"at":[11,8,0,1]}
+{"op":"use","actor":"$friend","action":"in_a_force_bubble.roll_along","at":[11,7]}
+- zone_moved {}
+
+# --- Crystal Balls: thoughts are read, and suggestions made, around the sensor; both end with the Scrying spell
+back
+@ball {"op":"give_item","target":"$mage","item":"crystal_ball_of_mind_reading"}
+{"op":"attune","actor":"$mage","item":"$ball","now":1}
+{"op":"use","actor":"$mage","action":"crystal_ball_of_mind_reading.read_minds","item":"$ball"}
+= {"error":{"reason":"nobody_is_watched"}}
+@victim {"op":"spawn","monster":"commoner","at":[70,30],"team":2,"name":"Victim"}
+@bystander {"op":"spawn","monster":"commoner","at":[73,30],"team":2,"name":"Bystander"}
+dice 2
+{"op":"cast","actor":"$mage","spell":"scrying","item":"$ball","target":"$victim","choices":{"knowledge":"firsthand","connection":"none"}}
++ effect_gained {"who":"$victim","effect":"scrying.watched"}
+{"op":"use","actor":"$mage","action":"crystal_ball_of_mind_reading.read_minds","item":"$ball"}
++ effect_gained {"who":"$mage","effect":"minds_near_the_sensor"}
+- effect_lost {"effect":"scrying.watched"}
+{"op":"use","actor":"$mage","action":"minds_near_the_sensor.sense_thoughts"}
++ note {"key":"mind_sensed","who":"$victim"}
++ note {"key":"mind_sensed","who":"$bystander"}
+{"op":"targets","actor":"$mage","action":"minds_near_the_sensor.read_thoughts"}
+= {"targets":["$victim","$bystander"]}
+{"op":"use","actor":"$mage","action":"minds_near_the_sensor.read_thoughts","target":"$bystander"}
++ note {"key":"surface_thoughts_revealed"}
+{"op":"apply","target":"$mage","effect":"unconscious","seconds":6}
++ effect_lost {"effect":"scrying.watched"}
++ effect_lost {"effect":"minds_near_the_sensor"}
+
+# --- Mirror of Life Trapping: twelve cells; the thirteenth prisoner sets one free
+back
+@glass {"op":"give_item","target":"$friend","item":"mirror_of_life_trapping"}
+@mirror {"op":"use","actor":"$friend","action":"mirror_of_life_trapping.hang","item":"$glass","at":[8,10]}
+{"op":"place","actor":"$mage","at":[70,5]}
+{"op":"place","actor":"$rival","at":[70,8]}
+@r0 {"op":"spawn","monster":"commoner","at":[4,14],"team":2,"name":"R0"}
+@r1 {"op":"spawn","monster":"commoner","at":[6,14],"team":2,"name":"R1"}
+@r2 {"op":"spawn","monster":"commoner","at":[8,14],"team":2,"name":"R2"}
+@r3 {"op":"spawn","monster":"commoner","at":[10,14],"team":2,"name":"R3"}
+@r4 {"op":"spawn","monster":"commoner","at":[4,15],"team":2,"name":"R4"}
+@r5 {"op":"spawn","monster":"commoner","at":[6,15],"team":2,"name":"R5"}
+@r6 {"op":"spawn","monster":"commoner","at":[8,15],"team":2,"name":"R6"}
+@r7 {"op":"spawn","monster":"commoner","at":[10,15],"team":2,"name":"R7"}
+@r8 {"op":"spawn","monster":"commoner","at":[4,16],"team":2,"name":"R8"}
+@r9 {"op":"spawn","monster":"commoner","at":[6,16],"team":2,"name":"R9"}
+@r10 {"op":"spawn","monster":"commoner","at":[8,16],"team":2,"name":"R10"}
+@r11 {"op":"spawn","monster":"commoner","at":[10,16],"team":2,"name":"R11"}
+dice 1 1 1 1 1 1 1 1 1 1 1 1
+{"op":"use","actor":"$friend","action":"life_trapping_mirror.activate"}
++ effect_gained {"who":"$r0","effect":"mirror_cell"}
++ effect_gained {"who":"$r11","effect":"mirror_cell"}
+- effect_lost {"effect":"mirror_cell"}
+@r12 {"op":"spawn","monster":"commoner","at":[60,20],"team":2,"name":"R12"}
+dice 1 1
+{"op":"place","actor":"$r12","at":[9,14]}
++ effect_lost {"effect":"mirror_cell"}
++ effect_gained {"who":"$r12","effect":"mirror_cell"}
+
+# --- Robe of Useful Items: patches become things on the ground as well as belongings
+back
+dice 4 4 4 4
+@robe {"op":"give_item","target":"$mage","item":"robe_of_useful_items"}
+{"op":"equip","actor":"$mage","item":"$robe"}
+dice 80
+{"op":"use","actor":"$mage","action":"robe_of_useful_items.detach","item":"$robe","choices":{"patch":"another_patch","spell":"fireball"}}
++ item_gained {"item_type":"spell_scroll"}
+{"op":"sheet","actor":"$mage"}
+= {"sheet":{"items":[{"item":"spell_scroll","spell":"fireball"}]}}
+dice 47
+{"op":"use","actor":"$mage","action":"robe_of_useful_items.detach","item":"$robe","choices":{"patch":"another_patch"}}
++ entity_added {"cause":"riding_horse"}
++ item_gained {"item_type":"riding_saddle"}
+dice 55
+{"op":"use","actor":"$mage","action":"robe_of_useful_items.detach","item":"$robe","choices":{"patch":"another_patch","point":[12,12]}}
++ terrain_changed {}
+
+# --- Shield of the Cavalier: its field also stops a Fireball, for everybody inside
+back
+@bulwark {"op":"give_item","target":"$friend","item":"shield_of_the_cavalier"}
+{"op":"attune","actor":"$friend","item":"$bulwark","now":1}
+{"op":"equip","actor":"$friend","item":"$bulwark"}
+@fire {"op":"give_item","target":"$rival","item":"wand_of_fireballs"}
+{"op":"attune","actor":"$rival","item":"$fire","now":1}
+{"op":"equip","actor":"$rival","item":"$fire"}
+{"op":"cast","actor":"$rival","spell":"fireball","item":"$fire","at":[10,11],"choices":{"sculpt_spells":[],"react":"shield_of_the_cavalier.field_against_area"}}
++ zone_added {"zone_type":"protective_field"}
+- damage {"target":"$mage"}
+- damage {"target":"$friend"}
+{"op":"cast","actor":"$rival","spell":"fireball","item":"$fire","at":[10,11],"choices":{"sculpt_spells":[]}}
+- damage {"target":"$friend"}
+
+# --- Efreeti Bottle in a fight: smoke first, the efreeti at the end of the turn; the bottle rests for a day
+back
+@bottle {"op":"give_item","target":"$mage","item":"efreeti_bottle"}
+dice 20 1
+{"op":"start_combat","targets":["$mage","$rival"]}
+{"op":"use","actor":"$mage","action":"efreeti_bottle.open_bottle","item":"$bottle"}
++ zone_added {"zone_type":"bottle_smoke"}
+- entity_added {}
+dice 5
+{"op":"end_turn"}
++ zone_removed {}
++ table_rolled {"result":5}
++ entity_added {"cause":"efreeti"}
+{"op":"end_combat"}
+{"op":"sheet","actor":"$mage"}
+= {"sheet":{"items":[{"item":"efreeti_bottle","charges":3}]}}
+{"op":"advance_time","seconds":80000}
+{"op":"use","actor":"$mage","action":"efreeti_bottle.open_bottle","item":"$bottle"}
+= {"status":"no_uses_left"}
+
+# --- Hat of Many Spells: a failed check on 2 makes somebody small
+back
+@hat {"op":"give_item","target":"$mage","item":"hat_of_many_spells"}
+{"op":"attune","actor":"$mage","item":"$hat","now":1}
+{"op":"equip","actor":"$mage","item":"$hat"}
+{"op":"use","actor":"$mage","action":"hat_of_many_spells.pull_a_spell","item":"$hat","choices":{"spell":"flesh_to_stone"}}
+= {"status":"pending"}
+{"op":"cancel"}
+{"op":"place","actor":"$rival","at":[13,10]}
+dice 1 1 2 1
+{"op":"use","actor":"$mage","action":"hat_of_many_spells.pull_a_spell","item":"$hat","choices":{"spell":"cone_of_cold","target":"$rival"}}
++ table_rolled {"table":"hat_mishaps"}
++ effect_gained {"who":"$rival","effect":"enlarge_reduce.reduced"}
+
+# --- Wand of Wonder: the gems fly along a line
+back
+@wonder {"op":"give_item","target":"$mage","item":"wand_of_wonder"}
+{"op":"attune","actor":"$mage","item":"$wonder","now":1}
+{"op":"equip","actor":"$mage","item":"$wonder"}
+@near {"op":"spawn","monster":"ogre","at":[13,10],"team":2,"name":"Near"}
+{"op":"place","actor":"$rival","at":[20,20]}
+dice 90 3
+{"op":"use","actor":"$mage","action":"wand_of_wonder.wonder","item":"$wonder","at":[30,10]}
++ damage {"target":"$near","amount":30,"damage_type":"bludgeoning"}
+
+# --- Thunderous Greatclub: its clap topples creatures and shakes objects apart
+back
+@club {"op":"give_item","target":"$friend","item":"thunderous_greatclub"}
+{"op":"attune","actor":"$friend","item":"$club","now":1}
+{"op":"equip","actor":"$friend","item":"$club"}
+@tree {"op":"spawn","monster":"oak_tree","at":[12,10],"name":"Tree"}
+dice 1 1 8 8 8
+{"op":"use","actor":"$friend","action":"thunderous_greatclub.clap_of_thunder","item":"$club","direction":[1,0]}
++ effect_gained {"who":"$mage","effect":"prone"}
++ damage {"target":"$tree","damage_type":"thunder"}
+
+# --- the tags of an item hold for its wearer: ice under the Boots of the Winterlands, webs around the Cloak of Arachnida
+back
+@winter {"op":"give_item","target":"$mage","item":"boots_of_the_winterlands"}
+{"op":"terrain","map":1,"cells":[[11,10],[12,10]],"terrain":"slippery_ice"}
+{"op":"path","actor":"$mage","to":[12,10]}
+= {"cost":15}
+{"op":"attune","actor":"$mage","item":"$winter","now":1}
+{"op":"equip","actor":"$mage","item":"$winter"}
+{"op":"path","actor":"$mage","to":[12,10]}
+= {"cost":10}

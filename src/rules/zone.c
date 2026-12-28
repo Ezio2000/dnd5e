@@ -401,6 +401,8 @@ status zone_create(session *s, const zone_args *a, zone_id *out)
     rctx c = ctx_for_zone(s, z);
     c.use = a->use;
     i32 size = a->size, width = 0, hp = 0;
+    if (size == 0 && a->use != nullptr && a->use->how != nullptr)
+        size = a->use->how->area;
     if (size == 0)
         TRY(num_eval(&c, d->area.size, &size));
     TRY(num_eval(&c, d->area.width, &width));

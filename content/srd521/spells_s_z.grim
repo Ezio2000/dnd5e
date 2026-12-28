@@ -1184,7 +1184,10 @@ spell web "Web" {
   range 60
   duration concentration 1 hour
   target point
-  use { create_zone(webs) }
+  use {
+    create_zone(webs)
+    if item_is(item, cloak_of_arachnida) { create_zone(webs, at: beside(point, 20, pick_direction())) } // twice the area
+  }
   zone webs "Web" {
     text "Webs that aren't anchored collapse at the start of your next turn. A 5-foot Cube exposed to fire burns away in 1 round, dealing 2d4 Fire damage."
     area cube 20

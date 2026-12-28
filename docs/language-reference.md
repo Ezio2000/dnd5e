@@ -103,8 +103,10 @@
 | `cast_spell` | spell |  | 被回应的法术 |
 | `cast_slot` | int |  | 被回应的法术的环阶 |
 | `targets_only_me` | bool |  | 该法术只以自己为目标 |
+| `by_area` | bool |  | 被回应的法术或动作影响一片区域 |
 | `slot_expended` | int | use | 消耗的法术位环阶；戏法与免费施放为 0 |
 | `with_action` | bool | use |  |
+| `with_magic_action` | bool | use |  |
 | `with_bonus_action` | bool | use |  |
 | `use_range` | int | use |  |
 | `spell_seconds` | int | use | 法术持续的秒数 |
@@ -149,6 +151,7 @@
 | `one_hand` | bool | attack |  |
 | `thrown` | bool | attack |  |
 | `opportunity` | bool | attack |  |
+| `by_attack_action` | bool | attack |  |
 | `extra_light` | bool | attack |  |
 | `crit` | bool | attack |  |
 | `hit` | bool | attack |  |
@@ -180,10 +183,10 @@
 | 属于 | 属性 |
 |---|---|
 | ent | `hp`: int, `max_hp`: int, `temp_hp`: int, `ac`: int, `level`: int, `cr`: int, `pb`: int, `speed`: int, `size`: size, `type`: ctype, `str`: int, `dex`: int, `con`: int, `int`: int, `wis`: int, `cha`: int, `exhaustion`: int, `dead`: bool, `bloodied`: bool, `is_object`: bool, `is_pc`: bool, `point`: point, `concentrating`: bool, `concentration`: spell, `inspired`: bool, `moved_this_turn`: int, `hit_dice`: int, `summoner`: ent, `armor`: int, `has_shield`: bool, `flying`: bool, `in_water`: bool, `underwater`: bool, `spell_mod`: int, `spell_dc`: int, `spell_attack`: int, `in_combat`: bool, `cr8`: int, `weight`: int, `load`: int, `stat_block`: monster, `mount`: ent |
-| item | `bonus`: int, `damage_type`: damage, `charges`: int, `def`: itemdef, `is_magic`: bool, `holder`: ent, `equipped`: bool |
+| item | `bonus`: int, `damage_type`: damage, `charges`: int, `def`: itemdef, `is_magic`: bool, `holder`: ent, `equipped`: bool, `hooded`: bool |
 | eff | `source`: ent, `target`: ent, `def`: effect, `level`: int, `is_magic`: bool, `spell`: spell, `dc`: int, `stacks`: int |
 | zone | `source`: ent, `point`: point, `host`: ent, `secret`: bool, `level`: int |
-| spell | `level`: int, `school`: school, `concentration`: bool, `ritual`: bool |
+| spell | `level`: int, `school`: school, `concentration`: bool, `ritual`: bool, `cost`: int |
 | monster | `cr`: int, `cr8`: int, `size`: size, `type`: ctype, `hp`: int, `fly_speed`: int, `swim_speed`: int |
 
 ## 可修正的数值
@@ -230,7 +233,7 @@
 | `pick_form() -> monster` | Chooses one of the forms learned with `choose form`. |
 | `pick_spell(list:class, max:int, min:int=0) -> spell` | Chooses a spell of a class list by level; spells cast as Reactions are left out. |
 | `pick_prepared(max:int) -> spell` | Chooses one of the actor's own leveled spells. |
-| `pick_any_spell(max:int) -> spell` | Chooses any spell up to a level. |
+| `pick_any_spell(max:int, min:int=0) -> spell` | Chooses any spell of these levels. |
 | `pick_item(filter:int=0, of:ent=0, except:item=0) -> item` | Chooses a carried item: 0 any, 1 weapon, 2 armor, 3 magic item, 4 nonmagical weapon, 5 nonmagical ammunition or blade, 6 potion, 7 weapon or ammunition. |
 | `carried(t:ent, filter:int=0) -> int` | Number of carried items of a kind, see `pick_item`. |
 
@@ -305,6 +308,7 @@
 | `enemies_near(t:ent, feet:int) -> ents` | Enemies within a distance. |
 | `creatures_at(p:point, radius:int) -> ents` | Creatures in a sphere. |
 | `creatures_in_cube(p:point, side:int) -> ents` | Creatures in a cube around a point. |
+| `creatures_in_line(from:ent, to:point, length:int, width:int=5) -> ents` | Other creatures in a line that starts at a creature and points toward a place. |
 | `creatures_in(z:zone) -> ents` | Creatures inside a zone. |
 | `level_in(k:class, of:ent=0) -> int` | Levels in a class. |
 | `col(name:str) -> int` | Class table column at the current class level.（需要上下文：effect） |
@@ -472,6 +476,7 @@
 | `reveal_zone(z:zone)` | A hidden zone becomes known to everybody. |
 | `facing(z:zone) -> int` | Compass direction (0 north, clockwise) in which a zone points. |
 | `step(t:ent, dir:int) -> bool` | Moves 5 feet in a compass direction, through other creatures' spaces; false if something solid is in the way. |
+| `beside(p:point, feet:int, dir:int) -> point` | The point some feet away in a compass direction. |
 | `set_terrain(at:point, feet:int, what:terrain)` | Changes the ground in a square around a point. |
 | `dig(at:point, feet:int, depth:int)` | Lowers the ground in a square; whoever stands there falls. |
 | `end_zone(z:zone)` | Removes a zone. |
@@ -481,6 +486,7 @@
 | `take_over(z:zone, t:ent)` | The zone belongs to another creature, which may use its actions. |
 | `pull_zone(z:zone, to:point, feet:int)` | Moves a zone toward a point. |
 | `drift_zone(z:zone, feet:int, carry:bool=0)` | Moves a zone away from its creator; carry = with the creatures in it that are Huge at most. |
+| `roll_zone(z:zone, to:point)` | Moves a zone toward a point until something solid stops it, with everybody inside. |
 | `set_zone_size(z:zone, feet:int)` | Resizes a zone. |
 | `shift_zone(z:zone, feet:int, dir:int)` | Moves a zone in a compass direction. |
 | `turn_zone(z:zone, dir:int)` | Points a line, cone or wall in a compass direction. |
@@ -511,7 +517,7 @@
 | `regain(r:resource, n:int=1)` | Restores a resource. |
 | `regain_uses(a:action, n:int=1)` | Restores uses of an action. |
 | `uses_left(a:action) -> int` | Uses of an action remaining. |
-| `cool_down(a:action, seconds:int)` | The action can't be used again for a while. |
+| `cool_down(a:action, seconds:int=0)` | The action can't be used again for a while: as long as after using it, unless told otherwise. |
 | `store_spell(i:item, by:ent, most:int) -> bool` | A creature casts a spell of at most this level into an item; it is then cast from the `stored_spell` inside. |
 | `stored_levels(i:item) -> int` | Levels of the spells stored in an item. |
 | `highest_slot() -> int` | Level of the best spell slots the creature has, spent or not. |
@@ -567,6 +573,7 @@
 | 函数 | 说明 |
 |---|---|
 | `give(t:ent, d:itemdef, n:int=1) -> item` | Puts items into a creature's possession. |
+| `give_scroll(t:ent, s:spell) -> item` | Puts a Spell Scroll into a creature's possession. |
 | `consume(i:item, n:int=1)` | Uses up an item. |
 | `equip(t:ent, i:item)` | Takes an item in hand or puts it on. |
 | `pick_weapon_type(melee:bool=1) -> itemdef` | Chooses a nonmagical kind of weapon. |

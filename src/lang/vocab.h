@@ -160,6 +160,7 @@ constexpr u32 HOOK_WORDS = (HOOK_COUNT + 63) / 64;
     X(CAST_SPELL, "cast_spell", VT_DEF + K_SPELL, 0, 0)                                            \
     X(CAST_SLOT, "cast_slot", VT_INT, 0, 0)                                                        \
     X(ALONE_TARGETED, "targets_only_me", VT_BOOL, 0, 0)                                            \
+    X(BY_AREA, "by_area", VT_BOOL, 0, 0)                                                           \
     X(SLOT_EXPENDED, "slot_expended", VT_INT, CX_USE, 0)                                           \
     X(WITH_ACTION, "with_action", VT_BOOL, CX_USE, 0)                                              \
     X(WITH_MAGIC, "with_magic_action", VT_BOOL, CX_USE, 0)                                         \
@@ -291,6 +292,7 @@ enum field_id : u8 {
     X(I_MAGIC, "is_magic", VT_ITEM, VT_BOOL)                                                       \
     X(I_HOLDER, "holder", VT_ITEM, VT_ENT)                                                         \
     X(I_EQUIPPED, "equipped", VT_ITEM, VT_BOOL)                                                    \
+    X(I_HOODED, "hooded", VT_ITEM, VT_BOOL)                                                        \
     X(F_SOURCE, "source", VT_EFF, VT_ENT)                                                          \
     X(F_TARGET, "target", VT_EFF, VT_ENT)                                                          \
     X(F_DEF, "def", VT_EFF, VT_DEF + K_EFFECT)                                                     \
@@ -308,6 +310,7 @@ enum field_id : u8 {
     X(S_SCHOOL, "school", VT_DEF + K_SPELL, VT_DEF + K_SCHOOL)                                     \
     X(S_CONCENTRATION, "concentration", VT_DEF + K_SPELL, VT_BOOL)                                 \
     X(S_RITUAL, "ritual", VT_DEF + K_SPELL, VT_BOOL)                                               \
+    X(S_COST, "cost", VT_DEF + K_SPELL, VT_INT) /* of its material component, in copper */         \
     X(M_CR, "cr", VT_DEF + K_MONSTER, VT_INT)                                                      \
     X(M_CR8, "cr8", VT_DEF + K_MONSTER, VT_INT)                                                    \
     X(M_SIZE, "size", VT_DEF + K_MONSTER, VT_SIZE)                                                 \

@@ -106,10 +106,41 @@ wondrous amulet_of_the_planes "Amulet of the Planes" {
 table planar_mishap "Amulet of the Planes Mishaps" {
   dice 1d100
   row 1..60 "a random location on the plane you named"
-  row 61..70 "a random location on an Inner Plane, the Feywild or the Shadowfell"
-  row 71..80 "a random location on a good or neutral Outer Plane"
-  row 81..90 "a random location on an evil or chaotic Outer Plane"
+  row 61..70 "a random location on an Inner Plane, the Feywild or the Shadowfell" { roll_on(inner_planes) }
+  row 71..80 "a random location on a good or neutral Outer Plane" { roll_on(upper_planes) }
+  row 81..90 "a random location on an evil or chaotic Outer Plane" { roll_on(lower_planes) }
   row 91..100 "a random location on the Astral Plane"
+}
+table inner_planes "Inner Planes" {
+  dice 1d6
+  row 1 "the Plane of Air"
+  row 2 "the Plane of Earth"
+  row 3 "the Plane of Fire"
+  row 4 "the Plane of Water"
+  row 5 "the Feywild"
+  row 6 "the Shadowfell"
+}
+table upper_planes "Outer Planes of Good and Order" {
+  dice 1d8
+  row 1 "Arborea"
+  row 2 "Arcadia"
+  row 3 "the Beastlands"
+  row 4 "Bytopia"
+  row 5 "Elysium"
+  row 6 "Mechanus"
+  row 7 "Mount Celestia"
+  row 8 "Ysgard"
+}
+table lower_planes "Outer Planes of Evil and Chaos" {
+  dice 1d8
+  row 1 "the Abyss"
+  row 2 "Acheron"
+  row 3 "Carceri"
+  row 4 "Gehenna"
+  row 5 "Hades"
+  row 6 "Limbo"
+  row 7 "the Nine Hells"
+  row 8 "Pandemonium"
 }
 
 armor animated_shield "Animated Shield" {
@@ -258,7 +289,10 @@ wondrous bag_of_beans "Bag of Beans" {
     use {
       let r = roll_on(bean_effects)
       if r == 1 { give(self, bean_toadstool, roll(5d4)) }
-      if r >= 11 && r <= 20 { summon(treant, at: point) }
+      if r >= 11 && r <= 20 {
+        let sprout = summon(treant, at: point)
+        if roll(1d6) % 2 == 1 { set_side(sprout, none) } // a Chaotic Evil one
+      }
       if r >= 41 && r <= 50 { for i in 1..3 { summon(shrieker_fungus, at: point) } }
       if r >= 61 && r <= 70 { set_side(summon(bulette, at: point), none) }
       if r >= 81 && r <= 90 { give(self, rainbow_egg, roll(1d4) + 3) }
@@ -398,7 +432,16 @@ wondrous bead_of_force "Bead of Force" {
 }
 zone force_bubble "Sphere of Force" { area sphere 10; blocks_move; confines; blocks_line; wards_spells 9 }
 effect in_a_force_bubble "Enclosed in Force" {
-  action roll_along "Push against the Sphere" { utilize; use { reposition(self.speed / 2) } }
+  text "The sphere weighs only 1 pound, no matter who is inside."
+  action roll_along "Push against the Sphere" {
+    utilize; target point; range unlimited
+    requires nearest_zone(force_bubble, 5) != none "not_in_a_sphere"
+    use {
+      let bubble = nearest_zone(force_bubble, 5)
+      if feet_between(bubble.point, point) > self.speed / 2 { refuse("too_far") }
+      roll_zone(bubble, point)
+    }
+  }
 }
 
 wondrous bead_of_nourishment "Bead of Nourishment" {
@@ -410,7 +453,7 @@ wondrous bead_of_nourishment "Bead of Nourishment" {
 wondrous belt_of_dwarvenkind "Belt of Dwarvenkind" {
   rarity rare; attunement; slot belt
   language dwarvish
-  advantage check.persuasion when opponent != none && speaks(opponent, dwarvish)
+  advantage check.persuasion when opponent != none && (is_species(opponent, dwarf) || (!opponent.is_pc && speaks(opponent, dwarvish)))
   bonus ability.con min(2, max(0, 20 - base_score(con)))
   sense darkvision 60
   resist [poison]
@@ -499,6 +542,7 @@ effect swift_heels "Boots of Speed" {
 wondrous boots_of_striding_and_springing "Boots of Striding and Springing" {
   rarity uncommon; attunement; slot feet
   floor speed.walk 30
+  tags [unburdened]
   free_action spring "Spring" {
     cost move 10; uses 1 per turn; turn_only
     use { leap_to(self, pick_point(30)) }
@@ -516,7 +560,7 @@ wondrous bowl_of_commanding_water_elementals "Bowl of Commanding Water Elemental
   weight 3
   action summon_elemental "Summon a Water Elemental" {
     magic; uses 1 per dawn
-    use { call_creature(water_elemental, self.point, 1 hour) }
+    use { call_creature(water_elemental, self.point, 1 hour, 1) }
   }
 }
 
@@ -536,7 +580,7 @@ wondrous brazier_of_commanding_fire_elementals "Brazier of Commanding Fire Eleme
   weight 5
   action summon_elemental "Summon a Fire Elemental" {
     magic; uses 1 per dawn
-    use { call_creature(fire_elemental, self.point, 1 hour) }
+    use { call_creature(fire_elemental, self.point, 1 hour, 1) }
   }
 }
 
@@ -554,7 +598,7 @@ wondrous broom_of_flying "Broom of Flying" {
 effect astride_broom "Riding a Broom of Flying" {
   duration dispelled
   text "The broom can also be sent alone to a familiar place within 1 mile and called back."
-  floor speed.fly self.load > 200 ? 30 : 50
+  floor speed.fly self.load > 400 ? 0 : self.load > 200 ? 30 : 50
   on begin { lift(self, 5) }
   on turn_end when !self.flying { end }
   free_action dismount "Get off the Broom" { use { remove(self, astride_broom) } }
@@ -566,7 +610,26 @@ wondrous candle_of_invocation "Candle of Invocation" {
   slot carried
   weight 0; light 0 30; burns 4 hours; while_lit
   on begin { create_zone(sacred_light, on: self) }
-  action open_gate "Open a Gate with the Candle" { magic; use { cast(gate); consume(item) } }
+  action open_gate "Open a Gate with the Candle" { magic; use { roll_on(outer_planes); cast(gate); consume(item) } }
+}
+table outer_planes "Outer Planes" {
+  dice 1d100
+  row 1..5 "the Abyss"
+  row 6..10 "Acheron"
+  row 11..17 "Arborea"
+  row 18..25 "Arcadia"
+  row 26..33 "the Beastlands"
+  row 34..41 "Bytopia"
+  row 42..46 "Carceri"
+  row 47..54 "Elysium"
+  row 55..59 "Gehenna"
+  row 60..64 "Hades"
+  row 65..69 "Limbo"
+  row 70..77 "Mechanus"
+  row 78..85 "Mount Celestia"
+  row 86..90 "the Nine Hells"
+  row 91..95 "Pandemonium"
+  row 96..100 "Ysgard"
 }
 zone sacred_light "Light of a Candle of Invocation" {
   area emanation 30; affects any
@@ -594,11 +657,12 @@ wondrous carpet_of_flying_small "Carpet of Flying (3 ft. × 5 ft.)" {
 effect on_a_carpet "Riding a Carpet of Flying" (feet) {
   duration dispelled
   text "A carpet carries 200, 400, 600 or 800 pounds depending on its size, twice that at half speed."
-  floor speed.fly feet
+  floor speed.fly self.load > 2 * carpet_carries(feet) ? 0 : self.load > carpet_carries(feet) ? feet / 2 : feet
   flag hover
   on begin { lift(self, 5) }
   free_action roll_up "Get off the Carpet" { use { remove(self, on_a_carpet) } }
 }
+fn carpet_carries(speed: int) -> int = speed == 80 ? 200 : speed == 60 ? 400 : speed == 40 ? 600 : 800
 
 wondrous carpet_of_flying_medium "Carpet of Flying (4 ft. × 6 ft.)" {
   rarity very_rare
@@ -623,7 +687,7 @@ wondrous censer_of_controlling_air_elementals "Censer of Controlling Air Element
   weight 1
   action summon_elemental "Summon an Air Elemental" {
     magic; uses 1 per dawn
-    use { call_creature(air_elemental, self.point, 1 hour) }
+    use { call_creature(air_elemental, self.point, 1 hour, 1) }
   }
 }
 
@@ -708,15 +772,53 @@ wondrous crystal_ball_of_mind_reading "Crystal Ball of Mind Reading" {
   rarity legendary; attunement
   weight 3; slot carried
   casts scrying dc 17
-  casts detect_thoughts dc 17
+  action read_minds "Detect Thoughts near the Sensor" {
+    magic; dc 17
+    requires count(creatures_with(scrying.watched, self)) > 0 "nobody_is_watched"
+    text "Needs no Concentration, but ends with the Scrying spell."
+    use {
+      let spied_on = random_of(creatures_with(scrying.watched, self))
+      apply(self, minds_near_the_sensor, var: spied_on, dur: 1 minute, free: true, tied_to: effect_on(spied_on, scrying.watched))
+    }
+  }
 }
+effect minds_near_the_sensor "Detect Thoughts near the Sensor" (watched: ent) {
+  vars subject = 0
+  action sense_thoughts "Detect Thoughts: Sense" {
+    magic
+    use { each t in both(watched, creatures_near(watched, 30)) where it.int > 3 { note("mind_sensed", distance(watched, t), t) } }
+  }
+  action read_thoughts "Detect Thoughts: Read" {
+    magic
+    target creature other where near_sensor(self, it)
+    range unlimited
+    use {
+      if subject == target {
+        if save(target, wis, effect.dc) { end } else { note("deep_thoughts_revealed", 0, target) }
+      } else { subject = target; note("surface_thoughts_revealed", 0, target) }
+    }
+  }
+}
+// Within 30 feet of the sensor of somebody's Scrying spell, which hovers next to its target.
+fn near_sensor(spy: ent, t: ent) -> bool =
+  has(t, scrying.watched, spy) || count(creatures_near(t, 30) where has(it, scrying.watched, spy) && line_of_sight(it, t)) > 0
 
 wondrous crystal_ball_of_telepathy "Crystal Ball of Telepathy" {
   rarity legendary; attunement
   weight 3; slot carried
   text "You can speak telepathically with creatures within 30 feet of the Scrying sensor."
   casts scrying dc 17
-  casts suggestion dc 17 uses 1 per dawn
+  action suggest "Suggestion through the Sensor" {
+    magic; dc 17; uses 1 per dawn
+    requires count(creatures_with(scrying.watched, self)) > 0 "nobody_is_watched"
+    target creature other where near_sensor(self, it)
+    range unlimited
+    text "Needs no Concentration, but ends with the Scrying spell."
+    use {
+      let spied_on = random_of(creatures_with(scrying.watched, self))
+      if !save(target, wis) { apply(target, suggested, dur: 8 hours, free: true, tied_to: effect_on(spied_on, scrying.watched)) }
+    }
+  }
 }
 
 wondrous crystal_ball_of_true_seeing "Crystal Ball of True Seeing" {
@@ -736,7 +838,7 @@ wondrous cube_of_force "Cube of Force" {
   casts wall_of_force charges 5
   reaction shield_face "Press the Shield Face" {
     charges 1
-    trigger attack_hit as target
+    trigger attack_hit as target | cast as observer when cast_spell == magic_missile && self in targets
     use { apply(self, shield.shielded, until: start_of(self)) }
   }
 }

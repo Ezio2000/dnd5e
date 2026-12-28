@@ -52,6 +52,7 @@ typedef struct use_ctx {
     bool readied;
     bool from_item;
     bool self_only;
+    const item_cast *how; // the spell as an item casts it, else null
     enum cost_kind cost;
     u8 ability;        // ability used for DC, attack and modifier
     i32 dc, atk, mod;
@@ -637,6 +638,7 @@ typedef struct zone_args {
 [[nodiscard]] status declare_use(session *s, use_ctx *u); // numbers, then features that modify the use
 [[nodiscard]] status bounce_spell(session *s, const use_ctx *spell, ent_id by, ent_id onto);
 void inherit_numbers(session *s, const ent *e, use_ctx *u); // from the effect or zone behind the action
+[[nodiscard]] def_id usage_key(const session *s, def_id action); // the action whose limit it counts against
 [[nodiscard]] i32 action_uses_max(session *s, ent *e, def_id action, eff_id via);
 [[nodiscard]] status use_action(session *s, ent_id actor, def_id action, const dnd_command *cmd);
 [[nodiscard]] status cast_spell(session *s, ent_id actor, def_id spell, const dnd_command *cmd);
@@ -649,6 +651,7 @@ void inherit_numbers(session *s, const ent *e, use_ctx *u); // from the effect o
 [[nodiscard]] const action_def *aimed_as(const session *s, const action_def *a);
 [[nodiscard]] status offer_reactions(session *s, event_id ev, u32 role, ent_id who, rctx *trigger);
 [[nodiscard]] ent_id trigger_subject(ent_id who, const rctx *t); // whom a reaction responds to
+[[nodiscard]] const item_cast *item_casts(const session *s, item_id id, def_id spell); // how it does, null if not
 typedef struct action_src {
     def_id action;
     eff_id via;
@@ -767,6 +770,7 @@ void free_uses(session *s, u32 first);
 
 // --- items ---------------------------------------------------------------------------------------------
 [[nodiscard]] status give_item(session *s, ent_id who, def_id def, def_id base, i32 qty, item_id *out);
+void inscribe(session *s, item_id id, def_id spell); // makes it a scroll of this spell
 [[nodiscard]] status take_item(session *s, item_id id, i32 qty); // consumes or destroys
 [[nodiscard]] status spend_charges(session *s, item_id id, i32 n);
 [[nodiscard]] status equip_item(session *s, ent_id who, item_id id, enum item_slot slot);

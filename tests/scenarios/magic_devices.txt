@@ -114,8 +114,18 @@ auto {"op":"use","actor":"$cleric","action":"oil_of_sharpness.coat","item":"$oil
 {"op":"advance_time","seconds":432000}
 {"op":"use","actor":"$mage","action":"figurine_bronze_griffon.throw_figurine","item":"$figurine","at":[8,8]}
 + entity_added {"cause":"griffon"}
+# it turns back at a touch and rests for another five days
 {"op":"use","actor":"$mage","action":"dismiss_called_creature"}
+= {"error":{"reason":"nobody_to_dismiss"}}
+{"op":"use","actor":"$mage","action":"send_back"}
+= {"error":{"reason":"no_valid_target"}}
+{"op":"place","actor":"$mage","at":[7,7,0,1]}
+{"op":"use","actor":"$mage","action":"send_back"}
 + entity_removed {}
+{"op":"advance_time","seconds":431000}
+{"op":"use","actor":"$mage","action":"figurine_bronze_griffon.throw_figurine","item":"$figurine","at":[8,8]}
+= {"status":"no_uses_left","error":{"reason":"not_ready_yet"}}
+{"op":"place","actor":"$mage","at":[5,5,0,1]}
 # --- Iron Flask: a fiend goes in (DC 17 Wisdom) and comes out as a servant for an hour
 @flask {"op":"give_item","target":"$mage","item":"iron_flask"}
 @imp {"op":"spawn","monster":"imp","at":[8,5,0,1],"team":2,"name":"Imp"}
@@ -165,6 +175,7 @@ dice 2 2
 @bottle {"op":"give_item","target":"$mage","item":"efreeti_bottle"}
 dice 1
 {"op":"use","actor":"$mage","action":"efreeti_bottle.open_bottle","item":"$bottle"}
+{"op":"advance_time","seconds":6}
 + table_rolled {"result":1}
 + note {"key":"loses_its_magic"}
 {"op":"advance_time","seconds":60}

@@ -707,7 +707,7 @@ status opportunity_attack(session *s, ent_id attacker, ent_id target, bool *made
             const def_id id = m->actions.p[i];
             const action_def *a = db_action(s->db, id);
             if (melee_action(a) && a->reach >= dist && a->cost == COST_ATTACK && !lacks_weapon(s, e, id) &&
-                (a->per == PER_NONE || action_available(s, e, &(action_src){.action = id}))) {
+                ((a->per == PER_NONE && a->shared_use == 0) || action_available(s, e, &(action_src){.action = id}))) {
                 reqs[n] = (attack_req){.attacker = attacker, .target = target, .action = id,
                                        .opportunity = true, .as_reaction = true};
                 opts[n++] = (dnd_option){.label = db_id(s->db, id), .def = id};

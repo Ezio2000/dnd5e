@@ -514,8 +514,9 @@ static status query_targets(session *s, ent *e, const json *req, jw *w)
     const def_id spell = db_lookup(s->db, K_SPELL, str_find(names, json_str(req, "spell")));
     const def_id action = db_lookup(s->db, K_ACTION, str_find(names, json_str(req, "action")));
     const item_id thing = (item_id)json_int(req, "item", 0);
-    action_src src[256], *found = nullptr;
+    action_src src[256] = {{.item = thing}}, *found = src;
     if (spell == 0) {
+        found = nullptr;
         const u32 n = list_actions(s, e, src, countof(src));
         for (u32 i = 0; i < n && action != 0; i++)
             if (src[i].action == action && (thing == 0 || src[i].item == thing))
@@ -557,14 +558,15 @@ static status query_actions(session *s, ent *e, jw *w)
         JW_BOOL(w, "available", st == DND_OK && a->triggers.n == 0);
         if (st != DND_OK)
             JW_STR(w, "reason", s->err_key);
-        const def_id key = a->shared_use != 0 ? a->shared_use : src[i].action;
+        const def_id key = usage_key(s, src[i].action);
+        const enum usage_per per = db_action(s->db, key)->per;
         const item_id counter = usage_item(s, src[i].action, src[i].item);
         const ent_id holder = src[i].object != 0 ? src[i].object : e->h.id;
-        if (a->per == PER_COOLDOWN) {
+        if (per == PER_COOLDOWN) {
             const i64 wait = ready_at(s, holder, counter, key) - s->w.hdr->time;
             if (wait > 0)
                 JW_INT(w, "ready_in", wait);
-        } else if (a->per != PER_NONE && a->per != PER_TURN) {
+        } else if (per != PER_NONE && per != PER_TURN) {
             const i32 max = action_uses_max(s, e, src[i].action, src[i].via);
             JW_INT(w, "uses_left", imax(max - uses_spent(s, holder, counter, key), 0));
             JW_INT(w, "uses_maximum", max);

@@ -1,12 +1,14 @@
 // Pieces shared by the magic items.
 
-// Creatures called by items are friendly, obey, and vanish after a while. `as_figurine`: turns back into a statuette.
-effect called_servant "Called Servant" (as_figurine) {
-  on end { dismiss(self) }
+// Creatures called by items are friendly, obey, and vanish after a while. `leaves`: 0 only when its time has come,
+// 1 dismissed with a Bonus Action, 2 with a Magic action, 3 with a Magic action by touch: a figurine, whose rest begins
+// when it turns back.
+effect called_servant "Called Servant" (leaves, magic: action) {
+  on end { if leaves == 3 { cool_down(magic) }; dismiss(self) }
 }
-fn call_creature(m: monster, at: point, seconds: int) -> ent {
+fn call_creature(m: monster, at: point, seconds: int, leaves: int = 0) -> ent {
   let c = summon(m, at: at)
-  apply(c, called_servant, dur: seconds, var: 0, free: true)
+  apply(c, called_servant, dur: seconds, var: leaves, free: true)
   return c
 }
 fn call_until_dawn(m: monster, at: point) -> ent {
@@ -16,15 +18,23 @@ fn call_until_dawn(m: monster, at: point) -> ent {
 }
 fn bring_to_life(m: monster, at: point, seconds: int) -> ent {
   let c = summon(m, at: at)
-  apply(c, called_servant, dur: seconds, var: 1, free: true)
+  set_var(apply(c, called_servant, dur: seconds, var: 3, free: true), 1, action)
   return c
 }
 fn figurines_of(t: ent, m: monster) -> ents = summons_of(t) where it.stat_block == m && has(it, called_servant)
 
+fn leaves_by(t: ent, how: int) -> bool = has(t, called_servant) && get_var(effect_on(t, called_servant), 0) == how
 bonus_action dismiss_called_creature "Dismiss a Called Creature" {
   universal
-  requires count(summons_of(self) where has(it, called_servant)) > 0 "nobody_to_dismiss"
-  target creature where it.summoner == self && has(it, called_servant)
+  requires count(summons_of(self) where leaves_by(it, 1)) > 0 "nobody_to_dismiss"
+  target creature where it.summoner == self && leaves_by(it, 1)
+  range unlimited
+  use { dismiss(target) }
+}
+action send_back "Send a Called Creature Back" {
+  universal; magic
+  requires count(summons_of(self) where leaves_by(it, 2) || leaves_by(it, 3)) > 0 "nobody_to_dismiss"
+  target creature where it.summoner == self && !tagged(it, "unruly") && (leaves_by(it, 2) || (leaves_by(it, 3) && distance(self, it) <= 5))
   range unlimited
   use { dismiss(target) }
 }

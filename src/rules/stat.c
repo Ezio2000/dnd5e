@@ -483,17 +483,15 @@ i32 speed_of(session *s, ent *e, enum move_mode mode)
     i32 v = stat_value(s, e, ST_SPEED, mode, own, nullptr, nullptr);
     if (like_walking)
         v = imax(v, speed_of(s, e, MM_WALK));
-    if (m == nullptr) {
-        const item *worn = item_get(&s->w, equipped(s, e, SLOT_ARMOR));
-        def_id armor = 0;
-        if (worn != nullptr && !db_item(s->db, worn->def)->mithral &&
-            weapon_of(s, worn, &armor)->str_req > ability_score(s, e, 0))
-            v -= 10;
-    }
+    const item *worn = m == nullptr ? item_get(&s->w, equipped(s, e, SLOT_ARMOR)) : nullptr;
+    def_id armor = 0;
+    if (worn != nullptr && !db_item(s->db, worn->def)->mithral &&
+        weapon_of(s, worn, &armor)->str_req > ability_score(s, e, 0) && !has_tagged_effect(s, e, "unburdened"))
+        v -= 10;
     const bool own_strength = mode != MM_FLY || base > 0; // a flying broom has limits of its own
     if (v > 5 && own_strength && e->item_first != 0 && option(s, "carrying_capacity") != 0) {
         const i64 load = carried_weight(s, e), most = (i64)carry_capacity(s, e) * 100;
-        if (load > most)
+        if (load > most && !has_tagged_effect(s, e, "unburdened"))
             v = load > 2 * most ? 0 : 5; // dragging more than one can carry, or more than one can move at all
     }
     return imax(v, 0);

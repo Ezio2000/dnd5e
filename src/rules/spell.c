@@ -359,13 +359,22 @@ status store_spell(session *s, item_id box, ent_id by, i32 most, bool *ok)
 }
 
 // --- casting ---------------------------------------------------------------------------------------------------------
+const item_cast *item_casts(const session *s, item_id id, def_id spell)
+{
+    const item *i = item_get(&s->w, id);
+    const item_def *d = i != nullptr ? db_item(s->db, i->def) : nullptr;
+    for (u32 k = 0; d != nullptr && k < d->casts.n; k++)
+        if (d->casts.p[k].spell == spell)
+            return &d->casts.p[k];
+    return nullptr;
+}
+
 static status cast_from_item(session *s, use_ctx *u, const dnd_command *cmd)
 {
     const item *i = item_get(&s->w, cmd->item);
     ent *e = E(s, u->actor);
     if (i == nullptr || i->owner != u->actor)
         return refuse(s, DND_E_NOT_FOUND, "no_such_item", 0, u->actor, 0);
-    const item_def *d = db_item(s->db, i->def);
     u->item = cmd->item;
     u->from_item = u->free = u->no_components = true;
     if (i->spell == u->spell && i->spell != 0) { // Spell Scroll
@@ -411,30 +420,28 @@ static status cast_from_item(session *s, use_ctx *u, const dnd_command *cmd)
     }
     if (!item_works(s, i))
         return refuse(s, DND_E_REQUIREMENT, "item_not_ready", i->def, u->actor, 0);
-    for (u32 k = 0; k < d->casts.n; k++) {
-        const item_cast *q = &d->casts.p[k];
-        if (q->spell != u->spell)
-            continue;
-        const i32 base = imax(q->level, u->sp->level);
-        i32 level = iclamp(cmd->a > 0 ? cmd->a : base, base, imax(q->max_level, base));
-        const i32 charges = q->charges + (level - base) * q->charges_per_level;
-        if (q->per != PER_NONE) {
-            if (uses_spent(s, u->actor, cmd->item, u->spell) >= q->uses)
-                return refuse(s, DND_E_NO_USES, "no_uses_left", i->def, u->actor, 0);
-            TRY(uses_add(s, u->actor, cmd->item, u->spell, 1));
-        }
-        if (i->charges < charges)
-            return refuse(s, DND_E_NO_USES, "not_enough_charges", i->def, u->actor, i->charges);
-        if (charges > 0)
-            TRY(spend_charges(s, cmd->item, charges));
-        u->charges = charges;
-        u->slot = (u8)level;
-        u->dc = q->dc;
-        u->atk = q->attack;
-        u->self_only = q->self_only;
-        return DND_OK;
+    const item_cast *q = item_casts(s, cmd->item, u->spell);
+    if (q == nullptr)
+        return refuse(s, DND_E_ARG, "item_does_not_cast_that", i->def, u->actor, 0);
+    const i32 base = imax(q->level, u->sp->level);
+    const i32 level = iclamp(cmd->a > 0 ? cmd->a : base, base, imax(q->max_level, base));
+    const i32 charges = q->charges + (level - base) * q->charges_per_level;
+    if (q->per != PER_NONE) {
+        if (uses_spent(s, u->actor, cmd->item, u->spell) >= q->uses)
+            return refuse(s, DND_E_NO_USES, "no_uses_left", i->def, u->actor, 0);
+        TRY(uses_add(s, u->actor, cmd->item, u->spell, 1));
     }
-    return refuse(s, DND_E_ARG, "item_does_not_cast_that", i->def, u->actor, 0);
+    if (i->charges < charges)
+        return refuse(s, DND_E_NO_USES, "not_enough_charges", i->def, u->actor, i->charges);
+    if (charges > 0)
+        TRY(spend_charges(s, cmd->item, charges));
+    u->charges = charges;
+    u->slot = (u8)level;
+    u->dc = q->dc;
+    u->atk = q->attack;
+    u->self_only = q->self_only;
+    u->how = q;
+    return DND_OK;
 }
 
 // "If you cast a spell that has a casting time of 1 minute or longer, you must take the Magic action on each turn of that

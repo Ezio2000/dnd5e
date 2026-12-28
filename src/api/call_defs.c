@@ -451,6 +451,8 @@ static void write_item_casts(jw *w, const session *s, const item_def *d)
         when_nonzero(w, "dc", k->dc);
         when_nonzero(w, "attack", k->attack);
         when_true(w, "self_only", k->self_only);
+        when_nonzero(w, "area_ft", k->area);
+        when_true(w, "limited_targets", k->filter.at != 0);
         if (k->per != PER_NONE) {
             JW_INT(w, "uses", k->uses);
             JW_STR(w, "per", PERIODS[k->per]);

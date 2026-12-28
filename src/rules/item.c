@@ -832,7 +832,7 @@ static status check_inscription(session *s, def_id def, def_id spell)
     return refuse(s, DND_E_ARG, def == s->db->wk.spell_scroll ? "which_spell" : "holds_no_spell", def, 0, 0);
 }
 
-static void inscribe(session *s, item_id id, def_id spell)
+void inscribe(session *s, item_id id, def_id spell)
 {
     item *i = item_get(&s->w, id);
     if (i == nullptr || spell == 0)

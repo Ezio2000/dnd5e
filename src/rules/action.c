@@ -66,16 +66,15 @@ action_src find_action(session *s, ent *e, def_id action)
 }
 
 // --- availability ----------------------------------------------------------------------------------------------
-static def_id usage_key(const action_def *a, def_id action)
+def_id usage_key(const session *s, def_id action)
 {
-    return a->shared_use != 0 ? a->shared_use : action;
+    const def_id shared = db_action(s->db, action)->shared_use;
+    return shared != 0 ? shared : action;
 }
 
 i32 action_uses_max(session *s, ent *e, def_id action, eff_id via)
 {
-    const action_def *a = db_action(s->db, action);
-    if (a->shared_use != 0)
-        a = db_action(s->db, a->shared_use);
+    const action_def *a = db_action(s->db, usage_key(s, action));
     const bool lair = map_info(&s->w, e->pos.map)->lair;
     return lair && a->uses_lair > 0 ? a->uses_lair : num_now(s, e->h.id, via, a->uses);
 }
@@ -195,16 +194,17 @@ status action_ready(session *s, ent *e, const action_src *src)
                           action, who, 0);
     }
     const item_id counter = usage_item(s, action, item_);
-    if (a->per == PER_COOLDOWN) {
-        const i64 wait = ready_at(s, holder, counter, usage_key(a, action)) - s->w.hdr->time;
+    const def_id key = usage_key(s, action);
+    const enum usage_per per = db_action(s->db, key)->per;
+    if (per == PER_COOLDOWN) {
+        const i64 wait = ready_at(s, holder, counter, key) - s->w.hdr->time;
         if (wait > 0)
             return refuse(s, DND_E_NO_USES, "not_ready_yet", action, who, sat_i32(wait));
-    } else if (a->per == PER_TURN) {
+    } else if (per == PER_TURN) {
         // Counted against the current turn: the stored value is the turn it was last used in.
-        if (uses_spent(s, holder, counter, usage_key(a, action)) == (i32)(s->w.hdr->turn_no & 0x7FFF))
+        if (uses_spent(s, holder, counter, key) == (i32)(s->w.hdr->turn_no & 0x7FFF))
             return refuse(s, DND_E_NO_USES, "once_per_turn", action, who, 0);
-    } else if (a->per != PER_NONE &&
-               uses_spent(s, holder, counter, usage_key(a, action)) >= action_uses_max(s, e, action, via)) {
+    } else if (per != PER_NONE && uses_spent(s, holder, counter, key) >= action_uses_max(s, e, action, via)) {
         return refuse(s, DND_E_NO_USES, "no_uses_left", action, who, 0);
     }
     if (a->resource != 0 && resource_left(s, e, a->resource) < num_now(s, who, via, a->spend))
@@ -265,6 +265,8 @@ static status compute_numbers(session *s, use_ctx *u)
         u->range = stat_value(s, e, ST_REACH, 0, 5, nullptr, nullptr);
     TRY(num_eval(&c, u->act->tgt.area.size, &u->area_size));
     TRY(num_eval(&c, u->act->tgt.area.width, &u->area_width));
+    if (u->how != nullptr && u->how->area != 0)
+        u->area_size = u->how->area;
     if (u->sp != nullptr) {
         u->seconds = u->sp->dur.kind == DUR_TIME ? u->sp->dur.seconds
                      : u->sp->dur.kind == DUR_INSTANT ? 0
@@ -299,11 +301,12 @@ static bool passes_filter(session *s, use_ctx *u, ent *t)
     const target_spec *g = &u->act->tgt;
     if (g->max_size != 0xFF && size_of(s, t) > g->max_size)
         return false;
-    if (g->filter.at == 0)
+    const code_ref own = u->how != nullptr ? u->how->filter : (code_ref){};
+    if (g->filter.at == 0 && own.at == 0)
         return true;
     rctx c = use_context(s, u);
     c.it = t->h.id;
-    return vm_test(&c, g->filter);
+    return (g->filter.at == 0 || vm_test(&c, g->filter)) && (own.at == 0 || vm_test(&c, own));
 }
 
 static bool magic_use(const use_ctx *u)
@@ -389,6 +392,12 @@ u32 possible_targets(session *s, ent *e, const action_src *src, def_id spell, en
         u.slot = sp->level;
         u.cls = k.cls;
         u.ability = k.ability;
+        if (src != nullptr && (u.how = item_casts(s, src->item, spell)) != nullptr) {
+            u.item = src->item;
+            u.from_item = true;
+            u.dc = u.how->dc;
+            u.slot = (u8)imax(u.how->level, sp->level);
+        }
     } else {
         u.action = src->action;
         u.via = src->via;
@@ -650,18 +659,19 @@ static status pay_usage(session *s, use_ctx *u)
 {
     ent *e = E(s, u->actor);
     const action_def *a = u->act;
-    const def_id key = usage_key(a, u->action);
+    const def_id key = usage_key(s, u->action);
+    const action_def *limit = db_action(s->db, key);
     const item_id counter = usage_item(s, u->action, u->item);
     const ent_id holder = u->object != 0 ? u->object : u->actor;
-    if (a->per == PER_COOLDOWN) {
+    if (limit->per == PER_COOLDOWN) {
         rctx c = use_context(s, u);
         i32 seconds = 0;
-        TRY(num_eval(&c, a->uses, &seconds));
+        TRY(num_eval(&c, limit->uses, &seconds));
         TRY(cool_down(s, holder, counter, key, seconds));
-    } else if (a->per == PER_TURN) {
+    } else if (limit->per == PER_TURN) {
         const i32 stamp = (i32)(s->w.hdr->turn_no & 0x7FFF);
         TRY(uses_add(s, holder, counter, key, stamp - uses_spent(s, holder, counter, key)));
-    } else if (a->per != PER_NONE) {
+    } else if (limit->per != PER_NONE) {
         TRY(uses_add(s, holder, counter, key, 1));
         EMIT(s, RESOURCE, resource, 0, .who = holder, .resource = key,
              .used = uses_spent(s, holder, counter, key), .maximum = action_uses_max(s, e, u->action, u->via));
@@ -845,8 +855,10 @@ status perform_free(session *s, ent_id who, def_id action, ent_id target, const 
 {
     *done = false;
     const action_def *d = db_action(s->db, action);
+    const def_id key = usage_key(s, action);
     ent *e = E(s, who);
-    if (e == nullptr || (d->per != PER_NONE && uses_spent(s, who, 0, action) >= action_uses_max(s, e, action, 0)))
+    if (e == nullptr || (db_action(s->db, key)->per != PER_NONE &&
+                         uses_spent(s, who, 0, key) >= action_uses_max(s, e, action, 0)))
         return DND_OK;
     use_ctx u = {.actor = who, .action = action, .act = d, .ability = d->cast_ability, .cost = COST_FREE, .readied = true,
                  .targets = {target}, .n = target != 0};

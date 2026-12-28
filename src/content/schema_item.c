@@ -71,7 +71,8 @@ void parse_item_refs(cc *c, item_refs *out)
 
 static void parse_cast(cc *c, item_def *it)
 {
-    // casts fireball [level 3] [charges 1] [per_level 1 max 9] [dc 15] [attack 7] [uses 1 per dawn] [self]
+    // casts fireball [level 3] [charges 1] [per_level 1 max 9] [dc 15] [attack 7] [uses 1 per dawn] [self] [area 60]
+    //       [where CONDITION]
     item_cast k = {.spell = cc_ref(c, K_SPELL)};
     while (!cc_at_end(c)) {
         const sv w = cc_ident(c);
@@ -89,6 +90,10 @@ static void parse_cast(cc *c, item_def *it)
             k.attack = (i8)cc_range(c, INT8_MIN, INT8_MAX);
         else if (sv_is(w, "self"))
             k.self_only = true;
+        else if (sv_is(w, "area"))
+            k.area = (u8)cc_range(c, 1, UINT8_MAX);
+        else if (sv_is(w, "where"))
+            k.filter = cc_expr_code(c, VT_BOOL, CX_USE | CX_IT);
         else if (sv_is(w, "uses")) {
             k.uses = (u8)cc_range(c, 0, UINT8_MAX);
             if (!cc_accept_id(c, "per"))

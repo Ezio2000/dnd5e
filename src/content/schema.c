@@ -475,8 +475,18 @@ static void compile_def(cc *c, def_id id, bool is_patch)
     }
     c->ends = false;
     parse_scoped(c, id, props[kind], data);
-    if (kind == K_ITEM)
+    if (kind == K_ITEM) {
         default_slot(data);
+        item_def *it = data;
+        if (db->defs.data[id].tags.n > 0 && it->effect == 0 && it->rarity != RARITY_NONE && it->slot != SLOT_NONE) {
+            const def_id saved = c->scope; // tags alone make a difference to the wearer, too
+            c->scope = id;
+            it->effect = implicit_def(c, K_EFFECT, CAT_EFFECT, "magic");
+            c->scope = saved;
+            if (it->effect != 0)
+                ((effect_def *)db->defs.data[it->effect].data)->magical = true;
+        }
+    }
     if (effect != nullptr)
         effect->fleeting |= c->ends;
 }
