@@ -207,7 +207,7 @@ static status sync_inside(session *s, zone_id id, ent_id who, bool inside)
     if (d->inside == 0)
         return DND_OK;
     eff_id have = 0;
-    const effect *other = nullptr; // from another zone of the same kind: only the most potent one applies
+    const effect *other = nullptr; // from another zone of the same kind: only the most potent one applies, unless they say otherwise
     for (eff_id f = e->eff_first; f != 0 && have == 0;) {
         const effect *x = eff_get(&s->w, f);
         if (x->def == d->inside && !(x->state & EFS_ENDING)) {
@@ -220,7 +220,7 @@ static status sync_inside(session *s, zone_id id, ent_id who, bool inside)
     }
     // What a changeable condition confers lies dormant while the condition doesn't hold.
     const bool want = inside && (d->fickle ? zone_reaches(s, z, e) : zone_affects(s, z, e));
-    if (want && have == 0 && (other == nullptr || other->level < z->level)) {
+    if (want && have == 0 && (other == nullptr || other->level < z->level || db_effect(s->db, d->inside)->multi)) {
         const apply_args a = {.def = d->inside, .source = z->source, .by_zone = z, .state = EFS_ZONE,
                               .no_cast = true};
         return eff_apply(s, who, &a, nullptr);

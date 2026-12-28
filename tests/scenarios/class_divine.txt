@@ -134,3 +134,17 @@ dice 15
 dice 10
 {"op":"use","actor":"$foe","action":"bandit.light_crossbow","target":"$ally"}
 + attack {"target":"$ally","cover":1,"ac":13}
+
+# --- two paladins: only the better aura counts, and the other one while the first is out of action
+seed 44
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@one auto {"op":"create_character","class":"paladin","level":6,"name":"One","at":[5,5],"team":1,"choices":{"ability_method":"manual","abilities.str":15,"abilities.dex":10,"abilities.con":14,"abilities.int":8,"abilities.wis":12,"abilities.cha":10}}
+@two auto {"op":"create_character","class":"paladin","level":6,"name":"Two","at":[5,7],"team":1,"choices":{"ability_method":"manual","abilities.str":14,"abilities.dex":10,"abilities.con":14,"abilities.int":8,"abilities.wis":12,"abilities.cha":16}}
+@ally {"op":"spawn","monster":"commoner","at":[6,6],"team":1,"name":"Ally"}
+dice 5
+{"op":"save","actor":"$ally","ability":"wis","dc":10}
++ d20_test {"who":"$ally","total":8}
+{"op":"apply","target":"$two","effect":"stunned"}
+dice 5
+{"op":"save","actor":"$ally","ability":"wis","dc":10}
++ d20_test {"who":"$ally","total":6}

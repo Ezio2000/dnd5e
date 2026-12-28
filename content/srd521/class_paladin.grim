@@ -89,9 +89,10 @@ class paladin "Paladin" {
       area emanation 10
       affects allies
       inside {
-        // One effect for the whole aura: its other benefits depend on the paladin's features.
-        active !has(source, incapacitated)
-        bonus save max(mod(cha, source), 1)
+        // One effect for the whole aura: its other benefits depend on the paladin's features. Of several only the best counts.
+        multi
+        active protects(self, source)
+        bonus save warding(source)
         immune_condition frightened when has(source, aura_of_courage)
         immune_condition charmed when has(source, oath_of_devotion.aura_of_devotion)
         set cover 1 when has(source, oath_of_devotion.smite_of_protection.guarded) // half
@@ -176,13 +177,21 @@ subclass oath_of_devotion "Oath of Devotion" of paladin {
       tags [sunlight]
       light 30
       advantage save when opponent != none && opponent.type in [fiend undead]
-      on turn_start as observer when is_enemy(self, who) && distance(self, who) <= 30 {
+      on turn_start as observer when is_enemy(self, who) && distance(self, who) <= 30 && !has(self, incapacitated) {
         damage(who, typed(mod(cha) + pb, radiant))
       }
       free_action dim "End Holy Nimbus" { use { remove(self, nimbus) } }
     }
   }
 }
+
+fn warding(paladin_: ent) -> int = max(mod(cha, paladin_), 1)
+fn worth(paladin_: ent) -> int =
+  2 * warding(paladin_) + 3 * has(paladin_, paladin.aura_of_courage) + 2 * has(paladin_, oath_of_devotion.aura_of_devotion)
+fn protects(t: ent, by: ent) -> bool =
+  !has(by, incapacitated)
+    && count(sources_of(t, paladin.aura_of_protection.aura.inside)
+             where it != by && !has(it, incapacitated) && (worth(it) > worth(by) || worth(it) == worth(by) && older(it, by))) == 0
 
 // Restoring Touch: 5 Hit Points of the healing pool for each condition removed.
 fn restore(t: ent, what: effect) {

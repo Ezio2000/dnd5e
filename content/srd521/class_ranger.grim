@@ -80,6 +80,10 @@ class ranger "Ranger" {
   feature foe_slayer "Foe Slayer" { }
 }
 
+// Horde Breaker: somebody else next to the target whom this weapon can reach and who hasn't been attacked this turn.
+fn second_targets(t: ent, w: item) -> ents =
+  creatures_near(t, 5) where is_enemy(self, it) && !has(it, hunter.hunters_prey.horde_breaker.attacked, self) && can_strike(self, it, w)
+
 // Extra damage of the ranger's Hunter's Mark.
 fn mark_die(who: ent) -> dice = has(who, ranger.foe_slayer) ? 1d10 : 1d6
 
@@ -99,11 +103,12 @@ subclass hunter "Hunter" of ranger {
       on damage_roll once turn when hit && with_weapon && target.hp < target.max_hp { add_damage(1d8) }
     }
     feature horde_breaker "Horde Breaker" {
+      on attack_done when my_turn && with_weapon { apply(target, attacked, until: this_turn()) }
       on attack_done once turn ask "horde_breaker"
-        when my_turn && with_weapon && count(creatures_near(target, 5) where is_enemy(self, it)) > 0 {
-        let others = creatures_near(target, 5) where is_enemy(self, it)
-        strike(self, pick_one(others, "horde_breaker_target"), with: weapon)
+        when my_turn && with_weapon && count(second_targets(target, weapon)) > 0 {
+        strike(self, pick_one(second_targets(target, weapon), "horde_breaker_target"), with: weapon)
       }
+      effect attacked "Attacked This Turn" { secret }
     }
   }
   feature defensive_tactics "Defensive Tactics" {

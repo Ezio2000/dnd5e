@@ -437,6 +437,24 @@ FN(creatures_with) // wherever they are
             all[n++] = e->h.id;
     return list_new(c->s, all, n, ret);
 }
+FN(sources_of) // whether these instances are active at the moment or not
+{
+    const ent *e = who(c, a[0]);
+    i64 all[MAX_TARGETS];
+    u32 n = 0;
+    for (eff_id id = e != nullptr ? e->eff_first : 0; id != 0 && n < countof(all);) {
+        const effect *f = eff_get(&c->s->w, id);
+        if (f->def == (def_id)a[1] && f->source != 0 && !(f->state & EFS_ENDING))
+            all[n++] = f->source;
+        id = f->next;
+    }
+    return list_new(c->s, all, n, ret);
+}
+FN(older)
+{
+    *ret = a[0] < a[1];
+    return DND_OK;
+}
 FN(both)
 {
     const i64 *x, *y;
@@ -789,6 +807,8 @@ static const builtin TABLE[] = {
     {"can_hear", 0, "a:ent, b:ent -> bool", hears, "Whether the first creature can hear the second."},
     {"is_ally", 0, "a:ent, b:ent -> bool", ally, "Same side (a creature is its own ally)."},
     {"is_enemy", 0, "a:ent, b:ent -> bool", enemy, "Opposing sides."},
+    {"sources_of", 0, "t:ent, e:effect -> ents", sources_of, "Those from whom a creature has an effect."},
+    {"older", 0, "a:ent, b:ent -> bool", older, "The first creature came into the game before the second: settles ties."},
     {"creatures_with", 0, "e:effect, from:ent=0 -> ents", creatures_with,
      "Everybody under an effect (of one source), even on other maps and planes."},
     {"objects_near", 0, "t:ent, feet:int -> ents", objects_near, "Objects within some distance."},

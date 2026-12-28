@@ -81,3 +81,22 @@ dice 10
 @cat {"op":"spawn","monster":"cat","at":[40,20],"team":1}
 {"op":"apply","target":"$druid","effect":"stunned"}
 + zone_removed {}
+
+# --- Horde Breaker: a second attack against somebody next to the target, once a turn, not against anybody attacked already
+seed 4
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@ran auto {"op":"create_character","class":"ranger","level":5,"name":"Ran","at":[6,6],"team":1,"choices":{"hunter.hunters_prey.option":"horde_breaker"}}
+@a {"op":"spawn","monster":"ogre","at":[7,4],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"ogre","at":[7,6],"team":2,"name":"B"}
+@sword {"op":"give_item","target":"$ran","item":"greatsword"}
+{"op":"equip","actor":"$ran","item":"$sword"}
+dice 20 5 4
+{"op":"start_combat","choices":{"alert_swap":false}}
+dice 15 1 1 15 2 2
+{"op":"attack","actor":"$ran","target":"$a","item":"$sword","choices":{"horde_breaker":"yes","horde_breaker_target":"$b"}}
++ attack {"target":"$a","hit":true}
++ attack {"target":"$b","hit":true}
+dice 15 1 1
+{"op":"attack","actor":"$ran","target":"$b","item":"$sword"}
++ attack {"target":"$b","hit":true}
+= {"status":"ok"}

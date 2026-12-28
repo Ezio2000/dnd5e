@@ -181,7 +181,7 @@ subclass berserker "Path of the Berserker" of barbarian {
   feature retaliation "Retaliation" {
     reaction strike_back "Retaliation" {
       trigger damaged when dealer != 0 && dealer != self && distance(self, dealer) <= 5
-      use { strike(self, dealer) }
+      use { if weapon_is(held(self), "melee") { strike(self, dealer) } else { any_unarmed_strike(dealer) } }
     }
   }
   feature intimidating_presence "Intimidating Presence" {
