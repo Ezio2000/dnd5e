@@ -111,6 +111,7 @@
 | `charges_spent` | int | use | 消耗的充能 |
 | `is_ritual` | bool | use |  |
 | `spell_ability` | ability |  |  |
+| `as_class` | class |  |  |
 | `with_components` | bool | use |  |
 | `with_gestures` | bool | use |  |
 | `deals_damage` | bool | use |  |
@@ -189,7 +190,7 @@
 
 用于 `bonus`、`penalty`、`set`、`floor`、`cap`、`mult`、`advantage`、`disadvantage` 等。
 
-`ability` `pb` `ac` `speed` `max_hp` `init` `attack` `damage` `save` `check` `d20` `death_save` `concentration` `spell_dc` `spell_attack` `crit_range` `reach` `attacks` `darkvision` `blindsight` `tremorsense` `truesight` `xray` `telepathy` `size` `carry` `passive` `resist` `vulnerable` `immune` `ignore_resist` `reduce` `immune_condition` `prof_skill` `expertise` `half_prof` `prof_save` `prof_weapon` `prof_armor` `prof_item` `language` `min_d20` `jump` `overruns` `breath` `attunement` `prepared_spells` `cantrips` `attack_ability` `weapon_dice` `hit_die_healing`
+`ability` `pb` `ac` `speed` `max_hp` `init` `attack` `damage` `save` `check` `d20` `death_save` `concentration` `spell_dc` `spell_attack` `crit_range` `reach` `attacks` `darkvision` `blindsight` `tremorsense` `truesight` `xray` `telepathy` `size` `carry` `passive` `resist` `vulnerable` `immune` `ignore_resist` `reduce` `immune_condition` `prof_skill` `expertise` `half_prof` `prof_save` `prof_weapon` `prof_armor` `prof_item` `language` `min_d20` `jump` `overruns` `breath` `cover` `attunement` `prepared_spells` `cantrips` `attack_ability` `check_ability` `weapon_dice` `hit_die_healing`
 
 ## 标志
 
@@ -291,6 +292,8 @@
 | `can_hear(a:ent, b:ent) -> bool` | Whether the first creature can hear the second. |
 | `is_ally(a:ent, b:ent) -> bool` | Same side (a creature is its own ally). |
 | `is_enemy(a:ent, b:ent) -> bool` | Opposing sides. |
+| `sources_of(t:ent, e:effect) -> ents` | Those from whom a creature has an effect. |
+| `older(a:ent, b:ent) -> bool` | The first creature came into the game before the second: settles ties. |
 | `creatures_with(e:effect, from:ent=0) -> ents` | Everybody under an effect (of one source), even on other maps and planes. |
 | `objects_near(t:ent, feet:int) -> ents` | Objects within some distance. |
 | `creatures_near(t:ent, feet:int) -> ents` | Other creatures within a distance. |
@@ -321,7 +324,7 @@
 | `metal_gear(t:ent, worn:bool=0) -> bool` | Holds a metal weapon or, if worn is true, wears metal armor. |
 | `weapon_is(w:item, prop:str) -> bool` | Weapon property test. |
 | `item_is(i:item, d:itemdef) -> bool` | Item is of this type. |
-| `held(t:ent=0) -> item` | Weapon in the main hand. |
+| `held(t:ent=0, off:bool=0) -> item` | Weapon in the main hand, or the one in the other hand. |
 | `owns(t:ent, d:itemdef) -> item` | An item of this type the creature carries. |
 | `proficient_with(t:ent, d:itemdef) -> bool` | Proficiency with a tool, weapon or armor. |
 | `rule(o:option) -> int` | Value of a rules option. |
@@ -376,6 +379,7 @@
 | `bonus(d:dice) -> int` | Adds a number or dice to this roll.（需要上下文：d20 test） |
 | `reroll(adv:bool=0)` | Rolls the d20 again (with Advantage) and uses the new roll.（需要上下文：d20 test） |
 | `set_d20(n:int)` | Replaces the number on the d20.（需要上下文：d20 test） |
+| `set_target_number(n:int)` | Replaces the number that has to be reached.（需要上下文：d20 test） |
 | `succeed()` | The test succeeds.（需要上下文：d20 test） |
 | `fail()` | The test fails.（需要上下文：d20 test） |
 | `crit()` | This hit is a Critical Hit.（需要上下文：attack） |
@@ -537,6 +541,7 @@
 | `learn(s:spell)` | Adds an always-prepared spell. |
 | `scale_range(times:int, touch:int=30)` | Multiplies the spell's range.（需要上下文：use） |
 | `add_range(feet:int)` | Extends the spell's range.（需要上下文：use） |
+| `cast_from(t:ent)` | The spell begins in that creature's space as if the caster were there.（需要上下文：use） |
 | `scale_duration(times:int, most:int)` | Multiplies the spell's duration up to a limit.（需要上下文：use） |
 | `as_bonus_action()` | The spell is cast with a Bonus Action.（需要上下文：use） |
 | `may_quicken() -> bool` | The spell takes an action, and no spell of level 1+ was cast before it on this turn.（需要上下文：use） |

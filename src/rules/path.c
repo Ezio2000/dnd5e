@@ -457,6 +457,8 @@ status find_path(session *s, ent *e, point dest, i32 within, enum move_mode *mod
     dest.map = e->pos.map;
     dest.z = (i16)imax(dest.z, height_at(s, dest));
     *mode = way_to(s, e, dest, *mode);
+    if ((*mode == MM_FLY || *mode == MM_BURROW) && speed_of(s, e, *mode) == 0)
+        return DND_OK; // these can't be done with one's legs
     TRY(search(s, e, dest, within, *mode, feet, out, cap, n, cost));
     const bool counts = s->w.hdr->combat.active && e->in_combat && feet < 0;
     if (!free || *mode != MM_WALK || (*n > 0 && (!counts || *cost <= movement_left(s, e, MM_WALK))) ||

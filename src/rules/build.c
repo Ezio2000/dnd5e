@@ -96,7 +96,7 @@ static void spell_options(session *s, ent *e, const choice_def *ch, def_id list,
                 in_book |= k->spell == id && (k->flags & KN_BOOK) && !(k->flags & KN_ALWAYS);
                 row = k->next;
             }
-            if (in_book && sp->act.cost == COST_ACTION)
+            if (in_book && (!ch->at_will || sp->act.cost == COST_ACTION)) // at will only what takes an action
                 add_option(s, o, n, id, id);
             continue;
         }

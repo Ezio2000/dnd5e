@@ -66,14 +66,14 @@ subclass evoker "Evoker" of wizard {
     vars added = false // to one damage roll of each spell cast
     on declare when cast_spell != none { added = false }
     on damage_roll when !added && by_spell != none && cast_spell == by_spell && by_spell.school == evocation
-                        && on_list(by_spell, wizard) {
+                        && as_class == wizard {
       added = true
       add_damage(mod(int))
     }
   }
   feature overchannel "Overchannel" {
     vars active_level = 0, times = 0
-    on cast ask "overchannel" when slot_expended >= 1 && slot_expended <= 5 && on_list(cast_spell, wizard) {
+    on cast ask "overchannel" when slot_expended >= 1 && slot_expended <= 5 && deals_damage && as_class == wizard {
       active_level = slot_expended
     }
     on damage_roll when active_level > 0 && by_spell != none { maximize() }

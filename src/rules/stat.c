@@ -220,13 +220,20 @@ static void add_term(dnd_term *terms, u32 *n, def_id def, const char *label, i32
         terms[(*n)++] = (dnd_term){.def = def, .label = label, .value = value};
 }
 
+// What depends on itself is taken for what it is without its modifiers.
+static bool being_worked_out(const session *s, const ent *e, u32 stat, u32 sel)
+{
+    for (const open_stat *k = s->open; k != nullptr; k = k->outer)
+        if (k->who == e->h.id && k->stat == stat && k->sel == sel)
+            return true;
+    return false;
+}
+
 i32 stat_value(session *s, ent *e, stat_id st, u32 sel_bit, i32 base, dnd_term *terms, u32 *n_terms)
 {
     i32 v = base, add = 0, floor = INT32_MIN, cap = INT32_MAX, mul = 1, div = 1;
-    // What depends on itself is taken for what it is without its modifiers.
-    for (const open_stat *k = s->open; k != nullptr; k = k->outer)
-        if (k->who == e->h.id && k->stat == st && k->sel == sel_bit)
-            return base;
+    if (being_worked_out(s, e, st, sel_bit))
+        return base;
     const open_stat here = {.outer = s->open, .who = e->h.id, .stat = st, .sel = sel_bit};
     s->open = &here;
     effect *f;
@@ -449,6 +456,10 @@ i32 speed_of(session *s, ent *e, enum move_mode mode)
         base = m->speed[mode];
     else if (mode == MM_WALK && e->species != 0)
         base = DB_GET(s->db, species, e->species)->speed;
+    if (being_worked_out(s, e, ST_COUNT, mode))
+        return base;
+    const open_stat here = {.outer = s->open, .who = e->h.id, .stat = ST_COUNT, .sel = mode};
+    s->open = &here;
     // A mode the creature doesn't have stays at zero however much its Speed is raised.
     i32 own = base;
     bool like_walking = false;
@@ -466,6 +477,7 @@ i32 speed_of(session *s, ent *e, enum move_mode mode)
             else
                 own = imax(own, mod_value(s, f, q));
         }
+    s->open = here.outer;
     if (own <= 0)
         return like_walking ? speed_of(s, e, MM_WALK) : 0;
     i32 v = stat_value(s, e, ST_SPEED, mode, own, nullptr, nullptr);

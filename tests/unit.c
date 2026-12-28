@@ -708,7 +708,7 @@ static void test_paths(void) // what a way is said to cost is what it costs to g
                 found++;
                 CHECK(n > 0 && spent == cost && at.x == to.x && at.y == to.y && at.z == path[n - 1].z);
             } else {
-                CHECK(n == 0 || fell || mode == MM_FLY + 1); // some can't fly
+                CHECK(n == 0 || fell);
             }
             (void)dnd_submit(s, &(dnd_command){.type = DND_CMD_SET, .target = who, .text = "hp", .a = 40});
             (void)dnd_submit(s, &(dnd_command){.type = DND_CMD_UNAPPLY, .target = who, .def = s->db->wk.prone});
@@ -735,7 +735,7 @@ static void test_paths(void) // what a way is said to cost is what it costs to g
         }
         dnd_session_destroy(s);
     }
-    CHECK(found > 30);
+    CHECK(found > 25);
 }
 
 int main(int argc, char **argv)
