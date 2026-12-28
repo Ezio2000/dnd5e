@@ -139,6 +139,8 @@ export interface ZoneSummary {
   size: number;
   width?: number;
   direction?: Direction;
+  /** Squares that are missing from it, such as breached sections of a wall. */
+  gaps?: Array<{ position: Point; size: number }>;
   seconds_left?: number;
 }
 

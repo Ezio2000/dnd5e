@@ -69,7 +69,8 @@ static void combat_summary(jw *w, session *s)
     JW_BOOL(w, "active", c->active);
     if (c->active) {
         JW_INT(w, "round", c->round);
-        JW_INT(w, "turn", current_turn(s));
+        if (dnd_current_turn(s) != 0)
+            JW_INT(w, "turn", dnd_current_turn(s));
         jw_key(w, "order");
         jw_open(w, '[');
         for (u32 i = 0; i < c->n; i++) {

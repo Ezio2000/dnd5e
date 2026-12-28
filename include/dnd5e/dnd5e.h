@@ -373,7 +373,7 @@ typedef struct dnd_term {
     dnd_def def;       // rule element, or 0 with `label`
     const char *label;
     int32_t value;     // what it contributed
-    int16_t dice, sides; // 0 for flat numbers
+    int16_t dice, sides; // 0 for flat numbers; negative dice are subtracted
 } dnd_term;
 
 #define DND_E(n) dnd_id n;
@@ -537,7 +537,7 @@ DND_API uint32_t dnd_find_path(dnd_session *s, dnd_id creature, dnd_point to, in
 DND_API dnd_status dnd_get_entity(dnd_session *s, dnd_id id, dnd_entity *out);
 DND_API uint32_t dnd_list_entities(dnd_session *s, dnd_id *out, uint32_t capacity); // total count
 DND_API dnd_def dnd_condition_def(const dnd_content *c, uint32_t index);
-DND_API dnd_id dnd_current_turn(const dnd_session *s); // 0 outside combat
+DND_API dnd_id dnd_current_turn(const dnd_session *s); // 0 outside combat, or if that creature is gone
 DND_API int64_t dnd_now(const dnd_session *s);         // seconds since the campaign began
 DND_API int32_t dnd_distance(dnd_session *s, dnd_id a, dnd_id b); // feet
 DND_API bool dnd_can_see(dnd_session *s, dnd_id a, dnd_id b);

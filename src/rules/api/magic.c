@@ -357,7 +357,7 @@ FN(reroll_dice) // rolls the worst damage dice again; the new results stand
         i32 best = 0, term = -1, die = -1;
         for (u32 i = 0; i < d->n; i++) {
             const i32 n = imin(dice_n(d->t[i].dice), 64), sides = dice_sides(d->t[i].dice);
-            for (i32 k = 0; d->t[i].faces != nullptr && k < n; k++) {
+            for (i32 k = 0; d->t[i].faces != nullptr && !(dice_flags(d->t[i].dice) & DF_MINUS) && k < n; k++) {
                 const i32 gain = sides + 1 - 2 * d->t[i].faces[k]; // twice the expected improvement
                 if (!(done[i] & bit64((u32)k)) && gain > best) {
                     best = gain;

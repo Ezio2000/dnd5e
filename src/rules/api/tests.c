@@ -480,7 +480,7 @@ FN(bonus)
 {
     i32 n = 0;
     TRY(roll_dice(c->s, c->self, "bonus", a[0], &n));
-    test_term(c->test, cause_of(c), nullptr, n, dice_n(a[0]), dice_sides(a[0]));
+    test_term(c->test, cause_of(c), nullptr, n, dice_signed(a[0]), dice_sides(a[0]));
     if (c->test->rolled)
         settle_outcome(c->test, c->atk);
     *ret = n;

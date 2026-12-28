@@ -161,6 +161,41 @@ static bool monster_numbers(cc *c, sv key, monster_def *m)
     return true;
 }
 
+// The part of an id that a stat block and the one it extends may have in common: "slam" of "animated_object_large.slam".
+static sv own_name(const dnd_content *db, def_id id)
+{
+    sv v = sv_from(db_id(db, id));
+    for (u32 i = 0; i < v.n; i++)
+        if (v.p[i] == '.') {
+            v = (sv){v.p + i + 1, v.n - i - 1};
+            i = (u32)-1;
+        }
+    return v;
+}
+
+// Takes the place of what is inherited under the same name.
+static void add_action(cc *c, monster_def *m, def_id id)
+{
+    slice_push(c, &m->actions, &id); // the list is this stat block's own from here on
+    for (u32 i = 0; i + 1 < m->actions.n; i++)
+        if (sv_eq(own_name(c->db, m->actions.p[i]), own_name(c->db, id))) {
+            m->actions.p[i] = id;
+            m->actions.n--;
+            return;
+        }
+}
+
+static void add_trait(cc *c, monster_def *m, const trait_ref *t)
+{
+    slice_push(c, &m->traits, t);
+    for (u32 i = 0; i + 1 < m->traits.n; i++)
+        if (sv_eq(own_name(c->db, m->traits.p[i].def), own_name(c->db, t->def))) {
+            m->traits.p[i] = *t;
+            m->traits.n--;
+            return;
+        }
+}
+
 bool monster_prop(cc *c, sv key, void *data)
 {
     monster_def *m = data;
@@ -195,12 +230,12 @@ bool monster_prop(cc *c, sv key, void *data)
     } else if (sv_is(key, "trait") || sv_is(key, "feature")) {
         trait_ref t = {};
         t.def = parse_def_or_ref(c, K_EFFECT, t.args);
-        slice_push(c, &m->traits, &t);
+        add_trait(c, m, &t);
     } else if (sv_is(key, "action") || sv_is(key, "bonus_action") || sv_is(key, "reaction") ||
                sv_is(key, "attack") || sv_is(key, "legendary_action") || sv_is(key, "lair_action") ||
                sv_is(key, "free_action")) {
         const def_id id = parse_def_or_ref(c, K_ACTION, nullptr);
-        slice_push(c, &m->actions, &id);
+        add_action(c, m, id);
     } else if (sv_is(key, "multi")) {
         const def_id id = implicit_def(c, K_ACTION, COST_ACTION, "multiattack");
         if (id == 0)
@@ -208,7 +243,7 @@ bool monster_prop(cc *c, sv key, void *data)
         action_def *a = c->db->defs.data[id].data;
         action_defaults(a, COST_ACTION);
         c->db->defs.data[id].name = cc_intern(c, SV("Multiattack"));
-        slice_push(c, &m->actions, &id);
+        add_action(c, m, id);
         return action_prop(c, key, a);
     } else {
         return nested_prop(c, key);

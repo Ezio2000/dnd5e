@@ -4,14 +4,14 @@
 // --- arithmetic ------------------------------------------------------------------------------------------------
 FN(roll)
 {
-    i32 v = 0;
     const dice_t d = a[0];
     const i32 n = imin(dice_n(d), 100);
     u8 r[100];
     TRY(roll_many(c->s, actor_of(c), "roll", n, imax(dice_sides(d), 1), r));
-    v = dice_bonus(d);
+    i32 faces = 0;
     for (i32 i = 0; i < n; i++)
-        v += r[i];
+        faces += r[i];
+    const i32 v = dice_sum(d, faces);
     if (n > 0)
         emit_event(c->s, &(dnd_event){.type = DND_EV_DICE, .cause = cause_of(c), .rolls = r, .roll_count = (u32)n,
                                       .u.dice = {.purpose = "roll", .who = actor_of(c), .sides = dice_sides(d),

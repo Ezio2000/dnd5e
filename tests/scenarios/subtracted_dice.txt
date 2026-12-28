@@ -1,0 +1,79 @@
+# Dice that are taken away: Bane, Reduce, weakness, and what the language makes of a minus sign.
+| action sums "Sums" {
+|   universal
+|   use {
+|     note("five_less_a_die", roll(5 - 1d4))
+|     note("less_dice_and_one", roll(-(2d6 + 1)))
+|     let d: dice = 1d8 + 2
+|     d -= 3
+|     note("dice_less_three", roll(d))
+|     let e: dice = 10
+|     e -= 1d6
+|     note("ten_less_a_die", roll(e))
+|     note("twice_the_minus", roll(-(-1d4)))
+|   }
+| }
+seed 2
+{"op":"map","map":1,"width":30,"height":30,"terrain":"floor","light":"bright"}
+@a {"op":"spawn","monster":"guard","at":[5,5],"team":1,"name":"Guard"}
+@b {"op":"spawn","monster":"ogre","at":[6,5],"team":2,"name":"Ogre"}
+mark
+
+# --- the language
+dice 3 4 5 8 6 2
+{"op":"use","actor":"$a","action":"sums"}
++ note {"key":"five_less_a_die","value":2}
++ note {"key":"less_dice_and_one","value":-10}
++ note {"key":"dice_less_three","value":7}
++ note {"key":"ten_less_a_die","value":4}
++ note {"key":"twice_the_minus","value":2}
+
+# --- Bane takes 1d4 from attack rolls and saving throws
+back
+{"op":"apply","target":"$a","effect":"bane.baned","actor":"$b"}
+dice 4 12
+{"op":"use","actor":"$a","action":"guard.spear","target":"$b"}
++ d20_test {"kind":"attack","d20":12,"total":11}
+dice 3 10
+{"op":"save","actor":"$a","ability":"con","dc":9}
++ d20_test {"kind":"save","total":8}
++ check_result {"success":false}
+{"op":"sheet","actor":"$a"}
+
+# --- Bless gives it back
+{"op":"apply","target":"$a","effect":"bless.blessed","actor":"$a"}
+dice 3 2 10
+{"op":"save","actor":"$a","ability":"con","dc":9}
++ d20_test {"kind":"save","total":10}
+
+# --- Reduce: 1d4 less damage with weapons, never less than 1; Ray of Enfeeblement: 1d8 less, down to nothing
+back
+{"op":"apply","target":"$b","effect":"enlarge_reduce.reduced","actor":"$a"}
+dice 15 6 5 4
+{"op":"use","actor":"$b","action":"ogre.greatclub","target":"$a"}
++ damage {"target":"$a","amount":11}
+back
+{"op":"apply","target":"$a","effect":"enlarge_reduce.reduced","actor":"$b"}
+dice 15 1 4
+{"op":"use","actor":"$a","action":"guard.spear","target":"$b"}
++ damage {"target":"$b","amount":1}
+back
+{"op":"apply","target":"$b","effect":"ray_of_enfeeblement.enfeebled","actor":"$a"}
+dice 15 15 5 5 3
+{"op":"use","actor":"$b","action":"ogre.greatclub","target":"$a"}
++ damage {"target":"$a","amount":11}
+back
+{"op":"apply","target":"$a","effect":"ray_of_enfeeblement.enfeebled","actor":"$b"}
+dice 15 15 1 8
+{"op":"use","actor":"$a","action":"guard.spear","target":"$b"}
+- damage {"target":"$b","amount":"1..99"}
+
+# --- Subtracted from a hit of two kinds of damage: what one kind can't pay comes off the other
+back
+@f {"op":"spawn","monster":"assassin","at":[7,7],"team":2,"name":"Assassin"}
+{"op":"place","actor":"$a","at":[8,7]}
+{"op":"set","target":"$a","property":"temp_hp","value":100}
+{"op":"apply","target":"$f","effect":"ray_of_enfeeblement.enfeebled","actor":"$a"}
+dice 15 1 1 1 1 1 1 8
+{"op":"use","actor":"$f","action":"assassin.shortsword","target":"$a"}
++ damage {"target":"$a","damage_type":"poison","amount":2}

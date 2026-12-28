@@ -43,7 +43,11 @@ uint32_t dnd_list_entities(dnd_session *s, dnd_id *out, uint32_t capacity)
     return n;
 }
 
-dnd_id dnd_current_turn(const dnd_session *s) { return current_turn(s); }
+dnd_id dnd_current_turn(const dnd_session *s)
+{
+    const ent_id who = current_turn(s);
+    return ent_get(&s->w, who) != nullptr ? who : 0;
+}
 int64_t dnd_now(const dnd_session *s) { return s->w.hdr->time; }
 
 int32_t dnd_distance(dnd_session *s, dnd_id a, dnd_id b)

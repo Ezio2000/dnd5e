@@ -12,7 +12,7 @@
     case OP_BOOL: return a != 0;
     case OP_DICE: // operand -1: a flat number
         return operand < 0 ? dice_make(0, 0, sat_i32(a)) : dice_make(sat_i32(a), operand, 0);
-    case OP_DNEG: return dice_with_bonus(a, -dice_bonus(a));
+    case OP_DNEG: return dice_negate(a);
     default: unreachable();
     }
 }
@@ -36,12 +36,13 @@
     }
 }
 
-// flags: bit 0 / bit 1 = left / right operand is a plain integer. Fails on NdX + MdY, X != Y.
+// flags: bit 0 / bit 1 = left / right operand is a plain integer. Fails on NdX + MdY, X != Y, and on NdX - MdX.
 [[nodiscard]] static inline bool arith_dice_add(i64 a, i64 b, i32 flags, i64 *out)
 {
     const dice_t x = flags & 1 ? dice_make(0, 0, sat_i32(a)) : a;
     const dice_t y = flags & 2 ? dice_make(0, 0, sat_i32(b)) : b;
-    if (dice_n(x) > 0 && dice_n(y) > 0 && dice_sides(x) != dice_sides(y))
+    if (dice_n(x) > 0 && dice_n(y) > 0 &&
+        (dice_sides(x) != dice_sides(y) || ((dice_flags(x) ^ dice_flags(y)) & DF_MINUS)))
         return false;
     const dice_t sum = dice_make(dice_n(x) + dice_n(y), imax(dice_sides(x), dice_sides(y)),
                                  dice_bonus(x) + dice_bonus(y));

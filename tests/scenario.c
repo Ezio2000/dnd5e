@@ -9,6 +9,7 @@
 //   {"op":...}                    a request; it must succeed unless an expectation follows
 //   @name {"op":"spawn",...}      the same, and $name stands for the creature or item it added
 //   auto {"op":...}               open questions get the first possible answer ("no" to yes/no)
+//   eager {"op":...}              the same, but it says yes, takes what may be taken and as much as possible
 //   dice 15 4 3                   results of the next dice, instead of any that are left over
 //   reload                        saves the game and goes on in a new session that loaded it
 //   mark, back                    remembers this moment, returns to it as often as one likes
@@ -260,17 +261,18 @@ static void name_added(runner *r, const char *name)
         failed(r, "nothing was added for", name);
 }
 
-static void default_answer(runner *r)
+static void default_answer(runner *r, bool eager)
 {
     const json *d = json_get(r->last, "decision");
     const sv kind = json_str(d, "kind");
     char text[2'048];
     usize n = (usize)snprintf(text, sizeof text, "{\"op\":\"answer\",\"value\":[");
-    const i64 min = json_int(d, "min", 0);
+    const i64 max = json_int(d, "max", 1);
+    i64 min = json_int(d, "min", 0);
     if (sv_is(kind, "confirm")) {
-        n += (usize)snprintf(text + n, sizeof text - n, "0");
+        n += (usize)snprintf(text + n, sizeof text - n, eager ? "1" : "0");
     } else if (sv_is(kind, "number")) {
-        n += (usize)snprintf(text + n, sizeof text - n, "%lld", (long long)min);
+        n += (usize)snprintf(text + n, sizeof text - n, "%lld", (long long)(eager && max <= 60 ? max : min));
     } else if (sv_is(kind, "direction")) {
         n += (usize)snprintf(text + n, sizeof text - n, "1,0");
     } else if (sv_is(kind, "point")) {
@@ -279,6 +281,8 @@ static void default_answer(runner *r)
                              (long long)p->next->num, (long long)p->next->next->num);
     } else {
         const json *o = json_get(d, "options") != nullptr ? json_get(d, "options")->child : nullptr;
+        if (eager && min == 0 && max > 0)
+            min = 1;
         for (i64 i = 0; i < min && n + 32 < sizeof text; i++, o = o != nullptr ? o->next : nullptr) {
             const i64 v = sv_is(kind, "entities") && o != nullptr ? json_int(o, "entity", 0)
                           : sv_is(kind, "dice")                   ? 1
@@ -509,10 +513,10 @@ static void run_file(runner *r, const char *path)
                 while (*p == ' ')
                     p++;
             }
-            const bool automatic = strncmp(p, "auto ", 5) == 0;
-            request(r, automatic ? p + 5 : p);
+            const bool eager = strncmp(p, "eager ", 6) == 0, automatic = eager || strncmp(p, "auto ", 5) == 0;
+            request(r, eager ? p + 6 : automatic ? p + 5 : p);
             for (u32 i = 0; automatic && pending(r) && i < 500; i++)
-                default_answer(r);
+                default_answer(r, eager);
             if (name[0] != '\0')
                 name_added(r, name);
         }

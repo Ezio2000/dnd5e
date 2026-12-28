@@ -66,12 +66,12 @@ status dmg_roll_all(session *s, dmg_ctx *d, use_ctx *use)
         if (use != nullptr && (use->swap_mask & bit64(t->type)))
             t->type = use->swap_to;
         dice_t dice = t->dice;
-        if (d->crit && !(dice_flags(dice) & DF_NO_CRIT))
+        if (d->crit && !(dice_flags(dice) & (DF_NO_CRIT | DF_MINUS)))
             dice = dice_with_count(dice, dice_n(dice) * 2);
         const i32 n = imin(dice_n(dice), 200), sides = dice_sides(dice);
         i32 sum = dice_bonus(dice);
         if (n > 0 && ((dice_flags(dice) & DF_MAX) || d->max_dice)) {
-            sum += n * sides;
+            sum = dice_max(dice);
         } else if (n > 0 && fixed) {
             sum = dice_average(dice);
         } else if (n > 0) {
@@ -79,8 +79,10 @@ status dmg_roll_all(session *s, dmg_ctx *d, use_ctx *use)
             if (t->faces == nullptr)
                 return DND_E_NOMEM;
             TRY(roll_many(s, d->dealer, "damage", n, sides, t->faces));
+            i32 faces = 0;
             for (i32 k = 0; k < n; k++)
-                sum += imax(t->faces[k], t->min_die);
+                faces += imax(t->faces[k], t->min_die);
+            sum = dice_sum(dice, faces);
         }
         t->dice = dice;
         t->value = dice_flags(dice) & DF_HALF ? floor_div(sum, 2) : sum;
@@ -172,6 +174,15 @@ status dmg_apply(session *s, dmg_ctx *d, ent_id target, i32 num_, i32 den_, use_
     for (u32 i = 0; i < d->n; i++) {
         rolled[d->t[i].type] += d->t[i].value;
         types |= bit64(d->t[i].type);
+    }
+    // What is subtracted from the roll and exceeds one type of damage comes off the others.
+    i32 debt = 0;
+    FOR_BITS(t, types)
+        debt += imax(-rolled[t], 0);
+    FOR_BITS(t, types) {
+        const i32 cut = iclamp(debt, 0, imax(rolled[t], 0));
+        rolled[t] -= cut;
+        debt -= cut;
     }
     const rctx how = {.s = s, .dmg = d, .atk = d->atk, .use = use};
     const u64 immune = damage_mask(s, e, ST_IMMUNE, &how);

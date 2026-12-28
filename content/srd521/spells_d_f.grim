@@ -460,7 +460,7 @@ spell enlarge_reduce "Enlarge/Reduce" {
     bonus size -1
     disadvantage check.str
     disadvantage save.str
-    bonus damage -1d4 when is_attack && hit && (with_weapon || unarmed)
+    on damage_rolled when is_attack && hit && (with_weapon || unarmed) { reduce(min(roll(1d4), amount - 1)) } // not below 1
   }
 }
 

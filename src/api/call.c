@@ -428,7 +428,7 @@ static void write_terms(jw *w, const session *s, const dnd_term *t, u32 n)
         else if (t[i].label != nullptr)
             JW_STR(w, "from", t[i].label);
         JW_INT(w, "value", t[i].value);
-        if (t[i].dice > 0) {
+        if (t[i].dice != 0) {
             JW_INT(w, "dice", t[i].dice);
             JW_INT(w, "sides", t[i].sides);
         }

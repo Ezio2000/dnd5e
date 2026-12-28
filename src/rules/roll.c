@@ -74,17 +74,14 @@ status roll_die(session *s, ent_id who, const char *purpose, i32 sides, i32 *out
 status roll_dice(session *s, ent_id who, const char *purpose, dice_t d, i32 *total)
 {
     const i32 n = imin(dice_n(d), 200), sides = dice_sides(d);
-    i32 sum = dice_bonus(d);
-    if (n > 0 && sides > 0) {
-        if (dice_flags(d) & DF_MAX) {
-            sum += n * sides;
-        } else {
-            u8 r[200];
-            TRY(roll_many(s, who, purpose, n, sides, r));
-            for (i32 i = 0; i < n; i++)
-                sum += r[i];
-        }
+    i32 faces = 0;
+    if (n > 0 && sides > 0 && !(dice_flags(d) & DF_MAX)) {
+        u8 r[200];
+        TRY(roll_many(s, who, purpose, n, sides, r));
+        for (i32 i = 0; i < n; i++)
+            faces += r[i];
     }
+    const i32 sum = dice_flags(d) & DF_MAX ? dice_max(d) : dice_sum(d, faces);
     *total = dice_flags(d) & DF_HALF ? floor_div(sum, 2) : sum;
     return DND_OK;
 }
@@ -169,12 +166,12 @@ static status collect(session *s, test_ctx *t, atk_ctx *atk, use_ctx *use, ent_i
                     TRY(vm_run(&c, m->value, &v));
                 if (m->is_dice && t->dry) {
                     if (t->n_terms < MAX_TERMS)
-                        t->terms[t->n_terms++] = (dnd_term){.def = def, .dice = (i16)dice_n(v),
+                        t->terms[t->n_terms++] = (dnd_term){.def = def, .dice = (i16)dice_signed(v),
                                                             .sides = (i16)dice_sides(v)};
                 } else if (m->is_dice) {
                     i32 r = 0;
                     TRY(roll_dice(s, t->roller, "bonus", v, &r));
-                    test_term(t, def, nullptr, r, dice_n(v), dice_sides(v));
+                    test_term(t, def, nullptr, r, dice_signed(v), dice_sides(v));
                 } else {
                     test_term(t, def, nullptr, sat_i32(v), 0, 0);
                 }

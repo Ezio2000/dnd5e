@@ -221,7 +221,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 |---|---|---|
 | `answer` | **value**：任意 | 回答等待中的问题：`true`/`false`、选项名、序号、数字、`"#ID"`（代表该物品或生物的选项），或它们的列表。 |
 | `cancel` | — | 撤回正在提问的命令，连同它已做的一切。 |
-| `state` | — | 时间、战斗、所有生物、区域与地上的物品。 |
+| `state` | — | 时间、战斗、所有生物、区域与地上的物品。`combat.turn` 是当前行动者；它若已被移除则没有这一项，用 `end_turn` 轮到下一个。 |
 | `map_info` | map：整数，light：布尔 | 每格的地形与海拔；`light` 为真时附光照。 |
 | `sheet` | **actor**：生物 | 一个生物的全部资料。 |
 | `actions` | **actor**：生物 | 现在能做什么，不能做的原因，以及行动经济。 |
@@ -246,7 +246,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 
 ### 事件
 
-每个事件都有 `type`，可能有 `cause`（负责的规则元素）、`terms`（数值由哪些部分组成）、`rolls`（各骰结果）。值为空的成员省略：没有 `success` 即为失败。
+每个事件都有 `type`，可能有 `cause`（负责的规则元素）、`terms`（数值由哪些部分组成；`dice`、`sides` 为所掷的加值骰，`dice` 为负表示减去）、`rolls`（各骰结果）。值为空的成员省略：没有 `success` 即为失败。
 
 事件足以还原局面：位置、生命值、状态、专注、区域、物品、金钱、效果的每次变化都有事件，前端可以只听事件而不必反复查询（随机对局测试时刻核对这一点）。`rest` 与 `level_gained` 之后资源整体更新，应重新查询人物卡。命令停在问题上时，已给出的事件是暂定的：`cancel`，或作答之后命令终被拒绝（响应带有 `error`），都使它们全部作废。
 

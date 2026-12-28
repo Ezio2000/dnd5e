@@ -67,7 +67,7 @@ static void write_dice(jw *w, const char *key, dice_t d) // "2d6+3"
     if (d == 0)
         return;
     if (dice_n(d) > 0) {
-        n += put_int(text, dice_n(d));
+        n += put_int(text, dice_signed(d));
         text[n++] = 'd';
         n += put_int(text + n, dice_sides(d));
     }
