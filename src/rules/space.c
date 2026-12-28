@@ -580,10 +580,11 @@ bool can_see(session *s, ent *a, ent *b)
         return !has_flag(s, a, FL_CANT_SEE);
     if (!same_map(a, b) || has_flag(s, a, FL_UNAWARE))
         return false;
-    if (has_flag(s, a, FL_ETHEREAL) != has_flag(s, b, FL_ETHEREAL) && !has_flag(s, a, FL_SEES_INVISIBLE) &&
-        distance_ft(s, a, b) > sense_range(s, a, ST_TRUESIGHT))
-        return has_flag(s, a, FL_ETHEREAL); // the Ethereal Plane looks onto the Material one
     const i32 d = distance_ft(s, a, b);
+    // The Ethereal Plane looks onto the Material one, 60 feet far; the other way it takes special senses.
+    if (on_other_plane(s, a, b) && !((has_flag(s, a, FL_ETHEREAL) || has_flag(s, a, FL_SEES_ETHEREAL)) && d <= 60) &&
+        (has_flag(s, a, FL_ETHEREAL) || (!has_flag(s, a, FL_SEES_INVISIBLE) && d > sense_range(s, a, ST_TRUESIGHT))))
+        return false;
     if (d > sense_range(s, a, ST_XRAY) && !in_sight_line(s, a, b))
         return false;
     if (d <= sense_range(s, a, ST_BLINDSIGHT))

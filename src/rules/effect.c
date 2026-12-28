@@ -307,7 +307,8 @@ status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out)
     *out = 0;
     ent *e = E(s, target);
     const effect_def *d = db_effect(s->db, a->def);
-    const bool on_corpse = a->on_corpse || (a->use != nullptr && a->use->act != nullptr &&
+    const bool on_corpse = a->on_corpse || db_has_tag(s->db, a->def, str_find(&s->db->strings, SV("beyond_revival"))) ||
+                           (a->use != nullptr && a->use->act != nullptr &&
                                             a->use->act->tgt.kind == TGT_CORPSE);
     if (e == nullptr || a->def == 0 ||
         (e->dead && !(a->state & EFS_PERMANENT) && !on_corpse))
@@ -320,6 +321,14 @@ status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out)
     if (d->lead != 0 && (e->d.cond_immune & bit64(d->lead - 1))) {
         note(s, target, "immune_to_condition", s->db->conditions[d->lead - 1], 0);
         return DND_OK;
+    }
+    if (flag_in(d->flags, FL_ETHEREAL) && !(a->state & (EFS_PERMANENT | EFS_ZONE))) { // planar travel can be barred
+        bool ok = false;
+        TRY(may_teleport(s, target, (point){.map = MAP_ELSEWHERE}, &ok));
+        if (!ok) {
+            note(s, target, "effect_prevented", a->def, 0);
+            return DND_OK;
+        }
     }
     const effect *by = a->by;
     const zone *bz = a->by_zone;
@@ -487,6 +496,10 @@ status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out)
     }
     TRY(run_effect_hooks(s, id, hook_id(EV_BEGIN, 0), &c));
     TRY(enforce_conditions(s, target, before));
+    if (flag_in(d->flags, FL_ETHEREAL)) {
+        TRY(check_grapples(s, target));
+        TRY(zones_after_crossing(s, target));
+    }
     if (d->stats.w[ST_SIZE / 64] & bit64((u32)ST_SIZE % 64))
         TRY(make_room(s, target, a->def));
     if (eff_get(&s->w, id) != nullptr && !(a->state & EFS_PERMANENT)) {
@@ -579,8 +592,13 @@ status eff_remove(session *s, eff_id id)
             TRY(clamp_hp(s, e));
             if (e->flying)
                 TRY(settle(s, owner));
-            if (flag_in(db_effect(s->db, def)->flags, FL_ETHEREAL))
+            if (flag_in(db_effect(s->db, def)->flags, FL_ETHEREAL)) {
                 TRY(back_in_the_world(s, owner, def));
+                if (E(s, owner) != nullptr && !has_flag(s, E(s, owner), FL_ETHEREAL)) {
+                    TRY(check_grapples(s, owner));
+                    TRY(zones_after_crossing(s, owner));
+                }
+            }
         }
     }
     f = eff_get(&s->w, id);

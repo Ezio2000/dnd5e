@@ -295,6 +295,7 @@ typedef struct zone {
     i16 size, width, thick; // feet
     u8 level;
     bool secret;     // nobody has noticed it yet
+    bool ethereal;   // created on the Ethereal Plane
     i16 dc, atk;
     i32 hp;
     u8 until, until_skip;

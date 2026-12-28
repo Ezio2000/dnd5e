@@ -324,6 +324,13 @@ static ent_id courier_for(session *s, const use_ctx *u, ent *a, ent *t)
     return 0;
 }
 
+// What is on the Ethereal Plane and what isn't can't affect each other, except by what says so.
+static bool in_touch(session *s, const use_ctx *u, ent *a, ent *t)
+{
+    return !on_other_plane(s, a, t) ||
+           db_has_tag(s->db, u->spell != 0 ? u->spell : u->action, str_find(&s->db->strings, SV("reaches_other_planes")));
+}
+
 // DND_OK, or why `t` can't be a target.
 static status judge_target(session *s, use_ctx *u, ent *a, ent *t)
 {
@@ -338,6 +345,8 @@ static status judge_target(session *s, use_ctx *u, ent *a, ent *t)
         return DND_E_TARGET;
     if (t->h.id == a->h.id)
         return DND_OK;
+    if (!in_touch(s, u, a, t))
+        return DND_E_TARGET;
     if (g->held_inside && t->carrier != 0) // reaching in: what counts is the creature around it
         t = E(s, t->carrier);
     if (shielded_from(s, a->h.id, magic_use(u), -1, t))
@@ -590,7 +599,7 @@ static status pick_area(session *s, use_ctx *u, const dnd_command *cmd)
         // The origin of a self-centered area isn't part of it unless the rule says so.
         if (self && g->area.from_self && !g->include_self)
             continue;
-        if (relation_ok(s, u, a, t, g->rel) && passes_filter(s, u, t) &&
+        if (relation_ok(s, u, a, t, g->rel) && passes_filter(s, u, t) && in_touch(s, u, a, t) &&
             !shielded_from(s, u->actor, magic_use(u), -1, t))
             fit[k++] = all[i];
     }

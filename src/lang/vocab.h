@@ -98,6 +98,7 @@ constexpr u32 EV_ROLES = 3;
     X(GAINED, "gained", CX_THAT, "target", "source", "observer")                                   \
     X(LOST, "lost", CX_THAT, "target", "source", "observer")                                       \
     X(MOVED, "moved", CX_MOVE, "mover", "", "observer")                                            \
+    X(MOVE_END, "move_end", CX_MOVE, "mover", "", "observer")                                            \
     X(FALL, "fall", CX_MOVE, "mover", "", "observer")                                              \
     X(APPEAR, "appear", CX_WHO, "zone", "", "")                                                    \
     X(ENTER, "enter", CX_WHO, "zone", "", "")                                                      \

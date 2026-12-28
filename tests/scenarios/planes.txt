@@ -1,0 +1,113 @@
+# The Border Ethereal: it overlaps the Material Plane, looks onto it for 60 feet, and nothing passes between the two.
+seed 1
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
+{"op":"option","option":"ask_to_fail_saves","value":0}
+@ghost {"op":"spawn","monster":"ghost","at":[5,10,0,1],"team":2,"name":"Ghost"}
+@man {"op":"spawn","monster":"knight","at":[6,10,0,1],"team":1,"name":"Man"}
+@mage {"op":"spawn","monster":"mage","at":[12,10,0,1],"team":1,"name":"Mage"}
+@far {"op":"spawn","monster":"knight","at":[25,10,0,1],"team":1,"name":"Far"}
+{"op":"use","actor":"$ghost","action":"ghost.etherealness"}
+{"op":"can_see","actor":"$ghost","target":"$man"}
+= {"visible":true}
+{"op":"can_see","actor":"$ghost","target":"$far"}
+= {"visible":false}
+{"op":"can_see","actor":"$man","target":"$ghost"}
+= {"visible":false}
+# --- neither weapons nor spells reach across, in either direction
+{"op":"use","actor":"$man","action":"knight.greatsword","target":"$ghost"}
+= {"error":{"reason":"invalid_target"}}
+{"op":"attack","actor":"$man","target":"$ghost"}
+= {"error":{"reason":"on_another_plane"}}
+{"op":"cast","actor":"$mage","spell":"fireball","at":[5,12,0,1]}
++ damage {"target":"$man"}
+- d20_test {"who":"$ghost"}
+{"op":"use","actor":"$ghost","action":"ghost.withering_touch","target":"$man"}
+= {"error":{"reason":"invalid_target"}}
+{"op":"use","actor":"$ghost","action":"ghost.horrific_visage","direction":[1,0]}
+- d20_test {}
+# --- a phase spider's bite is possible again once it is back; whoever is back in an occupied space makes room
+{"op":"use","actor":"$ghost","action":"ghost.etherealness"}
+{"op":"can_see","actor":"$man","target":"$ghost"}
+= {"visible":true}
+dice 15
+{"op":"use","actor":"$ghost","action":"ghost.withering_touch","target":"$man","choices":{"react":"decline"}}
++ damage {"target":"$man","damage_type":"necrotic"}
+
+# --- grapples and auras end at the border
+seed 2
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
+{"op":"option","option":"ask_to_fail_saves","value":0}
+@hag {"op":"spawn","monster":"night_hag","at":[5,10,0,1],"team":2,"name":"Hag"}
+@ghast {"op":"spawn","monster":"ghast","at":[6,10,0,1],"team":1,"name":"Ghast"}
+@man {"op":"spawn","monster":"ogre","at":[7,8,0,1],"team":1,"name":"Man"}
+{"op":"apply","target":"$hag","effect":"grappled","actor":"$ghast"}
+{"op":"cast","actor":"$hag","spell":"etherealness"}
++ effect_lost {"who":"$hag","effect":"grappled"}
+dice 20 10 1
+{"op":"start_combat"}
+{"op":"end_turn"}
+- d20_test {}
+# --- the night hag's nightmares are the exception: they reach a sleeper from there, and what they take stays taken
+{"op":"end_turn"}
+{"op":"end_turn"}
+dice 1
+{"op":"use","actor":"$hag","action":"night_hag.nightmare_haunting","target":"$man"}
++ effect_gained {"who":"$man","effect":"night_hag.haunted"}
+{"op":"end_combat"}
+{"op":"remove","target":"$ghast"}
+dice 2 2 2
+{"op":"long_rest","targets":["$man"]}
++ damage {"target":"$man","amount":6,"damage_type":"psychic"}
++ note {"who":"$man","key":"hit_point_maximum_reduced"}
+- effect_gained {"effect":"night_hag.soul_in_a_bag"}
+{"op":"apply","target":"$man","effect":"night_hag.haunted","actor":"$hag"}
+{"op":"set","target":"$man","property":"hp","value":2}
+{"op":"advance_time","seconds":86400}
+{"op":"long_rest","targets":["$man"]}
++ died {"who":"$man"}
++ effect_gained {"who":"$man","effect":"night_hag.soul_in_a_bag"}
+
+# --- a Wall of Force stands on both planes; no planar travel leads out of a Forcecage without a save
+seed 3
+{"op":"map","map":1,"width":60,"height":10,"terrain":"floor","light":"bright"}
+{"op":"option","option":"ask_to_fail_saves","value":0}
+@ghost {"op":"spawn","monster":"ghost","at":[5,5,0,1],"team":2,"name":"Ghost"}
+{"op":"zone","zone":"wall_of_force.barrier","at":[10,0,0,1],"direction":[0,1]}
+{"op":"use","actor":"$ghost","action":"ghost.etherealness"}
+{"op":"path","actor":"$ghost","to":[15,5]}
+= {"found":false}
+{"op":"use","actor":"$ghost","action":"ghost.etherealness"}
+{"op":"zone","zone":"forcecage.cage","at":[5,5,0,1],"dc":15}
+dice 1
+{"op":"use","actor":"$ghost","action":"ghost.etherealness"}
++ d20_test {"who":"$ghost","kind":"save","ability":"cha"}
++ note {"who":"$ghost","key":"effect_prevented"}
+
+# --- riders of a nightmare don't burn, and a nalfeshnee follows whoever stops nearby
+seed 4
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
+@horse {"op":"spawn","monster":"nightmare","at":[5,10,0,1],"team":2,"name":"Nightmare"}
+@rider {"op":"spawn","monster":"knight","at":[4,10,0,1],"team":2,"name":"Rider"}
+{"op":"damage","target":"$rider","dice":"10","type":"fire"}
++ damage {"target":"$rider","amount":10}
+{"op":"mount","actor":"$rider","target":"$horse"}
+{"op":"damage","target":"$rider","dice":"10","type":"fire"}
++ damage {"target":"$rider","amount":5,"resisted":true}
+@demon {"op":"spawn","monster":"nalfeshnee","at":[40,10,0,1],"team":1,"name":"Demon"}
+{"op":"move","actor":"$rider","to":[20,10]}
+= {"status":"pending","decision":{"prompt":"react","entity":"$demon"}}
+{"op":"answer","value":"nalfeshnee.pursuit"}
++ teleported {"who":"$demon"}
+
+# --- a mummy lord's rot lets nobody rest
+seed 5
+@man {"op":"spawn","monster":"ogre","team":1,"name":"Man"}
+{"op":"apply","target":"$man","effect":"greater_mummy_rot"}
+{"op":"set","target":"$man","property":"hp","value":20}
+dice 1 1 1
+{"op":"advance_time","seconds":86400}
++ note {"who":"$man","key":"hit_point_maximum_reduced","value":3}
+{"op":"long_rest","targets":["$man"]}
++ note {"who":"$man","key":"rest_brings_no_relief"}
+{"op":"state"}
+= {"entities":[{"hp":20,"max_hp":65}]}

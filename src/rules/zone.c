@@ -98,10 +98,25 @@ bool line_crosses(session *s, const zone *z, point a, point b)
     return false;
 }
 
-bool zone_affects(session *s, zone *z, ent *e)
+static bool spans_planes(session *s, const zone *z)
+{
+    return db_has_tag(s->db, z->def, str_find(&s->db->strings, SV("spans_planes")));
+}
+
+static bool shares_plane(session *s, const zone *z, ent *e)
+{
+    ent *host = E(s, z->host);
+    return has_flag(s, e, FL_ETHEREAL) == (host != nullptr ? has_flag(s, host, FL_ETHEREAL) : z->ethereal) ||
+           spans_planes(s, z);
+}
+
+// Whether the area reaches the creature at all, leaving aside its condition.
+static bool zone_reaches(session *s, zone *z, ent *e)
 {
     const zone_def *d = db_zone(s->db, z->def);
     const ent *src = E(s, z->source);
+    if (!shares_plane(s, z, e))
+        return false;
     if (z->cast != 0 && !d->antimagic) {
         const cast_rec *k = cast_get(&s->w, z->cast);
         const i32 level = k != nullptr && k->spell != 0 ? db_spell(s->db, k->spell)->level : -1;
@@ -127,6 +142,14 @@ bool zone_affects(session *s, zone *z, ent *e)
         break;
     default: break;
     }
+    return true;
+}
+
+bool zone_affects(session *s, zone *z, ent *e)
+{
+    const zone_def *d = db_zone(s->db, z->def);
+    if (!zone_reaches(s, z, e))
+        return false;
     if (d->filter.at == 0)
         return true;
     rctx c = ctx_for_zone(s, z);
@@ -195,7 +218,8 @@ static status sync_inside(session *s, zone_id id, ent_id who, bool inside)
         }
         f = x->next;
     }
-    const bool want = inside && zone_affects(s, z, e);
+    // What a changeable condition confers lies dormant while the condition doesn't hold.
+    const bool want = inside && (d->fickle ? zone_reaches(s, z, e) : zone_affects(s, z, e));
     if (want && have == 0 && (other == nullptr || other->level < z->level)) {
         const apply_args a = {.def = d->inside, .source = z->source, .by_zone = z, .state = EFS_ZONE,
                               .no_cast = true};
@@ -244,6 +268,22 @@ status zones_after_move(session *s, ent_id who, point from)
         const bool was = area_has_entity(s, &now_area, e);
         e->pos = here;
         TRY(settle_pair(s, id, who, was, now, true));
+    }
+    return DND_OK;
+}
+
+status zones_after_crossing(session *s, ent_id who)
+{
+    FOR_ROWS(&s->w, TB_ZONE, zone, z) {
+        const zone_id id = z->h.id;
+        if (spans_planes(s, z))
+            continue;
+        FOR_ROWS(&s->w, TB_ENT, ent, e) {
+            if ((e->h.id == who) == (z->host == who) || !zone_covers(s, z, e))
+                continue; // either it has crossed or the origin of the area has
+            const bool now = shares_plane(s, z, e);
+            TRY(settle_pair(s, id, e->h.id, !now, now, false));
+        }
     }
     return DND_OK;
 }
@@ -329,6 +369,7 @@ status zone_create(session *s, const zone_args *a, zone_id *out)
     z->def = a->def;
     z->source = source;
     z->host = a->host != 0 ? a->host : d->attached ? source : 0;
+    z->ethereal = E(s, source) != nullptr && has_flag(s, E(s, source), FL_ETHEREAL);
     z->parent = a->by != nullptr && cast == 0 ? a->by->h.id : 0;
     z->pos = a->at;
     z->dir_x = (i16)a->dir_x;

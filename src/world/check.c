@@ -220,7 +220,7 @@ static bool cast_sound(const checker *c, const cast_rec *k)
 
 static bool zone_sound(const checker *c, const zone *z)
 {
-    static const u16 flags[] = {offsetof(zone, secret)};
+    static const u16 flags[] = {offsetof(zone, secret), offsetof(zone, ethereal)};
     return BOOLS(z, flags) && z->def != 0 && of_kind(c, z->def, K_ZONE) && z->shape <= AREA_MAP &&
            z->n_hit <= ZONE_HITS && z->exempt_n <= countof(z->exempt) && z->until <= UNTIL_DAWN && when(z->expires) &&
            z->size >= 0 && z->width >= 0 && z->thick >= 0 && amount(z->hp);

@@ -192,7 +192,7 @@ static void write_effects(jw *w, session *s, const ent *e)
         const effect *f = eff_get(&s->w, id);
         id = f->next;
         const effect_def *d = db_effect(s->db, f->def);
-        if (d->secret)
+        if (d->secret || ((f->state & EFS_ZONE) && !zone_still_affects(s, eff_get(&s->w, f->h.id))))
             continue;
         jw_open(w, '{');
         JW_INT(w, "id", f->h.id);

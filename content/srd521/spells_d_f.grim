@@ -1024,7 +1024,7 @@ spell forcecage "Forcecage" {
     choose "forcecage" { "cage" { create_zone(cage) } "box" { create_zone(box) } }
   }
   zone cage "Forcecage (Cage)" {
-    tags [undispellable]
+    tags [undispellable spans_planes]
     area cube 20
     blocks_move
     confines
@@ -1032,7 +1032,7 @@ spell forcecage "Forcecage" {
     on appear when who.size > huge { push(who, 20) }
   }
   zone box "Forcecage (Box)" {
-    tags [undispellable]
+    tags [undispellable spans_planes]
     area cube 10
     blocks_move
     confines

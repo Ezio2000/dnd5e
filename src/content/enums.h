@@ -228,6 +228,7 @@ typedef enum mod_op mod_op;
     X(CANT_ATTACK, "cant_attack")                                                                  \
     X(CANT_BE_MOVED, "cant_be_moved")     /* neither pushed nor teleported */                      \
     X(SEES_INVISIBLE, "sees_invisible")   /* also into the Ethereal Plane */                       \
+    X(SEES_ETHEREAL, "sees_ethereal")     /* 60 feet into the Ethereal Plane */                    \
     X(REVEALED, "revealed_to_source")     /* can't hide or be unseen from the effect's source */   \
     X(SEALED, "sealed")                   /* nothing passes in or out: Resilient Sphere */         \
     X(UNTARGETABLE, "untargetable")       /* nothing affects it from outside: a ghost in a body */ \

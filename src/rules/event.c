@@ -304,6 +304,9 @@ status offer_reactions(session *s, event_id ev, u32 role, ent_id who, rctx *trig
         derive(s, e);
         if (!mask_has(e->d.trigger_mask, hid) || n_used == MAX_OFFERS)
             return DND_OK;
+        ent *cause = E(s, trigger_subject(who, trigger));
+        if (cause != nullptr && on_other_plane(s, e, cause))
+            return DND_OK;
         dnd_option opts[MAX_OFFERS + 1];
         action_src src[MAX_OFFERS];
         def_id spell_of[MAX_OFFERS] = {};

@@ -309,6 +309,7 @@ typedef struct zone_def {
     area_spec area;
     enum relation rel;
     code_ref filter;       // which creatures it affects, with `who`
+    bool fickle;           // ... which may change while they stay where they are
     u64 hook_mask[HOOK_WORDS];
     SLICE(hook) hooks;
     def_id inside;         // effect on creatures while inside

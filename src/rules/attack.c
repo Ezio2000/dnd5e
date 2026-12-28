@@ -363,6 +363,8 @@ status attack_prepare(session *s, const attack_req *r, atk_ctx *a)
     ent *e = E(s, r->attacker), *t = E(s, r->target);
     if (e == nullptr || t == nullptr || t->dead)
         return refuse(s, DND_E_TARGET, "invalid_target", 0, r->target, 0);
+    if (on_other_plane(s, e, t))
+        return refuse(s, DND_E_TARGET, "on_another_plane", 0, r->target, 0);
     if (must_not_harm(s, e, r->target))
         return refuse(s, DND_E_TARGET, "charmed_by_target", 0, r->target, 0);
     if (r->use == nullptr && has_flag(s, e, FL_CANT_ATTACK))

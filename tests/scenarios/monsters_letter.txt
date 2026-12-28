@@ -436,3 +436,17 @@ dice 1 1
 {"op":"end_turn"}
 + damage {"target":"$imp","damage_type":"acid","amount":2}
 + condition {"who":"$imp","condition":"prone","active":true}
+
+# --- an aura that depends on its owner's state ends and returns with it, for those already in it
+seed 15
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@boss {"op":"spawn","monster":"hobgoblin_captain","at":[10,10,0,1],"team":2,"name":"Boss"}
+@grunt {"op":"spawn","monster":"hobgoblin_warrior","at":[11,10,0,1],"team":2,"name":"Grunt"}
+{"op":"save","actor":"$grunt","ability":"wis","dc":10}
++ d20_test {"who":"$grunt","advantage":1}
+{"op":"apply","target":"$boss","effect":"stunned"}
+{"op":"save","actor":"$grunt","ability":"wis","dc":10}
++ d20_test {"who":"$grunt","advantage":0}
+{"op":"unapply","target":"$boss","effect":"stunned"}
+{"op":"save","actor":"$grunt","ability":"wis","dc":10}
++ d20_test {"who":"$grunt","advantage":1}

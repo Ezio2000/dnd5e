@@ -375,6 +375,20 @@ bool action_prop(cc *c, sv key, void *data)
 // --- zones -----------------------------------------------------------------------------------
 static bool inside_prop(cc *c, sv key, void *data) { return effect_prop(c, key, data); }
 
+// Conditions about what a creature is hold for good; whatever else they ask about may change at any time.
+static bool may_change(const dnd_content *db, code_ref code)
+{
+    for (u32 i = code.at; i < db->code.len; i++) {
+        const enum opcode op = ins_op(db->code.data[i]);
+        const i32 arg = ins_arg(db->code.data[i]);
+        if (op == OP_CALL || op == OP_HOST || op == OP_FN ||
+            (op == OP_PROP && arg != P_E_TYPE && arg != P_E_SIZE && arg != P_Z_SOURCE))
+            return true;
+        i += op == OP_PUSH32 ? 1 : op == OP_PUSH64 ? 2 : 0;
+    }
+    return false;
+}
+
 bool zone_prop(cc *c, sv key, void *data)
 {
     zone_def *z = data;
@@ -385,8 +399,10 @@ bool zone_prop(cc *c, sv key, void *data)
     } else if (sv_is(key, "affects")) {
         target_spec t = {.max_size = 0xFF};
         while (!cc_at_end(c)) {
-            if (cc_accept_id(c, "when"))
+            if (cc_accept_id(c, "when")) {
                 z->filter = cc_expr_code(c, VT_BOOL, CX_ZONE | CX_WHO);
+                z->fickle = may_change(c->db, z->filter);
+            }
             else if (cc_accept_id(c, "any"))
                 t.rel = REL_ANY;
             else if (!target_word(c, &t)) {

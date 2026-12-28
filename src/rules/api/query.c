@@ -411,7 +411,7 @@ static status around(rctx *c, i64 center, i64 feet, u32 kind, i64 *ret)
     if (e != nullptr)
         FOR_ROWS(&c->s->w, TB_ENT, ent, o)
             if (o->h.id != e->h.id && !o->dead && o->kind == ENT_CREATURE && n < countof(ids) &&
-                distance_ft(c->s, e, o) <= feet &&
+                distance_ft(c->s, e, o) <= feet && !on_other_plane(c->s, e, o) &&
                 (kind == 0 || (kind == 1 ? is_ally(c->s, e, o) : is_enemy(c->s, e, o))))
                 ids[n++] = o->h.id;
     return give_ids(c, ids, n, ret);
@@ -424,7 +424,7 @@ FN(objects_near)
     u32 n = 0;
     FOR_ROWS(&c->s->w, TB_ENT, ent, o)
         if (e != nullptr && o->kind == ENT_OBJECT && !o->dead && o->h.id != e->h.id && n < countof(all) &&
-            distance_ft(c->s, e, o) <= a[1])
+            distance_ft(c->s, e, o) <= a[1] && !on_other_plane(c->s, e, o))
             all[n++] = o->h.id;
     return list_new(c->s, all, n, ret);
 }
@@ -482,11 +482,21 @@ FN(summons_of)
 }
 FN(allies_near) { return around(c, a[0], a[1], 1, ret); }
 FN(enemies_near) { return around(c, a[0], a[1], 2, ret); }
+// Those of a list who are on the same plane as a creature.
+static u32 same_plane(session *s, ent *as, ent_id *ids, u32 n)
+{
+    u32 k = 0;
+    for (u32 i = 0; i < n; i++)
+        if (as == nullptr || !on_other_plane(s, as, E(s, ids[i])))
+            ids[k++] = ids[i];
+    return k;
+}
 FN(creatures_at)
 {
     const area_inst area = {.shape = AREA_SPHERE, .origin = point_unpack(a[0]), .size = (i32)a[1]};
     ent_id ids[256];
-    return give_ids(c, ids, area_entities(c->s, &area, ids, countof(ids)), ret);
+    const u32 n = area_entities(c->s, &area, ids, countof(ids));
+    return give_ids(c, ids, same_plane(c->s, who(c, actor_of(c)), ids, n), ret);
 }
 FN(creatures_in_cube) // centered on the point, as far as an even number of cells allows
 {
@@ -496,7 +506,8 @@ FN(creatures_in_cube) // centered on the point, as far as an even number of cell
     p.y = (i16)(p.y - (side / 5 - 1) / 2);
     const area_inst area = {.shape = AREA_CUBE, .origin = p, .size = side};
     ent_id ids[256];
-    return give_ids(c, ids, area_entities(c->s, &area, ids, countof(ids)), ret);
+    const u32 n = area_entities(c->s, &area, ids, countof(ids));
+    return give_ids(c, ids, same_plane(c->s, who(c, actor_of(c)), ids, n), ret);
 }
 FN(creatures_in)
 {

@@ -106,9 +106,8 @@ effect mummy_rot "Mummy Rot" {
   duration dispelled
   flag no_heal
   on day { drain_max_hp(self, roll(3d6)) }
-  on death { destroy(self) }
 }
-effect greater_mummy_rot "Mummy Rot" extends mummy_rot { on day { drain_max_hp(self, roll(6d6)) } }
+effect greater_mummy_rot "Mummy Rot" extends mummy_rot { tags [no_long_rest] }
 effect gone_berserk "Berserk" { duration dispelled; on turn_start when !self.bloodied { end } }
 effect in_the_ether "On the Ethereal Plane" { duration dispelled; flags [ethereal incorporeal] }
 
@@ -331,7 +330,7 @@ trait standing_leap "Standing Leap" (feet) { floor jump feet }
 trait running_leap "Running Leap" { floor jump 25 when charged(self) >= 10 }
 trait jumper "Jumper" { tags [jumps_with_dexterity] }
 trait beast_of_burden "Beast of Burden" { mult carry 2 }
-trait ethereal_sight "Ethereal Sight" { text "Sees 60 feet into the Ethereal Plane." }
+trait ethereal_sight "Ethereal Sight" { flag sees_ethereal }
 trait mimicry "Mimicry" { text "Imitates sounds and voices it has heard." }
 trait divine_awareness "Divine Awareness" { text "Knows if it hears a lie." }
 trait invisible_by_nature "Invisibility" { conditions [invisible] }

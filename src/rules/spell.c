@@ -632,7 +632,7 @@ bool spell_available(session *s, ent *e, def_id spell)
     return a.at_will || a.free_left > 0 || check_slot(s, e, &u) == DND_OK;
 }
 
-static ent_id trigger_subject(ent_id who, const rctx *t)
+ent_id trigger_subject(ent_id who, const rctx *t)
 {
     if (t->mover != 0)
         return t->mover;

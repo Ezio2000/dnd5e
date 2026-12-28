@@ -2,6 +2,18 @@
 #include "engine/session.h"
 
 // --- effect iteration -------------------------------------------------------------------------------
+// What an area confers under a condition that may change.
+bool zone_still_affects(session *s, effect *f)
+{
+    zone *z = zone_get(&s->w, f->zone);
+    if (z == nullptr || !db_zone(s->db, z->def)->fickle)
+        return true;
+    f->state |= EFS_DORMANT; // keeps the condition from depending on itself
+    const bool on = zone_affects(s, z, E(s, f->owner));
+    f->state &= (u8)~EFS_DORMANT;
+    return on;
+}
+
 eff_iter eff_begin(session *s, const ent *e)
 {
     return (eff_iter){.s = s, .next = e->eff_first, .stat = -1};
@@ -53,6 +65,8 @@ const effect_def *eff_next(eff_iter *it, effect **f, def_id *def)
             if (!on)
                 continue;
         }
+        if ((e->state & EFS_ZONE) && !zone_still_affects(s, e))
+            continue;
         it->f = e;
         it->conds = d->conditions & ~immune;
         if (d->cat == CAT_CONDITION)
@@ -168,8 +182,11 @@ void derive(session *s, ent *e)
         default: break;
         }
     }
-    for (eff_id id = e->eff_first; id != 0; id = eff_get(&s->w, id)->next)
-        e->d.fickle |= db_effect(db, eff_get(&s->w, id)->def)->leans_on_source;
+    for (eff_id id = e->eff_first; id != 0; id = eff_get(&s->w, id)->next) {
+        const effect *x = eff_get(&s->w, id);
+        const zone *z = (x->state & EFS_ZONE) ? zone_get(&s->w, x->zone) : nullptr;
+        e->d.fickle |= db_effect(db, x->def)->leans_on_source || (z != nullptr && db_zone(db, z->def)->fickle);
+    }
     derive_triggers(s, e);
 }
 

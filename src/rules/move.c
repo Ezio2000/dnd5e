@@ -75,9 +75,11 @@ static status walker_open(session *s, ent *e, walker *w)
     w->obst = (obstacle *)(void *)(w->edges + t[TB_ZONE].live);
     FOR_ROWS(&s->w, TB_ZONE, zone, z) {
         const zone_def *d = db_zone(s->db, z->def);
-        if ((d->difficult > 1 || d->blocks_move || d->confines) && zone_affects(s, z, e))
-            w->edges[w->n_edges++] = (zone_edge){.area = zone_area(s, z), .difficult = d->difficult,
-                                                 .blocks = d->blocks_move, .confines = d->confines,
+        // Proof against planar travel: there is no way in or out through the Ethereal Plane either.
+        const bool proof = d->bars_teleport && has_flag(s, e, FL_ETHEREAL);
+        if (proof || ((d->difficult > 1 || d->blocks_move || d->confines) && zone_affects(s, z, e)))
+            w->edges[w->n_edges++] = (zone_edge){.area = zone_area(s, z), .difficult = proof ? 1 : d->difficult,
+                                                 .blocks = proof || d->blocks_move, .confines = d->confines,
                                                  .inside = zone_covers(s, z, e)};
     }
     FOR_ROWS(&s->w, TB_ENT, ent, o) {
@@ -189,14 +191,14 @@ i32 movement_left(session *s, ent *e, enum move_mode m)
 static bool counts_movement(session *s, const ent *e) { return s->w.hdr->combat.active && e->in_combat; }
 
 // --- grapples ---------------------------------------------------------------------------------------------------
-static status check_grapples(session *s, ent_id who)
+status check_grapples(session *s, ent_id who)
 {
     FOR_ROWS(&s->w, TB_EFFECT, effect, f) {
         if (f->def != s->db->wk.grappled || (f->owner != who && f->source != who) || f->owner == f->source)
             continue;
         ent *a = E(s, f->source), *b = E(s, f->owner);
         const i32 range = f->vars[0] > 0 ? (i32)f->vars[0] : STEP;
-        if (a == nullptr || b == nullptr || distance_ft(s, a, b) > range)
+        if (a == nullptr || b == nullptr || distance_ft(s, a, b) > range || on_other_plane(s, a, b))
             TRY(eff_remove(s, f->h.id));
     }
     return DND_OK;
@@ -388,6 +390,7 @@ status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mo
         return refuse(s, DND_E_STATE, "attached_to_somebody", 0, e->carrier, 0);
     const bool in_combat = counts_movement(s, e);
     point room = e->pos; // the last place on the way where it could stop
+    bool moved = false;
     if (mode == MM_FLY && speed_of(s, e, MM_FLY) == 0)
         return refuse(s, DND_E_NO_MOVEMENT, "no_fly_speed", 0, who, 0);
     if (in_combat && has_flag(s, e, FL_MOVE_OR_ACT) && (e->turn.action_used || e->turn.bonus_used))
@@ -433,6 +436,7 @@ status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mo
         e->climbing = climb && to.z > height_at(s, to);
         EMIT(s, MOVED, moved, 0, .who = who, .from = pub(from), .to = pub(to), .cost = cost,
              .mode = jump ? "jump" : names[pay]);
+        moved = true;
         TRY(relocate(s, who, to, false));
         TRY(drag_grappled(s, who, from));
         fire_args a = {.role = {who}, .ctx = {.s = s, .mover = who}, .observers = true, .reactions = true};
@@ -454,7 +458,11 @@ status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mo
     e = E(s, who);
     if (e->flying && e->pos.z <= height_at(s, e->pos))
         e->flying = false;
-    return settle(s, who);
+    TRY(settle(s, who));
+    if (!moved || E(s, who) == nullptr)
+        return DND_OK;
+    fire_args a = {.role = {who}, .ctx = {.s = s, .mover = who}, .observers = true, .reactions = true};
+    return fire(s, EV_MOVE_END, &a);
 }
 
 status move_to(session *s, ent_id who, point dest, enum move_mode mode)

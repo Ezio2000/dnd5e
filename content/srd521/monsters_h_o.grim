@@ -937,7 +937,7 @@ monster mimic "Mimic" {
   cr 2 xp 450 pb 2
   trait adhesive "Adhesive" {
     text "In object form, the mimic adheres to anything that touches it."
-    on attack_done as target when hit && melee && has(self, object_form) && attacker.size <= huge && !has(attacker, grappled, self) {
+    on attack_done as target when hit && melee && !with_weapon && has(self, object_form) && attacker.size <= huge && !has(attacker, grappled, self) {
       seize_with(attacker, 13, 5, stuck_to_mimic)
     }
   }
@@ -1105,8 +1105,8 @@ monster nalfeshnee "Nalfeshnee" {
     on turn_end when !line_of_sight(self, source) { end }
   }
   reaction pursuit "Pursuit" {
-    trigger turn_end as observer when who != self && can_see(self, who) && distance(self, who) <= 120 && distance(self, who) > 10
-    use { teleport_near(self, who) }
+    trigger move_end as observer when can_see(self, mover) && distance(self, mover) <= 120 && distance(self, mover) > 10
+    use { teleport_near(self, mover) }
   }
 }
 
@@ -1131,9 +1131,30 @@ monster night_hag "Night Hag" {
     hit 2d8 + 4 slashing
   }
   action nightmare_haunting "Nightmare Haunting" {
+    tags [reaches_other_planes]
+    text "The hag casts Dream as its own messenger. A victim that dies of it leaves its soul in the soul bag."
     uses 1 per day
-    requires has(self, in_the_ether) "only_on_the_ethereal_plane"
-    narrative "The hag casts Dream as its messenger. Damage from the spell lowers the target's Hit Point maximum, and a victim's soul is trapped in the soul bag."
+    magic
+    requires has(self, in_the_ether) || has(self, etherealness.border_ethereal) "only_on_the_ethereal_plane"
+    target creature other seen
+    range 60
+    dc 14
+    use {
+      if has(target, protection_from_evil_and_good.sheltered) || has(target, magic_circle.haven.inside) { note("spell_fails", 0, target) }
+      else if !save(target, wis) { apply(target, haunted, free: true) }
+    }
+  }
+  effect haunted "Nightmare Haunting" {
+    duration dispelled
+    tags [restless]
+    vars dreaming = false
+    on long_rest { dreaming = true; hurt_max_hp(self, damage(self, 3d6 psychic)); end }
+    on death when dreaming { apply(self, soul_in_a_bag, free: true) }
+  }
+  effect soul_in_a_bag "Soul in a Hag's Bag" {
+    text "The creature can't be raised from the dead until the bag, which has AC 15, 20 Hit Points and Resistance to all damage, is destroyed."
+    duration dispelled
+    tags [beyond_revival undispellable]
   }
   action spellcasting "Spellcasting" {
     casting int dc 14
@@ -1152,7 +1173,10 @@ monster nightmare "Nightmare" {
   senses passive 11
   languages understands [abyssal common infernal]
   cr 3 xp 700 pb 2
-  trait confer_fire_resistance "Confer Fire Resistance" { text "The nightmare can grant Resistance to Fire damage to a rider while it is on the nightmare." }
+  trait confer_fire_resistance "Confer Fire Resistance" {
+    on begin { create_zone(blazing_saddle, on: self) }
+    zone blazing_saddle "Confer Fire Resistance" { area emanation 5; affects any when who.mount == zone.source; inside { resist [fire] } }
+  }
   trait illumination(10, 10)
   attack hooves "Hooves" {
     melee +6 reach 5
@@ -1278,7 +1302,9 @@ monster otyugh "Otyugh" {
     tags [maximum_stays_reduced]
     duration dispelled
     while poisoned
-    on long_rest { if save(self, con, 15) { end } else { drain_max_hp(self, roll(1d10)) } }
+    vars drained = 0
+    on long_rest { if save(self, con, 15) { end } else { let n = roll(1d10); drained += n; drain_max_hp(self, n) } }
+    on end { if drained > 0 { restore_max_hp(self, drained) } }
   }
   attack tentacle "Tentacle" {
     melee +6 reach 10

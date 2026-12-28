@@ -403,6 +403,7 @@ typedef struct eff_iter {
     u64 conds;
     i32 stat;        // only effects that modify this statistic, -1 = all
 } eff_iter;
+[[nodiscard]] bool zone_still_affects(session *s, effect *f);
 [[nodiscard]] eff_iter eff_begin(session *s, const ent *e);
 [[nodiscard]] eff_iter eff_begin_stat(session *s, const ent *e, stat_id st);
 [[nodiscard]] const effect_def *eff_next(eff_iter *it, effect **f, def_id *def);
@@ -583,6 +584,8 @@ typedef struct zone_args {
 [[nodiscard]] status zone_move(session *s, zone_id id, point to);
 [[nodiscard]] status discover_zones(session *s, ent_id who, u32 skill, i32 total, i32 feet, u32 *found);
 [[nodiscard]] status zones_after_move(session *s, ent_id who, point from);
+[[nodiscard]] status zones_after_crossing(session *s, ent_id who); // into the Ethereal Plane or out of it
+[[nodiscard]] status check_grapples(session *s, ent_id who);
 [[nodiscard]] status zones_turn(session *s, ent_id who, bool start);
 [[nodiscard]] bool zone_covers(session *s, const zone *z, ent *e);
 [[nodiscard]] area_inst zone_area(session *s, const zone *z);
@@ -613,6 +616,7 @@ void inherit_numbers(session *s, const ent *e, use_ctx *u); // from the effect o
 // What an action aims at: for one that simply casts a spell, what the spell does.
 [[nodiscard]] const action_def *aimed_as(const session *s, const action_def *a);
 [[nodiscard]] status offer_reactions(session *s, event_id ev, u32 role, ent_id who, rctx *trigger);
+[[nodiscard]] ent_id trigger_subject(ent_id who, const rctx *t); // whom a reaction responds to
 typedef struct action_src {
     def_id action;
     eff_id via;

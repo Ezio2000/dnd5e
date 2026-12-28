@@ -1048,8 +1048,8 @@ spell wall_of_force "Wall of Force" {
   use {
     choose "wall_shape" { "panels" { create_zone(barrier) } "dome_or_globe" { create_zone(shell) } }
   }
-  zone barrier "Wall of Force" { tags [undispellable]; area wall 100 10 1; blocks_move; blocks_line; on appear { push(who, 5) } }
-  zone shell "Wall of Force (Globe)" { tags [undispellable]; area ring 10 20 1; blocks_move; blocks_line; on appear { push(who, 5) } }
+  zone barrier "Wall of Force" { tags [undispellable spans_planes]; area wall 100 10 1; blocks_move; blocks_line; on appear { push(who, 5) } }
+  zone shell "Wall of Force (Globe)" { tags [undispellable spans_planes]; area ring 10 20 1; blocks_move; blocks_line; on appear { push(who, 5) } }
 }
 
 spell wall_of_ice "Wall of Ice" {
