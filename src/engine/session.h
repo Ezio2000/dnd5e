@@ -540,6 +540,8 @@ typedef struct area_shape_inst {
                                 enum move_mode mode, bool jump);
 [[nodiscard]] status move_to(session *s, ent_id who, point dest, enum move_mode mode);
 [[nodiscard]] bool on_other_plane(session *s, ent *a, ent *b);
+[[nodiscard]] bool in_water(session *s, ent *e);     // wading, swimming or below the surface, not above it
+[[nodiscard]] bool is_underwater(session *s, ent *e); // water over its head
 [[nodiscard]] status relocate(session *s, ent_id who, point to, bool forced); // no path, updates zones
 [[nodiscard]] status teleport(session *s, ent_id who, point to);
 [[nodiscard]] status push_entity(session *s, ent_id who, point from, i32 feet, bool toward);

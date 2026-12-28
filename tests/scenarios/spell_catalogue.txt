@@ -1537,6 +1537,7 @@ auto {"op":"end_concentration","actor":"$me"}
 back
 auto {"op":"cast","actor":"$me","spell":"hallow","direction":[1,0]}
 + zone_added {"zone_type":"hallow.warded"}
++ zone_added {"zone_type":"hallow.untroubled"}
 + zone_added {"zone_type":"hallow.courage"}
 auto {"op":"start_combat"}
 # Hallucinatory Terrain
@@ -3238,12 +3239,14 @@ auto {"op":"end_concentration","actor":"$me"}
 back
 auto {"op":"start_combat"}
 auto {"op":"cast","actor":"$me","spell":"wish","target":"$ogre"}
-+ d20_test {"kind":"attack","who":"$me","ability":"int","target_number":12}
-+ damage {"target":"$me","damage_type":"acid"}
-+ effect_gained {"who":"$me","effect":"acid_arrow.lingering_acid"}
++ d20_test {"kind":"attack","who":"$me","ability":"int","target_number":11}
++ damage {"target":"$ogre","damage_type":"acid"}
++ effect_gained {"who":"$ogre","effect":"acid_arrow.lingering_acid"}
 auto {"op":"end_turn"}
-+ damage {"target":"$me","damage_type":"acid"}
-+ effect_lost {"who":"$me","effect":"acid_arrow.lingering_acid"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
++ damage {"target":"$ogre","damage_type":"acid"}
++ effect_lost {"who":"$ogre","effect":"acid_arrow.lingering_acid"}
 # Word of Recall
 back
 auto {"op":"start_combat"}

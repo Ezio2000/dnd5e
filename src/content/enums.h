@@ -230,6 +230,7 @@ typedef enum mod_op mod_op;
     X(SEES_INVISIBLE, "sees_invisible")   /* also into the Ethereal Plane */                       \
     X(REVEALED, "revealed_to_source")     /* can't hide or be unseen from the effect's source */   \
     X(SEALED, "sealed")                   /* nothing passes in or out: Resilient Sphere */         \
+    X(UNTARGETABLE, "untargetable")       /* nothing affects it from outside: a ghost in a body */ \
     X(NO_SHAPECHANGE, "no_shapechange")                                                            \
     X(INSIDE, "inside_source")            /* swallowed: Total Cover from everything outside */     \
     X(SHIELD_HOVERS, "shield_hovers")     /* the Shield takes up no hand */

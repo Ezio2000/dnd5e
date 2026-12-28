@@ -199,6 +199,8 @@ status dmg_apply(session *s, dmg_ctx *d, ent_id target, i32 num_, i32 den_, use_
         return DND_OK;
     i32 reduce = d->reduction;
     u64 resist = damage_mask(s, e, ST_RESIST, &how);
+    if (is_underwater(s, e) && (d->cause == 0 || !db_has_tag(s->db, d->cause, str_find(&s->db->strings, SV("burns_underwater")))))
+        resist |= bit64(db_index(s->db, s->db->wk.fire));
     const u64 weak = damage_mask(s, e, ST_VULNERABLE, &how);
     ent *dealer = E(s, d->dealer);
     if (resist != 0 && dealer != nullptr)

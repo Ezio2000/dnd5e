@@ -73,8 +73,7 @@ spell magic_circle "Magic Circle" {
     area cylinder 10 20
     inside {
       disadvantage attack as target when warded_type(attacker.type, zone)
-      on apply when that.source != self && warded_type(that.source.type, zone)
-                    && (imposes(that, charmed) || imposes(that, frightened)) { cancel() }
+      on apply when that.source != self && warded_type(that.source.type, zone) && enthralls(that) { cancel() }
     }
   }
 }
@@ -96,6 +95,7 @@ spell magic_jar "Magic Jar" {
       magic
       requires host == none "already_possessing"
       target creature seen other where it.type == humanoid && !has(it, unyielding)
+        && !has(it, protection_from_evil_and_good.sheltered) && !has(it, magic_circle.haven.inside)
       range 100
       use {
         if save(target, cha) { apply(target, unyielding, dur: 24 hours, free: true) }
@@ -105,6 +105,7 @@ spell magic_jar "Magic Jar" {
     on end { if host != none { remove(host, possessed) } }
   }
   effect possessed "Possessed" {
+    tags [possession]
     flag controlled
     on death { let caster = source; if !save(caster, cha, caster.spell_dc) { kill(caster) } }
   }
@@ -803,12 +804,12 @@ spell protection_from_evil_and_good "Protection from Evil and Good" {
   effect sheltered "Protection from Evil and Good" {
     disadvantage attack as target when is_otherworldly(attacker)
     advantage save when opponent != none && is_otherworldly(opponent) && (against(charmed) || against(frightened))
-    on apply when that.source != self && is_otherworldly(that.source)
-                  && (imposes(that, charmed) || imposes(that, frightened)) { cancel() }
+    on apply when that.source != self && is_otherworldly(that.source) && enthralls(that) { cancel() }
   }
 }
 
 fn is_otherworldly(t: ent) -> bool = t.type in [aberration celestial elemental fey fiend undead]
+fn enthralls(e: eff) -> bool = imposes(e, charmed) || imposes(e, frightened) || marked(e, "possession")
 
 spell protection_from_poison "Protection from Poison" {
   level 2; school abjuration; classes [cleric druid paladin ranger]

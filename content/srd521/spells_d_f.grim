@@ -219,6 +219,9 @@ spell dispel_evil_and_good "Dispel Evil and Good" {
         remove_by_type(target, charmed, [creature_type@celestial, creature_type@elemental, creature_type@fey, creature_type@fiend, creature_type@undead])
         remove_by_type(target, frightened, [creature_type@celestial, creature_type@elemental, creature_type@fey, creature_type@fiend, creature_type@undead])
         remove_tagged(target, "ended_by_dispel_evil")
+        if tagged(target, "possession") && effect_tagged(target, "possession").source.type in [celestial elemental fey fiend undead] {
+          remove_tagged(target, "possession")
+        }
         end_spell()
       }
     }

@@ -311,3 +311,60 @@ dice 15 1 1
 - d20_test {"who":"$prey"}
 {"op":"advance_time","seconds":7200}
 + d20_test {"who":"$prey","kind":"save","ability":"con","target_number":12}
+
+# --- water has Resistance to fire, except to what a dragon turtle boils it with; whoever flies above isn't in it
+seed 11
+{"op":"map","map":1,"width":40,"height":20,"terrain":"deep_water","light":"bright"}
+@turtle {"op":"spawn","monster":"dragon_turtle","at":[5,5,0,1],"team":2,"name":"Turtle"}
+@man {"op":"spawn","monster":"ogre","at":[12,6,0,1],"team":1,"name":"Man"}
+@bird {"op":"spawn","monster":"giant_eagle","at":[25,6,3,1],"team":1,"name":"Bird"}
+{"op":"damage","target":"$man","dice":"20","type":"fire"}
++ damage {"target":"$man","amount":10,"resisted":true}
+{"op":"damage","target":"$bird","dice":"20","type":"fire"}
++ damage {"target":"$bird","amount":20}
+dice 1
+{"op":"use","actor":"$turtle","action":"dragon_turtle.steam_breath","direction":[1,0]}
++ damage {"target":"$man","damage_type":"fire","resisted":null}
+{"op":"map","map":2,"width":20,"height":20,"terrain":"floor"}
+{"op":"set","map":2,"property":"underwater","value":1}
+{"op":"place","actor":"$bird","at":[5,5,0,2]}
+{"op":"heal","target":"$bird","dice":"99"}
+{"op":"damage","target":"$bird","dice":"20","type":"fire"}
++ damage {"target":"$bird","amount":10,"resisted":true}
+
+# --- a ghost wears the body it possesses: it moves and strikes with it, only the body can be hit, and it leaves as it likes
+seed 12
+{"op":"map","map":1,"width":60,"height":20,"terrain":"floor","light":"bright"}
+{"op":"option","option":"ask_to_fail_saves","value":0}
+@ghost {"op":"spawn","monster":"ghost","at":[5,10,0,1],"team":2,"controller":2,"name":"Ghost"}
+@man {"op":"spawn","monster":"knight","at":[6,10,0,1],"team":1,"controller":1,"name":"Man"}
+@pal {"op":"spawn","monster":"ogre","at":[12,10,0,1],"team":1,"controller":1,"name":"Pal"}
+dice 1
+{"op":"use","actor":"$ghost","action":"ghost.possession","target":"$man"}
++ condition {"who":"$man","condition":"incapacitated","active":true}
+{"op":"sheet","actor":"$ghost"}
+= {"sheet":{"speeds":{"walk":30,"fly":null},"abilities":{"str":{"score":16},"cha":{"score":17}}}}
+{"op":"move","actor":"$ghost","to":[11,10]}
++ moved {"who":"$man","to":[11,10,0,1],"mode":"carried"}
+dice 15
+{"op":"use","actor":"$ghost","action":"ghost.withering_touch","target":"$pal"}
++ damage {"target":"$pal","damage_type":"necrotic"}
+{"op":"use","actor":"$pal","action":"ogre.greatclub","target":"$ghost"}
+= {"error":{"reason":"total_cover"}}
+dice 19
+{"op":"use","actor":"$pal","action":"ogre.greatclub","target":"$man","choices":{"react":"decline"}}
++ damage {"target":"$man","damage_type":"bludgeoning"}
+{"op":"use","actor":"$ghost","action":"ghost.in_a_body.leave_body"}
++ condition {"who":"$man","condition":"incapacitated","active":null}
+{"op":"distance","actor":"$ghost","target":"$man"}
+= {"feet":5}
+# --- ... unless a spell protects the body
+@priest {"op":"spawn","monster":"priest","at":[12,14,0,1],"team":1,"controller":1,"name":"Priest"}
+{"op":"apply","target":"$priest","effect":"protection_from_evil_and_good.sheltered"}
+{"op":"advance_time","seconds":60}
+{"op":"use","actor":"$ghost","action":"ghost.possession","target":"$man"}
+= {"error":{"reason":"invalid_target"}}
+{"op":"place","actor":"$ghost","at":[12,13,0,1]}
+dice 1
+{"op":"use","actor":"$ghost","action":"ghost.possession","target":"$priest"}
+- condition {"who":"$priest"}

@@ -347,6 +347,12 @@ FN(imposes)
     *ret = f != nullptr && (conditions_of(c->s->db, f->def) & bit64(db_index(c->s->db, (def_id)a[1]))) != 0;
     return DND_OK;
 }
+FN(marked)
+{
+    const effect *f = eff_get(&c->s->w, (eff_id)a[0]);
+    *ret = f != nullptr && db_has_tag(c->s->db, f->def, (str_id)a[1]);
+    return DND_OK;
+}
 FN(in_same_zone)
 {
     ent *x = who(c, a[0]), *y = who(c, a[1]);
@@ -751,6 +757,7 @@ static const builtin TABLE[] = {
     {"stored_dice", 0, "v:var -> dmg", stored_dice, "Reads dice kept in a variable."},
     {"never_sleeps", 0, "t:ent -> bool", never_sleeps, "Doesn't sleep, or is immune to Exhaustion."},
     {"imposes", 0, "e:eff, what:effect -> bool", imposes, "The effect confers this condition."},
+    {"marked", 0, "e:eff, tag:str -> bool", marked, "The effect has this tag, given or by what it is: curse, poison..."},
     {"in_same_zone", 0, "a:ent, b:ent, z:zone -> bool", in_same_zone, "Both creatures are inside the zone."},
     {"flagged", 0, "t:ent, flag:str -> bool", flagged, "A behaviour flag is set for the creature."},
     {"can_see", 0, "a:ent, b:ent -> bool", sees, "Whether the first creature can see the second."},

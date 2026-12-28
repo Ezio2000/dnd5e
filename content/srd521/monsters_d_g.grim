@@ -223,6 +223,7 @@ monster dragon_turtle "Dragon Turtle" {
   multi (bite|tail), bite*2
   trait amphibious
   attack bite "Bite" {
+    tags [burns_underwater]
     melee +13 reach 15
     hit 3d10 + 7 piercing, 2d6 fire
   }
@@ -232,6 +233,7 @@ monster dragon_turtle "Dragon Turtle" {
     on_hit { if target.size <= huge { apply(target, prone) } }
   }
   action steam_breath "Steam Breath" {
+    tags [burns_underwater]
     recharge 5
     area cone 60
     dc 19
@@ -547,9 +549,9 @@ monster fire_elemental "Fire Elemental" {
   }
   trait fire_form "Fire Form" {
     flag shared_space
-    on moved { each t in creatures_near(self, 0) where !has(it, singed) { damage(t, 1d10 fire); apply(t, singed, until: this_turn()) } }
+    on moved { each t in creatures_near(self, 0) where !has(it, singed, self) { damage(t, 1d10 fire); apply(t, singed, until: this_turn()) } }
   }
-  effect singed "Singed" { secret }
+  effect singed "Singed" { multi; secret }
   trait illumination(30, 30)
   trait water_susceptibility "Water Susceptibility" { on moved when self.in_water { damage(self, 1d6 cold) } }
   attack burn "Burn" {
@@ -593,6 +595,13 @@ monster flesh_golem "Flesh Golem" {
   languages note "Understands Common plus one other language but can't speak"
   cr 5 xp 1800 pb 3
   multi slam*2
+  action calm_golem "Calm the Golem" {
+    universal
+    text "For the golem's creator only."
+    target creature other where has(it, gone_berserk) && has(it, aversion_to_fire) && is_ally(self, it) && can_hear(it, self)
+    range 60
+    use { if check(self, persuasion, 15) { remove(target, gone_berserk) } }
+  }
   trait aversion_to_fire "Aversion to Fire" {
     on damaged when has_type(fire) { apply(self, shaken_by_fire, until: end_of(self)) }
   }
@@ -633,8 +642,8 @@ monster frost_giant "Frost Giant" {
   }
   bonus_action war_cry "War Cry" {
     recharge 5
-    target creature with_self
-    range 120
+    target creature with_self where it == self || can_see(it, self) || can_hear(it, self)
+    range 1000
     use { temp_hp(target, 2d10 + 5); apply(target, roused, until: start_of(self)) }
   }
   effect roused "Roused" { advantage attack }
@@ -779,19 +788,40 @@ monster ghost "Ghost" {
     dc 13
     use {
       if save(target, cha) { immunize(target, "possession") }
-      else { apply(target, possessed); carry(self, target); apply(self, in_a_body, var: target) }
+      else {
+        let host = target
+        apply(host, possessed)
+        apply(self, in_a_body, var: host)
+        hurl_to(self, host.point, onto: true)
+        carry(host, self) // from now on the body goes where the ghost goes
+      }
     }
   }
   effect possessed "Possessed by a Ghost" {
+    tags [possession]
     duration dispelled
-    flag controlled
+    conditions [incapacitated]
     on zero_hp { end }
-    on end { immunize(self, "possession"); if has(source, in_a_body) { remove(source, in_a_body) } }
+    on end {
+      immunize(self, "possession")
+      if has(source, in_a_body) { remove(source, in_a_body) }
+      set_down(self)
+      swap_places(self, source) // the ghost appears next to the body, which stays where it is
+    }
   }
-  effect in_a_body "Possessing" (host) {
+  // The ghost moves and acts with its own statistics but the body's Speed, Strength, Dexterity and Constitution.
+  effect in_a_body "Possessing" (host: ent) {
+    tags [embodied]
     duration dispelled
-    flags [inside_source cant_attack]
-    on end { set_down(self); if has(host, possessed) { remove(host, possessed) } }
+    flag untargetable
+    floor ability.str score(str, host); cap ability.str score(str, host)
+    floor ability.dex score(dex, host); cap ability.dex score(dex, host)
+    floor ability.con score(con, host); cap ability.con score(con, host)
+    floor speed.walk speed_by(walk, host); cap speed.walk speed_by(walk, host)
+    floor speed.climb speed_by(climb, host); cap speed.climb speed_by(climb, host)
+    floor speed.swim speed_by(swim, host); cap speed.swim speed_by(swim, host)
+    floor speed.fly speed_by(fly, host); cap speed.fly speed_by(fly, host)
+    on end { if has(host, possessed) { remove(host, possessed) } }
     bonus_action leave_body "Leave the Body" { use { remove(self, in_a_body) } }
   }
 }
@@ -853,7 +883,7 @@ monster gibbering_mouther "Gibbering Mouther" {
   attack bite "Bite" {
     melee +2 reach 5
     hit 2d6 piercing
-    on_hit { if target.size <= medium { apply(target, prone) }; if target.hp == 0 { kill(target) } }
+    on_hit { if target.size <= medium { apply(target, prone) }; if target.hp == 0 { destroy(target) } }
   }
   action blinding_spittle "Blinding Spittle" {
     recharge 5

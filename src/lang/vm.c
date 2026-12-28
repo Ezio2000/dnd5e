@@ -403,11 +403,7 @@ static i64 ent_prop(session *s, enum prop_id p, ent *e)
     case P_E_ARMOR: return armor_worn(s, e, false);
     case P_E_SHIELD: return armor_worn(s, e, true) != ARMOR_NONE;
     case P_E_FLYING: return e->flying;
-    case P_E_IN_WATER: {
-        const terrain_def *t = terrain_at(s, e->pos);
-        return (t != nullptr && t->liquid) ||
-               map_info(&s->w, e->pos.map)->underwater;
-    }
+    case P_E_IN_WATER: return in_water(s, e);
     case P_E_SPELL_MOD: {
         const u32 a = spell_ability_of(s, e, 0);
         return a == NO_INDEX ? 0 : ability_mod(s, e, a);

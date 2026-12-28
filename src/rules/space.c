@@ -665,6 +665,19 @@ bool has_hold(session *s, ent *e, point p)
     return false;
 }
 
+bool in_water(session *s, ent *e)
+{
+    if (map_info(&s->w, e->pos.map)->underwater)
+        return true;
+    const terrain_def *t = terrain_at(s, e->pos);
+    return t != nullptr && t->liquid && !e->flying && e->pos.z <= height_at(s, e->pos) && !has_flag(s, e, FL_WATER_WALK);
+}
+
+bool is_underwater(session *s, ent *e)
+{
+    return in_water(s, e) && (map_info(&s->w, e->pos.map)->underwater || terrain_at(s, e->pos)->deep);
+}
+
 // One of them walks the Border Ethereal: they don't get in each other's way.
 bool on_other_plane(session *s, ent *a, ent *b) { return has_flag(s, a, FL_ETHEREAL) != has_flag(s, b, FL_ETHEREAL); }
 

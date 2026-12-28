@@ -33,7 +33,7 @@ bool shielded_from(session *s, ent_id source, bool magic, i32 spell_level, ent *
         const ent_id around_t = inside_of(s, t), around_src = inside_of(s, src);
         if (around_t != around_src && around_t != source && around_src != t->h.id)
             return true;
-        if (has_flag(s, t, FL_SEALED) || (src != nullptr && has_flag(s, src, FL_SEALED)))
+        if (has_flag(s, t, FL_SEALED) || (src != nullptr && has_flag(s, src, FL_SEALED)) || has_flag(s, t, FL_UNTARGETABLE))
             return true;
     }
     if (magic && t->null_magic > 0)

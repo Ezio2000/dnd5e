@@ -323,8 +323,7 @@ static void circumstances(session *s, const attack_req *r, ent *e, ent *t, atk_c
     if (!can_see(s, t, e))
         q->adv++;
     const map_rec *map = map_info(&s->w, e->pos.map);
-    const terrain_def *here = terrain_at(s, e->pos);
-    const bool under = map->underwater || (here != nullptr && here->liquid && here->deep);
+    const bool under = is_underwater(s, e);
     if (!a->melee) {
         if (a->distance > a->range && a->range_long > a->range && !has_flag(s, e, FL_LONG_RANGED))
             q->dis++;

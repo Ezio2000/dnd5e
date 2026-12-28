@@ -234,8 +234,16 @@ FN(cast)
         return DND_OK;
     }
     TRY(able);
+    rctx *seen = responds && u != nullptr ? u->trigger : nullptr;
+    // An action that aims at nobody itself hands on the aim it was given.
+    const dnd_command *q = t == 0 && a[3] == 0 && u != nullptr && u->act->tgt.kind == TGT_NONE ? u->cmd : nullptr;
+    if (q != nullptr && (q->target != 0 || q->target_count > 0 || q->has_point || q->dir_x != 0 || q->dir_y != 0)) {
+        const status st = cast_free(c->s, u, actor_of(c), (def_id)a[0], (i32)a[1], nullptr, 0, p, false, seen, q, bare);
+        if (!is_refusal(st))
+            return st;
+    }
     return cast_free(c->s, u != nullptr ? u : &parent, actor_of(c), (def_id)a[0], (i32)a[1], &t, t != 0, p,
-                     a[3] != 0, responds && u != nullptr ? u->trigger : nullptr, nullptr, bare);
+                     a[3] != 0, seen, nullptr, bare);
 }
 FN(learn)
 {

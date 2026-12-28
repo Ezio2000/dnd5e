@@ -300,6 +300,7 @@ effect amulet_wearer "Wears the Guardian's Amulet" { duration dispelled }
 trait narrow_form "Amorphous" { flag shared_space; text "Moves through spaces as narrow as 1 inch and may stop in another creature's space." }
 trait amorphous "Amorphous" { text "Moves through spaces as narrow as 1 inch without spending extra movement." }
 trait incorporeal_movement "Incorporeal Movement" {
+  active !tagged(self, "embodied")
   flag incorporeal
   on turn_end when occupied_by_wall(self) { damage(self, 1d10 force) }
 }

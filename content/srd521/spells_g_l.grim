@@ -335,6 +335,7 @@ spell hallow "Hallow" {
     let kind = pick_creature_type([aberration celestial elemental fey fiend undead])
     let ward = create_zone(warded)
     set_zone_var(ward, 0, kind)
+    set_zone_var(create_zone(untroubled), 0, kind)
     choose "hallow" {
       "courage" { set_zone_var(create_zone(courage), 0, pick_creature_type()) }
       "darkness" { create_zone(gloom) }
@@ -357,6 +358,16 @@ spell hallow "Hallow" {
     }
   }
   zone warded "Hallowed Ward" { vars kind = -1; area sphere 60; affects any when who.type == kind; blocks_move }
+  zone untroubled "Hallowed Ward: Clear Minds" { // nobody in it is possessed, Charmed or Frightened by such creatures
+    vars kind = -1
+    area sphere 60
+    on appear|enter {
+      remove_by_type(who, charmed, [kind])
+      remove_by_type(who, frightened, [kind])
+      if tagged(who, "possession") && effect_tagged(who, "possession").source.type == kind { remove_tagged(who, "possession") }
+    }
+    inside { on apply when that.source != self && that.source.type == get_zone_var(zone, 0) && enthralls(that) { cancel() } }
+  }
   zone courage "Hallow: Courage" {
     vars kind = -1
     area sphere 60
