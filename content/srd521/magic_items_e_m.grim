@@ -114,7 +114,7 @@ weapon energy_bow "Energy Bow" {
   }
 }
 effect arrow_of_restraint "Arrow of Restraint" {
-  conditions [restrained]
+  while restrained
   action break_restraint "Break the Restraint" { use { if check(self, athletics, 20) { remove(self, arrow_of_restraint) } } }
 }
 zone energy_ladder "Energy Ladder" {
@@ -309,7 +309,7 @@ zone terrifying_goat "Terrifying Goat" {
   }
 }
 effect dread_of_the_goat "Dread of the Goat" (goat) {
-  conditions [frightened]
+  while frightened
   save_ends wis
   on turn_end when source.mount != goat { end }
   on end { immunize(self, "goat_of_terror") }
@@ -910,7 +910,7 @@ wondrous iron_bands "Iron Bands" {
 }
 effect bound_in_iron "Iron Bands" (bands) {
   duration dispelled
-  conditions [restrained]
+  while restrained
   vars retry = 0
   action break_bands "Break the Iron Bands" {
     requires now >= retry "failed_within_24_hours"
@@ -1026,7 +1026,7 @@ weapon mace_of_terror "Mace of Terror" {
   }
 }
 effect wave_of_terror "Wave of Terror" {
-  conditions [frightened]
+  while frightened
   flag cant_opportunity
   save_ends wis
   on turn_start { perform(dash); lose_action(self); flee(self, source) }

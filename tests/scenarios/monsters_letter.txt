@@ -183,3 +183,67 @@ dice 20 1 2
 = {"status":"pending","decision":{"prompt":"targets","entity":"$duelist"}}
 {"op":"answer","value":["$near"]}
 + attack {"attacker":"$duelist","target":"$near"}
+
+# --- a centaur runs over whom it passes, once each, and turns where it likes; it can't stop on top of anybody
+seed 8
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@centaur {"op":"spawn","monster":"centaur_trooper","at":[5,10,0,1],"team":2,"name":"Centaur"}
+@ann {"op":"spawn","monster":"knight","at":[8,10,0,1],"team":1,"name":"Ann"}
+@bob {"op":"spawn","monster":"knight","at":[11,13,0,1],"team":1,"name":"Bob"}
+@ogre {"op":"spawn","monster":"ogre","at":[10,6,0,1],"team":1,"name":"Ogre"}
+dice 20 1 1 1
+{"op":"start_combat"}
+dice 1 1
+{"op":"use","actor":"$centaur","action":"centaur_trooper.trampling_charge","choices":{"run_to":[[10,10],[10,14]]}}
++ d20_test {"who":"$ann","kind":"save","ability":"str","target_number":14}
++ condition {"who":"$ann","condition":"prone","active":true}
+- attack {}
+- d20_test {"who":"$ogre"}
+{"op":"end_combat"}
+# --- the gelatinous cube rolls over creatures up to Large, takes in who fails and pushes the others aside
+@cube {"op":"spawn","monster":"gelatinous_cube","at":[20,10,0,1],"team":2,"name":"Cube"}
+@k1 {"op":"spawn","monster":"knight","at":[23,10,0,1],"team":1,"name":"K1"}
+@k2 {"op":"spawn","monster":"knight","at":[23,11,0,1],"team":1,"name":"K2"}
+dice 1 6 6 6 20
+{"op":"use","actor":"$cube","action":"gelatinous_cube.engulf","choices":{"run_to":[[23,10],[23,10]]}}
++ damage {"target":"$k1","amount":18,"damage_type":"acid"}
++ effect_gained {"who":"$k1","effect":"gelatinous_cube.engulfed"}
++ effect_gained {"who":"$k1","effect":"suffocating"}
++ d20_test {"who":"$k2","success":true}
++ pushed {"who":"$k2"}
+- effect_gained {"who":"$k2"}
+{"op":"distance","actor":"$cube","target":"$k2"}
+= {"feet":5}
+# whoever walks into it has Disadvantage; a path is never planned through it
+@k3 {"op":"spawn","monster":"knight","at":[19,10,0,1],"team":1,"name":"K3"}
+{"op":"path","actor":"$k3","to":[28,10]}
+= {"found":true}
+{"op":"move","actor":"$k3","path":[[20,10],[21,10],[22,10],[23,10]]}
++ d20_test {"who":"$k3","kind":"save","advantage":-1}
+# --- the bulette lands on its victims
+@bulette {"op":"spawn","monster":"bulette","at":[30,10,0,1],"team":2,"name":"Bulette"}
+@b1 {"op":"spawn","monster":"knight","at":[33,10,0,1],"team":1,"name":"B1"}
+@b2 {"op":"spawn","monster":"knight","at":[34,11,0,1],"team":1,"name":"B2"}
+dice 1 20
+{"op":"use","actor":"$bulette","action":"bulette.deadly_leap","at":[33,10,0,1]}
++ condition {"who":"$b1","condition":"prone","active":true}
++ d20_test {"who":"$b2","success":true}
++ pushed {"who":"$b2"}
+{"op":"distance","actor":"$bulette","target":"$b1"}
+= {"feet":0}
+
+# --- "while Poisoned, the target is Paralyzed": nothing of it touches a creature that can't be poisoned
+seed 9
+@chuul {"op":"spawn","monster":"chuul","team":2,"name":"Chuul"}
+@man {"op":"spawn","monster":"ogre","team":1,"name":"Man"}
+@golem {"op":"spawn","monster":"flesh_golem","team":1,"name":"Golem"}
+{"op":"apply","target":"$man","effect":"grappled","actor":"$chuul"}
+{"op":"apply","target":"$golem","effect":"grappled","actor":"$chuul"}
+dice 1
+{"op":"use","actor":"$chuul","action":"chuul.paralyzing_tentacles","target":"$man"}
++ condition {"who":"$man","condition":"poisoned","active":true}
++ condition {"who":"$man","condition":"paralyzed","active":true}
+dice 1
+{"op":"use","actor":"$chuul","action":"chuul.paralyzing_tentacles","target":"$golem"}
++ note {"who":"$golem","key":"immune_to_condition","rule":"poisoned"}
+- effect_gained {"who":"$golem"}

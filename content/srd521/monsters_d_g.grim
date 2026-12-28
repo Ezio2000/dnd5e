@@ -72,7 +72,7 @@ monster death_dog "Death Dog" {
   effect wasting "Wasting Poison" {
     tags [maximum_stays_reduced]
     duration dispelled
-    conditions [poisoned]
+    while poisoned
     on day { if save(self, con) { end } else { drain_max_hp(self, roll(1d10)) } }
   }
 }
@@ -166,7 +166,7 @@ monster djinni "Djinni" {
     }
   }
   effect caught_up "Caught in a Whirlwind" {
-    conditions [restrained]
+    while restrained
     on turn_start { damage(self, 6d6 thunder) }
     save_ends str
   }
@@ -257,7 +257,7 @@ monster dretch "Dretch" {
     dc 11
     use { each t in targets { if !save(t, con) { apply(t, fetid, until: end_of(t)) } } }
   }
-  effect fetid "Poisoned by Foul Air" { conditions [poisoned]; flags [one_action_or_bonus no_reaction] }
+  effect fetid "Poisoned by Foul Air" { while poisoned; flags [one_action_or_bonus no_reaction] }
 }
 
 monster drider "Drider" {
@@ -635,6 +635,13 @@ monster gargoyle "Gargoyle" {
   }
 }
 
+// One Large creature fills a gelatinous cube, or four smaller ones do.
+fn room_inside(cube: ent) -> int = 4 - count(carried_by(cube) where it.size < large) - 4 * count(carried_by(cube) where it.size >= large)
+fn swallow_up(cube: ent, t: ent, adv: int) {
+  let safe = room_inside(cube) < (t.size >= large ? 4 : 1) || save(t, dex, 12, adv: adv)
+  if safe && make_way(t) { damage(t, half(3d6 acid)) }
+  else { damage(t, 3d6 acid); apply(t, gelatinous_cube.engulfed, dc: 12, by: cube, free: true) }
+}
 monster gelatinous_cube "Gelatinous Cube" {
   size large; type ooze; alignment "Unaligned"
   ac 6; init -4; hp 63 6d10+30
@@ -646,7 +653,9 @@ monster gelatinous_cube "Gelatinous Cube" {
   languages none
   cr 2 xp 450 pb 2
   trait ooze_cube "Ooze Cube" {
-    text "The cube is transparent and fills its space. It holds one Large creature or up to four Medium or smaller ones."
+    text "Holds one Large creature or up to four smaller ones."
+    flag enterable
+    on moved as observer when distance(self, mover) == 0 && !has(mover, engulfed, self) { swallow_up(self, mover, -1) }
   }
   trait transparent "Transparent" { text "Even when the cube is in plain sight, a creature must succeed on a DC 15 Wisdom (Perception) check to notice the cube if the creature hasn't witnessed the cube move or otherwise act." }
   attack pseudopod "Pseudopod" {
@@ -654,16 +663,20 @@ monster gelatinous_cube "Gelatinous Cube" {
     hit 3d6 + 2 acid
   }
   action engulf "Engulf" {
-    target creature count 4 other max_size large
-    range 15
-    dc 12
     use {
-      each t in targets {
-        if save(t, dex) { damage(t, half(3d6 acid)); push(t, 5) }
-        else { damage(t, 3d6 acid); apply(t, engulfed, free: true) }
+      let rolling = apply(self, engulfing, free: true)
+      reposition(self.speed, safely: true, straight: true)
+      end_effect(rolling)
+    }
+  }
+  effect engulfing "Engulfing" {
+    floor overruns large when room_inside(self) >= 4
+    floor overruns medium when room_inside(self) >= 1
+    on moved {
+      each t in creatures_near(self, 0) where it.size <= large && !has(it, trodden_on, self) && !has(it, engulfed, self) {
+        apply(t, trodden_on, until: this_turn())
+        swallow_up(self, t, 0)
       }
-      let first = targets[0]
-      if !has(first, engulfed, self) { hurl_to(self, first.point) }
     }
   }
   effect engulfed "Engulfed" {
@@ -672,7 +685,7 @@ monster gelatinous_cube "Gelatinous Cube" {
     conditions [restrained]
     flags [inside_source cant_speak]
     grants [suffocating]
-    on begin { hurl_to(source, self.point); carry(self, source) }
+    on begin { carry(self, source) }
     on end { set_down(self) }
     on turn_start as source { damage(self, 3d6 acid) }
     on death as observer when target == source { end }
@@ -821,7 +834,7 @@ monster gibbering_mouther "Gibbering Mouther" {
   action blinding_spittle "Blinding Spittle" {
     recharge 5
     area sphere 10
-  range 30
+    range 30
     dc 10
     use { each t in save_negates(targets, dex, 2d6 radiant) { apply(t, blinded, until: end_of(self)) } }
   }
@@ -853,7 +866,7 @@ monster glabrezu "Glabrezu" {
   }
   action pummel "Pummel" {
     target creature where has(it, grappled, self)
-  range 60
+    range 60
     dc 17
     use { save_half(targets, dex, 3d6 + 5 bludgeoning) }
   }
@@ -882,7 +895,7 @@ monster gladiator "Gladiator" {
   }
   action shield_bash "Shield Bash" {
     target creature other seen
-  range 5
+    range 5
     dc 15
     use { each t in save_negates(targets, str, 2d4 + 4 bludgeoning) { if t.size <= medium { apply(t, prone) } } }
   }
@@ -1173,7 +1186,7 @@ monster gorgon "Gorgon" {
   }
   bonus_action trample "Trample" {
     target creature other where has(it, prone)
-  range 5
+    range 5
     dc 16
     use { save_half(targets, dex, 2d10 + 5 bludgeoning) }
   }
@@ -1288,7 +1301,7 @@ monster adult_green_dragon "Adult Green Dragon" {
   legendary_action noxious_miasma "Noxious Miasma" {
     uses 1 per round
     area sphere 20 seen
-  range 90
+    range 90
     dc 17
     use { each t in save_negates(targets, con, 2d6 poison) { apply(t, weakened_guard, until: end_of(t), var: 2) } }
   }
@@ -1336,7 +1349,7 @@ monster ancient_green_dragon "Ancient Green Dragon" {
   legendary_action noxious_miasma "Noxious Miasma" {
     uses 1 per round
     area sphere 30 seen
-  range 90
+    range 90
     dc 21
     use { each t in save_negates(targets, con, 5d6 poison) { apply(t, weakened_guard, until: end_of(t), var: 2) } }
   }
@@ -1442,7 +1455,7 @@ monster guardian_naga "Guardian Naga" {
   }
   action poisonous_spittle "Poisonous Spittle" {
     target creature other seen
-  range 60
+    range 60
     dc 16
     use { each t in save_half(targets, con, 7d8 poison) { apply(t, blinded, until: start_of(self)) } }
   }

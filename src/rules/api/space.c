@@ -214,6 +214,25 @@ FN(leap_to) // through the air in a straight line; the movement has been paid fo
     }
     return st;
 }
+FN(make_way) // out of the actor's space to the nearest free one within some feet of it; false if there is none
+{
+    session *s = c->s;
+    ent *e = who(c, a[0]), *by = who(c, actor_of(c));
+    if (!on_grid(e) || !on_grid(by)) {
+        *ret = true;
+        return DND_OK;
+    }
+    const point from = e->pos, to = nearest_free(s, e, from);
+    e->pos = to;
+    const i32 feet = distance_ft(s, by, e);
+    e->pos = from;
+    *ret = feet <= a[1];
+    if (*ret == 0 || (to.x == from.x && to.y == from.y && to.z == from.z))
+        return DND_OK;
+    EMIT(s, PUSHED, pushed, cause_of(c), .who = e->h.id, .from = {from.x, from.y, from.z, from.map, 0},
+         .to = {to.x, to.y, to.z, to.map, 0});
+    return relocate(s, (ent_id)a[0], to, true);
+}
 FN(hurl_to) // carried to a point by force, even into the air
 {
     session *s = c->s;
@@ -222,7 +241,7 @@ FN(hurl_to) // carried to a point by force, even into the air
     if (!on_grid(e) || to.map != e->pos.map || has_flag(s, e, FL_CANT_BE_MOVED))
         return DND_OK;
     to.z = (i16)imax(to.z, height_at(s, to));
-    if (!can_stand(s, e, to, false))
+    if (!can_stand(s, e, to, a[2] != 0))
         to = nearest_free(s, e, to);
     if (to.x == e->pos.x && to.y == e->pos.y && to.z == e->pos.z)
         return DND_OK;
@@ -249,6 +268,51 @@ FN(lift) // straight up, or down to the ground at most; whether it stays there i
 }
 FN(carry_) { return carry(c->s, (ent_id)a[0], (ent_id)a[1]); }
 FN(set_down_) { return set_down(c->s, (ent_id)a[0]); }
+// One straight line after the other for as long as the feet last or until the actor stays where it is: this is how
+// creatures are run over.
+static status run_lines(rctx *c, ent_id id, i32 feet, enum move_mode mode)
+{
+    session *s = c->s;
+    for (i32 left = feet; left >= 5;) {
+        ent *e = E(s, id);
+        if (!on_grid(e) || has_flag(s, e, FL_CANT_ACT))
+            return DND_OK;
+        const point from = e->pos;
+        const dnd_decision q = {.kind = DND_DECIDE_POINT, .entity = id, .prompt = "run_to", .def = cause_of(c),
+                                .origin = {from.x, from.y, from.z, from.map, 0}, .range = left};
+        i64 v[4] = {};
+        u32 n = 0;
+        TRY(ask(s, &q, v, 4, &n));
+        const point to = answer_point(s, &q, v, n);
+        point path[128];
+        const i32 steps = imin(imax(iabs(to.x - from.x), iabs(to.y - from.y)), countof(path));
+        if (steps == 0)
+            return DND_OK;
+        for (i32 i = 1; i <= steps; i++) {
+            point *p = &path[i - 1];
+            *p = from;
+            p->x = (i16)(from.x + (to.x - from.x) * i / steps);
+            p->y = (i16)(from.y + (to.y - from.y) * i / steps);
+            p->z = (i16)(mode == MM_FLY ? imax(from.z, height_at(s, *p)) : height_at(s, *p));
+        }
+        e = E(s, id);
+        const i16 moved = e->turn.moved, extra = e->turn.extra_move;
+        e->turn.moved = 0;
+        e->turn.extra_move = (i16)(left - speed_of(s, e, mode));
+        const u32 cells = umin((u32)steps, (u32)left / 5);
+        const status st = move_along(s, id, path, cells, mode, false);
+        e = E(s, id);
+        if (e == nullptr)
+            return fatal(st) ? st : DND_OK;
+        left -= imax(e->turn.moved, 5 * (i32)cells);
+        e->turn.moved = moved;
+        e->turn.extra_move = extra;
+        if (fatal(st) || st != DND_OK || (e->pos.x == from.x && e->pos.y == from.y))
+            return fatal(st) ? st : DND_OK; // no way through
+    }
+    return DND_OK;
+}
+
 FN(reposition) // moves the actor to a point of its choice within some feet, outside its normal movement
 {
     session *s = c->s;
@@ -257,6 +321,14 @@ FN(reposition) // moves the actor to a point of its choice within some feet, out
     if (!on_grid(e) || a[0] < 5 || has_flag(s, e, FL_CANT_ACT))
         return DND_OK;
     const i32 feet = imin((i32)a[0], 500);
+    if (a[3] != 0) {
+        eff_id calm = 0;
+        if (a[1] != 0)
+            TRY(eff_apply(s, id, &(apply_args){.def = db_find(s->db, K_EFFECT, "disengage.disengaged"), .source = id,
+                                               .no_cast = true}, &calm));
+        TRY(run_lines(c, id, feet, e->flying || a[2] == MM_FLY ? MM_FLY : (enum move_mode)a[2]));
+        return calm != 0 ? eff_remove(s, calm) : DND_OK;
+    }
     const dnd_decision q = {.kind = DND_DECIDE_POINT, .entity = id, .prompt = "move_to", .def = cause_of(c),
                             .origin = {e->pos.x, e->pos.y, e->pos.z, e->pos.map, 0}, .range = feet};
     i64 v[4] = {};
@@ -716,13 +788,17 @@ static const builtin TABLE[] = {
     {"flee", 0, "t:ent, from:ent", flee, "Runs away by the same rules."},
     {"drive", 0, "t:ent, dir:int", drive, "Walks in a compass direction (0 north, clockwise to 7) by the same rules."},
     {"leap_to", 0, "t:ent, p:point", leap_to, "Jumps in a straight line at no further cost."},
-    {"hurl_to", 0, "t:ent, p:point", hurl_to, "Carries a creature or object to a point, even into the air."},
+    {"hurl_to", 0, "t:ent, p:point, onto:bool=0", hurl_to,
+     "Carries a creature or object to a point, even into the air; onto = also on top of others."},
     {"lift", 0, "t:ent, feet:int", lift, "Raises (or with a negative number gently lowers) straight up."},
     {"pull_toward", 0, "t:ent, p:point, feet:int", pull_toward, "Pulls toward a point."},
     {"carry", 0, "t:ent, by:ent", carry_, "Attaches a creature to another one, or puts it inside; they move together."},
     {"set_down", 0, "t:ent", set_down_, "Ends carry()."},
-    {"reposition", 0, "feet:int, safely:bool=0, by:mode=0", reposition,
-     "The actor moves up to this many feet to a point of its choice; safely = without Opportunity Attacks."},
+    {"reposition", 0, "feet:int, safely:bool=0, by:mode=0, straight:bool=0", reposition,
+     "The actor moves up to this many feet to a point of its choice; safely = without Opportunity Attacks; straight = "
+     "in straight lines, one after the other, through whatever it may pass."},
+    {"make_way", 0, "t:ent, feet:int=5 -> bool", make_way,
+     "The creature leaves the actor's space for the nearest free one within some feet of it; false if there is none."},
     {"send_away", 0, "t:ent", send_away, "Takes a creature out of the scene, to another place or plane."},
     {"place", 0, "t:ent, p:point", place, "Brings a creature back from elsewhere."},
     {"fall", 0, "t:ent, feet:int", fall_, "Falls."},

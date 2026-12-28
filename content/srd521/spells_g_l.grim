@@ -46,7 +46,7 @@ spell geas "Geas" {
   use { if !save(target, wis) { apply(target, sworn) } }
   effect sworn "Geas" {
     tags [magical_compulsion]
-    conditions [charmed]
+    while charmed
     // Used when the game master rules that the creature acted against the command.
     free_action defy "Act against the Geas" {
       while_incapacitated
@@ -653,7 +653,8 @@ spell hypnotic_pattern "Hypnotic Pattern" {
   use { each t in targets { if !save(t, wis) { apply(t, entranced) } } }
   effect entranced "Entranced" {
     tags [shaken_awake]
-    conditions [charmed incapacitated]
+    while charmed
+    conditions [incapacitated]
     flag speed_zero
     on damaged { end }
   }
@@ -838,7 +839,7 @@ spell irresistible_dance "Irresistible Dance" {
   use { if save(target, wis) { apply(target, jig, until: end_of(target)) } else { apply(target, dancing) } }
   effect jig "Dancing" { flag cant_move }
   effect dancing "Irresistible Dance" {
-    conditions [charmed]
+    while charmed
     flag cant_move
     disadvantage save.dex
     disadvantage attack

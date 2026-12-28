@@ -397,7 +397,8 @@ spell modify_memory "Modify Memory" {
   target creature seen
   use { if !save(target, wis, adv: in_combat && is_enemy(self, target)) { apply(target, entranced) } }
   effect entranced "Modify Memory" {
-    conditions [charmed incapacitated]
+    while charmed
+    conditions [incapacitated]
     narrative "While the charm lasts the caster can erase, clarify, change or create the memory of an event of the last 24 hours (7 days, 30 days, 365 days or any time with slots of level 6 to 9)."
     on damaged { end }
   }
@@ -656,7 +657,7 @@ spell prismatic_spray "Prismatic Spray" {
   }
   effect indigo "Indigo Ray" {
     vars resisted = 0, failed = 0
-    conditions [restrained]
+    while restrained
     on turn_end {
       if save(self, con) { resisted += 1 } else { failed += 1 }
       if resisted >= 3 { end }

@@ -181,7 +181,7 @@ hazard sentient_item_conflict "Conflict with a Sentient Item" {
 }
 hazard sentient_item_control "Controlled by a Sentient Item" {
   text "The bearer must try to follow the item's commands. The item can't try again until the next dawn."
-  conditions [charmed]
+  while charmed
   save_ends cha damaged
   exposure {
     let hard = dc > 0 ? dc : 12
@@ -270,7 +270,7 @@ fn weight_of(t: ent) -> int =
 // --- fear and mental stress ------------------------------------------------------------------------------------------
 // Levels 1 to 3: a harmless apparition, a manifestation of one's worst fears, a portal to the Abyss.
 hazard supernatural_fear "Supernatural Fear" {
-  conditions [frightened]
+  while frightened
   save_ends wis
   exposure {
     let hard = dc > 0 ? dc : 5 + 5 * min(slot, 3)
@@ -399,7 +399,8 @@ item burnt_othur_fumes "Burnt Othur Fumes" {
   action release "Release the Fumes" { utilize; target point; range 5; use { each t in creatures_in_cube(point, 5) { expose(t, burnt_othur_fumes) } } }
 }
 poison crawler_mucus "Crawler Mucus" {
-  conditions [poisoned paralyzed]
+  while poisoned
+  conditions [paralyzed]
   save_ends con dc 13
   exposure { if !save(self, con, 13) { apply(self, crawler_mucus, dur: 1 minute, free: true) } }
 }
@@ -408,7 +409,8 @@ item crawler_mucus "Crawler Mucus" {
   action smear "Smear on an Object" { utilize; use { narrate("Whoever touches the object with exposed skin is exposed to Crawler Mucus.") } }
 }
 poison essence_of_ether "Essence of Ether" {
-  conditions [poisoned unconscious]
+  while poisoned
+  conditions [unconscious]
   tags [shaken_awake]
   exposure { if !save(self, con, 15) { apply(self, essence_of_ether, dur: 8 hours, free: true) } }
   on damaged { end }
@@ -418,7 +420,8 @@ item essence_of_ether "Essence of Ether" {
   action release "Release the Ether" { utilize; target point; range 5; use { each t in creatures_in_cube(point, 5) { expose(t, essence_of_ether) } } }
 }
 poison malice "Malice" {
-  conditions [poisoned blinded]
+  while poisoned
+  conditions [blinded]
   exposure { if !save(self, con, 15) { apply(self, malice, dur: 1 hour, free: true) } }
 }
 item malice "Malice" {
@@ -437,7 +440,8 @@ item midnight_tears "Midnight Tears" {
   action slip "Slip into Food or Drink" { utilize; target creature; range 5; use { expose(target, midnight_tears) } }
 }
 poison oil_of_taggit "Oil of Taggit" {
-  conditions [poisoned unconscious]
+  while poisoned
+  conditions [unconscious]
   exposure { if !save(self, con, 13) { apply(self, oil_of_taggit, dur: 24 hours, free: true) } }
   on damaged { end }
 }
@@ -448,7 +452,7 @@ item oil_of_taggit "Oil of Taggit" {
 poison pale_tincture "Pale Tincture" {
   text "The damage can't be healed while the creature is Poisoned. Seven successful saves end the poison."
   duration dispelled
-  conditions [poisoned]
+  while poisoned
   vars wins = 0, harm = 0, due = now + 24 hours
   exposure { if !save(self, con, 16) { apply(self, pale_tincture, free: true) } }
   on begin { harm += damage(self, 1d6 poison) }
@@ -473,7 +477,7 @@ item serpent_venom "Serpent Venom" {
   bonus_action coat "Coat a Weapon" { use { coat_weapon(serpent_venom) } }
 }
 poison spiders_sting "Spider's Sting" {
-  conditions [poisoned]
+  while poisoned
   exposure {
     let margin = save_margin(self, con, 13)
     if margin < 0 {
@@ -488,7 +492,7 @@ item spiders_sting "Spider's Sting" {
   bonus_action coat "Coat a Weapon" { use { coat_weapon(spiders_sting) } }
 }
 poison torpor "Torpor" {
-  conditions [poisoned]
+  while poisoned
   mult speed 1/2
   exposure { if !save(self, con, 15) { apply(self, torpor, dur: roll(4d6) * 1 hour, free: true) } }
 }
@@ -498,7 +502,7 @@ item torpor "Torpor" {
 }
 poison truth_serum "Truth Serum" {
   text "The Poisoned creature can't knowingly communicate a lie."
-  conditions [poisoned]
+  while poisoned
   exposure { if !save(self, con, 11) { apply(self, truth_serum, dur: 1 hour, free: true) } }
 }
 item truth_serum "Truth Serum" {

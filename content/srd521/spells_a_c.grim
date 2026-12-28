@@ -97,7 +97,7 @@ spell animal_friendship "Animal Friendship" {
 
 // Charm that breaks as soon as the charmer or the charmer's allies hurt the creature.
 effect charmed_until_harmed "Charmed" {
-  conditions [charmed]
+  while charmed
   on damaged when dealer != none && dealer != self && is_ally(source, dealer) { end }
 }
 
@@ -269,12 +269,12 @@ spell antipathy_sympathy "Antipathy/Sympathy" {
     on appear|enter { if drawn(who, zone.host) && !save(who, wis) { apply(who, attracted, linked: true, var: zone.host) } }
   }
   effect repelled "Repelled" (from_whom: ent) {
-    conditions [frightened]
+    while frightened
     on turn_start { flee(self, from_whom) }
     on turn_end when distance(self, from_whom) > 120 { if save(self, wis) { shake_off(self) } }
   }
   effect attracted "Attracted" (to_whom: ent) {
-    conditions [charmed]
+    while charmed
     on turn_start { walk_to(self, to_whom.point) }
     on damaged when dealer == to_whom { if save(self, wis) { shake_off(self) } }
     on turn_end when distance(self, to_whom) > 120 { if save(self, wis) { shake_off(self) } }
@@ -475,7 +475,7 @@ spell awaken "Awaken" {
     apply(target, awakened, dur: 30 days, var: pick_language())
   }
   effect awakened "Awakened" (tongue) {
-    conditions [charmed]
+    while charmed
     language by tongue
     on damaged when dealer != none && is_ally(source, dealer) { end }
   }
@@ -602,7 +602,7 @@ spell black_tentacles "Black Tentacles" {
     }
   }
   effect grasped "Grasped by Tentacles" {
-    conditions [restrained]
+    while restrained
     action tear_free "Tear Free of the Tentacles" {
       use { if check(self, athletics, effect.dc) { remove(self, grasped) } }
     }
@@ -955,7 +955,7 @@ spell compulsion "Compulsion" {
   }
   effect compelled "Compelled" {
     vars heading = -1
-    conditions [charmed]
+    while charmed
     on turn_start when heading >= 0 {
       drive(self, heading)
       heading = -1
@@ -1073,7 +1073,7 @@ spell conjure_elemental "Conjure Elemental" {
     on start_inside when is_enemy(self, who) && can_see(self, who) && !has(held, gripped, self) { seize(who) }
   }
   effect gripped "Restrained by the Elemental" (kind) {
-    conditions [restrained]
+    while restrained
     on turn_start { if save(self, dex) { end } else { damage(self, typed((4 + up)d8, kind)) } }
   }
 }
@@ -1180,7 +1180,7 @@ spell contagion "Contagion" {
   }
   contagion infected "Magical Contagion" (which, resisted, succumbed) {
     tags [stubborn] // ending it by other means takes a successful save
-    conditions [poisoned]
+    while poisoned
     disadvantage save when ability == which
     on turn_end when succumbed < 3 {
       if save(self, con) { resisted += 1; if resisted >= 3 { end_effect(effect) } }

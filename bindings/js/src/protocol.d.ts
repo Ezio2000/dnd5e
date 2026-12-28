@@ -283,7 +283,9 @@ export interface TriggerReadyRequest {
   op: 'trigger_ready';
   actor: EntityId;
   target?: EntityId;
+  targets?: EntityId[];
   at?: Point;
+  direction?: Direction;
   choices?: Choices;
 }
 

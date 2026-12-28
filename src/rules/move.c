@@ -10,6 +10,7 @@ typedef struct obstacle {
     i32 n;        // cells per side
     bool solid;   // can't be passed
     bool slows;
+    bool perilous; // can be entered, but nobody would unless told to
 } obstacle;
 typedef struct zone_edge {
     area_inst area;
@@ -20,6 +21,7 @@ typedef struct walker {
     i32 n;
     bool ghost, water_walk, fast_climb, sure_footed, crawls, ice_walk, earth_glide;
     bool swims, climbs;
+    bool careful; // looks for a way on its own
     i32 drag;     // extra feet per step for a creature held in a grapple
     obstacle *obst;
     zone_edge *edges;
@@ -33,7 +35,8 @@ static bool may_pass(session *s, ent *e, ent *o)
     return is_ally(s, e, o) || has_flag(s, o, FL_CANT_ACT) || size_of(s, o) == SZ_TINY ||
            iabs(size_of(s, o) - size_of(s, e)) >= 2 || has_flag(s, e, FL_INCORPOREAL) ||
            (size_of(s, o) > size_of(s, e) && has_tagged_effect(s, e, "slips_past_larger")) ||
-           has_flag(s, e, FL_SHARED_SPACE) || has_flag(s, o, FL_SHARED_SPACE);
+           has_flag(s, e, FL_SHARED_SPACE) || has_flag(s, o, FL_SHARED_SPACE) || has_flag(s, o, FL_ENTERABLE) ||
+           size_of(s, o) <= stat_value(s, e, ST_OVERRUNS, 0, SZ_TINY, nullptr, nullptr);
 }
 
 static i32 grapple_drag(session *s, ent *e)
@@ -83,7 +86,8 @@ static status walker_open(session *s, ent *e, walker *w)
             continue;
         const bool pass = may_pass(s, e, o), slows = size_of(s, o) != SZ_TINY && !is_ally(s, e, o);
         if (!pass || slows)
-            w->obst[w->n_obst++] = (obstacle){.pos = o->pos, .n = space_of(s, o), .solid = !pass, .slows = slows};
+            w->obst[w->n_obst++] = (obstacle){.pos = o->pos, .n = space_of(s, o), .solid = !pass, .slows = slows,
+                                              .perilous = has_flag(s, o, FL_ENTERABLE) && !is_ally(s, e, o)};
     }
     return DND_OK;
 }
@@ -115,7 +119,7 @@ static bool footprint_clear(session *s, const walker *w, point to, bool *difficu
         if (!(o->pos.x < to.x + w->n && to.x < o->pos.x + o->n && o->pos.y < to.y + w->n &&
               to.y < o->pos.y + o->n && o->pos.z < to.z + w->n && to.z < o->pos.z + o->n))
             continue;
-        if (o->solid)
+        if (o->solid || (o->perilous && w->careful))
             return false;
         *difficult |= o->slows;
     }
@@ -394,6 +398,8 @@ status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mo
             break; // something on the way stopped the creature
         const point from = e->pos;
         point to = path[i];
+        if (e->carrier != 0 || (i > 0 && !same_place(from, pub(path[i - 1]))))
+            break; // ... or took it elsewhere
         if (to.x == from.x && to.y == from.y && to.z == from.z)
             continue;
         const bool fly = mode == MM_FLY || (e->flying && mode != MM_WALK);
@@ -428,19 +434,19 @@ status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mo
         EMIT(s, MOVED, moved, 0, .who = who, .from = pub(from), .to = pub(to), .cost = cost,
              .mode = jump ? "jump" : names[pay]);
         TRY(relocate(s, who, to, false));
-        e = E(s, who);
-        if (e != nullptr && can_stand(s, e, e->pos, false))
-            room = e->pos;
         TRY(drag_grappled(s, who, from));
         fire_args a = {.role = {who}, .ctx = {.s = s, .mover = who}, .observers = true, .reactions = true};
         TRY(fire(s, EV_MOVED, &a));
+        e = E(s, who);
+        if (e != nullptr && e->carrier == 0 && can_stand(s, e, e->pos, false))
+            room = e->pos;
     }
     e = E(s, who);
     if (e == nullptr || e->dead)
         return DND_OK;
     // Nobody may choose to end a move in another creature's space; whoever is stopped there stays there.
     const bool held = has_flag(s, e, FL_CANT_ACT) || speed_of(s, e, e->flying ? MM_FLY : MM_WALK) == 0;
-    if (!held && e->pos.map != MAP_ELSEWHERE && !can_stand(s, e, e->pos, false)) {
+    if (!held && e->carrier == 0 && e->pos.map != MAP_ELSEWHERE && !can_stand(s, e, e->pos, false)) {
         const point to = can_stand(s, e, room, false) ? room : nearest_free(s, e, e->pos);
         EMIT(s, MOVED, moved, 0, .who = who, .from = pub(e->pos), .to = pub(to), .mode = names[mode]);
         TRY(relocate(s, who, to, true));
@@ -724,6 +730,7 @@ status find_path(session *s, ent *e, point dest, i32 stop_within, enum move_mode
         return DND_E_NOMEM;
     walker w;
     const status opened = walker_open(s, e, &w);
+    w.careful = true;
     if (opened != DND_OK) {
         mem_free(&s->alloc, mem, bytes);
         return opened;

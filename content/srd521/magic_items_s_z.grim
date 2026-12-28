@@ -711,7 +711,7 @@ effect leafy "Covered with Leaves" { text "The leaves turn brown and fall off af
 effect slowly_petrifying "Turning to Stone" {
   duration dispelled
   vars turns = 0
-  conditions [restrained]
+  while restrained
   on turn_end {
     turns += 1
     if save(self, con, dc) { end } else if turns >= 1 { apply(self, petrified, free: true); end }

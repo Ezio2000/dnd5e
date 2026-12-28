@@ -127,7 +127,7 @@ monster pirate "Pirate" {
   }
   action enthralling_panache "Enthralling Panache" {
     target creature other seen
-  range 30
+    range 30
     dc 12
     use { each t in targets { if !save(t, wis) { apply(t, charmed, until: start_of(self)) } } }
   }
@@ -152,7 +152,7 @@ monster pirate_captain "Pirate Captain" {
   }
   bonus_action captains_charm "Captain's Charm" {
     target creature other seen
-  range 30
+    range 30
     dc 14
     use { each t in targets { if !save(t, wis) { apply(t, charmed, until: start_of(self)) } } }
   }
@@ -200,7 +200,7 @@ monster pit_fiend "Pit Fiend" {
   }
   effect hellish_venom "Hellish Venom" {
     duration 1 minute
-    conditions [poisoned]
+    while poisoned
     flag no_heal
     on turn_start { damage(self, 6d6 poison) }
     save_ends con
@@ -249,7 +249,7 @@ monster planetar "Planetar" {
   }
   action holy_burst "Holy Burst" {
     area sphere 20 enemies seen
-  range 120
+    range 120
     dc 20
     use { save_half(targets, dex, 7d6 radiant) }
   }
@@ -428,7 +428,7 @@ monster quasit "Quasit" {
   action scare "Scare" {
     uses 1 per day
     target creature other
-  range 20
+    range 20
     dc 10
     use { each t in targets { if !save(t, wis) { apply(t, lasting_fear) } } }
   }
@@ -774,9 +774,9 @@ monster salamander "Salamander" {
   }
   action constrict "Constrict" {
     target creature other seen max_size large
-  range 10
+    range 10
     dc 15
-    use { each t in save_negates(targets, str, [2d6 + 4 bludgeoning, 2d6 fire]) { restrain_in_grapple(t, 14, 5) } }
+    use { each t in save_negates(targets, str, [2d6 + 4 bludgeoning, 2d6 fire]) { restrain_in_grapple(t, 14, 10) } }
   }
 }
 
@@ -797,7 +797,7 @@ monster satyr "Satyr" {
   }
   action mockery "Mockery" {
     target creature other seen
-  range 90
+    range 90
     dc 12
     use { save_negates(targets, wis, 1d6 + 2 psychic) }
   }
@@ -1218,7 +1218,7 @@ monster solar "Solar" {
   legendary_action blinding_gaze "Blinding Gaze" {
     uses 1 per round
     target creature other seen
-  range 120
+    range 120
     dc 25
     use { each t in targets { if !save(t, con) { apply(t, blinded, dur: 1 minute) } } }
   }
@@ -1561,7 +1561,7 @@ monster storm_giant "Storm Giant" {
   action lightning_storm "Lightning Storm" {
     recharge 5
     area cylinder 10 40 seen
-  range 500
+    range 500
     dc 18
     use { save_half(targets, dex, 10d10 lightning) }
   }
@@ -1986,7 +1986,7 @@ monster vrock "Vrock" {
   effect infested "Vrock Spores" {
     duration dispelled
     text "A flask of Holy Water emptied on the target ends the effect."
-    conditions [poisoned]
+    while poisoned
     on turn_start { damage(self, 1d10 poison) }
     save_ends con
   }
@@ -2306,7 +2306,7 @@ monster adult_white_dragon "Adult White Dragon" {
   legendary_action freezing_burst "Freezing Burst" {
     uses 1 per round
     area sphere 30 seen
-  range 120
+    range 120
     dc 14
     use { each t in save_negates(targets, con, 2d6 cold) { apply(t, rooted, until: end_of(t)) } }
   }
@@ -2348,7 +2348,7 @@ monster ancient_white_dragon "Ancient White Dragon" {
   legendary_action freezing_burst "Freezing Burst" {
     uses 1 per round
     area sphere 30 seen
-  range 120
+    range 120
     dc 20
     use { each t in save_negates(targets, con, 4d6 cold) { apply(t, rooted, until: end_of(t)) } }
   }

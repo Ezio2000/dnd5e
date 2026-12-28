@@ -474,7 +474,7 @@ spell stinking_cloud "Stinking Cloud" {
     obscured heavy
     on start_inside { if !save(who, con) { apply(who, retching, until: this_turn()) } }
   }
-  effect retching "Retching" { conditions [poisoned]; flags [no_action no_bonus_action] }
+  effect retching "Retching" { while poisoned; flags [no_action no_bonus_action] }
 }
 
 spell stone_shape "Stone Shape" {
@@ -537,7 +537,7 @@ spell suggestion "Suggestion" {
 
 effect suggested "Suggestion" {
   text "The creature pursues the suggested course of activity to the best of its ability."
-  conditions [charmed]
+  while charmed
   on damaged when dealer != none && dealer != self && is_ally(source, dealer) { end }
 }
 
@@ -644,7 +644,7 @@ spell symbol "Symbol" {
     on enter|end_inside { symbol_strikes(who, kind) }
   }
   effect quarrelsome "Discord" { disadvantage attack; disadvantage check }
-  effect dread "Symbol of Fear" { conditions [frightened]; on turn_start { flee(self, source) } }
+  effect dread "Symbol of Fear" { while frightened; on turn_start { flee(self, source) } }
   effect agony "Symbol of Pain" { conditions [incapacitated] }
   effect slumber "Symbol of Sleep" { tags [shaken_awake magical_sleep]; conditions [unconscious]; on damaged { end } }
 }
@@ -1196,7 +1196,7 @@ spell web "Web" {
     on leave { remove(who, stuck) }
   }
   effect stuck "Stuck in a Web" {
-    conditions [restrained]
+    while restrained
     action break_free "Break Free of the Webs" { use { if check(self, athletics, effect.dc) { remove(self, stuck) } } }
   }
 }
@@ -1209,7 +1209,7 @@ spell weird "Weird" {
   area sphere 30 chosen
   use { each t in save_half(targets, wis, 10d10 psychic) { apply(t, terrorized) } }
   effect terrorized "Weird" {
-    conditions [frightened]
+    while frightened
     on turn_end { if save(self, wis) { end } else { damage(self, 5d10 psychic) } }
   }
 }

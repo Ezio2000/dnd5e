@@ -314,7 +314,7 @@ spell dominate_beast "Dominate Beast" {
 }
 
 effect dominated "Dominated" {
-  conditions [charmed]
+  while charmed
   flag controlled
   save_ends wis damaged
 }
@@ -466,7 +466,7 @@ spell ensnaring_strike "Ensnaring Strike" {
   use { if !save(target, str, adv: target.size >= large) { apply(target, snared) } }
   effect snared "Ensnared" {
     tags [escapable]
-    conditions [restrained]
+    while restrained
     on turn_start { damage(self, (1 + up)d6 piercing) }
     action tear_free "Tear Free of the Vines" { use { if check(self, athletics, effect.dc) { remove(self, snared) } } }
   }
@@ -485,7 +485,7 @@ spell entangle "Entangle" {
     on appear when who != self { if !save(who, str) { apply(who, rooted) } }
   }
   effect rooted "Entangled" {
-    conditions [restrained]
+    while restrained
     action tear_free "Tear Free of the Plants" { use { if check(self, athletics, effect.dc) { remove(self, rooted) } } }
   }
 }
@@ -553,7 +553,7 @@ spell eyebite "Eyebite" {
     on damaged { end }
   }
   effect panicked "Panicked" {
-    conditions [frightened]
+    while frightened
     on turn_start { perform(dash); lose_action(self); flee(self, source) }
     on turn_end when distance(self, source) >= 60 && !can_see(source, self) { end }
   }
@@ -639,7 +639,7 @@ spell fear "Fear" {
   area cone 30
   use { each t in targets { if !save(t, wis) { drop_held(t); apply(t, terrified) } } }
   effect terrified "Terrified" {
-    conditions [frightened]
+    while frightened
     on turn_start { perform(dash); lose_action(self); flee(self, source) }
     on turn_end when !line_of_sight(self, source) { if save(self, wis) { end } }
   }
@@ -934,7 +934,7 @@ spell flesh_to_stone "Flesh to Stone" {
   effect stiffened "Stiffened" { flag speed_zero }
   effect hardening "Turning to Stone" {
     vars resisted = 0, failed = 0, since = now
-    conditions [restrained]
+    while restrained
     on turn_end {
       if save(self, con) { resisted += 1 } else { failed += 1 }
       if resisted >= 3 { end }

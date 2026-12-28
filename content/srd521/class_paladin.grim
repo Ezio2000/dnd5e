@@ -108,7 +108,7 @@ class paladin "Paladin" {
       use { each t in targets { if !save(t, wis) { apply(t, abjured, dur: 1 minute) } } }
     }
     effect abjured "Abjured" {
-      conditions [frightened]
+      while frightened
       flag move_or_act
       on damaged { end }
     }

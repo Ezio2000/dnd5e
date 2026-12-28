@@ -146,6 +146,7 @@ typedef struct effect_def {
     code_ref save_dc;
     code_ref exposure; // what happens to a creature that comes into contact: poisons, contagions
     u64 conditions; // conferred while active (closure over implied conditions)
+    u8 lead;        // 1 + index of the condition that all the rest hangs on: "while Charmed, ..."; 0 = none
     flagset flags;
     u64 hook_mask[HOOK_WORDS];
     SLICE(modifier) mods;

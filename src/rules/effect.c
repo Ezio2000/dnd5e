@@ -317,6 +317,10 @@ status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out)
         note(s, target, "immune_to_condition", a->def, 0);
         return DND_OK;
     }
+    if (d->lead != 0 && (e->d.cond_immune & bit64(d->lead - 1))) {
+        note(s, target, "immune_to_condition", s->db->conditions[d->lead - 1], 0);
+        return DND_OK;
+    }
     const effect *by = a->by;
     const zone *bz = a->by_zone;
     const ent_id source = a->source != 0                    ? a->source

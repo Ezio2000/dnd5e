@@ -48,7 +48,8 @@ monster harpy "Harpy" {
     }
   }
   effect lured "Lured" {
-    conditions [charmed incapacitated]
+    while charmed
+    conditions [incapacitated]
     save_ends wis
     on turn_start when distance(self, source) > 5 { walk_to(self, source.point) }
     on damaged when dealer != source { if save(self, wis) { end } }
@@ -530,7 +531,7 @@ monster kraken "Kraken" {
   }
   action lightning_strike "Lightning Strike" {
     target creature other seen
-  range 120
+    range 120
     dc 23
     use { save_half(targets, dex, 6d10 lightning) }
   }
@@ -788,7 +789,7 @@ monster marilith "Marilith" {
   }
   action constrict "Constrict" {
     target creature other seen max_size medium
-  range 5
+    range 5
     dc 17
     use { each t in save_negates(targets, str, 2d10 + 4 bludgeoning) { restrain_in_grapple(t, 14, 5) } }
   }
@@ -1000,7 +1001,7 @@ monster mummy "Mummy" {
   }
   action dreadful_glare "Dreadful Glare" {
     target creature other seen where !immunized(it, "dreadful_glare")
-  range 60
+    range 60
     dc 11
     use { each t in targets { if save(t, wis) { immunize(t, "dreadful_glare") } else { apply(t, frightened, until: end_of(self)) } } }
   }
@@ -1038,7 +1039,7 @@ monster mummy_lord "Mummy Lord" {
   }
   action dreadful_glare "Dreadful Glare" {
     target creature other seen
-  range 60
+    range 60
     dc 17
     use { each t in save_negates(targets, wis, 6d6 + 4 psychic) { apply(t, paralyzed, until: end_of(self)) } }
   }
@@ -1102,7 +1103,7 @@ monster nalfeshnee "Nalfeshnee" {
     }
   }
   effect horrified "Horrified" {
-    conditions [frightened]
+    while frightened
     on damaged { end }
     on turn_end when !line_of_sight(self, source) { end }
   }
@@ -1279,7 +1280,7 @@ monster otyugh "Otyugh" {
   effect otyugh_filth "Filth Poisoning" {
     tags [maximum_stays_reduced]
     duration dispelled
-    conditions [poisoned]
+    while poisoned
     on long_rest { if save(self, con, 15) { end } else { drain_max_hp(self, roll(1d10)) } }
   }
   attack tentacle "Tentacle" {
@@ -1289,7 +1290,7 @@ monster otyugh "Otyugh" {
   }
   action tentacle_slam "Tentacle Slam" {
     target creature any_number where has(it, grappled, self)
-  range 60
+    range 60
     dc 14
     use { each t in save_half(targets, con, 3d8 + 3 bludgeoning) { apply(t, stunned, until: start_of(self)) } }
   }

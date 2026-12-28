@@ -12,7 +12,8 @@ export function quickAnswer(decision) {
     case 'dice': return Array(decision.min).fill(Math.ceil(decision.max / 2));
     default: {
       const options = decision.options.map((o, i) => (decision.kind === 'entities' ? o.entity : i));
-      return options.slice(0, Math.max(decision.min, 1));
+      // Where `repeat` allows it, several rays may share a target.
+      return Array.from({ length: Math.max(decision.min, 1) }, (_, i) => options[decision.repeat ? i % options.length : i]);
     }
   }
 }

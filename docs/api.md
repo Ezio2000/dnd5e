@@ -130,7 +130,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `use` | **actor**：生物，**action**：`action`，target：生物，targets：生物列表，at：位置，direction：方向，item：物品，force：布尔 | 执行动作、附赠动作或自由动作，来源可以是生物自己、它的物品或周围环境。`force` 忽略缺失的触发条件。 |
 | `cast` | **actor**：生物，**spell**：`spell`，level：整数，ritual：布尔，target：生物，targets：生物列表，at：位置，direction：方向，item：物品，force：布尔 | 以 `level` 环法术位施法；给出 `item` 时由物品施放。`force` 免除法术位与成分。 |
 | `ready` | **actor**：生物，action：`action`，item：物品，spell：`spell`，level：整数，when：`manual` / `approach` / `attack` / `cast` / `move`，range：整数，target：生物，trigger：文本 | 准备动作、武器攻击（`action` 为 `attack`，`item` 为武器）或法术，都不写则准备移动；等待 `when` 所述的事在 `range` 尺内发生，`target` 表示只等待这一个生物。 |
-| `trigger_ready` | **actor**：生物，target：生物，at：位置 | 所等待的事由主持人宣布发生。`target`、`at` 指明攻击或施法的对象与地点，或移动的去处。 |
+| `trigger_ready` | **actor**：生物，target：生物，targets：生物列表，at：位置，direction：方向 | 所等待的事由主持人宣布发生。`target`、`at` 指明攻击或施法的对象与地点，或移动的去处。 |
 | `stand` | **actor**：生物 | 从倒地起身。 |
 | `drop_prone` | **actor**：生物 | 主动倒地。 |
 | `mount` | **actor**：生物，**target**：生物，independent：布尔 | 骑乘。`independent` 表示坐骑不受骑手控制。 |
@@ -275,9 +275,9 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `action` | `who` `action` `cost` `with_item` | 执行动作 |
 | `spell_cast` | `who` `spell` `level` `slot_spent` `ritual` `with_item` | 施放法术 |
 | `spell_failed` | `who` `spell` `reason` | 法术失败 |
-| `moved` | `who` `from` `to` `cost` `mode` | 移动一格；`mode` 为 walk、climb、swim、fly、burrow、jump，或 mount（上马）、dismount（下马）、carried（随坐骑或携带者移动） |
+| `moved` | `who` `from` `to` `cost` `mode` | 移动一格；`mode` 为 walk、climb、swim、fly、burrow、jump，或 mount（上马）、dismount（下马）、carried（随坐骑或携带者移动）、along（随施法者同行）、fall（坠落） |
 | `teleported` | `who` `from` `to` | 传送 |
-| `pushed` | `who` `from` `to` | 被推、拉、抬升或挤开 |
+| `pushed` | `who` `from` `to` | 被推、拉、抬升或挤开；推拉每 5 尺一个事件 |
 | `fell` | `who` `feet` | 坠落 |
 | `zone_added` | `zone` `zone_type` `source` `at` `shape` `size` `width` `dir_x` `dir_y` | 区域出现 |
 | `zone_moved` | `zone` `at` `dir_x` `dir_y` | 区域移动或转向 |

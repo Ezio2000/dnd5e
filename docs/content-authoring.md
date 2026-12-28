@@ -115,6 +115,8 @@ reaction riposte "Riposte" {
 }
 ```
 
+多个时机用 `|` 隔开，各带各的 `when`：`trigger attack_hit as target | cast as observer when self in targets`。
+
 **攻击**（多用于怪物）自带检定与伤害：
 
 ```grim
@@ -178,6 +180,10 @@ fn frighten(t: ent, until: until) { apply(t, frightened, until: until, free: tru
 ```
 
 变量与参数默认按数值保存，用到什么类型就当作什么。要访问它的属性时须注明类型，如 `(shape: monster)` 之后才能写 `shape.hp`，因为生物、物品、数据卡都有同名的属性。
+
+`while charmed` 用于“处于魅惑状态期间……”：效果附带这一状态，其余一切都系于它，对该状态免疫的生物整体不受影响，暂时免疫时效果休眠；各自独立的状态则写在 `conditions […]` 里。
+
+`active 条件` 使整个效果只在条件成立时起作用，例如灵光的来源失能时失效。
 
 `multi` 允许同一效果多份并存；`keep` 重复施加时保留原有的一份；`endures` 表示专注保持到法术时限结束后，效果不再需要专注，直到被解除。
 

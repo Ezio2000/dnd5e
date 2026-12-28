@@ -234,7 +234,7 @@ item net "Net" {
 }
 effect netted "Caught in a Net" {
   tags [escapable]
-  conditions [restrained]
+  while restrained
   action escape "Tear Free of the Net" {
     use { if check(self, athletics, effect.dc) { remove(self, netted) } }
   }
@@ -397,7 +397,7 @@ item rope "Rope" {
 }
 effect roped "Bound with Rope" {
   tags [escapable]
-  conditions [restrained]
+  while restrained
   action wriggle_free "Wriggle Free" { use { if check(self, acrobatics, 15) { remove(self, roped); give(self, rope) } } }
   action burst "Burst the Rope" { use { if check(self, athletics, 20) { remove(self, roped) } } }
 }
@@ -410,7 +410,7 @@ item chain "Chain" {
 }
 effect chained "Bound with a Chain" {
   tags [escapable]
-  conditions [restrained]
+  while restrained
   action wriggle_free "Wriggle Free" { use { if check(self, acrobatics, 18) { remove(self, chained); give(self, chain) } } }
   action burst "Burst the Chain" { use { if check(self, athletics, 20) { remove(self, chained) } } }
 }

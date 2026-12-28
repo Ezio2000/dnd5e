@@ -42,6 +42,8 @@ const effect_def *eff_next(eff_iter *it, effect **f, def_id *def)
                                             : owner->d.cond_immune | (magical ? owner->d.cond_immune_magic : 0);
         if (d->cat == CAT_CONDITION && (immune & bit64(d->cond_index)))
             continue;
+        if (d->lead != 0 && (immune & bit64(d->lead - 1)))
+            continue;
         if (d->active.at != 0) {
             // Evaluated on every visit; the marker keeps the condition from depending on itself.
             e->state |= EFS_DORMANT;

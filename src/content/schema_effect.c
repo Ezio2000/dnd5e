@@ -611,6 +611,12 @@ bool effect_prop(cc *c, sv key, void *data)
             slice_push(c, &e->hooks, &h[i]);
             e->hook_mask[h[i].id / 64] |= bit64(h[i].id % 64);
         }
+    } else if (sv_is(key, "while")) { // while charmed: whoever is immune to the condition is immune to it all
+        const u64 one = selector(c, SEL_CONDITION);
+        e->conditions |= one;
+        e->lead = one != 0 ? (u8)(lowest_bit(one) + 1) : 0;
+        if ((one & (one - 1)) != 0)
+            cc_error(c, "only one condition can lead an effect");
     } else if (sv_is(key, "condition") || sv_is(key, "conditions")) {
         e->conditions |= selector(c, SEL_CONDITION);
     } else if (sv_is(key, "flag") || sv_is(key, "flags")) {

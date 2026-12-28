@@ -50,7 +50,7 @@ monster aboleth "Aboleth" {
   }
   effect dominated "Dominated Mind" {
     duration dispelled
-    conditions [charmed]
+    while charmed
     grants [under_control]
     on damaged { if save(self, wis) { end } }
     on day when distance(self, source) >= 5280 { if save(self, wis) { end } }
@@ -87,7 +87,7 @@ monster air_elemental "Air Elemental" {
   action whirlwind "Whirlwind" {
     recharge 4
     target creature other max_size medium where distance(self, it) == 0
-  range 5
+    range 5
     dc 13
     use { each t in save_half(targets, str, 4d10 + 2 thunder) { push(t, 20); apply(t, prone) } }
   }
@@ -464,7 +464,7 @@ monster behir "Behir" {
   }
   action constrict "Constrict" {
     target creature other seen max_size large
-  range 5
+    range 5
     dc 18
     use { each t in save_negates(targets, str, 5d8 + 6 bludgeoning) { restrain_in_grapple(t, 16, 5) } }
   }
@@ -960,7 +960,7 @@ monster adult_brass_dragon "Adult Brass Dragon" {
   legendary_action scorching_sands "Scorching Sands" {
     uses 1 per round
     target creature other seen
-  range 120
+    range 120
     dc 16
     use { each t in save_negates(targets, dex, 6d8 fire) { apply(t, half_speed, until: end_of(t)) } }
   }
@@ -1012,7 +1012,7 @@ monster ancient_brass_dragon "Ancient Brass Dragon" {
   legendary_action scorching_sands "Scorching Sands" {
     uses 1 per round
     target creature other seen
-  range 120
+    range 120
     dc 20
     use { each t in save_negates(targets, dex, 8d8 fire) { apply(t, half_speed, until: end_of(t)) } }
   }
@@ -1124,7 +1124,7 @@ monster adult_bronze_dragon "Adult Bronze Dragon" {
   }
   legendary_action thunderclap "Thunderclap" {
     area sphere 20 seen
-  range 90
+    range 90
     dc 17
     use { each t in save_negates(targets, con, 3d6 thunder) { apply(t, deafened, until: end_of(t)) } }
   }
@@ -1176,7 +1176,7 @@ monster ancient_bronze_dragon "Ancient Bronze Dragon" {
   }
   legendary_action thunderclap "Thunderclap" {
     area sphere 20 seen
-  range 120
+    range 120
     dc 22
     use { each t in save_negates(targets, con, 3d8 thunder) { apply(t, deafened, until: end_of(t)) } }
   }
@@ -1207,9 +1207,9 @@ monster bugbear_stalker "Bugbear Stalker" {
   }
   bonus_action quick_grapple "Quick Grapple" {
     target creature other seen max_size medium
-  range 10
+    range 10
     dc 13
-    use { each t in targets { if !save(t, dex) { grapple(t, 13, 5) } } }
+    use { each t in targets { if !save(t, dex) { grapple(t, 13, 10) } } }
   }
 }
 
@@ -1256,13 +1256,11 @@ monster bulette "Bulette" {
     range 15
     dc 15
     use {
-      let under = creatures_near(self, 25) where distance_to(it, point) == 0 && it.size <= large
       add_movement(self, -5)
-      hurl_to(self, point)
-      each t in under {
-        if save(t, dex) { damage(t, half(3d12 bludgeoning)); push(t, 5) }
-        else { damage(t, 3d12 bludgeoning); apply(t, prone) }
-      }
+      hurl_to(self, point, onto: true)
+      let under = creatures_near(self, 0) where it.size <= large
+      let crushed = save_half(under, dex, 3d12 bludgeoning)
+      each t in under { if t in crushed { apply(t, prone) } else { push(t, 5) } }
     }
   }
   bonus_action bounding_leap
@@ -1289,12 +1287,20 @@ monster centaur_trooper "Centaur Trooper" {
   }
   bonus_action trampling_charge "Trampling Charge" {
     recharge 5
-    target creature count 6 other max_size medium
-    range 50
     dc 14
     use {
-      each t in targets { if !save(t, str) { damage(t, 1d6 + 4 bludgeoning); apply(t, prone) } }
-      reposition(self.speed, safely: true)
+      let charge = apply(self, trampling, free: true)
+      reposition(self.speed, safely: true, straight: true)
+      end_effect(charge)
+    }
+  }
+  effect trampling "Trampling Charge" {
+    floor overruns medium
+    on moved {
+      each t in creatures_near(self, 0) where it.size <= medium && !has(it, trodden_on, self) {
+        apply(t, trodden_on, until: this_turn())
+        if !save(t, str) { damage(t, 1d6 + 4 bludgeoning); apply(t, prone) }
+      }
     }
   }
 }
@@ -1399,9 +1405,9 @@ monster chuul "Chuul" {
   }
   action paralyzing_tentacles "Paralyzing Tentacles" {
     target creature where has(it, grappled, self)
-  range 60
+    range 60
     dc 13
-    use { each t in targets { if !save(t, con) { apply(t, lasting_paralysis); apply(t, lasting_poison) } } }
+    use { each t in targets { if !save(t, con) { apply(t, numbing_poison) } } }
   }
 }
 
@@ -1537,7 +1543,7 @@ monster cockatrice "Cockatrice" {
     on_hit { if !target.is_object && !save(target, con, 11) { apply(target, briefly_petrifying, dc: 11) } }
   }
   effect briefly_petrifying "Turning to Stone" {
-    conditions [restrained]
+    while restrained
     on turn_end { if !save(self, con) { apply(self, petrified, dur: 24 hours, free: true) }; end }
   }
 }
@@ -1742,7 +1748,7 @@ monster couatl "Couatl" {
   }
   action constrict "Constrict" {
     target creature other seen max_size medium
-  range 5
+    range 5
     dc 15
     use { each t in save_negates(targets, str, 1d6 + 5 bludgeoning) { restrain_in_grapple(t, 13, 5) } }
   }

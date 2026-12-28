@@ -134,6 +134,7 @@ enum sel_kind : u8 { SEL_NONE, SEL_ABILITY, SEL_CHECK, SEL_DAMAGE, SEL_CONDITION
     X(LANGUAGE, "language", SEL_LANG)                                                              \
     X(MIN_D20, "min_d20", SEL_CHECK)                                                               \
     X(JUMP, "jump", SEL_NONE)                                                                      \
+    X(OVERRUNS, "overruns", SEL_NONE)      /* moves through the spaces of creatures up to a size */ \
     X(BREATH, "breath", SEL_NONE)                                                                  \
     X(ATTUNEMENT, "attunement", SEL_NONE)                                                          \
     X(PREPARED, "prepared_spells", SEL_NONE)                                                       \
@@ -213,6 +214,7 @@ typedef enum mod_op mod_op;
     X(SILENCED, "silenced")               /* no sound; Verbal components impossible */             \
     X(NO_TELEPORT, "no_teleport")                                                                  \
     X(SHARED_SPACE, "shared_space")       /* may stop in another creature's space */               \
+    X(ENTERABLE, "enterable")             /* others may enter its space */                         \
     X(FAST_CLIMB, "climb_free")                                                                    \
     X(LIMITED_ACTION, "one_action_or_bonus") /* Slow: action or Bonus Action, not both */          \
     X(ONE_ATTACK, "one_attack")           /* Slow: a single attack per turn */                     \

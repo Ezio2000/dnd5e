@@ -557,7 +557,7 @@ ring ring_of_elemental_command_air "Ring of Elemental Command (Air)" {
     use { cast(feather_fall, 1, self) }
   }
 }
-effect compelled_elemental "Compelled" { conditions [charmed]; flag controlled }
+effect compelled_elemental "Compelled" { while charmed; flag controlled }
 
 ring ring_of_elemental_command_earth "Ring of Elemental Command (Earth)" {
   rarity legendary; attunement; slot ring
@@ -1073,6 +1073,6 @@ wondrous rope_of_entanglement "Rope of Entanglement" {
 }
 effect entangled_by_rope "Rope of Entanglement" {
   duration dispelled
-  conditions [restrained]
+  while restrained
   action break_free "Escape from the Rope" { use { if check(self, best_skill(self, athletics, acrobatics), 15) { remove(self, entangled_by_rope) } } }
 }

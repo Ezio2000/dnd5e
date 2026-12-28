@@ -131,6 +131,7 @@ auto {"op":"start_combat"}
 auto {"op":"cast","actor":"$me","spell":"animal_shapes","target":"$guard"}
 + effect_gained {"who":"$guard","effect":"animal_shapes.beast_form","seconds":86400}
 + form_changed {"who":"$guard"}
++ pushed {"who":"$guard"}
 + temp_hp {"target":"$guard"}
 + effect_gained {"who":"$me","effect":"animal_shapes.shaping","seconds":86400}
 auto {"op":"end_turn"}
@@ -1866,12 +1867,14 @@ auto {"op":"cast","actor":"$me","spell":"levitate","target":"$ogre"}
 + concentration {"who":"$me","active":true}
 + effect_gained {"who":"$ogre","effect":"levitate.floating","seconds":600}
 + effect_gained {"who":"$me","effect":"levitate.steering","seconds":600}
++ pushed {"who":"$ogre"}
 auto {"op":"end_turn"}
 auto {"op":"end_turn"}
 auto {"op":"end_turn"}
 auto {"op":"end_turn"}
 auto {"op":"end_turn"}
 auto {"op":"use","actor":"$me","action":"levitate.steering.raise_or_lower","target":"$ogre"}
++ pushed {"who":"$ogre"}
 auto {"op":"end_concentration","actor":"$me"}
 + concentration {"who":"$me","active":false}
 + effect_lost {"who":"$ogre","effect":"levitate.floating"}
@@ -2246,6 +2249,7 @@ auto {"op":"cast","actor":"$me","spell":"polymorph","target":"$ogre"}
 + temp_hp {"target":"$ogre"}
 auto {"op":"end_concentration","actor":"$me"}
 + concentration {"who":"$me","active":false}
++ temp_hp {"target":"$ogre"}
 + form_changed {"who":"$ogre"}
 + effect_lost {"who":"$ogre","effect":"polymorph.new_shape"}
 # Power Word Heal
@@ -2466,12 +2470,12 @@ auto {"op":"cast","actor":"$me","spell":"reverse_gravity","at":[23,20,0,1]}
 + zone_added {"zone_type":"reverse_gravity.inversion"}
 + d20_test {"kind":"save","who":"$me","ability":"dex","target_number":25}
 + effect_gained {"who":"$me","effect":"reverse_gravity.upended"}
++ pushed {"who":"$me"}
 + d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
 + effect_gained {"who":"$ogre","effect":"reverse_gravity.upended"}
++ pushed {"who":"$ogre"}
 + d20_test {"kind":"save","who":"$guard","ability":"dex","target_number":25}
 + effect_gained {"who":"$guard","effect":"reverse_gravity.upended"}
-+ d20_test {"kind":"save","who":"$wolf","ability":"dex","target_number":25}
-+ effect_gained {"who":"$wolf","effect":"reverse_gravity.upended"}
 auto {"op":"end_concentration","actor":"$me"}
 + concentration {"who":"$me","active":false}
 + effect_lost {"who":"$me","effect":"reverse_gravity.upended"}
@@ -2564,6 +2568,7 @@ auto {"op":"end_turn"}
 auto {"op":"use","actor":"$me","action":"shapechange.new_form.change_again","target":"$ogre"}
 auto {"op":"end_concentration","actor":"$me"}
 + concentration {"who":"$me","active":false}
++ temp_hp {"target":"$me"}
 + form_changed {"who":"$me"}
 + effect_lost {"who":"$me","effect":"shapechange.new_form"}
 # Shatter
@@ -2779,9 +2784,8 @@ auto {"op":"end_turn"}
 + effect_lost {"who":"$ogre","effect":"stinking_cloud.retching"}
 + condition {"who":"$ogre","condition":"poisoned","active":false}
 + d20_test {"kind":"save","who":"$zombie","ability":"con","target_number":25}
-+ effect_gained {"who":"$zombie","effect":"stinking_cloud.retching"}
++ note {"key":"immune_to_condition"}
 auto {"op":"end_turn"}
-+ effect_lost {"who":"$zombie","effect":"stinking_cloud.retching"}
 + d20_test {"kind":"save","who":"$guard","ability":"con","target_number":25}
 + effect_gained {"who":"$guard","effect":"stinking_cloud.retching"}
 + condition {"who":"$guard","condition":"poisoned","active":true}
@@ -3008,6 +3012,7 @@ auto {"op":"cast","actor":"$me","spell":"true_polymorph","target":"$ogre"}
 + temp_hp {"target":"$ogre"}
 auto {"op":"end_concentration","actor":"$me"}
 + concentration {"who":"$me","active":false}
++ temp_hp {"target":"$ogre"}
 + form_changed {"who":"$ogre"}
 + effect_lost {"who":"$ogre","effect":"true_polymorph.other_creature"}
 # True Resurrection

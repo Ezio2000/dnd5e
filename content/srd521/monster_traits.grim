@@ -29,11 +29,12 @@ effect held_tight "Restrained" { conditions [restrained] }
 
 // "The target repeats the save at the end of each of its turns. After 1 minute, it succeeds automatically."
 effect lasting_fear "Frightened" { conditions [frightened]; save_ends wis; duration 1 minute }
-effect lasting_poison "Poisoned" { conditions [poisoned]; save_ends con; duration 1 minute }
+effect numbing_poison "Paralyzing Poison" { while poisoned; conditions [paralyzed]; save_ends con; duration 1 minute }
+effect trodden_on "Run Over" { multi; secret } // already hit by this charge
 effect lasting_paralysis "Paralyzed" { conditions [paralyzed]; save_ends con; duration 1 minute }
 
 effect turning_to_stone "Turning to Stone" {
-  conditions [restrained]
+  while restrained
   on turn_end { if save(self, con) { end } else { apply(self, petrified, free: true); end } }
 }
 effect nodding_off "Nodding Off" (seconds) {
@@ -84,8 +85,8 @@ fn armed(t: ent) -> bool = held(t) != none
 
 fn hurt_max_hp(t: ent, n: int) { if n > 0 { drain_max_hp(t, n) } }
 
-effect festering_poison "Poisoned" { conditions [poisoned]; flag no_heal }
-effect drugged "Drugged" { conditions [poisoned]; grants [fast_asleep] }
+effect festering_poison "Poisoned" { while poisoned; flag no_heal }
+effect drugged "Drugged" { while poisoned; grants [fast_asleep] }
 effect emboldened "Emboldened" { on attack_roll { advantage(); end } }
 effect parrying "Parrying" (n) { bonus ac n; on attack_done as target { end } }
 effect distracted_by_pain "Distracted" { on save_roll when vs_concentration { disadvantage() } }
@@ -110,7 +111,7 @@ effect gone_berserk "Berserk" { duration dispelled; on turn_start when !self.blo
 effect in_the_ether "On the Ethereal Plane" { duration dispelled; flags [ethereal incorporeal] }
 
 // A victim that drops to 0 Hit Points is stable but poisoned and paralyzed for an hour.
-effect comatose "Paralyzing Poison" { conditions [poisoned paralyzed]; duration 1 hour }
+effect comatose "Paralyzing Poison" { while poisoned; conditions [paralyzed]; duration 1 hour }
 fn paralyze_the_fallen(t: ent) { if t.hp == 0 && !t.dead { stabilize(t); apply(t, comatose) } }
 
 // The attacker hangs on to its victim and moves with it until torn off (Athletics against dc).
@@ -120,7 +121,7 @@ effect webbed "Caught in Webbing" (cut) {
   tags [escapable web]
   duration dispelled
   text "The web has AC 10 and 5 Hit Points, Vulnerability to Fire damage and Immunity to Poison and Psychic damage."
-  conditions [restrained]
+  while restrained
   on damaged when has_type(fire) { end }
   action hack_free "Attack the Web" { cost attack; use { strike_web(self) } }
 }

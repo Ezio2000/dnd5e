@@ -102,12 +102,12 @@ dice 1
 {"op":"set","target":"$guard","property":"hp","value":11}
 {"op":"place","actor":"$guard","at":[12,6,0,1]}
 dice 1 1 1 1
-{"op":"use","actor":"$cube","action":"gelatinous_cube.engulf","target":"$guard"}
+{"op":"use","actor":"$cube","action":"gelatinous_cube.engulf","choices":{"run_to":[12,6]}}
 + effect_gained {"who":"$guard","effect":"gelatinous_cube.engulfed"}
 {"op":"move","actor":"$guard","to":[11,6]}
 = {"error":{"reason":"attached_to_somebody","entity":"$cube"}}
 {"op":"sheet","actor":"$cube"}
-{"op":"place","actor":"$thug","at":[13,7,0,1]}
+{"op":"place","actor":"$thug","at":[14,7,0,1]}
 dice 1 1 1 20
 {"op":"use","actor":"$thug","action":"free_creature","target":"$guard"}
 + damage {"target":"$thug","amount":3,"damage_type":"acid"}

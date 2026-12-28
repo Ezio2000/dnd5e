@@ -238,7 +238,7 @@ monster constrictor_snake "Constrictor Snake" {
   }
   action constrict "Constrict" {
     target creature other seen max_size medium
-  range 5
+    range 5
     dc 12
     use { each t in save_negates(targets, str, 3d4 bludgeoning) { grapple(t, 12, 5) } }
   }
@@ -356,7 +356,7 @@ monster elephant "Elephant" {
   }
   bonus_action trample "Trample" {
     target creature other where has(it, prone)
-  range 5
+    range 5
     dc 16
     use { save_half(targets, dex, 2d10 + 6 bludgeoning) }
   }
@@ -514,9 +514,9 @@ monster giant_constrictor_snake "Giant Constrictor Snake" {
   }
   action constrict "Constrict" {
     target creature other seen max_size large
-  range 10
+    range 10
     dc 14
-    use { each t in save_negates(targets, str, 2d8 + 4 bludgeoning) { grapple(t, 14, 5) } }
+    use { each t in save_negates(targets, str, 2d8 + 4 bludgeoning) { grapple(t, 14, 10) } }
   }
 }
 
@@ -1078,7 +1078,7 @@ monster lion "Lion" {
   }
   action roar "Roar" {
     target creature other
-  range 15
+    range 15
     dc 11
     use { each t in targets { if !save(t, wis) { apply(t, frightened, until: start_of(self)) } } }
   }
@@ -1116,7 +1116,7 @@ monster mammoth "Mammoth" {
   }
   bonus_action trample "Trample" {
     target creature other where has(it, prone)
-  range 5
+    range 5
     dc 18
     use { save_half(targets, dex, 4d10 + 7 bludgeoning) }
   }
@@ -1532,7 +1532,7 @@ monster swarm_of_ravens "Swarm of Ravens" {
     dc 10
     use { if !save(target, wis) { apply(target, deafened_by_caws, until: start_of(self)) } }
   }
-  effect deafened_by_caws "Deafened by Cawing" { conditions [deafened]; disadvantage check; disadvantage attack }
+  effect deafened_by_caws "Deafened by Cawing" { while deafened; disadvantage check; disadvantage attack }
 }
 
 monster swarm_of_venomous_snakes "Swarm of Venomous Snakes" {

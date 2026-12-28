@@ -35,6 +35,7 @@
 | `damage_rolled` | `dealer` `target` `observer` | attack, damage |
 | `take_damage` | `target` `dealer` `observer` | attack, damage |
 | `damaged` | `target` `dealer` `observer` | attack, damage |
+| `unhurt` | `target` `dealer` `observer` | attack, damage |
 | `zero_hp` | `target` `dealer` `observer` | attack, damage |
 | `death` | `target` `dealer` `observer` | attack, damage |
 | `heal` | `target` `healer` `observer` | healing |
@@ -186,13 +187,13 @@
 
 用于 `bonus`、`penalty`、`set`、`floor`、`cap`、`mult`、`advantage`、`disadvantage` 等。
 
-`ability` `pb` `ac` `speed` `max_hp` `init` `attack` `damage` `save` `check` `d20` `death_save` `concentration` `spell_dc` `spell_attack` `crit_range` `reach` `attacks` `darkvision` `blindsight` `tremorsense` `truesight` `xray` `telepathy` `size` `carry` `passive` `resist` `vulnerable` `immune` `ignore_resist` `reduce` `immune_condition` `prof_skill` `expertise` `half_prof` `prof_save` `prof_weapon` `prof_armor` `prof_item` `language` `min_d20` `jump` `breath` `attunement` `prepared_spells` `cantrips` `attack_ability` `weapon_dice` `hit_die_healing`
+`ability` `pb` `ac` `speed` `max_hp` `init` `attack` `damage` `save` `check` `d20` `death_save` `concentration` `spell_dc` `spell_attack` `crit_range` `reach` `attacks` `darkvision` `blindsight` `tremorsense` `truesight` `xray` `telepathy` `size` `carry` `passive` `resist` `vulnerable` `immune` `ignore_resist` `reduce` `immune_condition` `prof_skill` `expertise` `half_prof` `prof_save` `prof_weapon` `prof_armor` `prof_item` `language` `min_d20` `jump` `overruns` `breath` `attunement` `prepared_spells` `cantrips` `attack_ability` `weapon_dice` `hit_die_healing`
 
 ## 标志
 
 用于 `flag x` 或 `flags [x y]`。
 
-`cant_act` `no_reaction` `no_bonus_action` `no_concentration` `speed_zero` `cant_speak` `cant_see` `cant_hear` `devils_sight` `cant_cast` `crawl_only` `unaware` `unseen` `cant_approach_source` `cant_harm_source` `no_opportunity` `cant_opportunity` `ignore_difficult` `hover` `breathe_water` `cant_breathe_air` `no_breath` `water_walk` `spider_climb` `evasion` `no_heal` `no_crit_against` `incorporeal` `ethereal` `free_movement` `no_divination` `no_sleep` `maximize_healing` `ignore_loading` `no_close_range_penalty` `no_long_range_penalty` `ignore_cover` `two_weapon_fighting` `cast_in_armor` `somatic_with_hands_full` `cant_move` `controlled` `antimagic` `silenced` `no_teleport` `shared_space` `climb_free` `one_action_or_bonus` `one_attack` `move_or_act` `siege` `no_fall_damage` `max_hp_safe` `healed_to_maximum` `no_action` `no_magic_action` `cant_attack` `cant_be_moved` `sees_invisible` `revealed_to_source` `sealed` `no_shapechange` `inside_source` `shield_hovers`
+`cant_act` `no_reaction` `no_bonus_action` `no_concentration` `speed_zero` `cant_speak` `cant_see` `cant_hear` `devils_sight` `cant_cast` `crawl_only` `unaware` `unseen` `cant_approach_source` `cant_harm_source` `no_opportunity` `cant_opportunity` `ignore_difficult` `hover` `breathe_water` `cant_breathe_air` `no_breath` `water_walk` `spider_climb` `evasion` `no_heal` `no_crit_against` `incorporeal` `ethereal` `free_movement` `no_divination` `no_sleep` `maximize_healing` `ignore_loading` `no_close_range_penalty` `no_long_range_penalty` `ignore_cover` `two_weapon_fighting` `cast_in_armor` `somatic_with_hands_full` `cant_move` `controlled` `antimagic` `silenced` `no_teleport` `shared_space` `enterable` `climb_free` `one_action_or_bonus` `one_attack` `move_or_act` `siege` `no_fall_damage` `max_hp_safe` `healed_to_maximum` `no_action` `no_magic_action` `cant_attack` `cant_be_moved` `sees_invisible` `revealed_to_source` `sealed` `no_shapechange` `inside_source` `shield_hovers`
 
 ## 武器属性
 
@@ -374,6 +375,8 @@
 | `fail()` | The test fails.（需要上下文：d20 test） |
 | `crit()` | This hit is a Critical Hit.（需要上下文：attack） |
 | `cancel_crit()` | This hit is an ordinary hit.（需要上下文：attack） |
+| `destroy_ammunition()` | The piece of ammunition shot can't be recovered.（需要上下文：attack） |
+| `plain_ammunition()` | The piece of ammunition shot is no longer magical.（需要上下文：attack） |
 | `ignore_cover(most:int=2)` | In attack_declared: Half Cover (1) or up to Three-Quarters Cover (2) doesn't protect the target.（需要上下文：attack） |
 | `ignore_long_range()` | In attack_declared: no Disadvantage due to long range.（需要上下文：attack） |
 | `redirect_attack(t:ent)` | The attack just declared is made against another creature.（需要上下文：attack） |
@@ -418,7 +421,7 @@
 | `until_end_of(e:eff, t:ent)` | The effect lasts until the end of the creature's next turn. |
 | `remove_by_type(t:ent, what:effect, types:ints) -> bool` | Ends a condition imposed by creatures of the listed types. |
 | `lose_stack(e:eff)` | One level less of a stacking effect; it ends with the last one. |
-| `grapple(t:ent, dc:int, reach:int=5, by:ent=0) -> eff` | Seizes a creature. |
+| `grapple(t:ent, dc:int, reach:int=5, by:ent=0, limbs:int=0) -> eff` | Seizes a creature, at most `limbs` of them at a time if given. |
 | `dispel(t:ent, level:int) -> bool` | Dispel Magic on a creature. |
 | `dispel_at(p:point, level:int) -> bool` | Dispel Magic on the spells that cover a point. |
 | `dispel_zone(z:zone)` | Ends the spell that made a zone. |
@@ -444,12 +447,13 @@
 | `flee(t:ent, from:ent)` | Runs away by the same rules. |
 | `drive(t:ent, dir:int)` | Walks in a compass direction (0 north, clockwise to 7) by the same rules. |
 | `leap_to(t:ent, p:point)` | Jumps in a straight line at no further cost. |
-| `hurl_to(t:ent, p:point)` | Carries a creature or object to a point, even into the air. |
+| `hurl_to(t:ent, p:point, onto:bool=0)` | Carries a creature or object to a point, even into the air; onto = also on top of others. |
 | `lift(t:ent, feet:int)` | Raises (or with a negative number gently lowers) straight up. |
 | `pull_toward(t:ent, p:point, feet:int)` | Pulls toward a point. |
 | `carry(t:ent, by:ent)` | Attaches a creature to another one, or puts it inside; they move together. |
 | `set_down(t:ent)` | Ends carry(). |
-| `reposition(feet:int, safely:bool=0, by:mode=0)` | The actor moves up to this many feet to a point of its choice; safely = without Opportunity Attacks. |
+| `reposition(feet:int, safely:bool=0, by:mode=0, straight:bool=0)` | The actor moves up to this many feet to a point of its choice; safely = without Opportunity Attacks; straight = in straight lines, one after the other, through whatever it may pass. |
+| `make_way(t:ent, feet:int=5) -> bool` | The creature leaves the actor's space for the nearest free one within some feet of it; false if there is none. |
 | `send_away(t:ent)` | Takes a creature out of the scene, to another place or plane. |
 | `place(t:ent, p:point)` | Brings a creature back from elsewhere. |
 | `fall(t:ent, feet:int)` | Falls. |
@@ -564,6 +568,8 @@
 | `corrode_armor(t:ent)` | Worn nonmagical armor loses 1 AC; at AC 10 it is destroyed. |
 | `corrode_weapon(i:item)` | A nonmagical weapon takes -1 to attack rolls; at -5 it is destroyed. |
 | `retrieve(i:item)` | An item lying anywhere comes to the actor. |
+| `spent_ammunition(t:ent) -> int` | Pieces of ammunition it has shot and not searched for. |
+| `gather_ammunition(t:ent)` | Recovers half of them; the rest is lost. |
 | `put_down(i:item, at:point)` | The item leaves its owner and lies there. |
 | `lose_belongings(t:ent, magic:bool)` | All magic items of a creature vanish, or else its money and everything nonmagical. |
 | `hand_over(i:item, t:ent)` | The item changes hands. |
