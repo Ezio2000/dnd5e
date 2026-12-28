@@ -18,40 +18,40 @@ action recover_ammunition "Recover Ammunition" {
 
 // --- simple melee weapons -------------------------------------------------------------------------
 weapon club "Club" { simple melee; damage 1d4 bludgeoning; props light; mastery slow; weight 2; cost 1 sp }
-weapon dagger "Dagger" { simple melee; damage 1d4 piercing; props [finesse light]; thrown 20 60; mastery nick; weight 1; cost 2 gp }
+weapon dagger "Dagger" { simple melee; damage 1d4 piercing; props [finesse light]; thrown 20 60; mastery nick; weight 1; cost 2 gp; tags [metal] }
 weapon greatclub "Greatclub" { simple melee; damage 1d8 bludgeoning; props two_handed; mastery push; weight 10; cost 2 sp }
-weapon handaxe "Handaxe" { simple melee; damage 1d6 slashing; props light; thrown 20 60; mastery vex; weight 2; cost 5 gp }
-weapon javelin "Javelin" { simple melee; damage 1d6 piercing; thrown 30 120; mastery slow; weight 2; cost 5 sp }
-weapon light_hammer "Light Hammer" { simple melee; damage 1d4 bludgeoning; props light; thrown 20 60; mastery nick; weight 2; cost 2 gp }
-weapon mace "Mace" { simple melee; damage 1d6 bludgeoning; mastery sap; weight 4; cost 5 gp }
+weapon handaxe "Handaxe" { simple melee; damage 1d6 slashing; props light; thrown 20 60; mastery vex; weight 2; cost 5 gp; tags [metal] }
+weapon javelin "Javelin" { simple melee; damage 1d6 piercing; thrown 30 120; mastery slow; weight 2; cost 5 sp; tags [metal] }
+weapon light_hammer "Light Hammer" { simple melee; damage 1d4 bludgeoning; props light; thrown 20 60; mastery nick; weight 2; cost 2 gp; tags [metal] }
+weapon mace "Mace" { simple melee; damage 1d6 bludgeoning; mastery sap; weight 4; cost 5 gp; tags [metal] }
 weapon quarterstaff "Quarterstaff" { simple melee; damage 1d6 bludgeoning; versatile 1d8; mastery topple; weight 4; cost 2 sp }
-weapon sickle "Sickle" { simple melee; damage 1d4 slashing; props light; mastery nick; weight 2; cost 1 gp }
-weapon spear "Spear" { simple melee; damage 1d6 piercing; thrown 20 60; versatile 1d8; mastery sap; weight 3; cost 1 gp }
+weapon sickle "Sickle" { simple melee; damage 1d4 slashing; props light; mastery nick; weight 2; cost 1 gp; tags [metal] }
+weapon spear "Spear" { simple melee; damage 1d6 piercing; thrown 20 60; versatile 1d8; mastery sap; weight 3; cost 1 gp; tags [metal] }
 
 // --- simple ranged weapons ------------------------------------------------------------------------
-weapon dart "Dart" { simple ranged; damage 1d4 piercing; props finesse; thrown 20 60; mastery vex; weight 1/4; cost 5 cp; stackable }
+weapon dart "Dart" { simple ranged; damage 1d4 piercing; props finesse; thrown 20 60; mastery vex; weight 1/4; cost 5 cp; stackable; tags [metal] }
 weapon light_crossbow "Light Crossbow" { simple ranged; damage 1d8 piercing; fires bolt 80 320; props [loading two_handed]; mastery slow; weight 5; cost 25 gp }
 weapon shortbow "Shortbow" { simple ranged; damage 1d6 piercing; fires arrow 80 320; props two_handed; mastery vex; weight 2; cost 25 gp }
 weapon sling "Sling" { simple ranged; damage 1d4 bludgeoning; fires sling_bullet 30 120; mastery slow; weight 0; cost 1 sp }
 
 // --- martial melee weapons ------------------------------------------------------------------------
-weapon battleaxe "Battleaxe" { martial melee; damage 1d8 slashing; versatile 1d10; mastery topple; weight 4; cost 10 gp }
-weapon flail "Flail" { martial melee; damage 1d8 bludgeoning; mastery sap; weight 2; cost 10 gp }
-weapon glaive "Glaive" { martial melee; damage 1d10 slashing; props [heavy reach two_handed]; mastery graze; weight 6; cost 20 gp }
-weapon greataxe "Greataxe" { martial melee; damage 1d12 slashing; props [heavy two_handed]; mastery cleave; weight 7; cost 30 gp }
-weapon greatsword "Greatsword" { martial melee; damage 2d6 slashing; props [heavy two_handed]; mastery graze; weight 6; cost 50 gp }
-weapon halberd "Halberd" { martial melee; damage 1d10 slashing; props [heavy reach two_handed]; mastery cleave; weight 6; cost 20 gp }
-weapon lance "Lance" { martial melee; damage 1d10 piercing; props [heavy reach two_handed_unless_mounted]; mastery topple; weight 6; cost 10 gp }
-weapon longsword "Longsword" { martial melee; damage 1d8 slashing; versatile 1d10; mastery sap; weight 3; cost 15 gp }
-weapon maul "Maul" { martial melee; damage 2d6 bludgeoning; props [heavy two_handed]; mastery topple; weight 10; cost 10 gp }
-weapon morningstar "Morningstar" { martial melee; damage 1d8 piercing; mastery sap; weight 4; cost 15 gp }
-weapon pike "Pike" { martial melee; damage 1d10 piercing; props [heavy reach two_handed]; mastery push; weight 18; cost 5 gp }
-weapon rapier "Rapier" { martial melee; damage 1d8 piercing; props finesse; mastery vex; weight 2; cost 25 gp }
-weapon scimitar "Scimitar" { martial melee; damage 1d6 slashing; props [finesse light]; mastery nick; weight 3; cost 25 gp }
-weapon shortsword "Shortsword" { martial melee; damage 1d6 piercing; props [finesse light]; mastery vex; weight 2; cost 10 gp }
-weapon trident "Trident" { martial melee; damage 1d8 piercing; thrown 20 60; versatile 1d10; mastery topple; weight 4; cost 5 gp }
-weapon warhammer "Warhammer" { martial melee; damage 1d8 bludgeoning; versatile 1d10; mastery push; weight 5; cost 15 gp }
-weapon war_pick "War Pick" { martial melee; damage 1d8 piercing; versatile 1d10; mastery sap; weight 2; cost 5 gp }
+weapon battleaxe "Battleaxe" { martial melee; damage 1d8 slashing; versatile 1d10; mastery topple; weight 4; cost 10 gp; tags [metal] }
+weapon flail "Flail" { martial melee; damage 1d8 bludgeoning; mastery sap; weight 2; cost 10 gp; tags [metal] }
+weapon glaive "Glaive" { martial melee; damage 1d10 slashing; props [heavy reach two_handed]; mastery graze; weight 6; cost 20 gp; tags [metal] }
+weapon greataxe "Greataxe" { martial melee; damage 1d12 slashing; props [heavy two_handed]; mastery cleave; weight 7; cost 30 gp; tags [metal] }
+weapon greatsword "Greatsword" { martial melee; damage 2d6 slashing; props [heavy two_handed]; mastery graze; weight 6; cost 50 gp; tags [metal] }
+weapon halberd "Halberd" { martial melee; damage 1d10 slashing; props [heavy reach two_handed]; mastery cleave; weight 6; cost 20 gp; tags [metal] }
+weapon lance "Lance" { martial melee; damage 1d10 piercing; props [heavy reach two_handed_unless_mounted]; mastery topple; weight 6; cost 10 gp; tags [metal] }
+weapon longsword "Longsword" { martial melee; damage 1d8 slashing; versatile 1d10; mastery sap; weight 3; cost 15 gp; tags [metal] }
+weapon maul "Maul" { martial melee; damage 2d6 bludgeoning; props [heavy two_handed]; mastery topple; weight 10; cost 10 gp; tags [metal] }
+weapon morningstar "Morningstar" { martial melee; damage 1d8 piercing; mastery sap; weight 4; cost 15 gp; tags [metal] }
+weapon pike "Pike" { martial melee; damage 1d10 piercing; props [heavy reach two_handed]; mastery push; weight 18; cost 5 gp; tags [metal] }
+weapon rapier "Rapier" { martial melee; damage 1d8 piercing; props finesse; mastery vex; weight 2; cost 25 gp; tags [metal] }
+weapon scimitar "Scimitar" { martial melee; damage 1d6 slashing; props [finesse light]; mastery nick; weight 3; cost 25 gp; tags [metal] }
+weapon shortsword "Shortsword" { martial melee; damage 1d6 piercing; props [finesse light]; mastery vex; weight 2; cost 10 gp; tags [metal] }
+weapon trident "Trident" { martial melee; damage 1d8 piercing; thrown 20 60; versatile 1d10; mastery topple; weight 4; cost 5 gp; tags [metal] }
+weapon warhammer "Warhammer" { martial melee; damage 1d8 bludgeoning; versatile 1d10; mastery push; weight 5; cost 15 gp; tags [metal] }
+weapon war_pick "War Pick" { martial melee; damage 1d8 piercing; versatile 1d10; mastery sap; weight 2; cost 5 gp; tags [metal] }
 weapon whip "Whip" { martial melee; damage 1d4 slashing; props [finesse reach]; mastery slow; weight 3; cost 2 gp }
 
 // --- martial ranged weapons -----------------------------------------------------------------------
@@ -59,22 +59,22 @@ weapon blowgun "Blowgun" { martial ranged; damage 1 piercing; fires needle 25 10
 weapon hand_crossbow "Hand Crossbow" { martial ranged; damage 1d6 piercing; fires bolt 30 120; props [light loading]; mastery vex; weight 3; cost 75 gp }
 weapon heavy_crossbow "Heavy Crossbow" { martial ranged; damage 1d10 piercing; fires bolt 100 400; props [heavy loading two_handed]; mastery push; weight 18; cost 50 gp }
 weapon longbow "Longbow" { martial ranged; damage 1d8 piercing; fires arrow 150 600; props [heavy two_handed]; mastery slow; weight 2; cost 50 gp }
-weapon musket "Musket" { martial ranged; damage 1d12 piercing; fires firearm_bullet 40 120; props [loading two_handed firearm]; mastery slow; weight 10; cost 500 gp }
-weapon pistol "Pistol" { martial ranged; damage 1d10 piercing; fires firearm_bullet 30 90; props [loading firearm]; mastery vex; weight 3; cost 250 gp }
+weapon musket "Musket" { martial ranged; damage 1d12 piercing; fires firearm_bullet 40 120; props [loading two_handed firearm]; mastery slow; weight 10; cost 500 gp; tags [metal] }
+weapon pistol "Pistol" { martial ranged; damage 1d10 piercing; fires firearm_bullet 30 90; props [loading firearm]; mastery vex; weight 3; cost 250 gp; tags [metal] }
 
 // --- armor ----------------------------------------------------------------------------------------
 armor padded_armor "Padded Armor" { light_armor 11 stealth_disadvantage; weight 8; cost 5 gp }
 armor leather_armor "Leather Armor" { light_armor 11; weight 10; cost 10 gp }
 armor studded_leather_armor "Studded Leather Armor" { light_armor 12; weight 13; cost 45 gp }
 armor hide_armor "Hide Armor" { medium_armor 12; weight 12; cost 10 gp }
-armor chain_shirt "Chain Shirt" { medium_armor 13; weight 20; cost 50 gp }
-armor scale_mail "Scale Mail" { medium_armor 14 stealth_disadvantage; weight 45; cost 50 gp }
-armor breastplate "Breastplate" { medium_armor 14; weight 20; cost 400 gp }
-armor half_plate_armor "Half Plate Armor" { medium_armor 15 stealth_disadvantage; weight 40; cost 750 gp }
-armor ring_mail "Ring Mail" { heavy_armor 14 stealth_disadvantage; weight 40; cost 30 gp }
-armor chain_mail "Chain Mail" { heavy_armor 16 str 13 stealth_disadvantage; weight 55; cost 75 gp }
-armor splint_armor "Splint Armor" { heavy_armor 17 str 15 stealth_disadvantage; weight 60; cost 200 gp }
-armor plate_armor "Plate Armor" { heavy_armor 18 str 15 stealth_disadvantage; weight 65; cost 1500 gp }
+armor chain_shirt "Chain Shirt" { medium_armor 13; weight 20; cost 50 gp; tags [metal] }
+armor scale_mail "Scale Mail" { medium_armor 14 stealth_disadvantage; weight 45; cost 50 gp; tags [metal] }
+armor breastplate "Breastplate" { medium_armor 14; weight 20; cost 400 gp; tags [metal] }
+armor half_plate_armor "Half Plate Armor" { medium_armor 15 stealth_disadvantage; weight 40; cost 750 gp; tags [metal] }
+armor ring_mail "Ring Mail" { heavy_armor 14 stealth_disadvantage; weight 40; cost 30 gp; tags [metal] }
+armor chain_mail "Chain Mail" { heavy_armor 16 str 13 stealth_disadvantage; weight 55; cost 75 gp; tags [metal] }
+armor splint_armor "Splint Armor" { heavy_armor 17 str 15 stealth_disadvantage; weight 60; cost 200 gp; tags [metal] }
+armor plate_armor "Plate Armor" { heavy_armor 18 str 15 stealth_disadvantage; weight 65; cost 1500 gp; tags [metal] }
 shield shield "Shield" { shield_ac 2; weight 6; cost 10 gp }
 
 // --- artisan's tools --------------------------------------------------------------------------------

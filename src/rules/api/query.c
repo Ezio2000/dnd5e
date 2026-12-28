@@ -626,6 +626,18 @@ FN(knows_mastery)
     *ret = weapon_of(c->s, i, &base)->mastery != 0 && has_choice(c->s, c->self, CH_MASTERY, base);
     return DND_OK;
 }
+FN(metal_gear) // wears metal armor or holds a metal weapon
+{
+    const ent *e = who(c, a[0]);
+    static const enum item_slot hands[] = {SLOT_MAIN, SLOT_BOTH, SLOT_OFF};
+    for (u32 k = 0; e != nullptr && k < (a[1] != 0 ? 1 : countof(hands)) && *ret == 0; k++) {
+        const item *i = item_get(&c->s->w, equipped(c->s, e, a[1] != 0 ? SLOT_ARMOR : hands[k]));
+        def_id base = 0;
+        if (i != nullptr && weapon_of(c->s, i, &base) != nullptr)
+            *ret = db_has_tag(c->s->db, base, str_find(&c->s->db->strings, SV("metal")));
+    }
+    return DND_OK;
+}
 FN(weapon_is) // property test on a weapon item: weapon_is(weapon, "light")
 {
     const item *i = item_get(&c->s->w, (item_id)a[0]);
@@ -805,6 +817,7 @@ static const builtin TABLE[] = {
     {"carries_flame", 0, "t:ent -> bool", carries_flame, "Carries something that burns with an open flame."},
     {"snuff", 0, "t:ent, all:bool=0", snuff, "Puts out the open flames a creature carries; all = lanterns too."},
     {"toggle_hood", 0, "i:item -> bool", toggle_hood, "Lowers or raises the hood of a lantern; true if it is down now."},
+    {"metal_gear", 0, "t:ent, worn:bool=0 -> bool", metal_gear, "Holds a metal weapon or, if worn is true, wears metal armor."},
     {"weapon_is", 0, "w:item, prop:str -> bool", weapon_is, "Weapon property test."},
     {"item_is", 0, "i:item, d:itemdef -> bool", item_is, "Item is of this type."},
     {"held", 0, "t:ent=0 -> item", held, "Weapon in the main hand."},

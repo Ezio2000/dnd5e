@@ -324,6 +324,25 @@ i32 max_hp(session *s, ent *e)
     return e->hp_reduced > 0 ? imax(v, 0) : imax(v, 1);
 }
 
+// What the AC of a stat block loses while the armor or the Shield among its gear is off, torn or gone.
+static i32 missing_gear(session *s, ent *e, const monster_def *m, i32 dex)
+{
+    i32 loss = 0;
+    for (u32 i = 0; e->form == 0 && i < m->gear.n; i++) {
+        const def_id def = m->gear.p[i].item;
+        const item_def *a = db_item(s->db, def);
+        if (a->armor == ARMOR_NONE)
+            continue;
+        const bool shield = a->armor == ARMOR_SHIELD;
+        const item *on = item_get(&s->w, equipped(s, e, shield ? SLOT_OFF : SLOT_ARMOR));
+        if (on != nullptr && on->def == def)
+            loss -= imin(item_bonus(s, on), 0);
+        else
+            loss += shield ? a->ac : imax(a->ac + imin(dex, a->dex_cap) - 10 - dex, 0);
+    }
+    return loss;
+}
+
 i32 armor_class(session *s, ent *e, dnd_term *terms, u32 *n_terms)
 {
     const dnd_content *db = s->db;
@@ -335,7 +354,7 @@ i32 armor_class(session *s, ent *e, dnd_term *terms, u32 *n_terms)
     if (e->form == 0 && e->ac_fixed != 0) {
         base = e->ac_fixed;
     } else if (m != nullptr) {
-        base = m->ac.k; // stat blocks already include natural armor and gear ...
+        base = m->ac.k - missing_gear(s, e, m, dex); // stat blocks already include natural armor and gear ...
         const item *worn = e->form == 0 ? item_get(&s->w, equipped(s, e, SLOT_ARMOR)) : nullptr;
         def_id put_on = 0;
         const item_def *a = worn != nullptr ? weapon_of(s, worn, &put_on) : nullptr;

@@ -306,6 +306,10 @@ trait coven_magic "Coven Magic" (dc) {
   grant_spell unseen_servant ability int no_slots uses 1 per long when coven_near(self)
 }
 fn coven_near(me: ent) -> bool = count(allies_near(me, 30) where tagged(it, "hag")) >= 2
+trait lasting_disguise "Lasting Disguise" {
+  text "Disguise Self lasts 24 hours."
+  on after_cast when cast_spell == disguise_self { extend(effect_on(self, disguise_self.disguised), 24 hours) }
+}
 // Worn by whoever commands a shield guardian.
 effect amulet_wearer "Wears the Guardian's Amulet" { duration dispelled }
 trait narrow_form "Amorphous" { flag shared_space; text "Moves through spaces as narrow as 1 inch and may stop in another creature's space." }

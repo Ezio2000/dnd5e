@@ -86,6 +86,13 @@ seed 1
 @guard {"op":"spawn","monster":"guard","at":[6,5,0,1],"team":2}
 dice 20 5
 {"op":"start_combat"}
+{"op":"use","actor":"$ogre","action":"unarmed_grapple","target":"$guard"}
+= {"error":{"reason":"needs_free_hand"}}
+{"op":"remove","target":"$ogre"}
+{"op":"end_combat"}
+@ogre {"op":"spawn","monster":"tough","at":[5,5,0,1],"team":1}
+dice 20 5
+{"op":"start_combat"}
 dice 1
 {"op":"use","actor":"$ogre","action":"unarmed_grapple","target":"$guard","choices":{"grapple_save":"str"}}
 + condition {"who":"$guard","condition":"grappled","active":true}

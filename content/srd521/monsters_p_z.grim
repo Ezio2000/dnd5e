@@ -70,6 +70,7 @@ monster steam_mephit "Steam Mephit" {
     hit 1d4 slashing, 1d4 fire
   }
   action steam_breath "Steam Breath" {
+    tags [burns_underwater]
     recharge 6
     area cone 15
     dc 10
@@ -103,7 +104,7 @@ monster phase_spider "Phase Spider" {
   languages none
   cr 3 xp 700 pb 2
   multi bite*2
-  trait ethereal_sight "Ethereal Sight" { text "The spider can see 60 feet into the Ethereal Plane while on the Material Plane and vice versa." }
+  trait ethereal_sight
   trait spider_climb
   trait web_walker
   attack bite "Bite" { melee +5 reach 5; hit 1d10 + 3 piercing, 2d8 poison; on_hit { paralyze_the_fallen(target) } }
@@ -157,7 +158,7 @@ monster pirate_captain "Pirate Captain" {
     use { each t in targets { if !save(t, wis) { apply(t, charmed, until: start_of(self)) } } }
   }
   reaction riposte "Riposte" {
-    trigger attack_hit as target when melee
+    trigger attack_hit as target when melee && armed(self)
     use { apply(self, parrying, var: 3); apply(self, riposting, var: attacker) }
   }
   effect riposting "Riposte" (foe) {
@@ -670,8 +671,7 @@ monster roc "Roc" {
     use {
       let prey = pick_one(grappled_by(self), "swoop")
       reposition(speed_by(fly) / 2, safely: true, by: fly)
-      remove(prey, grappled)
-      lift(prey, self.flying ? 5 : 0)
+      remove(prey, grappled) // it falls from up there
     }
   }
 }
@@ -693,10 +693,18 @@ monster roper "Roper" {
   }
   attack tentacle "Tentacle" {
     melee +7 reach 60
-    text "Each of the six tentacles has AC 20, 10 Hit Points and Immunity to Poison and Psychic damage; destroying it frees what it holds."
-    on_hit { seize_with(target, 14, 60, weakened_by_roper, limbs: 6) }
+    on_hit {
+      seize_with(target, 14, 60, weakened_by_roper, limbs: 6)
+      if has(target, weakened_by_roper, self) { let hold = effect_on(target, weakened_by_roper, self); set_var(hold, 1, 20); set_var(hold, 2, 10) }
+    }
   }
-  effect weakened_by_roper "Weakened" { conditions [poisoned] }
+  effect weakened_by_roper "Held by a Tentacle" (cut, armor, holds) {
+    tags [breakable]
+    text "The tentacle has AC 20, 10 Hit Points and Immunity to Poison and Psychic damage. Hurting it doesn't hurt the roper."
+    conditions [poisoned]
+    on end when cut >= holds && has(self, grappled, source) { end_effect(effect_on(self, grappled, source)) }
+    action hack_free "Attack the Tentacle" { cost attack; use { strike_bond(self) } }
+  }
   action reel "Reel" { use { each t in grappled_by(self) { pull(t, 30) } } }
 }
 
@@ -721,8 +729,8 @@ monster rust_monster "Rust Monster" {
     use {
       if !save(target, dex) {
         choose "rusts" {
-          "armor" when target.armor > 0 { corrode_armor(target) }
-          "weapon" when held(target) != none { corrode_weapon(held(target)) }
+          "armor" when metal_gear(target, true) { corrode_armor(target) }
+          "weapon" when metal_gear(target) { corrode_weapon(held(target)) }
           "nothing" { }
         }
       }
@@ -730,8 +738,8 @@ monster rust_monster "Rust Monster" {
   }
   action destroy_metal "Destroy Metal" { narrative "A touch destroys a 1-foot Cube of a nonmagical metal object that isn't worn or carried." }
   reaction reflexive_antennae "Reflexive Antennae" {
-    trigger attack_hit as target when distance(self, attacker) <= 5
-    use { perform(antennae, attacker) }
+    trigger attack_hit as target
+    use { perform(antennae) }
   }
 }
 
@@ -747,7 +755,12 @@ monster sahuagin_warrior "Sahuagin Warrior" {
   cr 1/2 xp 100 pb 2
   multi claw*2
   trait blood_frenzy "Blood Frenzy" { advantage attack when target.hp < target.max_hp }
-  trait limited_amphibiousness "Limited Amphibiousness" { flag breathe_water; text "Suffocates unless submerged at least once every 4 hours." }
+  trait limited_amphibiousness "Limited Amphibiousness" { // needs a dip every 4 hours
+    flag breathe_water
+    vars dry = 0
+    on hour { if self.underwater { dry = 0 } else { dry += 1; if dry >= 4 { apply(self, dried_out, free: true) } } }
+  }
+  effect dried_out "Dried Out" { duration dispelled; grants [suffocating]; on moved|turn_start|ten_minutes when self.underwater { end } }
   trait shark_telepathy "Shark Telepathy" { text "The warrior can magically control sharks within 120 feet of itself, using a special telepathy." }
   attack claw "Claw" {
     melee +3 reach 5
@@ -856,6 +869,7 @@ monster sea_hag "Sea Hag" {
     dc 11
     use { if !save(target, wis) { if target.hp <= 20 { lose_hp(target, target.hp) } else { damage(target, 3d8 psychic) } } }
   }
+  trait lasting_disguise
   action illusory_appearance "Illusory Appearance" {
     casting con dc 13
     casts disguise_self
@@ -948,9 +962,16 @@ monster shield_guardian "Shield Guardian" {
   }
   trait regeneration(10)
   trait spell_storing "Spell Storing" {
-    vars what = none, lv = 0
-    text "The amulet's wearer can store one spell of level 4 or lower in the guardian, which can cast it once."
+    vars what = none, lv = 0, power = 0
+    text "The amulet's wearer stores a spell of level 4 or lower by casting it on the guardian, which can then cast it once."
+    on cast as target ask "store_the_spell" when has(cast_by, amulet_wearer) && cast_slot <= 4 && distance(self, cast_by) <= 5 {
+      what = cast_spell
+      lv = cast_slot
+      power = cast_by.spell_dc
+      cancel(true)
+    }
     action cast_stored_spell "Cast the Stored Spell" {
+      dc power
       magic
       requires what != none "nothing_stored"
       use { let s: spell = what; let l: int = lv; what = none; cast(s, l, bare: true) }

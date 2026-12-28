@@ -769,7 +769,7 @@ monster ghost "Ghost" {
   languages note "Common plus one other language"
   cr 4 xp 1100 pb 2
   multi withering_touch*2
-  trait ethereal_sight "Ethereal Sight" { text "The ghost can see 60 feet into the Ethereal Plane when it is on the Material Plane." }
+  trait ethereal_sight
   trait incorporeal_movement
   attack withering_touch "Withering Touch" {
     melee +5 reach 5
@@ -1426,10 +1426,7 @@ monster green_hag "Green Hag" {
   multi claw*2
   trait amphibious
   trait coven_magic(11)
-  trait lasting_disguise "Lasting Disguise" {
-    text "Disguise Self lasts 24 hours."
-    on after_cast when cast_spell == disguise_self { extend(effect_on(self, disguise_self.disguised), 24 hours) }
-  }
+  trait lasting_disguise
   trait mimicry "Mimicry" { text "The hag can mimic animal sounds and humanoid voices. A creature that hears the sounds can tell they are imitations only with a successful DC 14 Wisdom (Insight) check." }
   attack claw "Claw" {
     melee +6 reach 5

@@ -68,6 +68,8 @@ status spawn(session *s, const spawn_args *a, ent_id *out)
         item_id *first = (d->wprops & WP_MELEE) != 0 ? &melee : &ranged;
         if (d->cat == ITEM_WEAPON && *first == 0)
             *first = got;
+        if (d->armor != ARMOR_NONE)
+            wear_armor(s, E(s, who), got);
     }
     e = E(s, who);
     hold_weapon(s, e, melee != 0 ? melee : ranged);

@@ -467,6 +467,18 @@ void hold_weapon(session *s, ent *e, item_id id)
     EMIT(s, ITEM_EQUIPPED, item_equipped, 0, .who = e->h.id, .equipped = id, .slot = SLOT_WORDS[i->slot]);
 }
 
+// A stat block comes with its armor on and its Shield on the arm, whatever its hands are doing.
+void wear_armor(session *s, ent *e, item_id id)
+{
+    item *i = item_get(&s->w, id);
+    def_id def = 0;
+    if (i == nullptr)
+        return;
+    i->slot = weapon_of(s, i, &def)->armor == ARMOR_SHIELD ? SLOT_OFF : SLOT_ARMOR;
+    mark_dirty(s, e);
+    EMIT(s, ITEM_EQUIPPED, item_equipped, 0, .who = e->h.id, .equipped = id, .slot = SLOT_WORDS[i->slot]);
+}
+
 // --- equipment -----------------------------------------------------------------------------------------------------------
 static status swap_cost(session *s, ent *e, const item_def *d, bool on)
 {

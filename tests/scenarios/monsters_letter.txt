@@ -450,3 +450,56 @@ seed 15
 {"op":"unapply","target":"$boss","effect":"stunned"}
 {"op":"save","actor":"$grunt","ability":"wis","dc":10}
 + d20_test {"who":"$grunt","advantage":1}
+
+# --- rust eats metal only: a knight's plate, which counts in its AC, and the mace of a tough in leather
+seed 16
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
+{"op":"option","option":"ask_to_fail_saves","value":0}
+@rust {"op":"spawn","monster":"rust_monster","at":[5,5,0,1],"team":2,"name":"Rust"}
+@knight {"op":"spawn","monster":"knight","at":[6,5,0,1],"team":1,"name":"Knight"}
+@tough {"op":"spawn","monster":"tough","at":[4,5,0,1],"team":1,"name":"Tough"}
+@guard {"op":"spawn","monster":"guard","at":[4,8,0,1],"team":1,"name":"Guard"}
+dice 1
+{"op":"use","actor":"$rust","action":"rust_monster.antennae","target":"$knight","choices":{"rusts":"armor"}}
++ note {"who":"$knight","key":"armor_corrodes","value":-1}
+{"op":"state"}
+= {"entities":[{},{"ac":17},{"ac":12},{"ac":16}]}
+dice 1
+{"op":"use","actor":"$rust","action":"rust_monster.antennae","target":"$tough"}
+= {"status":"pending","decision":{"prompt":"rusts","options":[{"label":"weapon"},{"label":"nothing"}]}}
+{"op":"cancel"}
+# --- a roper's tentacle can be hacked off, a roc drops its prey from up high, a shield guardian keeps a spell for later
+@roper {"op":"spawn","monster":"roper","at":[20,5,0,1],"team":2,"name":"Roper"}
+@ogre {"op":"spawn","monster":"ogre","at":[25,5,0,1],"team":1,"name":"Ogre"}
+dice 15
+{"op":"use","actor":"$roper","action":"roper.tentacle","target":"$ogre"}
++ condition {"who":"$ogre","condition":"poisoned","active":true}
+dice 20 8
+{"op":"use","actor":"$ogre","action":"roper.weakened_by_roper.hack_free"}
++ effect_lost {"who":"$ogre","effect":"grappled"}
++ condition {"who":"$ogre","condition":"poisoned","active":null}
+@roc {"op":"spawn","monster":"roc","at":[30,18,0,1],"team":2,"name":"Roc"}
+@prey {"op":"spawn","monster":"ogre","at":[34,18,0,1],"team":1,"name":"Prey"}
+{"op":"apply","target":"$prey","effect":"grappled","actor":"$roc"}
+{"op":"use","actor":"$roc","action":"roc.swoop","choices":{"move_to":[32,18,10]}}
++ fell {"who":"$prey","feet":50}
++ damage {"target":"$prey","damage_type":"bludgeoning"}
+@guardian {"op":"spawn","monster":"shield_guardian","at":[5,20,0,1],"team":1,"name":"Guardian"}
+@mage {"op":"spawn","monster":"mage","at":[7,20,0,1],"team":1,"name":"Mage"}
+{"op":"apply","target":"$mage","effect":"amulet_wearer"}
+{"op":"cast","actor":"$mage","spell":"invisibility","target":"$guardian","choices":{"store_the_spell":true}}
+- effect_gained {"effect":"invisibility.transparent"}
+{"op":"use","actor":"$guardian","action":"shield_guardian.spell_storing.cast_stored_spell","target":"$mage"}
++ spell_cast {"who":"$guardian","spell":"invisibility","level":2}
++ condition {"who":"$mage","condition":"invisible","active":true}
+{"op":"use","actor":"$guardian","action":"shield_guardian.spell_storing.cast_stored_spell","target":"$mage"}
+= {"error":{"reason":"nothing_stored"}}
+# --- a sahuagin dries out after 4 hours and recovers in water
+@shark {"op":"spawn","monster":"sahuagin_warrior","at":[45,5,0,1],"team":2,"name":"Fish"}
+{"op":"advance_time","seconds":10800}
+- effect_gained {"who":"$shark","effect":"suffocating"}
+{"op":"terrain","terrain":"deep_water","cells":[[46,5,0,1],[47,5,0,1]]}
+{"op":"advance_time","seconds":3600}
++ effect_gained {"who":"$shark","effect":"suffocating"}
+{"op":"move","actor":"$shark","to":[46,5]}
++ effect_lost {"who":"$shark","effect":"suffocating"}

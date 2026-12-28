@@ -475,7 +475,7 @@ spell heat_metal "Heat Metal" {
   target creature seen
   use {
     let worn = false
-    choose "heat_metal" { "held_object" { } "metal_armor" when target.armor >= 2 { worn = true } }
+    choose "heat_metal" { "held_object" { } "metal_armor" when metal_gear(target, true) { worn = true } }
     apply(target, red_hot, var: worn)
     apply(self, heating, var: target)
     sear(target, worn)

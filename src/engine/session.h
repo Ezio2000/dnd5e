@@ -744,6 +744,7 @@ void free_uses(session *s, u32 first);
 [[nodiscard]] def_id gear_for(session *s, const ent *e, def_id action); // weapon a stat block's attack is made with
 [[nodiscard]] bool lacks_weapon(session *s, const ent *e, def_id action); // ... and it is gone
 void hold_weapon(session *s, ent *e, item_id id); // monsters: no hands are counted, nothing is paid
+void wear_armor(session *s, ent *e, item_id id);
 [[nodiscard]] bool shield_hovers(session *s, ent *e); // the Shield on the arm needs no hand
 [[nodiscard]] const item_def *weapon_of(session *s, const item *i, def_id *def); // mundane base
 [[nodiscard]] bool item_works(session *s, const item *i); // equipped and attuned as needed

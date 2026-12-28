@@ -590,7 +590,7 @@ status eff_remove(session *s, eff_id id)
         e = E(s, owner);
         if (e != nullptr) {
             TRY(clamp_hp(s, e));
-            if (e->flying)
+            if (e->flying || def == s->db->wk.grappled) // let go in the air
                 TRY(settle(s, owner));
             if (flag_in(db_effect(s->db, def)->flags, FL_ETHEREAL)) {
                 TRY(back_in_the_world(s, owner, def));
