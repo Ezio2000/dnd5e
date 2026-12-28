@@ -499,6 +499,8 @@ status execute(session *s, const dnd_command *c)
         return DND_OK;
     }
     case DND_CMD_FORCE_DICE:
+        if (c->target_count == 0)
+            s->w.hdr->forced_n = 0;
         for (u32 i = 0; i < c->target_count && s->w.hdr->forced_n < MAX_FORCED; i++)
             s->w.hdr->forced[s->w.hdr->forced_n++] = (u8)c->targets[i];
         return DND_OK;

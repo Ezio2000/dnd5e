@@ -10,7 +10,7 @@
 |   action everything "Everything" {
 |     casting int dc 17 attack 9
 |     spells at_will [raise_dead resurrection true_resurrection reincarnate revivify speak_with_dead gentle_repose animate_dead
-|       polymorph animal_shapes shapechange true_polymorph fire_bolt]
+|       polymorph animal_shapes shapechange true_polymorph fire_bolt dispel_magic]
 |   }
 | }
 seed 8
@@ -161,3 +161,50 @@ dice 1
 = {"status":"out_of_range"}
 {"op":"cast","actor":"$druid","spell":"faerie_fire","level":1,"at":[20,10,0,1]}
 = {"status":"ok"}
+# --- True Polymorph: losing the temporary Hit Points doesn't end it; kept up for the whole hour it lasts until dispelled
+seed 10
+{"op":"map","map":1,"width":40,"height":30,"terrain":"floor","light":"bright"}
+{"op":"option","option":"strict_hands","value":0}
+{"op":"option","option":"strict_materials","value":0}
+@c {"op":"spawn","monster":"caster","at":[5,5,0,1],"team":1,"name":"Caster"}
+@troll {"op":"spawn","monster":"troll","at":[8,5,0,1],"team":2,"name":"Troll"}
+dice 1
+{"op":"cast","actor":"$c","spell":"true_polymorph","target":"$troll","choices":{"true_polymorph":"creature","stat_block":"unicorn"}}
++ d20_test {"kind":"save","ability":"wis"}
++ temp_hp {"target":"$troll","amount":97}
+{"op":"damage","target":"$troll","dice":"100","type":"force"}
+{"op":"sheet","actor":"$troll"}
+= {"sheet":{"form":"unicorn","hp":91,"temp_hp":null}}
+{"op":"advance_time","seconds":3700}
++ concentration {"who":"$c","active":false}
+- effect_lost {"who":"$troll"}
+{"op":"sheet","actor":"$troll"}
+= {"sheet":{"form":"unicorn"}}
+dice 13
+{"op":"cast","actor":"$c","spell":"dispel_magic","target":"$troll"}
++ d20_test {"total":18,"target_number":19}
+{"op":"sheet","actor":"$troll"}
+= {"sheet":{"form":"unicorn"}}
+dice 14
+{"op":"cast","actor":"$c","spell":"dispel_magic","target":"$troll"}
++ form_changed {"who":"$troll"}
+{"op":"sheet","actor":"$troll"}
+= {"sheet":{"form":null}}
+# ... but broken off earlier it is over at once
+dice 1
+{"op":"cast","actor":"$c","spell":"true_polymorph","target":"$troll","choices":{"true_polymorph":"object"}}
++ condition {"who":"$troll","condition":"incapacitated","active":true}
+{"op":"advance_time","seconds":3000}
+{"op":"end_concentration","actor":"$c"}
++ condition {"who":"$troll","condition":"incapacitated","active":false}
+# --- an object becomes a creature of its size at most and of Challenge Rating 9 at most
+@tree {"op":"spawn","monster":"oak_tree","at":[5,9,0,1],"name":"Tree"}
+{"op":"cast","actor":"$c","spell":"true_polymorph","target":"$tree","choices":{"stat_block":"adult_red_dragon"}}
++ preset_ignored {}
+{"op":"cancel"}
+@medusa {"op":"cast","actor":"$c","spell":"true_polymorph","target":"$tree","choices":{"stat_block":"medusa"}}
++ entity_removed {"who":"$tree"}
+{"op":"advance_time","seconds":3700}
+- entity_removed {}
+{"op":"sheet","actor":"$medusa"}
+= {"sheet":{"monster":"medusa","team":1}}

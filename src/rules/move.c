@@ -79,7 +79,7 @@ static status walker_open(session *s, ent *e, walker *w)
     }
     FOR_ROWS(&s->w, TB_ENT, ent, o) {
         if (o->h.id == e->h.id || o->dead || o->pos.map != e->pos.map || o->h.id == e->mount ||
-            o->h.id == e->rider || o->carrier != 0)
+            o->h.id == e->rider || o->carrier != 0 || on_other_plane(s, e, o))
             continue;
         const bool pass = may_pass(s, e, o), slows = size_of(s, o) != SZ_TINY && !is_ally(s, e, o);
         if (!pass || slows)

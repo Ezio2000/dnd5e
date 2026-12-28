@@ -528,6 +528,7 @@ typedef struct area_shape_inst {
 [[nodiscard]] status move_along(session *s, ent_id who, const point *path, u32 n,
                                 enum move_mode mode, bool jump);
 [[nodiscard]] status move_to(session *s, ent_id who, point dest, enum move_mode mode);
+[[nodiscard]] bool on_other_plane(session *s, ent *a, ent *b);
 [[nodiscard]] status relocate(session *s, ent_id who, point to, bool forced); // no path, updates zones
 [[nodiscard]] status teleport(session *s, ent_id who, point to);
 [[nodiscard]] status push_entity(session *s, ent_id who, point from, i32 feet, bool toward);
@@ -718,6 +719,9 @@ void free_uses(session *s, u32 first);
 [[nodiscard]] item_id equipped(session *s, const ent *e, enum item_slot slot);
 [[nodiscard]] enum armor_cat armor_worn(session *s, const ent *e, bool shield);
 [[nodiscard]] item_id find_item(session *s, const ent *e, def_id def);
+[[nodiscard]] def_id gear_for(session *s, const ent *e, def_id action); // weapon a stat block's attack is made with
+[[nodiscard]] bool lacks_weapon(session *s, const ent *e, def_id action); // ... and it is gone
+void hold_weapon(session *s, ent *e, item_id id); // monsters: no hands are counted, nothing is paid
 [[nodiscard]] bool shield_hovers(session *s, ent *e); // the Shield on the arm needs no hand
 [[nodiscard]] const item_def *weapon_of(session *s, const item *i, def_id *def); // mundane base
 [[nodiscard]] bool item_works(session *s, const item *i); // equipped and attuned as needed

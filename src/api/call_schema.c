@@ -34,7 +34,7 @@ static const op_doc COMMANDS[] = {
      "initiative (first among equals) or treat_as_character of a creature; lair, underwater, strong_wind, heavy_rain, "
      "sunlight or light of a map; or the time."},
     {"option", "option:@option! value:int!", "Changes a house rule."},
-    {"force_dice", "dice_results:ints!", "Fixes the results of the next dice."},
+    {"force_dice", "dice_results:ints!", "Fixes the results of the next dice, after those fixed before; an empty list forgets them."},
     {"start_combat", "targets:creatures", "Rolls Initiative for everybody, or for these."},
     {"end_combat", "", "Ends the fight."},
     {"join_combat", "target:creature!", "Rolls Initiative for a newcomer."},

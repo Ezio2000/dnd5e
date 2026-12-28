@@ -124,7 +124,8 @@ static def_id default_attack(session *s, ent *e, bool melee)
     const monster_def *m = stat_block(s, e);
     for (u32 i = 0; m != nullptr && i < m->actions.n; i++) {
         const action_def *k = db_action(s->db, m->actions.p[i]);
-        if (k->form != ATKF_NONE && k->cost == COST_ATTACK && (!melee || (k->form & ATKF_MELEE)))
+        if (k->form != ATKF_NONE && k->cost == COST_ATTACK && (!melee || (k->form & ATKF_MELEE)) &&
+            !lacks_weapon(s, e, m->actions.p[i]))
             return m->actions.p[i];
     }
     return 0;

@@ -60,9 +60,17 @@ status spawn(session *s, const spawn_args *a, ent_id *out)
         e->pos = nearest_free(s, e, a->at);
     for (u32 i = 0; i < m->traits.n; i++)
         TRY(grant_effect(s, who, m->traits.p[i].def, a->monster, m->traits.p[i].args, nullptr));
-    for (u32 i = 0; i < m->gear.n; i++)
-        TRY(give_item(s, who, m->gear.p[i].item, 0, m->gear.p[i].qty, nullptr));
+    item_id melee = 0, ranged = 0;
+    for (u32 i = 0; i < m->gear.n; i++) {
+        item_id got = 0;
+        TRY(give_item(s, who, m->gear.p[i].item, 0, m->gear.p[i].qty, &got));
+        const item_def *d = db_item(s->db, m->gear.p[i].item);
+        item_id *first = (d->wprops & WP_MELEE) != 0 ? &melee : &ranged;
+        if (d->cat == ITEM_WEAPON && *first == 0)
+            *first = got;
+    }
     e = E(s, who);
+    hold_weapon(s, e, melee != 0 ? melee : ranged);
     e->hp = max_hp(s, e);
     e->flying = e->pos.map != 0 && e->pos.map != MAP_ELSEWHERE && e->pos.z > height_at(s, e->pos);
     reset_turn(s, e);

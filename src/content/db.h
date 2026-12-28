@@ -136,6 +136,7 @@ typedef struct effect_def {
     bool repeatable;
     bool multi;     // several instances may coexist and all apply
     bool keep;      // reapplying keeps the older instance
+    bool endures;   // a spell sustained for its full duration goes on until it is dispelled
     bool fleeting;  // its own scripts may end it
     bool secret;    // not shown to players
     u8 save_when;   // save_timing bits

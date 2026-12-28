@@ -535,6 +535,10 @@ static status spend_ammunition(session *s, atk_ctx *a)
 
 status attack_resolve(session *s, atk_ctx *a)
 {
+    ent *who = E(s, a->attacker);
+    const def_id gear = who != nullptr && a->action != 0 ? gear_for(s, who, a->action) : 0;
+    if (gear != 0)
+        hold_weapon(s, who, find_item(s, who, gear));
     TRY(attack_roll(s, a));
     if (a->cancelled)
         return DND_OK;
@@ -668,6 +672,16 @@ status attack_command(session *s, const dnd_command *c)
     return attack_resolve(s, a);
 }
 
+// Whether the stat block has an attack with this weapon.
+static bool stat_block_covers(session *s, const ent *e, def_id weapon)
+{
+    const monster_def *m = db_monster(s->db, e->monster);
+    for (u32 i = 0; i < m->actions.n; i++)
+        if (gear_for(s, e, m->actions.p[i]) == weapon)
+            return true;
+    return false;
+}
+
 status opportunity_attack(session *s, ent_id attacker, ent_id target, bool *made)
 {
     *made = false;
@@ -681,7 +695,7 @@ status opportunity_attack(session *s, ent_id attacker, ent_id target, bool *made
         for (u32 i = 0; i < m->actions.n && n < countof(opts) - 1; i++) {
             const def_id id = m->actions.p[i];
             const action_def *a = db_action(s->db, id);
-            if (melee_action(a) && a->reach >= dist && a->cost == COST_ATTACK &&
+            if (melee_action(a) && a->reach >= dist && a->cost == COST_ATTACK && !lacks_weapon(s, e, id) &&
                 (a->per == PER_NONE || action_available(s, e, &(action_src){.action = id}))) {
                 reqs[n] = (attack_req){.attacker = attacker, .target = target, .action = id,
                                        .opportunity = true, .as_reaction = true};
@@ -692,7 +706,7 @@ status opportunity_attack(session *s, ent_id attacker, ent_id target, bool *made
     const item *w = item_get(&s->w, equipped(s, e, SLOT_MAIN));
     if (w == nullptr)
         w = item_get(&s->w, equipped(s, e, SLOT_BOTH));
-    if (w != nullptr) {
+    if (w != nullptr && (e->monster == 0 || !stat_block_covers(s, e, w->def))) {
         def_id def = 0;
         const item_def *d = weapon_of(s, w, &def);
         if ((d->wprops & WP_MELEE) && 5 + ((d->wprops & WP_REACH) ? 5 : 0) >= dist) {

@@ -665,6 +665,9 @@ bool has_hold(session *s, ent *e, point p)
     return false;
 }
 
+// One of them walks the Border Ethereal: they don't get in each other's way.
+bool on_other_plane(session *s, ent *a, ent *b) { return has_flag(s, a, FL_ETHEREAL) != has_flag(s, b, FL_ETHEREAL); }
+
 bool can_stand(session *s, ent *e, point p, bool ignore_creatures)
 {
     if (p.map == 0 || p.map == MAP_ELSEWHERE)
@@ -699,7 +702,7 @@ bool can_stand(session *s, ent *e, point p, bool ignore_creatures)
         if (o->h.id == e->h.id || o->dead || o->pos.map != p.map || o->h.id == e->mount ||
             o->h.id == e->rider || o->carrier != 0 || o->h.id == e->carrier)
             continue;
-        if (!overlaps(s, o, p.x, p.y, p.z, n))
+        if (!overlaps(s, o, p.x, p.y, p.z, n) || on_other_plane(s, e, o))
             continue;
         if (tiny && size_of(s, o) == SZ_TINY)
             continue; // four Tiny creatures share a square

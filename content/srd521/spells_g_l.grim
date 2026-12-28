@@ -27,10 +27,11 @@ spell gate "Gate" {
   range 60
   duration concentration 1 minute
   target point seen
-  use { create_zone(portal) }
+  use { set_zone_size(create_zone(portal), 5 * pick_number(1, 4, "steps_of_5_feet")) }
   zone portal "Gate" {
-    area sphere 10
-    narrative "A portal 5 to 20 feet wide leads to a precise place on another plane; naming a creature there pulls it through."
+    text "A portal 5 to 20 feet wide leads to a precise place on another plane; naming a creature there pulls it through."
+    area cube 5
+    on enter { note("steps_through_portal", 0, who); send_away(who) }
   }
 }
 
@@ -317,6 +318,7 @@ spell gust_of_wind "Gust of Wind" {
     attached
     difficult
     on begin { end_zones(self.point, 60, "wind_disperses") }
+    on appear|enter { snuff(who, all: roll(1d2) == 1) } // torches and candles for certain, lanterns half the time
     on appear|end_inside when who != self { if !save(who, str) { push(who, 15, self) } }
     bonus_action turn_wind "Turn the Gust of Wind" { use { turn_zone(zone, pick_direction()) } }
   }
@@ -910,7 +912,7 @@ spell levitate "Levitate" {
     if is_ally(self, target) || target.is_object || !save(target, con) {
       apply(target, floating)
       apply(self, steering, var: target)
-      lift(target, 20)
+      lift(target, 5 * pick_number(1, 4, "steps_of_5_feet"))
     }
   }
   effect floating "Levitate" {
@@ -932,9 +934,7 @@ spell levitate "Levitate" {
   }
 }
 
-fn change_altitude(t: ent) {
-  choose "altitude" { "up" { lift(t, 20) } "down" { lift(t, -20) } "up_a_little" { lift(t, 10) } "down_a_little" { lift(t, -10) } }
-}
+fn change_altitude(t: ent) { lift(t, 5 * pick_number(-4, 4, "steps_of_5_feet")) } // negative: down
 
 spell light "Light" {
   school evocation; classes [bard cleric sorcerer wizard]

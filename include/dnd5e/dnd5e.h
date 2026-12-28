@@ -118,7 +118,7 @@ typedef struct dnd_point {
     X(REMOVE, "remove")                 /* target */                                               \
     X(SET, "set")                       /* target, text=property, a=value */                       \
     X(OPTION, "option")                 /* text=option id, a=value */                              \
-    X(FORCE_DICE, "force_dice")         /* targets=results of the next dice */                     \
+    X(FORCE_DICE, "force_dice")         /* targets=results of the next dice, none: forget them */  \
     /* combat */                                                                                   \
     X(START_COMBAT, "start_combat")     /* targets=participants, presets: surprised */             \
     X(END_COMBAT, "end_combat")                                                                    \

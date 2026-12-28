@@ -179,6 +179,8 @@ status action_ready(session *s, ent *e, const action_src *src)
         return refuse(s, DND_E_NOT_TURN, "not_your_turn", action, who, 0);
     if ((a->flags & AF_LAIR_ONLY) && !map_info(&s->w, e->pos.map)->lair)
         return refuse(s, DND_E_REQUIREMENT, "only_in_lair", action, who, 0);
+    if (a->form != ATKF_NONE && lacks_weapon(s, e, action))
+        return refuse(s, DND_E_REQUIREMENT, "weapon_is_gone", action, who, 0);
     if (a->requires.at != 0) {
         const effect *f = eff_get(&s->w, via);
         rctx c = f != nullptr ? ctx_for_effect(s, f) : ctx_for_entity(s, who);

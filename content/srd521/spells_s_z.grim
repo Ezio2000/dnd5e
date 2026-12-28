@@ -677,10 +677,11 @@ spell telekinesis "Telekinesis" {
 }
 
 fn exert(t: ent) {
+  each other in creatures_with(telekinesis.gripped, self) where other != t { remove(other, telekinesis.gripped) }
   if t.is_object || !save(t, str) {
-    let to = pick_point(90)
-    if distance_to(t, to) <= 30 { hurl_to(t, to) }
-    if !t.is_object { apply(t, telekinesis.gripped, until: end_of(self)) }
+    let to = pick_point(30, from: t)
+    if !t.is_object { apply(t, telekinesis.gripped, until: end_of(self)) } // holds it up in the air
+    if distance_to(self, to) <= 60 { hurl_to(t, to) }
   }
 }
 
@@ -698,8 +699,9 @@ spell teleport "Teleport" {
   level 7; school conjuration; classes [bard sorcerer wizard]
   components V
   range 10
-  target creature count 9 willing with_self
+  target self
   use {
+    let group = both(self, pick(allies_near(self, 10), 8, "bring_along", optional: true))
     let mishap = 0
     let similar = 0
     let off = 0
@@ -713,13 +715,13 @@ spell teleport "Teleport" {
     }
     let n = roll(1d100)
     while n <= mishap {
-      each t in targets { damage(t, 3d10 force) }
+      each t in group { damage(t, 3d10 force) }
       n = roll(1d100)
     }
     if n <= similar { note("arrived_in_similar_area", n) }
     else if n <= off { note("off_target_miles", roll(2d12)); note("off_target_direction", roll(1d8)) }
     else { note("arrived_on_target", n) }
-    each t in targets { if !t.dead { send_away(t) } }
+    each t in group { if !t.dead { send_away(t) } }
   }
 }
 
@@ -852,16 +854,12 @@ spell true_polymorph "True Polymorph" {
     }
   }
   effect other_creature "True Polymorph" (shape: monster) {
-    vars since = now
+    endures
     on begin { transform(shape); temp_hp(self, shape.hp) }
-    on end {
-      clear_temp_hp(self)
-      if now - since >= 1 hour { apply(self, lasting_shape, free: true, var: shape) }
-    }
+    on end { clear_temp_hp(self) }
   }
-  effect lasting_shape "True Polymorph (Lasting)" (shape: monster) { duration dispelled; on begin { transform(shape) } }
-  effect inanimate "Turned into an Object" { conditions [incapacitated]; flags [speed_zero unaware] }
-  effect made_from_object "Object Given Life" { text "Friendly to the caster; after an hour it is no longer controlled." }
+  effect inanimate "Turned into an Object" { endures; conditions [incapacitated]; flags [speed_zero unaware] }
+  effect made_from_object "Object Given Life" { endures; text "Friendly to the caster; after an hour it is no longer controlled." }
 }
 
 spell true_resurrection "True Resurrection" {
@@ -1328,9 +1326,8 @@ spell wish "Wish" {
 spell word_of_recall "Word of Recall" {
   level 6; school conjuration; classes [cleric]
   components V
-  target creature count 6 willing with_self
-  range 5
-  use { each t in targets { send_away(t) } }
+  target self
+  use { each t in both(self, pick(allies_near(self, 5), 5, "bring_along", optional: true)) { send_away(t) } }
   narrative "The creatures appear in the nearest unoccupied space to the sanctuary you designated."
 }
 

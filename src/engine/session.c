@@ -227,10 +227,10 @@ static bool point_fits(session *s, const dnd_decision *d, const i64 *v, u32 n)
         return true; // staying put is always possible
     if (p.map != 0 && p.map != MAP_ELSEWHERE && map_cell(&s->w, p.map, p.x, p.y) == nullptr)
         return false;
-    ent *e = E(s, d->entity);
-    if (e == nullptr)
+    ent *e = E(s, d->entity), *from = d->subject != 0 ? E(s, d->subject) : e; // where a creature is to be moved
+    if (e == nullptr || from == nullptr)
         return true;
-    return (d->range == RANGE_UNLIMITED || distance_point(s, e, p) <= d->range) &&
+    return (d->range == RANGE_UNLIMITED || distance_point(s, from, p) <= d->range) &&
            (!d->in_sight || can_see_point(s, e, p));
 }
 

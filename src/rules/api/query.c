@@ -626,6 +626,19 @@ FN(carries_flame)
         *ret |= i->lit && db_has_tag(c->s->db, i->def, flame);
     return DND_OK;
 }
+FN(snuff)
+{
+    const ent *e = who(c, a[0]);
+    const str_id flame = str_find(&c->s->db->strings, SV("open_flame"));
+    for (item_id id = e != nullptr ? e->item_first : 0; id != 0;) {
+        const item *i = item_get(&c->s->w, id);
+        const item_id next = i->next;
+        if (i->lit && (db_has_tag(c->s->db, i->def, flame) || (a[1] != 0 && db_item(c->s->db, i->def)->burn_s != 0)))
+            TRY(put_out(c->s, id));
+        id = next;
+    }
+    return DND_OK;
+}
 FN(toggle_hood)
 {
     item *i = item_get(&c->s->w, (item_id)a[0]);
@@ -759,6 +772,7 @@ static const builtin TABLE[] = {
     {"knows_mastery", 0, "w:item -> bool", knows_mastery, "May use the weapon's mastery property."},
     {"check_with", CX_TEST, "what:itemdef -> bool", check_with, "The check at hand is made with the help of this item."},
     {"carries_flame", 0, "t:ent -> bool", carries_flame, "Carries something that burns with an open flame."},
+    {"snuff", 0, "t:ent, all:bool=0", snuff, "Puts out the open flames a creature carries; all = lanterns too."},
     {"toggle_hood", 0, "i:item -> bool", toggle_hood, "Lowers or raises the hood of a lantern; true if it is down now."},
     {"weapon_is", 0, "w:item, prop:str -> bool", weapon_is, "Weapon property test."},
     {"item_is", 0, "i:item, d:itemdef -> bool", item_is, "Item is of this type."},

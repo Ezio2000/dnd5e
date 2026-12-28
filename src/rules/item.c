@@ -374,6 +374,44 @@ status drop_held(session *s, ent_id who)
     return DND_OK;
 }
 
+// A stat block's attack named after a piece of the creature's gear takes that very thing: whoever makes a guard drop its
+// spear has taken away its Spear attack.
+def_id gear_for(session *s, const ent *e, def_id action)
+{
+    if (e->monster == 0 || e->form != 0)
+        return 0;
+    const monster_def *m = db_monster(s->db, e->monster);
+    const char *id = db_id(s->db, action), *name = id;
+    for (const char *p = id; *p != '\0'; p++)
+        if (*p == '.')
+            name = p + 1;
+    for (u32 i = 0; i < m->gear.n; i++)
+        if (sv_is(sv_from(name), db_id(s->db, m->gear.p[i].item)))
+            return m->gear.p[i].item;
+    return 0;
+}
+
+bool lacks_weapon(session *s, const ent *e, def_id action)
+{
+    const def_id gear = gear_for(s, e, action);
+    return gear != 0 && find_item(s, e, gear) == 0;
+}
+
+void hold_weapon(session *s, ent *e, item_id id)
+{
+    item *i = item_get(&s->w, id);
+    if (i == nullptr || i->slot == SLOT_MAIN || i->slot == SLOT_BOTH || i->slot == SLOT_OFF)
+        return;
+    static const enum item_slot hands[] = {SLOT_MAIN, SLOT_BOTH};
+    for (u32 k = 0; k < countof(hands); k++) {
+        item *other = item_get(&s->w, equipped(s, e, hands[k]));
+        if (other != nullptr)
+            other->slot = SLOT_NONE;
+    }
+    i->slot = (db_item(s->db, i->def)->wprops & WP_TWO_HANDED) != 0 ? SLOT_BOTH : SLOT_MAIN;
+    mark_dirty(s, e);
+}
+
 // --- equipment -----------------------------------------------------------------------------------------------------------
 static status swap_cost(session *s, ent *e, const item_def *d, bool on)
 {

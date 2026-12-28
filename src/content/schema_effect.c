@@ -628,6 +628,8 @@ bool effect_prop(cc *c, sv key, void *data)
         e->magical = true;
     } else if (sv_is(key, "multi")) {
         e->multi = true;
+    } else if (sv_is(key, "endures")) {
+        e->endures = true;
     } else if (sv_is(key, "keep")) {
         e->keep = true;
     } else if (sv_is(key, "secret")) {

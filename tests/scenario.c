@@ -9,7 +9,7 @@
 //   {"op":...}                    a request; it must succeed unless an expectation follows
 //   @name {"op":"spawn",...}      the same, and $name stands for the creature or item it added
 //   auto {"op":...}               open questions get the first possible answer ("no" to yes/no)
-//   dice 15 4 3                   results of the next dice
+//   dice 15 4 3                   results of the next dice, instead of any that are left over
 //   reload                        saves the game and goes on in a new session that loaded it
 //   = {...}                       the last response contains this (objects may have more members)
 //   + type {...}                  the last response has an event of this type with these members
@@ -454,6 +454,7 @@ static void run_file(runner *r, const char *path)
         p = line;
         if (strncmp(p, "dice ", 5) == 0) {
             static char cmd[4'096];
+            request(r, "{\"op\":\"force_dice\",\"dice_results\":[]}");
             int n = snprintf(cmd, sizeof cmd, "{\"op\":\"force_dice\",\"dice_results\":[");
             char *end = line + 5;
             for (bool first = true; *end != '\0'; first = false) {

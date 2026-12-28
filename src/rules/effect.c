@@ -468,6 +468,23 @@ status grant_effect(session *s, ent_id who, def_id def, def_id origin, const i32
 }
 
 // --- ending --------------------------------------------------------------------------------------------------------------
+// Back from the Ethereal Plane: out of an occupied space into the nearest free one, which some magic makes painful.
+static status back_in_the_world(session *s, ent_id who, def_id from)
+{
+    ent *e = E(s, who);
+    if (e == nullptr || e->dead || e->pos.map == 0 || e->pos.map == MAP_ELSEWHERE || has_flag(s, e, FL_ETHEREAL) ||
+        can_stand(s, e, e->pos, false))
+        return DND_OK;
+    const point here = e->pos, to = nearest_free(s, e, here);
+    const i32 feet = point_distance(here, to);
+    TRY(relocate(s, who, to, true));
+    EMIT(s, TELEPORTED, teleported, from, .who = who, .from = {here.x, here.y, here.z, here.map, 0},
+         .to = {to.x, to.y, to.z, to.map, 0});
+    if (!db_has_tag(s->db, from, str_find(&s->db->strings, SV("painful_return"))))
+        return DND_OK;
+    return deal_simple(s, who, 0, dice_make(0, 1, 2 * feet), db_index(s->db, s->db->wk.force), from, false, nullptr);
+}
+
 status eff_remove(session *s, eff_id id)
 {
     effect *f = eff_get(&s->w, id);
@@ -514,6 +531,8 @@ status eff_remove(session *s, eff_id id)
             TRY(clamp_hp(s, e));
             if (e->flying)
                 TRY(settle(s, owner));
+            if (flag_in(db_effect(s->db, def)->flags, FL_ETHEREAL))
+                TRY(back_in_the_world(s, owner, def));
         }
     }
     f = eff_get(&s->w, id);
@@ -651,11 +670,28 @@ static bool turn_expired(session *s, u8 until, u8 *skip, ent_id until_ent, ent_i
     return start && anchor == who && expires <= s->w.hdr->time;
 }
 
+// The time of an effect is up. A spell that `endures` needs no Concentration from now on and ends when it is dispelled.
+static status time_is_up(session *s, effect *f)
+{
+    if (!db_effect(s->db, f->def)->endures)
+        return eff_remove(s, f->h.id);
+    f->expires = NEVER;
+    f->until = UNTIL_NONE;
+    cast_rec *k = cast_get(&s->w, f->cast);
+    ent *caster = k != nullptr ? E(s, k->caster) : nullptr;
+    if (caster == nullptr || caster->concentration != k->h.id)
+        return DND_OK;
+    k->concentration = false;
+    caster->concentration = 0;
+    EMIT(s, CONCENTRATION, concentration, k->spell, .who = k->caster, .spell = k->spell, .active = false);
+    return DND_OK;
+}
+
 status eff_expire_turn(session *s, ent_id who, bool start)
 {
     FOR_ROWS(&s->w, TB_EFFECT, effect, f)
         if (turn_expired(s, f->until, &f->until_skip, f->until_ent, f->anchor, f->expires, who, start))
-            TRY(eff_remove(s, f->h.id));
+            TRY(time_is_up(s, f));
     FOR_ROWS(&s->w, TB_ZONE, zone, z)
         if (turn_expired(s, z->until, &z->until_skip, z->until_ent, z->anchor, z->expires, who, start))
             TRY(zone_remove(s, z->h.id));
@@ -673,7 +709,7 @@ status eff_expire_time(session *s)
     const i64 now = s->w.hdr->time;
     FOR_ROWS(&s->w, TB_EFFECT, effect, f)
         if (f->expires <= now && !waits_for_turn(s, f->anchor))
-            TRY(eff_remove(s, f->h.id));
+            TRY(time_is_up(s, f));
     FOR_ROWS(&s->w, TB_ZONE, zone, z)
         if (z->expires <= now && !waits_for_turn(s, z->anchor))
             TRY(zone_remove(s, z->h.id));

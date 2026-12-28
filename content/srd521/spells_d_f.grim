@@ -168,9 +168,9 @@ spell dimension_door "Dimension Door" {
   range 500
   target point
   use {
-    if occupied(point) { damage(self, 4d6 force) }
+    let friend = pick(allies_near(self, 5), 1, "bring_along", optional: true)
+    if occupied(point) { each t in both(self, friend) { damage(t, 4d6 force) } }
     else {
-      let friend = pick(allies_near(self, 5), 1, "bring_along", optional: true)
       teleport(self, point)
       each f in friend { teleport_near(f, self) }
     }
@@ -515,6 +515,7 @@ spell etherealness "Etherealness" {
   duration 8 hours
   use { each t in targets { apply(t, border_ethereal) } }
   effect border_ethereal "Border Ethereal" {
+    tags [painful_return] // back in an occupied space: 2 Force damage for each foot to the nearest free one
     flags [ethereal incorporeal hover]
     speed_equal fly
     free_action return "Return from the Ethereal Plane" { use { remove(self, border_ethereal) } }

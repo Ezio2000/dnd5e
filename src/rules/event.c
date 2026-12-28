@@ -164,6 +164,10 @@ static status run_hooks_for(session *s, ent_id who, u32 hid, const rctx *ctx)
 // --- hooks of zones --------------------------------------------------------------------------------------------
 status run_zone_hooks(session *s, zone_id id, u32 hid, const rctx *tmpl)
 {
+    const zone *over = zone_get(&s->w, id);
+    const cast_rec *k = over != nullptr ? cast_get(&s->w, over->cast) : nullptr;
+    if (k != nullptr && k->ended && hid != hook_id(EV_END, 0))
+        return DND_OK; // the spell is over: those it lets go of don't fall into it again
     const zone *z = zone_get(&s->w, id);
     if (z == nullptr)
         return DND_OK;

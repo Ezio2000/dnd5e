@@ -538,8 +538,8 @@ spell plane_shift "Plane Shift" {
   level 7; school conjuration; classes [cleric druid sorcerer warlock wizard]
   components V S M "a forked, metal rod worth 250+ GP and attuned to a plane of existence" cost 250 gp
   range touch
-  target creature count 9 willing with_self
-  use { each t in targets { send_away(t) } }
+  target self
+  use { each t in both(self, pick(allies_near(self, 5), 8, "bring_along", optional: true)) { send_away(t) } }
   narrative "The creatures appear in or near the destination on another plane."
 }
 

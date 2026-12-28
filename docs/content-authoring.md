@@ -164,7 +164,7 @@ effect battle_trance "Battle Trance" (bonus_dice) {     // 参数由 apply(…, 
   set ability.str 21                                     // 若更低则视为 21
   flag no_opportunity
   conditions [invisible]
-  vars hits = 0                                          // 自己的变量
+  vars hits = 0, foe: ent                                // 自己的变量，可以注明类型
 
   on attack_hit once turn { add_damage(1d6 psychic); hits += 1 }
   on damaged when amount >= 20 { end }                   // 结束本效果
@@ -176,6 +176,10 @@ effect battle_trance "Battle Trance" (bonus_dice) {     // 参数由 apply(…, 
 }
 fn frighten(t: ent, until: until) { apply(t, frightened, until: until, free: true) }
 ```
+
+变量与参数默认按数值保存，用到什么类型就当作什么。要访问它的属性时须注明类型，如 `(shape: monster)` 之后才能写 `shape.hp`，因为生物、物品、数据卡都有同名的属性。
+
+`multi` 允许同一效果多份并存；`keep` 重复施加时保留原有的一份；`endures` 表示专注保持到法术时限结束后，效果不再需要专注，直到被解除。
 
 **钩子** `on 事件 [as 角色] [once turn|round|short|long|dawn|combat] [ask "提示"] [when 条件] { … }`。带 `ask` 的先征求玩家同意，适合“你可以……”。钩子里能读到当前检定、攻击、伤害的字段，也能改变它们：
 

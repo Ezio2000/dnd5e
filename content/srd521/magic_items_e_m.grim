@@ -1344,7 +1344,7 @@ monster avatar_of_death "Avatar of Death" {
   immune_condition [charmed exhaustion frightened paralyzed petrified poisoned unconscious]
   senses truesight 60 passive 13
   languages none
-  cr 0 xp 0 pb 2
+  cr none
   trait incorporeal_movement
   multi reaping_scythe * ((self.summoner.pb + 1) / 2)
   action reaping_scythe "Reaping Scythe" {

@@ -183,9 +183,10 @@ FN(pick_point)
         *ret = e != nullptr ? point_pack(e->pos) : 0;
         return DND_OK;
     }
+    const ent *from = a[2] != 0 && who(c, a[2]) != nullptr ? who(c, a[2]) : e;
     const dnd_decision q = {.kind = DND_DECIDE_POINT, .entity = e->h.id, .prompt = "point", .def = cause_of(c),
-                            .origin = {e->pos.x, e->pos.y, e->pos.z, e->pos.map, 0}, .range = (i32)a[0],
-                            .in_sight = a[1] != 0};
+                            .origin = {from->pos.x, from->pos.y, from->pos.z, from->pos.map, 0}, .range = (i32)a[0],
+                            .in_sight = a[1] != 0, .subject = from != e ? from->h.id : 0};
     i64 v[4] = {};
     u32 n = 0;
     TRY(ask(c->s, &q, v, 4, &n));
@@ -382,7 +383,8 @@ static const builtin TABLE[] = {
     {"pick_language", 0, "from:ints=0 -> language", pick_language, "Chooses a language."},
     {"pick_direction", 0, "-> int", pick_direction, "Chooses a compass direction: 0 north, 2 east, 4 south, 6 west."},
     {"pick_effect", 0, "from:ints, prompt:str=0 -> effect", pick_effect, "Chooses one of several effects."},
-    {"pick_point", 0, "range:int, seen:bool=1 -> point", pick_point, "Chooses a point within range."},
+    {"pick_point", 0, "range:int, seen:bool=1, from:ent=0 -> point", pick_point,
+     "Chooses a point within range of the actor or of another creature."},
     {"pick_monster", 0, "type:ctype, max_cr8:int, max_size:size=5, fly:bool=1 -> monster", pick_monster,
      "Chooses a stat block by creature type and Challenge Rating (in eighths)."},
     {"pick_any_monster", 0, "max_cr8:int, max_size:size=5, except:ints=0, only:ints=0 -> monster", pick_any_monster,
