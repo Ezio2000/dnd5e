@@ -176,6 +176,7 @@
 | `that` | eff | that | 正在施加或失去的效果 |
 | `mover` | ent | movement |  |
 | `distance_fallen` | int | movement | 坠落的尺数 |
+| `distance_moved` | int | movement |  |
 
 ## 属性
 

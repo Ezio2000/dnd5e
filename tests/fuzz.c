@@ -21,7 +21,8 @@ static dnd_session *new_game(u64 seed, enum grid_kind grid)
     static const char *const maps[] = {
         "{\"op\":\"map\",\"map\":1,\"width\":16,\"height\":12,\"terrain\":\"floor\",\"light\":\"bright\"}",
         "{\"op\":\"map\",\"map\":1,\"width\":16,\"height\":12,\"grid\":\"hex\"}",
-        "{\"op\":\"map\",\"map\":1,\"width\":16,\"height\":12,\"grid\":\"hex_flat\"}"};
+        "{\"op\":\"map\",\"map\":1,\"width\":16,\"height\":12,\"grid\":\"hex_flat\"}",
+        "{\"op\":\"map\",\"map\":1,\"width\":48,\"height\":40,\"grid\":\"free\"}"};
     const char *const opening[] = {
         maps[grid],
         "{\"op\":\"spawn\",\"monster\":\"mage\",\"at\":[3,3,0,1],\"team\":1}",

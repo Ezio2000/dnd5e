@@ -1,9 +1,9 @@
 // Runs scenario files: games written down as JSON requests with expectations in between.
 //
-//   scenario [--transcript OUT] [-v] [--on hex|hex_flat] FILE...
+//   scenario [--transcript OUT] [-v] [--on hex|hex_flat|free] FILE...
 //
-// With --on, maps of squares become maps of hexagons. Many a distance is another one there, so nobody looks at the
-// expectations; but no script may fail, whatever comes of the requests.
+// With --on, maps of squares become maps of hexagons, or free ones five times as large. Many a distance is another one
+// there, so nobody looks at the expectations; but no script may fail, whatever comes of the requests.
 //
 // Each file starts from a fresh session, and every request has to leave a sound state behind. Lines are
 //   # comment
@@ -39,6 +39,7 @@ typedef struct runner {
     int line, checks, failures;
     bool verbose, keep_going;
     const char *grid; // --on
+    jw wider;         // the request as it is made there
     FILE *transcript;
     variable vars[128];
     u32 n_vars;
@@ -208,9 +209,87 @@ static bool pending(const runner *r)
 
 static void default_answer(runner *r, bool eager);
 
-static const char *on_hexagons(runner *r, const char *text)
+// Where a square was there are five times five feet now.
+static void write_place(jw *w, const json *p, i64 dx, i64 dy) // [x, y, z, map]
+{
+    jw_open(w, '[');
+    i32 i = 0;
+    for (const json *v = p->child; v != nullptr && i < 4; v = v->next, i++)
+        jw_int(w, i == 0 ? 5 * v->num + 2 + dx : i == 1 ? 5 * v->num + 2 + dy : i == 2 ? 5 * v->num : v->num);
+    jw_close(w, ']');
+}
+
+static bool is_one_of(sv key, const char *const *names, u32 n)
+{
+    for (u32 i = 0; i < n; i++)
+        if (sv_is(key, names[i]))
+            return true;
+    return false;
+}
+
+static void write_wider(jw *w, const json *v, sv op)
+{
+    static const char *const places[] = {"at", "to", "point"}, *const lists[] = {"path", "cells"};
+    const bool map = sv_is(op, "map"), ground = sv_is(op, "terrain");
+    if (v->type == J_ARR && is_one_of(v->key, places, countof(places)) && v->child != nullptr &&
+        v->child->type == J_NUM) {
+        write_place(w, v, 0, 0);
+    } else if (v->type == J_ARR && is_one_of(v->key, lists, countof(lists))) {
+        jw_open(w, '[');
+        for (const json *p = v->child; p != nullptr; p = p->next)
+            for (i64 i = 0; i < (ground ? 25 : 1); i++) // the whole square, or its middle
+                write_place(w, p, ground ? i % 5 - 2 : 0, ground ? i / 5 - 2 : 0);
+        jw_close(w, ']');
+    } else if (v->type == J_ARR || v->type == J_OBJ) {
+        jw_open(w, v->type == J_ARR ? '[' : '{');
+        if (map && v->key.n == 0)
+            JW_STR(w, "grid", "free");
+        for (const json *x = v->child; x != nullptr; x = x->next) {
+            char key[64];
+            snprintf(key, sizeof key, "%.*s", (int)x->key.n, x->key.p);
+            if (v->type == J_OBJ)
+                jw_key(w, key);
+            write_wider(w, x, op);
+        }
+        jw_close(w, v->type == J_ARR ? ']' : '}');
+    } else if (v->type == J_NUM) {
+        const bool wider = (map && (sv_is(v->key, "width") || sv_is(v->key, "height"))) ||
+                           (ground && sv_is(v->key, "height"));
+        jw_int(w, wider ? 5 * v->num : v->num);
+    } else if (v->type == J_STR) {
+        jw_str(w, v->str);
+    } else if (v->type == J_BOOL) {
+        jw_bool(w, v->num != 0);
+    } else {
+        jw_null(w);
+    }
+}
+
+static const char *on_free_ground(runner *r, const char *text)
+{
+    arena mem;
+    arena_init(&mem, &r->s->alloc);
+    char *copy = arena_array(&mem, char, strlen(text) + 1); // the tree points into it
+    if (copy != nullptr)
+        strcpy(copy, text);
+    const json *req = copy != nullptr ? json_parse(&mem, copy, strlen(copy)) : nullptr;
+    if (req != nullptr && req->type == J_OBJ && json_get(req, "grid") == nullptr) {
+        r->wider.alloc = &r->s->alloc;
+        r->wider.len = 0;
+        r->wider.comma = false;
+        write_wider(&r->wider, req, json_str(req, "op"));
+        jw_raw(&r->wider, "", 1); // the end of the text
+        text = r->wider.oom ? text : r->wider.out;
+    }
+    arena_free(&mem);
+    return text;
+}
+
+static const char *on_other_grid(runner *r, const char *text)
 {
     static char other[32'768];
+    if (strcmp(r->grid, "free") == 0)
+        return on_free_ground(r, text);
     if (strstr(text, "\"op\":\"map\"") == nullptr || strstr(text, "\"grid\"") != nullptr || text[0] != '{')
         return text;
     snprintf(other, sizeof other, "{\"grid\":\"%s\",%s", r->grid, text + 1);
@@ -225,6 +304,9 @@ static void judge(runner *r)
         failed(r, "the state is broken", fault);
     if (r->grid != nullptr && r->last != nullptr && sv_is(json_str(r->last, "status"), "script_error"))
         failed(r, "script error", "");
+    const json *error = r->grid != nullptr && r->last != nullptr ? json_get(r->last, "error") : nullptr;
+    if (error != nullptr && sv_is(json_str(error, "reason"), "no_such_map") && r->checks == 0)
+        failed(r, "there is no map", "");
     r->serious = false;
 }
 
@@ -234,7 +316,7 @@ static void send(runner *r, const char *text, bool same)
     for (u32 i = 0; r->grid != nullptr && !same && pending(r) && i < 500; i++)
         default_answer(r, true); // the answers in the file may be about something else
     if (r->grid != nullptr)
-        text = on_hexagons(r, text);
+        text = on_other_grid(r, text);
     if (pending(r) && strstr(text, "\"answer\"") == nullptr && strstr(text, "\"cancel\"") == nullptr &&
         strstr(text, "_game\"") == nullptr)
         failed(r, "nobody answered the question before", text);
@@ -591,6 +673,8 @@ int main(int argc, char **argv)
     if (r.transcript != nullptr)
         fclose(r.transcript);
     arena_free(&r.mem);
+    if (r.wider.out != nullptr)
+        mem_free(&r.s->alloc, r.wider.out, r.wider.cap);
     dnd_session_destroy(r.s);
     dnd_content_destroy(db);
     free(r.response);

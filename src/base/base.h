@@ -129,6 +129,25 @@ static inline void copy_bytes(void *restrict dst, const void *restrict src, usiz
     return r;
 }
 
+[[nodiscard]] static inline u32 isqrt64(u64 v) PURE_FN // of numbers below 2^62
+{
+    u64 r = 0;
+    for (u64 bit = UINT64_C(1) << (v >> 32 != 0 ? 60 : 30); bit != 0; bit >>= 2) {
+        if (v >= r + bit) {
+            v -= r + bit;
+            r = (r >> 1) + bit;
+        } else {
+            r >>= 1;
+        }
+    }
+    return (u32)r;
+}
+[[nodiscard]] static inline u32 isqrt_up(u64 v) PURE_FN // the same, rounded up
+{
+    const u32 r = isqrt64(v);
+    return r + ((u64)r * r < v);
+}
+
 // ---------------------------------------------------------------------------------------------
 // String views
 // ---------------------------------------------------------------------------------------------

@@ -685,7 +685,7 @@ static dnd_session *wilderness(u32 seed, rng *dice) // hills, water and trees, w
     dnd_session *s = nullptr;
     CHECK(dnd_session_create(c, &(dnd_config){.seed = seed}, &s) == DND_OK);
     (void)dnd_submit(s, &(dnd_command){.type = DND_CMD_MAP, .point.map = 1, .a = 24, .b = 20,
-                                       .d = (i32)(seed / 2 % GRID_COUNT)});
+                                       .d = (i32)(seed / 2 % 3)}); // squares and hexagons
     for (u32 i = 0; i < 120; i++) {
         const dnd_point p = {(i16)below(dice, 24), (i16)below(dice, 20), 0, 1, 0};
         (void)dnd_submit(s, &(dnd_command){.type = DND_CMD_TERRAIN, .path = &p, .path_count = 1,
@@ -754,6 +754,190 @@ static void test_paths(void) // what a way is said to cost is what it costs to g
     CHECK(found > 25);
 }
 
+// --- free maps -------------------------------------------------------------------------------------------------------
+static void paint(dnd_session *s, const char *terrain, i32 height, i32 x0, i32 y0, i32 x1, i32 y1)
+{
+    static dnd_point cells[16'384];
+    u32 n = 0;
+    for (i32 y = y0; y <= y1; y++)
+        for (i32 x = x0; x <= x1 && n < countof(cells); x++)
+            cells[n++] = (dnd_point){(i16)x, (i16)y, 0, 1, 0};
+    CHECK(dnd_submit(s, &(dnd_command){.type = DND_CMD_TERRAIN, .path = cells, .path_count = n, .a = height,
+                                       .def = dnd_content_find(srd_content(), "terrain", terrain)}) == DND_OK);
+}
+
+static dnd_session *open_field(i32 wide, i32 high)
+{
+    dnd_session *s = nullptr;
+    CHECK(dnd_session_create(srd_content(), &(dnd_config){.seed = 1}, &s) == DND_OK);
+    CHECK(dnd_submit(s, &(dnd_command){.type = DND_CMD_MAP, .point.map = 1, .a = wide, .b = high,
+                                       .d = DND_GRID_FREE}) == DND_OK);
+    return s;
+}
+
+static dnd_id put(dnd_session *s, const char *monster, i32 x, i32 y, i32 team)
+{
+    CHECK(dnd_submit(s, &(dnd_command){.type = DND_CMD_SPAWN, .a = team, .point = {(i16)x, (i16)y, 0, 1, 0},
+                                       .def = dnd_content_find(srd_content(), "monster", monster)}) == DND_OK);
+    u32 last = 0;
+    for (u32 i = 1; i <= 64; i++)
+        last = E(s, i) != nullptr ? i : last;
+    return last;
+}
+
+static i32 path_cost(dnd_session *s, dnd_id who, dnd_point to, i32 within, u32 mode, dnd_point *path, u32 *n)
+{
+    i32 cost = 0;
+    *n = dnd_find_path(s, who, to, within, mode, path, 64, &cost);
+    return cost;
+}
+
+static void test_straight_ways(void)
+{
+    dnd_session *s = open_field(200, 120);
+    const dnd_id who = put(s, "knight", 30, 60, 1);
+    dnd_point path[64];
+    u32 n;
+    rng dice;
+    rng_seed(&dice, 7, 0);
+    for (u32 i = 0; i < 40; i++) { // in the open one goes straight on in any direction
+        const dnd_point to = {(i16)(2 + below(&dice, 190)), (i16)(2 + below(&dice, 110)), 0, 1, 0};
+        const i32 d2 = (to.x - 30) * (to.x - 30) + (to.y - 60) * (to.y - 60);
+        const i32 cost = path_cost(s, who, to, 0, 0, path, &n);
+        CHECK(d2 == 0 || (n == 1 && cost == (i32)isqrt_up((u64)d2)));
+    }
+    // Around the end of a wall: two straight lines that touch its corner.
+    paint(s, "wall", 0, 60, 0, 61, 79);
+    i32 cost = path_cost(s, who, (dnd_point){92, 60, 0, 1, 0}, 0, 0, path, &n);
+    CHECK(n >= 2 && n <= 4 && cost >= 74 && cost <= 78); // 2 * hypot(31, 21) = 74.9
+    // Swamp costs twice as much, so it pays to skirt it.
+    paint(s, "rubble", 0, 100, 40, 130, 80);
+    cost = path_cost(s, who, (dnd_point){92, 60, 0, 1, 0}, 0, 0, path, &n);
+    CHECK(dnd_submit(s, &(dnd_command){.type = DND_CMD_PLACE, .actor = who, .point = {92, 45, 0, 1, 0}}) == DND_OK);
+    cost = path_cost(s, who, (dnd_point){140, 45, 0, 1, 0}, 0, 0, path, &n);
+    CHECK(cost > 48 && cost < 58);
+    cost = path_cost(s, who, (dnd_point){115, 60, 0, 1, 0}, 0, 0, path, &n);
+    CHECK(cost > 30 && cost < 50); // in the middle of it there is no way around
+    dnd_session_destroy(s);
+}
+
+static void test_heights(void)
+{
+    dnd_session *s = open_field(120, 60);
+    const dnd_id who = put(s, "commoner", 20, 30, 1); // Speed 30, no Climb Speed
+    dnd_point path[64], at = {};
+    u32 n;
+    bool fell;
+    for (i32 i = 0; i < 20; i++) // a slope of 45 degrees up to a plateau, which ends in a cliff
+        paint(s, "floor", i, 40 + i, 0, 40 + i, 59);
+    paint(s, "floor", 20, 60, 0, 79, 59);
+    i32 cost = path_cost(s, who, (dnd_point){70, 30, 20, 1, 0}, 0, 0, path, &n);
+    CHECK(n > 0 && cost == 50); // slopes cost nothing extra
+    CHECK(path_cost(s, who, (dnd_point){100, 30, 0, 1, 0}, 0, 1, path, &n) == 0 && n == 0); // nobody walks off a cliff
+    cost = path_cost(s, who, (dnd_point){100, 30, 0, 1, 0}, 0, 2, path, &n); // but climbing down works
+    CHECK(n > 0 && cost >= 80 + 20 && cost <= 80 + 2 * 24);
+    CHECK(dnd_submit(s, &(dnd_command){.type = DND_CMD_MOVE, .actor = who, .point = {100, 30, 0, 1, 0}, .a = 2}) ==
+          DND_OK);
+    const i32 spent = movement_spent(s, who, &at, &fell);
+    CHECK(iabs(spent - cost) <= 1 && at.x == 100 && at.z == 0 && !fell);
+    cost = path_cost(s, who, (dnd_point){70, 30, 20, 1, 0}, 0, 2, path, &n); // up the cliff again
+    CHECK(n > 0 && cost >= 30 + 38 && cost <= 30 + 48);
+    // A ledge as high as a table takes some climbing, too, but no special mode.
+    paint(s, "floor", 4, 100, 0, 110, 20);
+    cost = path_cost(s, who, (dnd_point){105, 10, 4, 1, 0}, 0, 0, path, &n);
+    CHECK(n > 0 && cost == (i32)isqrt_up(25 + 400) + 8);
+    dnd_session_destroy(s);
+}
+
+static void test_turns_on_foot(void) // movement is counted to a fraction of a foot
+{
+    dnd_session *s = open_field(200, 60);
+    const dnd_id who = put(s, "knight", 20, 30, 1);
+    put(s, "knight", 190, 50, 2);
+    CHECK(dnd_submit(s, &(dnd_command){.type = DND_CMD_START_COMBAT}) == DND_OK);
+    while (dnd_current_turn(s) != who)
+        CHECK(dnd_submit(s, &(dnd_command){.type = DND_CMD_END_TURN}) == DND_OK);
+    CHECK(dnd_submit(s, &(dnd_command){.type = DND_CMD_MOVE, .actor = who, .point = {120, 41, 0, 1, 0}}) == DND_OK);
+    dnd_point at = {};
+    bool fell;
+    i32 spent = movement_spent(s, who, &at, &fell);
+    CHECK(spent == 29 && (at.x - 20) * (at.x - 20) + (at.y - 30) * (at.y - 30) > 29 * 29 &&
+          (at.x - 20) * (at.x - 20) + (at.y - 30) * (at.y - 30) <= 31 * 31);
+    CHECK(dnd_submit(s, &(dnd_command){.type = DND_CMD_MOVE, .actor = who, .point = {120, 41, 0, 1, 0}}) ==
+          DND_E_NO_MOVEMENT);
+    dnd_session_destroy(s);
+}
+
+static void test_roaming(void) // hills, cliffs, water and walls: what a way is said to cost is what it costs
+{
+    static const char *const kinds[] = {"ogre",        "giant_spider", "cat", "crocodile",
+                                        "giant_eagle", "ghost",        "roc", "knight"};
+    u32 found = 0, reached = 0;
+    for (u32 seed = 1; seed <= 4; seed++) {
+        rng dice;
+        rng_seed(&dice, seed, 0);
+        dnd_session *s = open_field(110, 90);
+        for (u32 i = 0; i < 40; i++) {
+            const i32 x = (i32)below(&dice, 100), y = (i32)below(&dice, 80), w = 2 + (i32)below(&dice, 12);
+            static const char *const grounds[] = {"wall", "rubble", "deep_water", "shallow_water", "floor", "floor"};
+            const char *t = grounds[i % countof(grounds)];
+            paint(s, t, t[0] == 'f' ? (i32)below(&dice, 15) : 0, x, y, imin(x + w, 109),
+                  imin(y + 2 + (i32)below(&dice, 12), 89));
+        }
+        if (seed == 4)
+            (void)dnd_submit(s, &(dnd_command){.type = DND_CMD_SET, .text = "underwater", .a = 1, .point.map = 1});
+        for (u32 i = 0; i < countof(kinds); i++)
+            put(s, kinds[i], 5 + (i32)below(&dice, 100), 5 + (i32)below(&dice, 80), (i32)(i % 2));
+        for (u32 i = 0; i < 60; i++) {
+            const dnd_id who = 1 + below(&dice, 8);
+            const u32 mode = below(&dice, MM_COUNT + 1);
+            const point here = E(s, who)->pos;
+            const dnd_point to = {(i16)iclamp(here.x + (i32)below(&dice, 61) - 30, 0, 109),
+                                  (i16)iclamp(here.y + (i32)below(&dice, 61) - 30, 0, 89), (i16)below(&dice, 20), 1, 0};
+            dnd_point path[256], at = {};
+            i32 cost = 0;
+            const u32 n = dnd_find_path(s, who, to, 0, mode, path, countof(path), &cost);
+            const dnd_status st = dnd_submit(s, &(dnd_command){.type = DND_CMD_MOVE, .actor = who, .point = to,
+                                                               .a = (i32)mode});
+            bool fell = false;
+            const i32 spent = movement_spent(s, who, &at, &fell);
+            if (st == DND_OK && !fell && n > 0) {
+                found++;
+                CHECK(iabs(spent - cost) <= 1 && at.x == to.x && at.y == to.y && at.z == path[n - 1].z);
+            } else {
+                CHECK(n == 0 || fell);
+            }
+            (void)dnd_submit(s, &(dnd_command){.type = DND_CMD_SET, .target = who, .text = "hp", .a = 40});
+            (void)dnd_submit(s, &(dnd_command){.type = DND_CMD_UNAPPLY, .target = who, .def = s->db->wk.prone});
+        }
+        for (dnd_id who = 1; who <= 8; who++) { // the survey of all places finds what a search for each of them does
+            ent *e = E(s, who);
+            const enum move_mode mode = way_to(s, e, e->pos, MM_ANY);
+            reach_map around;
+            CHECK(survey_reach(s, e, mode, 30, &around) == DND_OK && around.cost != nullptr);
+            for (i32 y = 0; y < around.deep; y += 9)
+                for (i32 x = (i32)who % 9; x < around.wide; x += 9) {
+                    point path[64], to = {.x = (i16)(around.x0 + x), .y = (i16)(around.y0 + y), .map = 1};
+                    to.z = usual_level(s, e, to);
+                    enum move_mode how = mode;
+                    u32 n = 0;
+                    i32 cost = 0;
+                    CHECK(find_path(s, e, to, 0, &how, 32, path, countof(path), &n, &cost) == DND_OK);
+                    const i32 said = around.cost[y * around.wide + x];
+                    if (said > 0 && mode == MM_WALK) {
+                        CHECK(n > 0 && iabs(said - cost) <= 1);
+                        reached++;
+                    } else if (said < 0 && mode == MM_WALK) {
+                        CHECK(n == 0 || cost > 28);
+                    }
+                }
+            reach_free(s, &around);
+        }
+        dnd_session_destroy(s);
+    }
+    CHECK(found > 60 && reached > 60);
+}
+
 int main(int argc, char **argv)
 {
     static const struct {
@@ -763,7 +947,9 @@ int main(int argc, char **argv)
                  {"json", test_json}, {"containers", test_containers}, {"scripts", test_scripts},
                  {"diagnostics", test_diagnostics}, {"patches", test_patches}, {"memory",
                   test_memory}, {"much_memory", test_much_memory},
-                 {"schema", test_schema}, {"api", test_api}, {"lists", test_lists}, {"paths", test_paths}};
+                 {"schema", test_schema}, {"api", test_api}, {"lists", test_lists}, {"paths", test_paths},
+                 {"straight_ways", test_straight_ways}, {"heights", test_heights},
+                 {"turns_on_foot", test_turns_on_foot}, {"roaming", test_roaming}};
     for (u32 i = 0; i < countof(tests); i++) {
         bool wanted = argc < 2;
         for (int k = 1; k < argc; k++)

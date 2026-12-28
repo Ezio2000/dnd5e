@@ -104,7 +104,7 @@ export interface ZoneRequest {
   choices?: Choices;
 }
 
-/** Creates (or replaces) a map of 5-foot cells. Maps have numbers from 1, and each has a grid of its own: squares, hexagons in rows of which the odd ones are shifted to the right by half a cell (hex), or hexagons in columns of which the odd ones are shifted down (hex_flat). */
+/** Creates (or replaces) a map of 5-foot cells. Maps have numbers from 1, and each has a grid of its own: squares, hexagons in rows of which the odd ones are shifted to the right by half a cell (hex), or hexagons in columns of which the odd ones are shifted down (hex_flat). On a free map nobody keeps to any cells: size, places and heights are in feet there, and creatures stand and walk wherever they like. */
 export interface MapRequest {
   op: 'map';
   map: number;
@@ -112,15 +112,23 @@ export interface MapRequest {
   height: number;
   terrain?: DefinitionId;
   light?: 'dark' | 'dim' | 'bright';
-  grid?: 'square' | 'hex' | 'hex_flat';
+  grid?: 'square' | 'hex' | 'hex_flat' | 'free';
   choices?: Choices;
 }
 
-/** Changes cells: their terrain, their elevation in 5-foot steps, their light (0 = as the map, 1 dark, 2 dim, 3 bright). */
+/** Changes cells: their terrain, their elevation in 5-foot steps (free maps: in feet), their light (0 = as the map, 1 dark, 2 dim, 3 bright). Either those listed in `cells`, or a rectangle with the corners `from` and `to`, which rises by `rise` in a direction (else along its longer side) if it is a ramp. For whole landscapes, `heights` or `kinds` (numbers in terrain_names, see map_info) go row by row from `at`, `width` cells in each. */
 export interface TerrainRequest {
   op: 'terrain';
   terrain?: DefinitionId;
-  cells: Point[];
+  cells?: Point[];
+  from?: Point;
+  to?: Point;
+  direction?: Direction;
+  rise?: number;
+  heights?: number[];
+  kinds?: number[];
+  at?: Point;
+  width?: number;
   map?: number;
   height?: number;
   light?: number;
@@ -1374,6 +1382,7 @@ export interface TerrainChangedEvent extends EventBase {
   type: 'terrain_changed';
   at: Point;
   size: number;
+  was?: DefinitionId;
   terrain?: DefinitionId;
   depth?: number;
 }

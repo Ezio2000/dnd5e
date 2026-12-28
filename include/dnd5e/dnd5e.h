@@ -93,14 +93,18 @@ typedef dnd_status (*dnd_host_fn)(void *user, const int64_t *args, uint32_t coun
 typedef uint32_t dnd_id;  // entity, item, effect or zone handle; 0 = none
 typedef uint32_t dnd_def; // definition in the content database; 0 = none
 
-// The cells of a map are 5 feet wide: squares or hexagons. Each map has a grid of its own.
+// The cells of a map are 5 feet wide: squares or hexagons. Each map has a grid of its own -- or none that anybody sees:
+// on a free map creatures stand wherever they like, distances are measured in a straight line and bodies are round.
+// Its places and heights are given in feet.
 typedef enum dnd_grid {
     DND_GRID_SQUARE,
-    DND_GRID_HEX,     // standing on a corner, in rows; the odd ones are shifted to the right by half a cell
-    DND_GRID_HEX_FLAT // lying on a side, in columns; the odd ones are shifted down by half a cell
+    DND_GRID_HEX,      // standing on a corner, in rows; the odd ones are shifted to the right by half a cell
+    DND_GRID_HEX_FLAT, // lying on a side, in columns; the odd ones are shifted down by half a cell
+    DND_GRID_FREE
 } dnd_grid;
 
-// A place on a map: column and row of a cell, z in 5-foot levels. map 0 is "nowhere".
+// A place on a map: column and row of a cell, z in 5-foot levels; on a free map all of them in feet, and a creature is
+// where the middle of its body is. map 0 is "nowhere".
 typedef struct dnd_point {
     int16_t x, y, z;
     uint8_t map;
@@ -117,7 +121,11 @@ typedef struct dnd_point {
     X(MAP, "map")                       /* point.map, a=width, b=height, def=terrain, c=light,     \
                                            d=grid (dnd_grid) */                                    \
     X(TERRAIN, "terrain")               /* def=terrain, path=cells, a=height, b=light,             \
-                                           point.map=map of cells without one */                   \
+                                           point.map=map of cells without one; c=1: path=two       \
+                                           opposite corners of a rectangle, which rises by d feet  \
+                                           or levels along dir (else from the first to the second);\
+                                           targets=heights (d=0) or numbers of terrains (d=1) row  \
+                                           by row, c=how many in each, point=the first */          \
     X(SPAWN, "spawn")                   /* def=monster, point, text=name, a=team, b=controller */  \
     X(CREATE_CHARACTER, "create_character") /* def=class, def2=species, text=name, point, a=team,  \
                                            b=controller, c=level, d=alignment (1..9: LG NG CG LN   \
@@ -364,9 +372,10 @@ typedef enum dnd_area_shape {
     X(TRAVELED, traveled, DND_N(miles_tenths) DND_N(hours) DND_S(pace) DND_B(lost))                \
     X(CRAFTED, crafted, DND_E(who) DND_D(item_type) DND_N(days) DND_N(cost_cp))                    \
     X(DISCOVERED, discovered, DND_E(who) DND_I(zone) DND_D(zone_type)) /* a hidden trap */         \
-    X(TERRAIN_CHANGED, terrain_changed, DND_P(at) DND_N(size) DND_D(terrain) DND_I(depth))         \
+    X(TERRAIN_CHANGED, terrain_changed,                                                            \
+      DND_P(at) DND_N(size) DND_D(was) DND_D(terrain) DND_I(depth))                                \
         /* a square of `size` feet starting at `at` (each hexagon by itself) became `terrain` or   \
-           sank by `depth` feet */                                                                 \
+           sank by `depth` feet; on free maps only as far as it `was` of that kind */              \
     X(PRESET_IGNORED, preset_ignored, DND_E(who) DND_S(prompt)) /* it wasn't a legal answer */     \
     X(NOTE, note, DND_E(who) DND_S(key) DND_D(rule) DND_N(value))                                  \
     X(NARRATIVE, narrative, DND_E(who) DND_D(rule) DND_S(text))

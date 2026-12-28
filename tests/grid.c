@@ -1,5 +1,5 @@
-// The geometry of squares and hexagons, compared with a plain model of it: cells are polygons in a plane, places are
-// numbers with a fraction, neighbors are found by looking around. The engine may use none of that.
+// The geometry of squares, hexagons and free maps, compared with a plain model of it: cells are polygons in a plane,
+// places are numbers with a fraction, neighbors are found by looking around. The engine may use none of that.
 //   grid [--seed N] [--times N]
 #include "base/rng.h"
 #include "engine/session.h"
@@ -46,8 +46,8 @@ typedef struct place { // one cell is 1 wide
 static place middle(enum grid_kind g, point p)
 {
     const double row = sqrt(3) / 2;
-    return g == GRID_SQUARE ? (place){p.x, p.y}
-           : g == GRID_HEX  ? (place){p.x + (p.y % 2 != 0 ? 0.5 : 0), p.y * row}
+    return !is_hex(g)      ? (place){p.x, p.y}
+           : g == GRID_HEX ? (place){p.x + (p.y % 2 != 0 ? 0.5 : 0), p.y * row}
                             : (place){p.x * row, p.y + (p.x % 2 != 0 ? 0.5 : 0)};
 }
 static double away(place a, place b) { return hypot(a.x - b.x, a.y - b.y); }
@@ -63,7 +63,7 @@ static double outside(enum grid_kind g, point cell, place p)
     const place m = middle(g, cell);
     double most = -1;
     for (i32 i = 0; i < 6; i++) { // directions to the neighbors at its sides
-        const double turn = g == GRID_SQUARE ? i * HALF_TURN / 2 : (i + (g == GRID_HEX_FLAT ? 0.5 : 0)) * HALF_TURN / 3;
+        const double turn = !is_hex(g) ? i * HALF_TURN / 2 : (i + (g == GRID_HEX_FLAT ? 0.5 : 0)) * HALF_TURN / 3;
         most = fmax(most, (p.x - m.x) * cos(turn) + (p.y - m.y) * sin(turn) - 0.5);
     }
     return most;
@@ -72,8 +72,8 @@ static double outside(enum grid_kind g, point cell, place p)
 static place pointing(enum grid_kind g, i32 dx, i32 dy)
 {
     const double row = sqrt(3) / 2;
-    return g == GRID_SQUARE ? (place){dx, dy}
-           : g == GRID_HEX  ? (place){dx / 2.0, dy * row}
+    return !is_hex(g)      ? (place){dx, dy}
+           : g == GRID_HEX ? (place){dx / 2.0, dy * row}
                             : (place){dx * row, dy / 2.0};
 }
 
@@ -409,7 +409,7 @@ static void test_sight(const dnd_content *db, enum grid_kind g)
     }
     CHECK(blocked > 200 && clear > 100);
     // Right between two hexagons: one wall lets it pass, two don't.
-    if (g != GRID_SQUARE) {
+    if (is_hex(g)) {
         raise_walls(s, db, 0);
         const point a = {.x = 10, .y = 10, .map = 1}, b = g == GRID_HEX ? (point){.x = 10, .y = 12, .map = 1}
                                                                        : (point){.x = 12, .y = 10, .map = 1};
@@ -427,13 +427,14 @@ static void test_sight(const dnd_content *db, enum grid_kind g)
 static void test_areas(const dnd_content *db, enum grid_kind g)
 {
     dnd_session *s = plain(db, g);
+    const i32 ft = cell_ft(g);
     for (i32 i = 0; i < 60 * times; i++) {
         const i32 cells = between(1, 9), w = between(1, 3);
         i32 dx = between(-6, 6), dy = between(-6, 6);
         if (dx == 0 && dy == 0)
             dx = 1;
-        area_inst a = {.origin = {.x = (i16)between(8, 17), .y = (i16)between(8, 13), .map = 1}, .size = 5 * cells,
-                       .width = 5 * w, .thick = 5 * w};
+        area_inst a = {.origin = {.x = (i16)between(8, 17), .y = (i16)between(8, 13), .map = 1}, .size = ft * cells,
+                       .width = ft * w, .thick = ft * w};
         const place from = middle(g, a.origin), way = pointing(g, dx, dy);
         const double unit = length(way);
         for (i16 y = 0; y < HIGH; y++)
@@ -448,7 +449,8 @@ static void test_areas(const dnd_content *db, enum grid_kind g)
                 a.shape = AREA_RING;
                 CHECK(area_has_cell(s, &a, p) == (d <= cells + EPS && d > imax(cells - w, 0) + EPS));
                 a.shape = AREA_EMANATION;
-                CHECK(area_has_cell(s, &a, p) == (cells_apart(g, a.origin, p) <= cells));
+                CHECK(area_has_cell(s, &a, p) ==
+                      (g == GRID_FREE ? d <= cells + EPS : cells_apart(g, a.origin, p) <= cells));
                 a.dir_x = dx;
                 a.dir_y = dy;
                 a.shape = AREA_LINE;
@@ -461,7 +463,9 @@ static void test_areas(const dnd_content *db, enum grid_kind g)
                 CHECK(area_has_cell(s, &a, p) == (along > EPS && along <= cells + EPS && aside <= cells / 2.0 + EPS));
                 a.shape = AREA_CONE;
                 CHECK(area_has_cell(s, &a, p) ==
-                      (along > EPS && cells_apart(g, a.origin, p) <= cells && aside <= along / sqrt(3) + EPS));
+                      (along > EPS && (g == GRID_FREE ? d <= cells + EPS && aside <= along / 2 + EPS
+                                                      : cells_apart(g, a.origin, p) <= cells &&
+                                                            aside <= along / sqrt(3) + EPS)));
             }
     }
     dnd_session_destroy(s);
@@ -472,8 +476,8 @@ static void test_leaks(const dnd_content *db, enum grid_kind g)
 {
     dnd_session *s = plain(db, g);
     for (i32 i = 0; i < 200 * times; i++) {
-        area_inst a = {.origin = {.x = WIDE / 2, .y = HIGH / 2, .map = 1}, .size = 5 * between(1, 8), .width = 5,
-                       .thick = 1, .shape = i % 2 == 0 ? AREA_RING : AREA_WALL};
+        area_inst a = {.origin = {.x = WIDE / 2, .y = HIGH / 2, .map = 1}, .size = cell_ft(g) * between(1, 8),
+                       .width = 5, .thick = 1, .shape = i % 2 == 0 ? AREA_RING : AREA_WALL};
         point start = a.origin;
         i32 dx = 0, dy = 0;
         if (a.shape == AREA_WALL) { // right across the map, through its middle
@@ -499,7 +503,7 @@ static void test_leaks(const dnd_content *db, enum grid_kind g)
         seen[start.y][start.x] = true;
         for (u32 at = 0; at < n; at++) {
             point next[8];
-            const u32 k = g == GRID_SQUARE ? cells_at_sides(g, line[at], next) : cells_around(g, line[at], next);
+            const u32 k = !is_hex(g) ? cells_at_sides(g, line[at], next) : cells_around(g, line[at], next);
             for (u32 j = 0; j < k; j++) {
                 const point q = next[j];
                 if (map_cell(&s->w, 1, q.x, q.y) == nullptr || seen[q.y][q.x] || area_has_cell(s, &a, q))
@@ -512,12 +516,99 @@ static void test_leaks(const dnd_content *db, enum grid_kind g)
         const i64 here = cross(from_to(spot_of(g, a.origin), spot_of(g, start)), way);
         for (u32 at = 0; at < n; at++)
             if (a.shape == AREA_RING)
-                CHECK(away(middle(g, a.origin), middle(g, line[at])) < a.size / 5.0);
+                CHECK(away(middle(g, a.origin), middle(g, line[at])) < 1.0 * a.size / cell_ft(g));
             else
                 CHECK((cross(from_to(spot_of(g, a.origin), spot_of(g, line[at])), way) < 0) == (here < 0));
         CHECK(n > 0);
     }
     dnd_session_destroy(s);
+}
+
+// --- free maps -------------------------------------------------------------------------------------------------------
+static double girth(i32 n) { return n == 0 ? 0 : n == 1 ? 3 : n == 2 ? 6 : n == 3 ? 10 : 15; }
+
+static void test_bodies(void) // creatures are circles, distances are straight lines between their edges
+{
+    constexpr enum grid_kind g = GRID_FREE;
+    for (i32 n = 0; n <= 4; n++) {
+        const point p = somewhere(20, 40);
+        u32 inside = 0, listed = 0;
+        for (i32 y = -9; y <= 9; y++)
+            for (i32 x = -9; x <= 9; x++)
+                inside += hypot(x, y) <= girth(n) / 2 + EPS;
+        double last = 0;
+        for (u32 k = 0; k < space_size(g, n); k++) {
+            const point q = space_cell(g, p, n, k);
+            const double d = away(middle(g, p), middle(g, q));
+            listed += d <= girth(n) / 2 + EPS && d >= last - EPS; // from the middle outward
+            last = d;
+            CHECK(same(space_with(g, q, n, k), p));
+            CHECK(steps_between(g, p, n, q, 0) == 0);
+            for (u32 j = 0; j < k; j++)
+                CHECK(!same(q, space_cell(g, p, n, j)));
+        }
+        CHECK(listed == inside && space_size(g, n) == inside);
+    }
+    for (i32 i = 0; i < 20'000 * times; i++) {
+        const i32 an = between(0, 4), bn = between(0, 4);
+        point a = somewhere(0, 60), b = somewhere(0, 60);
+        a.z = (i16)between(-10, 40);
+        b.z = (i16)between(-10, 40);
+        const double flat = hypot(a.x - b.x, a.y - b.y) - (girth(an) + girth(bn)) / 2;
+        const i32 at = tall(g, an), bt = tall(g, bn);
+        const double up = fmax(fmax(b.z - a.z - at, a.z - b.z - bt), 0);
+        const bool level = a.z < b.z + bt && b.z < a.z + at, meet = an == 0 || bn == 0 ? flat <= EPS : flat < -EPS;
+        const double far = hypot(fmax(flat, 0), up);
+        const i32 steps = steps_apart(g, a, an, b, bn);
+        CHECK(steps == steps_apart(g, b, bn, a, an));
+        CHECK(spaces_meet(g, a, an, b, bn) == meet);
+        // up to the next foot; a sixteenth of one is the finest the engine knows
+        CHECK(level && meet ? steps == 0 : steps >= fmax(far, 1) - EPS && steps < fmax(far + 0.13, 1) + 1);
+    }
+}
+
+static void test_straight(void)
+{
+    constexpr enum grid_kind g = GRID_FREE;
+    for (i32 i = 0; i < 2'000 * times; i++) {
+        const point a = somewhere(0, 90), b = somewhere(0, 90);
+        const i32 n = cells_apart(g, a, b);
+        const place from = middle(g, a), to = middle(g, b);
+        point last = a;
+        for (i32 k = 1; k <= n; k++) {
+            const point p = on_the_way(g, a, b, k, n);
+            CHECK(cells_apart(g, last, p) == 1 && distance_from_line(from, to, middle(g, p)) < 0.5 + EPS);
+            last = p;
+        }
+        CHECK(same(last, b));
+        if (n == 0)
+            continue;
+        i32 dx = 0, dy = 0, px, py;
+        direction_to(g, a, between(1, 4), b, &dx, &dy);
+        const double far = away(from, to);
+        for (i32 k = -30; k <= 90; k += 7) { // so many feet on in just that direction, up to half a cell
+            const place want = {from.x + (to.x - from.x) / far * k, from.y + (to.y - from.y) / far * k};
+            const place got = middle(g, ahead(g, a, dx, dy, k));
+            CHECK(fabs(got.x - want.x) < 0.55 && fabs(got.y - want.y) < 0.55);
+        }
+        across(g, dx, dy, &px, &py);
+        CHECK((i64)px * dx + (i64)py * dy == 0 && cross(bearing(g, px, py), bearing(g, dx, dy)) > 0);
+        const point c = somewhere(0, 60), d = moved_alike(g, c, a, b);
+        CHECK(d.x - c.x == b.x - a.x && d.y - c.y == b.y - a.y);
+        double turn = atan2(dy, dx) / (2 * HALF_TURN) * FULL_TURN; // clockwise, as y grows downwards
+        turn = turn < 0 ? turn + FULL_TURN : turn;
+        const double off = fabs(turn - angle_of(dx, dy));
+        CHECK(fmin(off, FULL_TURN - off) < FULL_TURN / 1'000.0);
+    }
+    for (i32 d = 0; d < 8; d++) {
+        const point p = somewhere(100, 200);
+        CHECK(compass_of(g, COMPASS[d][0], COMPASS[d][1]) == d);
+        for (i32 n = -40; n <= 40; n++) {
+            const point q = compass_step(g, p, d, n);
+            CHECK(fabs(away(middle(g, p), middle(g, q)) - abs(n)) < 0.75);
+            CHECK(n == 0 || compass_of(g, q.x - p.x, q.y - p.y) == (n > 0 ? d : (d + 4) % 8));
+        }
+    }
 }
 
 int main(int argc, char **argv)
@@ -534,7 +625,7 @@ int main(int argc, char **argv)
         dnd_content_link(db) != DND_OK)
         return 2;
     static const char *const names[] = {"square", "hex", "hex_flat"};
-    for (enum grid_kind g = GRID_SQUARE; g < GRID_COUNT; g++) {
+    for (enum grid_kind g = GRID_SQUARE; g <= GRID_HEX_FLAT; g++) {
         const int before = failures, first = checks;
         test_cells(g);
         test_spaces(g);
@@ -551,6 +642,13 @@ int main(int argc, char **argv)
     const int before = failures;
     test_flat();
     printf("%s flat hexagons are standing ones exchanged\n", failures == before ? "ok  " : "FAIL");
+    const int bent = failures, first = checks;
+    test_bodies();
+    test_straight();
+    test_sight(db, GRID_FREE);
+    test_areas(db, GRID_FREE);
+    test_leaks(db, GRID_FREE);
+    printf("%s free (%d checks)\n", failures == bent ? "ok  " : "FAIL", checks - first);
     dnd_content_destroy(db);
     printf("%d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;

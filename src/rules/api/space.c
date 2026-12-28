@@ -79,16 +79,19 @@ typedef struct stride {
     enum move_mode gait; // legs, or whatever keeps it in the air or the water right now
     bool own;
     i16 moved, extra;
+    u16 part;
 } stride;
 
 static i32 begin_stride(session *s, ent *e, i32 most, stride *k)
 {
     *k = (stride){.who = e->h.id, .gait = way_to(s, e, e->pos, MM_ANY), .moved = e->turn.moved,
-                  .own = e->in_combat && is_turn_of(s, e->h.id), .extra = e->turn.extra_move};
+                  .part = e->turn.moved_part, .own = e->in_combat && is_turn_of(s, e->h.id),
+                  .extra = e->turn.extra_move};
     const enum move_mode pays = k->gait == MM_SWIM && speed_of(s, e, MM_SWIM) == 0 ? MM_WALK : k->gait;
     const i32 feet = k->own ? movement_left(s, e, pays) : speed_of(s, e, pays);
     if (!k->own) {
         e->turn.moved = 0;
+        e->turn.moved_part = 0;
         e->turn.extra_move = 0;
     }
     return most > 0 ? imin(most, feet) : feet;
@@ -99,8 +102,56 @@ static void end_stride(session *s, const stride *k)
     ent *e = E(s, k->who);
     if (e != nullptr && !k->own) {
         e->turn.moved = k->moved;
+        e->turn.moved_part = k->part;
         e->turn.extra_move = k->extra;
     }
+}
+
+static bool fatal(status st) { return st != DND_OK && !is_refusal(st); }
+
+static bool on_grid(const ent *e) { return e != nullptr && e->pos.map != 0 && e->pos.map != MAP_ELSEWHERE; }
+
+static enum grid_kind grid_at(const session *s, point p) { return grid_of(&s->w, p.map); }
+
+static bool roams(const session *s, const ent *e) { return grid_at(s, e->pos) == GRID_FREE; }
+
+// The first `feet` of a way.
+static status stride_along(session *s, const stride *k, const point *path, u32 n, i32 feet)
+{
+    ent *e = E(s, k->who);
+    if (!roams(s, e))
+        return move_along(s, k->who, path, umin(n, (u32)(feet / 5)), k->gait, false);
+    const enum move_mode pays = k->gait == MM_SWIM && speed_of(s, e, MM_SWIM) == 0 ? MM_WALK : k->gait;
+    const i32 kept = imax(movement_left(s, e, pays) - feet, 0);
+    e->turn.extra_move = (i16)(e->turn.extra_move - kept);
+    const status st = move_along(s, k->who, path, n, k->gait, false);
+    if ((e = E(s, k->who)) != nullptr)
+        e->turn.extra_move = (i16)(e->turn.extra_move + kept);
+    return st;
+}
+
+// Along a path, but no further than so many feet, however fast the creature is.
+static status go_along(session *s, ent_id who, const point *path, u32 n, i32 feet, enum move_mode mode, bool jump,
+                       i32 *gone)
+{
+    ent *e = E(s, who);
+    const point from = e->pos;
+    const i16 moved = e->turn.moved, extra = e->turn.extra_move;
+    const u16 part = e->turn.moved_part;
+    e->turn.moved = 0;
+    e->turn.moved_part = 0;
+    e->turn.extra_move = (i16)(feet - speed_of(s, e, mode));
+    const status st = move_along(s, who, path, n, mode, jump);
+    e = E(s, who);
+    if (e == nullptr)
+        return st;
+    if (gone != nullptr)
+        *gone = imax(e->turn.moved + (e->turn.moved_part > 0),
+                     e->pos.map == from.map ? point_distance(s, from, e->pos) : feet);
+    e->turn.moved = moved;
+    e->turn.moved_part = part;
+    e->turn.extra_move = extra;
+    return st;
 }
 
 // On foot one keeps to the ground, otherwise to the height one is at.
@@ -109,12 +160,6 @@ static i16 next_height(session *s, const stride *k, point p)
     const i32 ground = height_at(s, p);
     return (i16)(k->gait == MM_WALK ? ground : imax(p.z, ground));
 }
-
-static bool fatal(status st) { return st != DND_OK && !is_refusal(st); }
-
-static bool on_grid(const ent *e) { return e != nullptr && e->pos.map != 0 && e->pos.map != MAP_ELSEWHERE; }
-
-static enum grid_kind grid_at(const session *s, point p) { return grid_of(&s->w, p.map); }
 
 FN(walk_to) // moves with the creature's own legs, provoking as usual: Command, Dissonant Whispers...
 {
@@ -129,7 +174,7 @@ FN(walk_to) // moves with the creature's own legs, provoking as usual: Command, 
     const i32 feet = begin_stride(s, e, (i32)a[2], &k);
     status st = find_path(s, e, point_unpack(a[1]), 5, &k.gait, -1, path, countof(path), &n, &cost);
     if (st == DND_OK && n > 0 && feet >= 5)
-        st = move_along(s, k.who, path, umin(n, (u32)(feet / 5)), k.gait, false);
+        st = stride_along(s, &k, path, n, feet);
     end_stride(s, &k);
     return fatal(st) ? st : DND_OK;
 }
@@ -142,6 +187,32 @@ static i32 remoteness(session *s, point a, point b)
     return point_distance(s, a, b) * 100 + direct;
 }
 
+// Free maps: to the place within its reach that is furthest away, by the shortest way there.
+static status flee_freely(session *s, ent *e, const ent *from, stride *k, i32 feet)
+{
+    reach_map r;
+    TRY(survey_reach(s, e, k->gait, feet, &r));
+    point best = e->pos;
+    i32 score = remoteness(s, best, from->pos);
+    for (i32 i = 0; i < r.wide * r.deep; i++) {
+        if (r.cost[i] < 0)
+            continue;
+        point p = {.x = (i16)(r.x0 + i % r.wide), .y = (i16)(r.y0 + i / r.wide), .z = e->pos.z, .map = e->pos.map};
+        p.z = next_height(s, k, p);
+        const i32 v = remoteness(s, p, from->pos);
+        if (v > score) {
+            score = v;
+            best = p;
+        }
+    }
+    reach_free(s, &r);
+    point path[128];
+    u32 n = 0;
+    i32 cost = 0;
+    TRY(find_path(s, e, best, 0, &k->gait, feet, path, countof(path), &n, &cost));
+    return n > 0 ? stride_along(s, k, path, n, feet) : DND_OK;
+}
+
 FN(flee) // runs as far from a creature as its movement allows
 {
     session *s = c->s;
@@ -150,7 +221,12 @@ FN(flee) // runs as far from a creature as its movement allows
     if (!on_grid(e) || o == nullptr || !same_map(e, o))
         return DND_OK;
     stride k;
-    const i32 steps = begin_stride(s, e, 0, &k) / 5;
+    const i32 feet = begin_stride(s, e, 0, &k), steps = feet / 5;
+    if (roams(s, e)) {
+        const status ran = flee_freely(s, e, o, &k, feet);
+        end_stride(s, &k);
+        return fatal(ran) ? ran : DND_OK;
+    }
     status st = DND_OK;
     for (i32 i = 0; i < steps && st == DND_OK; i++) {
         e = who(c, a[0]);
@@ -184,8 +260,20 @@ FN(drive) // walks in a compass direction as far as it can
     if (!on_grid(e))
         return DND_OK;
     stride k;
-    const i32 steps = begin_stride(s, e, 0, &k) / 5;
+    const bool freely = roams(s, e);
+    const i32 feet = begin_stride(s, e, 0, &k), steps = freely ? 0 : feet / 5;
     status st = DND_OK;
+    if (freely) { // straight on until something is in the way
+        point last = e->pos;
+        for (i32 i = 1; i <= feet; i++) {
+            point p = compass_step(GRID_FREE, e->pos, (i32)a[1], i);
+            p.z = next_height(s, &k, p);
+            if (iabs(p.z - last.z) > LEDGE || !can_stand(s, e, p, false))
+                break;
+            last = p;
+        }
+        st = last.x != e->pos.x || last.y != e->pos.y ? stride_along(s, &k, &last, 1, feet) : DND_OK;
+    }
     for (i32 i = 0; i < steps && st == DND_OK; i++) {
         e = who(c, a[0]);
         if (e == nullptr || e->dead)
@@ -209,23 +297,15 @@ FN(leap_to) // through the air in a straight line; the movement has been paid fo
     point path[128];
     u32 n = 0;
     const enum grid_kind g = grid_at(s, to);
-    const i32 steps = cells_apart(g, e->pos, to);
+    const i32 steps = g == GRID_FREE ? 0 : cells_apart(g, e->pos, to);
+    if (g == GRID_FREE)
+        path[n++] = to;
     for (i32 i = 1; i <= steps && n < countof(path); i++) {
         point p = on_the_way(g, e->pos, to, i, steps);
         p.z = (i16)(i == steps ? height_at(s, p) : imax(p.z, height_at(s, p)));
         path[n++] = p;
     }
-    const ent_id id = e->h.id;
-    const i16 moved = e->turn.moved, extra = e->turn.extra_move;
-    e->turn.moved = 0;
-    e->turn.extra_move = 1'000;
-    const status st = n > 0 ? move_along(s, id, path, n, MM_WALK, true) : DND_OK;
-    e = E(s, id);
-    if (e != nullptr) {
-        e->turn.moved = moved;
-        e->turn.extra_move = extra;
-    }
-    return st;
+    return n > 0 ? go_along(s, e->h.id, path, n, 1'000, MM_WALK, true, nullptr) : DND_OK;
 }
 FN(make_way) // out of the actor's space to the nearest free one within some feet of it; false if there is none
 {
@@ -275,7 +355,7 @@ FN(lift) // straight up, or down to the ground at most; whether it stays there i
         return DND_OK;
     const i32 ground = height_at(s, e->pos);
     point to = e->pos;
-    to.z = (i16)imax(iclamp(e->pos.z + (i32)a[1] / 5, -1'000, 1'000), ground);
+    to.z = (i16)imax(iclamp(e->pos.z + (i32)a[1] / cell_ft(grid_at(s, to)), -5'000, 5'000), ground);
     e->flying = in_the_air(s, to);
     return to.z != e->pos.z ? relocate(s, (ent_id)a[0], to, true) : DND_OK;
 }
@@ -299,7 +379,7 @@ static status run_lines(rctx *c, ent_id id, i32 feet, enum move_mode mode)
         const point to = answer_point(s, &q, v, n);
         point path[128];
         const enum grid_kind g = grid_at(s, from);
-        const i32 steps = imin(cells_apart(g, from, to), countof(path));
+        const i32 steps = imin(cells_apart(g, from, to), g == GRID_FREE ? 1 : countof(path));
         if (steps == 0)
             return DND_OK;
         for (i32 i = 1; i <= steps; i++) {
@@ -307,18 +387,13 @@ static status run_lines(rctx *c, ent_id id, i32 feet, enum move_mode mode)
             *p = on_the_way(g, from, to, i, steps);
             p->z = (i16)(mode == MM_FLY || mode == MM_SWIM ? imax(from.z, height_at(s, *p)) : height_at(s, *p));
         }
-        e = E(s, id);
-        const i16 moved = e->turn.moved, extra = e->turn.extra_move;
-        e->turn.moved = 0;
-        e->turn.extra_move = (i16)(left - speed_of(s, e, mode));
-        const u32 cells = umin((u32)steps, (u32)left / 5);
-        const status st = move_along(s, id, path, cells, mode, false);
+        const u32 cells = g == GRID_FREE ? 1 : umin((u32)steps, (u32)left / 5);
+        i32 gone = 0;
+        const status st = go_along(s, id, path, cells, left, mode, false, &gone);
         e = E(s, id);
         if (e == nullptr)
             return fatal(st) ? st : DND_OK;
-        left -= imax(e->turn.moved, 5 * (i32)cells);
-        e->turn.moved = moved;
-        e->turn.extra_move = extra;
+        left -= g == GRID_FREE ? imax(gone, 1) : imax(gone, 5 * (i32)cells);
         if (fatal(st) || st != DND_OK || (e->pos.x == from.x && e->pos.y == from.y))
             return fatal(st) ? st : DND_OK; // no way through
     }
@@ -358,16 +433,8 @@ FN(reposition) // moves the actor to a point of its choice within some feet, out
     if (a[1] != 0)
         TRY(eff_apply(s, id, &(apply_args){.def = db_find(s->db, K_EFFECT, "disengage.disengaged"), .source = id,
                                            .no_cast = true}, &calm));
-    e = E(s, id);
-    const i16 moved = e->turn.moved, extra = e->turn.extra_move;
-    e->turn.moved = 0;
-    e->turn.extra_move = (i16)(feet + 5); // whatever its Speed, the whole way is allowed
-    const status st = move_along(s, id, path, steps, mode, false);
-    e = E(s, id);
-    if (e != nullptr) {
-        e->turn.moved = moved;
-        e->turn.extra_move = extra;
-    }
+    // whatever its Speed, the whole way is allowed
+    const status st = go_along(s, id, path, steps, feet + 5 + speed_of(s, E(s, id), mode), mode, false, nullptr);
     if (fatal(st))
         return st;
     return calm != 0 ? eff_remove(s, calm) : DND_OK;
@@ -467,19 +534,23 @@ FN(step_) // 5 feet in a compass direction, through creatures but not through wa
     ent *e = who(c, a[0]);
     if (!on_grid(e))
         return DND_OK;
-    point p = compass_step(grid_at(s, e->pos), e->pos, (i32)a[1], 1);
-    p.z = (i16)height_at(s, p);
-    if (!can_stand(s, e, p, true) || p.z > e->pos.z + 1)
-        return DND_OK;
-    *ret = true;
+    const enum grid_kind g = grid_at(s, e->pos);
     const point from = e->pos;
+    point p = from;
+    for (i32 i = 1, high = from.z; i <= 5 / cell_ft(g); i++, high = p.z) {
+        p = compass_step(g, from, (i32)a[1], i);
+        p.z = (i16)height_at(s, p);
+        if (!can_stand(s, e, p, true) || p.z > high + LEDGE / cell_ft(g))
+            return DND_OK;
+    }
+    *ret = true;
     EMIT(s, MOVED, moved, cause_of(c), .who = (ent_id)a[0], .from = {from.x, from.y, from.z, from.map, 0},
          .to = {p.x, p.y, p.z, p.map, 0}, .cost = 5, .mode = "walk");
     return relocate(s, (ent_id)a[0], p, true);
 }
 // The ground around a point: one cell for 5 feet, 2 x 2 for 10.
-FN(set_terrain) { return change_ground(c->s, point_unpack(a[0]), imax((i32)a[1] / 5, 1), (i32)a[2], 0); }
-FN(dig) { return change_ground(c->s, point_unpack(a[0]), imax((i32)a[1] / 5, 1), -1, (i32)a[2]); }
+FN(set_terrain) { return change_ground(c->s, point_unpack(a[0]), (i32)a[1], (i32)a[2], 0); }
+FN(dig) { return change_ground(c->s, point_unpack(a[0]), (i32)a[1], -1, (i32)a[2]); }
 FN(terrain_at_)
 {
     const point p = point_unpack(a[0]);
@@ -534,6 +605,8 @@ static status sweep_along(rctx *c, zone_id id, point p, const ent_id *inside, u3
         point to = moved_alike(g, from, was, p);
         if (map_cell(&s->w, to.map, to.x, to.y) == nullptr)
             continue;
+        if (g == GRID_FREE) // over hill and dale
+            to.z = (i16)(height_at(s, to) + from.z - height_at(s, from));
         to = shell ? to : nearest_free(s, t, to);
         EMIT(s, PUSHED, pushed, cause_of(c), .who = inside[i], .from = {from.x, from.y, from.z, from.map, 0},
              .to = {to.x, to.y, to.z, to.map, 0});
@@ -561,7 +634,10 @@ FN(drift_zone) // moves a zone away from its creator (Cloudkill), and those insi
     ent_id inside[128];
     const area_inst area = zone_area(c->s, z);
     const u32 n = a[2] != 0 ? area_entities(c->s, &area, inside, countof(inside)) : 0;
-    return sweep_along(c, (zone_id)a[0], ahead(g, z->pos, dx, dy, (i32)a[1] / 5), inside, n, SZ_HUGE, false);
+    point to = ahead(g, z->pos, dx, dy, (i32)a[1] / cell_ft(g));
+    if (g == GRID_FREE)
+        to.z = (i16)(height_at(c->s, to) + z->pos.z - height_at(c->s, z->pos));
+    return sweep_along(c, (zone_id)a[0], to, inside, n, SZ_HUGE, false);
 }
 // Could a shell with these creatures in it lie there? Not on anybody else, nor with them inside a wall.
 static bool shell_fits(session *s, const area_inst *shell, const ent_id *inside, u32 n, point was)
@@ -583,7 +659,8 @@ static bool shell_fits(session *s, const area_inst *shell, const ent_id *inside,
         for (u32 c = 0; c < space_size(g, wide); c++) {
             const point q = space_cell(g, to, wide, c);
             const terrain_def *ground = terrain_at(s, q);
-            if (ground == nullptr || ground->blocks_move || height_at(s, q) > q.z)
+            const i32 level = g == GRID_FREE ? height_at(s, to) + LEDGE : q.z;
+            if (ground == nullptr || ground->blocks_move || height_at(s, q) > level)
                 return false;
         }
     }
@@ -605,6 +682,8 @@ FN(roll_zone) // a hollow sphere rolls until something solid is in its way, whoe
     point last = from;
     for (i32 i = 1; i <= steps; i++) {
         area.origin = on_the_way(g, from, to, i, steps);
+        if (g == GRID_FREE)
+            area.origin.z = (i16)(height_at(s, area.origin) + from.z - height_at(s, from));
         if (!shell_fits(s, &area, inside, n, from))
             break;
         last = area.origin;
@@ -623,9 +702,12 @@ FN(pull_zone) // step by step toward a point
         const enum grid_kind g = grid_at(c->s, to);
         i32 dx, dy;
         direction_to(g, z->pos, 1, to, &dx, &dy);
-        const point p = ahead(g, z->pos, dx, dy, 1);
+        const i32 step = imin(5 / cell_ft(g), g == GRID_FREE ? point_distance(c->s, z->pos, to) : 1);
+        point p = ahead(g, z->pos, dx, dy, step);
         if (p.x == z->pos.x && p.y == z->pos.y)
             return DND_OK;
+        if (g == GRID_FREE)
+            p.z = (i16)(height_at(c->s, p) + z->pos.z - height_at(c->s, z->pos));
         TRY(zone_move(c->s, (zone_id)a[0], p));
     }
     return DND_OK;
@@ -633,7 +715,10 @@ FN(pull_zone) // step by step toward a point
 FN(beside)
 {
     const point from = point_unpack(a[0]);
-    const point p = compass_step(grid_at(c->s, from), from, (i32)a[2], (i32)(a[1] / 5));
+    const enum grid_kind g = grid_at(c->s, from);
+    point p = compass_step(g, from, (i32)a[2], (i32)(a[1] / cell_ft(g)));
+    if (g == GRID_FREE)
+        p.z = (i16)(height_at(c->s, p) + from.z - height_at(c->s, from));
     *ret = map_cell(&c->s->w, p.map, p.x, p.y) != nullptr ? point_pack(p) : a[0];
     return DND_OK;
 }
@@ -642,7 +727,10 @@ FN(shift_zone)
     const zone *z = zone_get(&c->s->w, (zone_id)a[0]);
     if (z == nullptr)
         return DND_OK;
-    const point p = compass_step(grid_at(c->s, z->pos), z->pos, (i32)a[2], (i32)(a[1] / 5));
+    const enum grid_kind g = grid_at(c->s, z->pos);
+    point p = compass_step(g, z->pos, (i32)a[2], (i32)(a[1] / cell_ft(g)));
+    if (g == GRID_FREE)
+        p.z = (i16)(height_at(c->s, p) + z->pos.z - height_at(c->s, z->pos));
     return map_cell(&c->s->w, p.map, p.x, p.y) != nullptr ? zone_move(c->s, (zone_id)a[0], p) : DND_OK;
 }
 FN(turn_zone_) { return zone_turn(c->s, (zone_id)a[0], COMPASS[a[1] & 7][0], COMPASS[a[1] & 7][1]); }
@@ -679,7 +767,7 @@ static status end_zone_or_spell(session *s, const zone *z)
 FN(breach)
 {
     bool done;
-    TRY(open_gap(c->s, (zone_id)a[0], point_unpack(a[1]), (i32)a[2] / 5, &done));
+    TRY(open_gap(c->s, (zone_id)a[0], point_unpack(a[1]), (i32)a[2], &done));
     *ret = done;
     return DND_OK;
 }

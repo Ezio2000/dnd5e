@@ -1,9 +1,9 @@
 // Plays random games: any class against any monster, random legal (and illegal) commands, random
-// answers, on squares and on hexagons. Looks for crashes, broken invariants, refused commands that
-// changed something, saves that don't round-trip and replays that don't repeat themselves.
+// answers, on squares, on hexagons and without a grid. Looks for crashes, broken invariants, refused
+// commands that changed something, saves that don't round-trip and replays that don't repeat themselves.
 //
 //   soak [--games N] [--seed S] [--steps N] [--log] [--stats] [--monster ID] [--class ID] [--item ID]
-//        [--grid 0|1|2]
+//        [--grid 0|1|2|3]
 #include "engine/session.h"
 
 // The engine's point and the public one have the same layout.
@@ -25,6 +25,7 @@ typedef struct player {
     session *s;
     bool defer;       // answer through dnd_answer() instead of inline
     u32 decisions;
+    i32 scale;        // cells to where a square of 5 feet would be
 } player;
 
 static u32 rnd(player *p, u32 n) // 0 .. n-1, independent of the engine's dice
@@ -328,8 +329,10 @@ static dnd_command random_command(player *p, ent *e)
         c.has_point = true;
     } else if (k < 30) {
         c.type = DND_CMD_MOVE;
-        c.point = (dnd_point){(i16)(e->pos.x + (i16)rnd(p, 13) - 6), (i16)(e->pos.y + (i16)rnd(p, 13) - 6),
-                          e->flying || chance(p, 10) ? (i16)rnd(p, 5) : e->pos.z, e->pos.map, 0};
+        const i32 far = 6 * p->scale;
+        c.point = (dnd_point){(i16)(e->pos.x + (i32)rnd(p, (u32)(2 * far + 1)) - far),
+                              (i16)(e->pos.y + (i32)rnd(p, (u32)(2 * far + 1)) - far),
+                              e->flying || chance(p, 10) ? (i16)rnd(p, 5 * (u32)p->scale) : e->pos.z, e->pos.map, 0};
         c.has_point = true;
         c.a = (i32)rnd(p, 6);
         c.b = chance(p, 10);
@@ -423,8 +426,9 @@ static void add_character(player *p, u8 map, i32 level)
 {
     session *s = p->s;
     dnd_command c = {.type = DND_CMD_CREATE_CHARACTER, .def = random_def(p, K_CLASS, opt.class), .text = "Hero",
-                     .a = 1, .b = 1, .point = {(i16)(3 + rnd(p, 6)), (i16)(3 + rnd(p, 14)), 0, map, 0},
-                     .has_point = true};
+                     .a = 1, .b = 1, .has_point = true,
+                     .point = {(i16)((3 + (i32)rnd(p, 6)) * p->scale), (i16)((3 + (i32)rnd(p, 14)) * p->scale), 0, map,
+                               0}};
     if (run(p, &c) != DND_OK)
         broken("cannot create a character", db_id(s->db, c.def));
     ent_id who = 0;
@@ -528,7 +532,7 @@ static void adversity(player *p)
         c = (dnd_command){.type = DND_CMD_ZONE, .def = trap, .c = 1 + (i32)rnd(p, 20), .has_point = true,
                           .a = chance(p, 50) ? 60 : 0, .b = 13, .dir_x = (i32)rnd(p, 3) - 1,
                           .dir_y = (i32)rnd(p, 3) - 1,
-                          .point = {(i16)rnd(p, 24), (i16)rnd(p, 20), 0, 1, 0}};
+                          .point = {(i16)((i32)rnd(p, 24) * p->scale), (i16)((i32)rnd(p, 20) * p->scale), 0, 1, 0}};
     } else {
         c = (dnd_command){.type = DND_CMD_SET, .text = weather[rnd(p, countof(weather))], .a = (i32)rnd(p, 2),
                           .point = {.map = 1}};
@@ -545,18 +549,22 @@ static void play(const dnd_content *db, u64 seed, u64 *hash, u64 *commands)
     session *s = p.s;
     if (opt.log)
         fprintf(stderr, "--- game %llu\n", (unsigned long long)seed);
-    dnd_command c = {.type = DND_CMD_MAP, .a = 24, .b = 20, .c = 1 + (i32)rnd(&p, 3), .point = {.map = 1},
-                     .d = opt.grid >= 0 ? opt.grid : (i32)(seed % GRID_COUNT),
+    const i32 grid = opt.grid >= 0 ? opt.grid : (i32)(seed % GRID_COUNT), scale = grid == GRID_FREE ? 5 : 1;
+    p.scale = scale;
+    dnd_command c = {.type = DND_CMD_MAP, .a = 24 * scale, .b = 20 * scale, .c = 1 + (i32)rnd(&p, 3),
+                     .point = {.map = 1}, .d = grid,
                      .def = chance(&p, 15) ? random_def(&p, K_TERRAIN, nullptr) : db_find(db, K_TERRAIN, "floor")};
     if (run(&p, &c) != DND_OK)
         broken("cannot make a map", dnd_last_error(s).reason);
     for (u32 i = rnd(&p, 5); i > 0; i--) {
-        dnd_point cells[12];
-        const i32 x = (i32)rnd(&p, 24), y = (i32)rnd(&p, 20);
-        for (u32 k = 0; k < countof(cells); k++)
-            cells[k] = (dnd_point){(i16)imin(x + (i32)(k % 4), 23), (i16)imin(y + (i32)(k / 4), 19), 0, 1, 0};
+        dnd_point cells[12 * 25];
+        const i32 x = (i32)rnd(&p, 24) * scale, y = (i32)rnd(&p, 20) * scale;
+        const u32 wide = 4 * (u32)scale, n = wide * 3 * (u32)scale;
+        for (u32 k = 0; k < n; k++)
+            cells[k] = (dnd_point){(i16)imin(x + (i32)(k % wide), 24 * scale - 1),
+                                   (i16)imin(y + (i32)(k / wide), 20 * scale - 1), 0, 1, 0};
         c = (dnd_command){.type = DND_CMD_TERRAIN, .def = random_def(&p, K_TERRAIN, nullptr), .path = cells,
-                          .path_count = countof(cells), .a = chance(&p, 20) ? 2 : 0, .point = {.map = 1}};
+                          .path_count = n, .a = chance(&p, 20) ? 2 * scale : 0, .point = {.map = 1}};
         (void)run(&p, &c);
     }
     const i32 level = 1 + (i32)rnd(&p, 20);
@@ -567,8 +575,9 @@ static void play(const dnd_content *db, u64 seed, u64 *hash, u64 *commands)
     for (u32 i = 0; i < foes; i++) {
         c = (dnd_command){.type = DND_CMD_SPAWN, .def = random_def(&p, K_MONSTER, i == 0 ? opt.monster : nullptr),
                           .a = 2,
-                          .point = {(i16)(12 + rnd(&p, 10)), (i16)(2 + rnd(&p, 16)), 0, 1, 0}, .has_point = true,
-                          .c = 3};
+                          .point = {(i16)((12 + (i32)rnd(&p, 10)) * scale), (i16)((2 + (i32)rnd(&p, 16)) * scale), 0, 1,
+                                    0},
+                          .has_point = true, .c = 3};
         (void)run(&p, &c);
     }
     round_trip(&p);

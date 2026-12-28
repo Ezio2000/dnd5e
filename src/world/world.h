@@ -27,7 +27,7 @@ typedef struct row_hdr {
 } row_hdr;
 
 typedef struct point {
-    i16 x, y, z; // cells: column and row; z counts 5-foot levels above the map's zero plane
+    i16 x, y, z; // cells: column and row; z counts 5-foot levels above the map's zero plane. Free maps: feet, all three
     u8 map;      // 0 = no grid ("theater of the mind"): everyone there is near everyone else
     u8 corner;   // areas: the point is a corner of the cell instead of its center, see spot_of()
 } point;
@@ -87,6 +87,10 @@ typedef struct turn_state {
     i16 extra_move;       // Dash and similar
     i16 straight;         // feet moved in a straight line since the last turn in direction
     i8 dir_x, dir_y;
+    // Free maps, where nobody moves in steps of 5 feet: what goes beyond whole feet, in parts of one (FINE)
+    u16 moved_part, straight_part;
+    u16 stride;           // since scripts last heard of its movement
+    u16 paces;            // ... and since the last time the ground, or a zone it is in, had its say about it
     def_id multi;         // open Multiattack
     u8 multi_left[6];
     u8 magic_actions;
@@ -369,8 +373,9 @@ typedef struct cell {
 } cell;
 
 // What the cells of a map look like, see grid.h. Each map has its own kind.
-enum grid_kind : u8 { GRID_SQUARE = DND_GRID_SQUARE, GRID_HEX, GRID_HEX_FLAT, GRID_COUNT };
-static_assert((int)GRID_HEX == DND_GRID_HEX && (int)GRID_HEX_FLAT == DND_GRID_HEX_FLAT);
+enum grid_kind : u8 { GRID_SQUARE = DND_GRID_SQUARE, GRID_HEX, GRID_HEX_FLAT, GRID_FREE, GRID_COUNT };
+static_assert((int)GRID_HEX == DND_GRID_HEX && (int)GRID_HEX_FLAT == DND_GRID_HEX_FLAT &&
+              (int)GRID_FREE == DND_GRID_FREE);
 
 typedef struct map_rec {
     u32 first;       // offset into the cell table

@@ -1,5 +1,5 @@
 // Movement: Opportunity Attacks, forced movement, falling, teleportation, mounts.
-#include "engine/session.h"
+#include "rules/walker.h"
 
 constexpr i32 STEP = 5;
 
@@ -7,15 +7,26 @@ constexpr i32 STEP = 5;
 i32 movement_left(session *s, ent *e, enum move_mode m)
 {
     const i32 speed = speed_of(s, e, m);
-    return speed <= 0 ? 0 : imax(speed + e->turn.extra_move - e->turn.moved, 0);
+    return speed <= 0 ? 0 : imax(speed + e->turn.extra_move - e->turn.moved - (e->turn.moved_part > 0), 0);
 }
 
 static bool counts_movement(session *s, const ent *e) { return s->w.hdr->combat.active && e->in_combat; }
 
-// Outside combat time doesn't matter, but nobody walks with a Speed of 0.
+// Outside combat time doesn't matter, but nobody walks with a Speed of 0. `cost` is in parts of a foot.
 static bool can_afford(session *s, ent *e, enum move_mode m, i32 cost)
 {
-    return counts_movement(s, e) ? movement_left(s, e, m) >= cost : speed_of(s, e, m) > 0;
+    const i32 speed = speed_of(s, e, m);
+    const turn_state *t = &e->turn;
+    return speed > 0 &&
+           (!counts_movement(s, e) || (speed + t->extra_move - t->moved) * FINE - t->moved_part >= cost);
+}
+
+// Adds to a number of feet and the parts of another one that come on top.
+static void add_up(i16 *feet, u16 *part, i32 more)
+{
+    const i32 all = *part + more;
+    *feet = (i16)imin(*feet + all / FINE, INT16_MAX);
+    *part = (u16)(all % FINE);
 }
 
 // --- grapples --------------------------------------------------------------------------------------------------------
@@ -32,6 +43,84 @@ status check_grapples(session *s, ent_id who)
     return DND_OK;
 }
 
+static dnd_point pub(point p) { return (dnd_point){p.x, p.y, p.z, p.map, 0}; }
+static bool same_place(point a, dnd_point b) { return a.x == b.x && a.y == b.y && a.z == b.z && a.map == b.map; }
+
+// --- telling about it ------------------------------------------------------------------------------------------------
+// On free maps one moves foot by foot, but whoever follows the events hears of whole stretches: the latest news about a
+// creature goes on as long as nothing but movement happens and nobody is asked anything.
+static void stretch_begins(session *s)
+{
+    s->stretch_event = s->events.len + 1;
+    s->stretch_decision = s->decision_no;
+}
+static void stretch_ends(session *s) { s->stretch_event = 0; }
+
+static dnd_event *news_to_continue(session *s, u32 type, ent_id who, point from, def_id cause, const char *mode)
+{
+    if (s->stretch_event == 0)
+        return nullptr;
+    for (u32 i = s->events.len; s->stretch_decision == s->decision_no && i >= s->stretch_event; i--) {
+        dnd_event *e = &s->events.data[i - 1].ev;
+        if (e->type == DND_EV_MOVED) {
+            if (e->u.moved.who == who)
+                return type == e->type && cause == e->cause && same_place(from, e->u.moved.to) &&
+                       sv_is(sv_from(mode), e->u.moved.mode) ? e : nullptr;
+        } else if (e->type != DND_EV_PUSHED) {
+            break;
+        } else if (e->u.pushed.who == who) {
+            return type == e->type && cause == e->cause && same_place(from, e->u.pushed.to) ? e : nullptr;
+        }
+        if (i == s->stretch_event)
+            return nullptr;
+    }
+    stretch_begins(s); // something else has come in between
+    return nullptr;
+}
+
+static void tell_moved(session *s, ent_id who, point from, point to, i32 cost, const char *mode)
+{
+    dnd_event *e = news_to_continue(s, DND_EV_MOVED, who, from, 0, mode);
+    if (e == nullptr) {
+        EMIT(s, MOVED, moved, 0, .who = who, .from = pub(from), .to = pub(to), .cost = cost, .mode = mode);
+        return;
+    }
+    e->u.moved.to = pub(to);
+    e->u.moved.cost += cost;
+    s->changes++;
+}
+
+static void tell_pushed(session *s, ent_id who, point from, point to, def_id cause)
+{
+    dnd_event *e = news_to_continue(s, DND_EV_PUSHED, who, from, cause, "");
+    if (e == nullptr) {
+        EMIT(s, PUSHED, pushed, cause, .who = who, .from = pub(from), .to = pub(to));
+        return;
+    }
+    e->u.pushed.to = pub(to);
+    s->changes++;
+}
+
+// Free maps: just as far behind as whoever holds it can reach.
+static point pulled_along(session *s, ent *a, ent *b, i32 range)
+{
+    const point was = b->pos;
+    i32 dx, dy;
+    direction_to(GRID_FREE, was, 0, a->pos, &dx, &dy);
+    point to = was;
+    for (i32 k = imax(distance_ft(s, a, b) - range, 1); distance_ft(s, a, b) > range && k < 1'000; k++) {
+        to = ahead(GRID_FREE, was, dx, dy, k);
+        to.z = (i16)height_at(s, to);
+        if (in_the_air(s, a->pos))
+            to.z = (i16)imax(to.z, a->pos.z);
+        b->pos = to;
+        if (dx == 0 && dy == 0)
+            break;
+    }
+    b->pos = was;
+    return to;
+}
+
 static status drag_grappled(session *s, ent_id who, point from)
 {
     FOR_ROWS(&s->w, TB_EFFECT, effect, f) {
@@ -41,18 +130,15 @@ static status drag_grappled(session *s, ent_id who, point from)
         const i32 range = f->vars[0] > 0 ? (i32)f->vars[0] : STEP;
         if (b == nullptr || distance_ft(s, a, b) <= range)
             continue;
-        point to = from;
+        const bool roams = grid_of(&s->w, from.map) == GRID_FREE && same_map(a, b);
+        point to = roams ? pulled_along(s, a, b, range) : from;
         if (!can_stand(s, b, to, false))
-            to = nearest_free(s, b, from);
-        EMIT(s, PUSHED, pushed, f->def, .who = f->owner,
-             .from = {b->pos.x, b->pos.y, b->pos.z, b->pos.map, 0},
-             .to = {to.x, to.y, to.z, to.map, 0});
+            to = nearest_free(s, b, to);
+        tell_pushed(s, f->owner, b->pos, to, f->def);
         TRY(relocate(s, f->owner, to, true));
     }
     return DND_OK;
 }
-
-static dnd_point pub(point p) { return (dnd_point){p.x, p.y, p.z, p.map, 0}; }
 
 // --- position changes ------------------------------------------------------------------------------------------------
 // Slippery ice: DC 10 Dexterity or fall, the first time on a turn that somebody steps onto it and at the start of a
@@ -77,8 +163,6 @@ status ice_underfoot(session *s, ent_id who, bool turn_begins)
     return ok ? DND_OK : eff_apply(s, who, &a, nullptr);
 }
 
-static bool same_place(point a, dnd_point b) { return a.x == b.x && a.y == b.y && a.z == b.z && a.map == b.map; }
-
 // Whether the latest news about a creature is that it has got there.
 static bool told_of(const session *s, ent_id who, point to)
 {
@@ -100,7 +184,7 @@ static void taken_along(session *s, ent *e, point to)
 {
     if (same_place(e->pos, pub(to)))
         return;
-    EMIT(s, MOVED, moved, 0, .who = e->h.id, .from = pub(e->pos), .to = pub(to), .mode = "carried");
+    tell_moved(s, e->h.id, e->pos, to, 0, "carried");
     e->pos = to;
 }
 
@@ -116,7 +200,7 @@ status relocate(session *s, ent_id who, point to, bool forced)
         if ((from.map == MAP_ELSEWHERE) != (to.map == MAP_ELSEWHERE)) // leaves the scene or comes back
             EMIT(s, TELEPORTED, teleported, 0, .who = who, .from = pub(from), .to = pub(to));
         else
-            EMIT(s, PUSHED, pushed, 0, .who = who, .from = pub(from), .to = pub(to));
+            tell_pushed(s, who, from, to, 0);
     }
     e->pos = to;
     s->changes++;
@@ -202,6 +286,23 @@ static i32 turns_between(i32 a, i32 b)
     return a == b ? 0 : a == 7 || b == 7 ? 3 : imin(d, 6 - d);
 }
 
+// Free maps: how far somebody has come without turning much; `dir_x` and `dir_y` say where it was heading, in
+// hundredths. A slight bend, by no more than a twentieth of a full turn altogether, doesn't break a run.
+static void track_run(turn_state *t, const stretch *leg, i32 length)
+{
+    const i32 dx = leg->to.x - leg->from.x, dy = leg->to.y - leg->from.y;
+    if (dx == 0 && dy == 0)
+        return; // straight up or down
+    const i32 far = (i32)isqrt_up((u64)((i64)dx * dx + (i64)dy * dy)), x = dx * 100 / far, y = dy * 100 / far;
+    if (x * t->dir_x + y * t->dir_y < 9'500) {
+        t->dir_x = (i8)x;
+        t->dir_y = (i8)y;
+        t->straight = 0;
+        t->straight_part = 0;
+    }
+    add_up(&t->straight, &t->straight_part, length);
+}
+
 static void track_straight(turn_state *t, enum grid_kind g, point from, point to)
 {
     if (g != GRID_SQUARE) {
@@ -225,7 +326,73 @@ static void track_straight(turn_state *t, enum grid_kind g, point from, point to
     }
 }
 
-status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mode mode, bool jump)
+// The way along a path, step by step. On free maps its points may be far apart: in between it is a straight line.
+typedef struct course {
+    const point *path;
+    u32 n, at;   // points, and the one it leads to at the moment
+    enum grid_kind grid;
+    enum move_mode mode;
+    bool jump;
+    point here;  // where whoever follows it should be by now
+    stretch leg; // free maps: the way to that point,
+    i32 done;    // how much of it is over,
+    bool level;  // and whether it keeps to the ground
+} course;
+
+static void take_aim(session *s, course *c) // a new stretch
+{
+    point to = c->path[c->at];
+    const i32 ground = height_at(s, to);
+    const bool afloat = c->mode == MM_FLY || (map_info(&s->w, to.map)->underwater && c->mode != MM_BURROW);
+    const bool clings = c->mode == MM_CLIMB && (to.z > ground || c->here.z > height_at(s, c->here));
+    c->level = !afloat && !clings;
+    to.z = (i16)(c->level ? ground : imax(to.z, ground));
+    c->leg = stretch_to(c->here, to, c->level);
+    stretch_begins(s);
+}
+
+static bool next_step(session *s, course *c, point *to, i32 *length)
+{
+    while (c->at < c->n) {
+        if (c->grid != GRID_FREE) {
+            *to = c->path[c->at++];
+            *length = STEP * FINE;
+        } else {
+            if (c->done == 0)
+                take_aim(s, c);
+            if (c->leg.steps == 0) {
+                c->at++;
+                continue;
+            }
+            const i32 i = ++c->done, n = c->leg.steps;
+            *length = stretch_step(&c->leg, i);
+            *to = stretch_at(&c->leg, i);
+            if (i == n)
+                *to = c->leg.to;
+            else if (c->jump) // in an arc that is a quarter as high as it is wide
+                to->z = (i16)(imax(c->leg.from.z, c->leg.to.z) + (i64)c->leg.length / FINE * i * (n - i) / (n * n));
+            else if (c->level)
+                to->z = (i16)height_at(s, *to);
+            if (i == n) {
+                c->done = 0;
+                c->at++;
+            }
+        }
+        if (same_place(c->here, pub(*to)))
+            continue;
+        c->here = *to;
+        return true;
+    }
+    return false;
+}
+
+static status hear_of_steps(session *s, ent_id who, i32 feet)
+{
+    fire_args a = {.role = {who}, .ctx = {.s = s, .mover = who, .walked = feet}};
+    return fire(s, EV_MOVED, &a);
+}
+
+static status follow(session *s, ent_id who, const point *path, u32 n, enum move_mode mode, bool jump)
 {
     static const char *const names[] = {"walk", "climb", "swim", "fly", "burrow"};
     ent *e = E(s, who);
@@ -242,37 +409,43 @@ status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mo
                 high = i;
         mode = way_to(s, e, path[high], mode);
     }
-    const bool in_combat = counts_movement(s, e);
+    const bool in_combat = counts_movement(s, e), roams = grid_of(&s->w, e->pos.map) == GRID_FREE;
     point room = e->pos; // the last place on the way where it could stop
-    bool moved = false;
+    bool moved = false, unheard = false;
     if (mode == MM_FLY && speed_of(s, e, MM_FLY) == 0)
         return refuse(s, DND_E_NO_MOVEMENT, "no_fly_speed", 0, who, 0);
     if (in_combat && has_flag(s, e, FL_MOVE_OR_ACT) && (e->turn.action_used || e->turn.bonus_used))
         return refuse(s, DND_E_NO_MOVEMENT, "may_only_move_or_act", 0, who, 0);
-    for (u32 i = 0; i < n; i++) {
+    course c = {.path = path, .n = n, .grid = grid_of(&s->w, e->pos.map), .mode = mode, .jump = jump, .here = e->pos};
+    i16 feet = 0; // what the way has cost so far, in the same measure as what counts against its Speed
+    u16 part = in_combat ? e->turn.moved_part : 0;
+    for (u32 i = 0;; i++) {
         e = E(s, who);
         if (e == nullptr || e->dead)
             break; // something on the way stopped the creature
         const point from = e->pos;
-        point to = path[i];
-        if (e->carrier != 0 || (i > 0 && !same_place(from, pub(path[i - 1]))))
+        if (e->carrier != 0 || !same_place(c.here, pub(from)))
             break; // ... or took it elsewhere
-        if (to.x == from.x && to.y == from.y && to.z == from.z)
-            continue;
+        point to;
+        i32 length;
+        if (!next_step(s, &c, &to, &length))
+            break;
+        const i32 no = (i32)c.at - (c.done == 0); // the point it leads to
         const bool fly = mode == MM_FLY, climb = mode == MM_CLIMB;
         step_info st;
-        TRY(step_price(s, e, from, to, fly || jump ? MM_FLY : climb ? MM_CLIMB : MM_WALK, &st));
+        TRY(step_price(s, e, jump && roams ? to : from, to, fly || jump ? MM_FLY : climb ? MM_CLIMB : MM_WALK, length,
+                       &st));
         if (climb && to.z > height_at(s, to) && !has_hold(s, e, to))
-            return refuse(s, DND_E_BLOCKED, "nothing_to_climb", 0, who, (i32)i);
+            return refuse(s, DND_E_BLOCKED, "nothing_to_climb", 0, who, no);
         if (!st.ok)
-            return refuse(s, DND_E_BLOCKED, "path_blocked", 0, who, (i32)i);
+            return refuse(s, DND_E_BLOCKED, "path_blocked", 0, who, no);
         const enum move_mode pay = mode == MM_BURROW ? MM_BURROW : jump ? MM_WALK : st.mode;
-        const i32 cost = jump ? STEP : st.cost;
+        const i32 cost = jump ? length : st.cost;
         if (!can_afford(s, e, pay, cost)) {
-            if (i == 0)
+            if (i == 0 && (roams || no == 0))
                 return refuse(s, DND_E_NO_MOVEMENT, speed_of(s, e, pay) == 0 ? "speed_is_zero"
                               : "not_enough_movement", 0,
-                              who, cost);
+                              who, ceil_div(cost, FINE));
             break;
         }
         if (approaches_fear(s, e, to))
@@ -286,22 +459,38 @@ status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mo
         if (e == nullptr || e->dead || !can_afford(s, e, pay, cost))
             break;
         if (in_combat)
-            e->turn.moved = (i16)(e->turn.moved + cost);
-        track_straight(&e->turn, grid_of(&s->w, to.map), from, to);
+            add_up(&e->turn.moved, &e->turn.moved_part, cost);
+        if (roams)
+            track_run(&e->turn, &c.leg, length);
+        else
+            track_straight(&e->turn, c.grid, from, to);
         e->flying = fly;
         e->climbing = climb && to.z > height_at(s, to);
-        EMIT(s, MOVED, moved, 0, .who = who, .from = pub(from), .to = pub(to), .cost = cost,
-             .mode = jump ? "jump" : names[pay]);
+        const i32 before = feet;
+        add_up(&feet, &part, cost);
+        tell_moved(s, who, from, to, feet - before, jump ? "jump" : names[pay]);
         moved = true;
         TRY(relocate(s, who, to, false));
         TRY(drag_grappled(s, who, from));
-        fire_args a = {.role = {who}, .ctx = {.s = s, .mover = who}};
-        TRY(fire(s, EV_MOVED, &a));
+        // Scripts hear of every 5 feet, wherever these end.
+        e = E(s, who);
+        const i32 since = !roams ? length : e != nullptr ? e->turn.stride + length : 0;
+        unheard = since < STEP * FINE;
+        if (roams && e != nullptr)
+            e->turn.stride = (u16)(unheard ? since : since % FINE);
+        if (!unheard)
+            TRY(hear_of_steps(s, who, since / FINE));
         e = E(s, who);
         if (e != nullptr && e->carrier == 0 && can_stand(s, e, e->pos, false))
             room = e->pos;
     }
     e = E(s, who);
+    if (unheard && e != nullptr && !e->dead) { // and of the rest
+        const i32 since = e->turn.stride;
+        e->turn.stride = (u16)(since % FINE);
+        TRY(hear_of_steps(s, who, since / FINE));
+        e = E(s, who);
+    }
     if (e == nullptr || e->dead)
         return DND_OK;
     // Nobody may choose to end a move in another creature's space; whoever is stopped there stays there.
@@ -311,6 +500,7 @@ status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mo
         EMIT(s, MOVED, moved, 0, .who = who, .from = pub(e->pos), .to = pub(to), .mode = names[mode]);
         TRY(relocate(s, who, to, true));
     }
+    stretch_ends(s);
     e = E(s, who);
     if (e->flying && e->pos.z <= height_at(s, e->pos))
         e->flying = false;
@@ -319,6 +509,13 @@ status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mo
         return DND_OK;
     fire_args a = {.role = {who}, .ctx = {.s = s, .mover = who}};
     return fire(s, EV_MOVE_END, &a);
+}
+
+status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mode mode, bool jump)
+{
+    const status st = follow(s, who, path, n, mode, jump);
+    stretch_ends(s);
+    return st;
 }
 
 status move_to(session *s, ent_id who, point dest, enum move_mode mode)
@@ -367,6 +564,48 @@ status keep_saddle(session *s, ent_id rider, bool gone, bool *stays)
     return *stays && !gone ? DND_OK : leave_mount(s, rider, !*stays);
 }
 
+// Free maps: foot by foot in just that direction. The ground may slope, but whatever rises more steeply than one would
+// slide up stops the creature; past an edge it sails on as far as it was pushed before it falls.
+static status shove_freely(session *s, ent_id who, point from, i32 feet, bool toward)
+{
+    constexpr i32 BUMP = 2;
+    ent *e = E(s, who);
+    point start = e->pos, to = start;
+    bool over = in_the_air(s, start);
+    for (i32 i = 0, gone = 0; i < feet; i++) {
+        e = E(s, who);
+        if (toward && cells_apart(GRID_FREE, from, e->pos) <= 1)
+            break;
+        if (e->pos.x != to.x || e->pos.y != to.y) {
+            start = e->pos;
+            gone = 0;
+        }
+        i32 dx, dy;
+        direction_to(GRID_FREE, from, 0, start, &dx, &dy);
+        if (dx == 0 && dy == 0)
+            dx = 1; // the same place: pick a direction
+        to = ahead(GRID_FREE, start, toward ? -dx : dx, toward ? -dy : dy, ++gone);
+        const i32 ground = height_at(s, to);
+        if (ground > e->pos.z + BUMP)
+            break;
+        over = !e->flying && ground < e->pos.z - LEDGE ? true : over && ground < e->pos.z;
+        to.z = (i16)(over || e->flying ? imax(e->pos.z, ground) : ground);
+        if (same_place(e->pos, pub(to)))
+            continue;
+        if (!can_stand(s, e, to, false))
+            break;
+        s->shoving++;
+        const status moved = relocate(s, who, to, true);
+        s->shoving--;
+        TRY(moved);
+        e = E(s, who);
+        if (e == nullptr || e->dead)
+            return DND_OK;
+        e->climbing = false; // torn off
+    }
+    return DND_OK;
+}
+
 // The way straight away from a place; on squares one of eight.
 static void away_from(enum grid_kind g, point from, point p, i32 *dx, i32 *dy)
 {
@@ -400,6 +639,13 @@ status push_entity(session *s, ent_id who, point from, i32 feet, bool toward)
         }
     }
     const enum grid_kind g = grid_of(&s->w, from.map);
+    if (g == GRID_FREE) {
+        stretch_begins(s);
+        const status st = shove_freely(s, who, from, feet, toward);
+        stretch_ends(s);
+        TRY(st);
+        return settle(s, who);
+    }
     point start = e->pos, to = start; // where its way begins, where it has got
     for (i32 i = 0, gone = 0; i < feet / STEP; i++) {
         e = E(s, who);
@@ -452,7 +698,7 @@ status settle(session *s, ent_id who)
         if (!grounded || (has_flag(s, e, FL_HOVER) && !e->dead))
             return DND_OK;
     }
-    const i32 feet = (e->pos.z - ground) * STEP;
+    const i32 feet = (e->pos.z - ground) * cell_ft(grid_of(&s->w, e->pos.map));
     e->flying = false;
     point to = e->pos;
     to.z = (i16)ground;

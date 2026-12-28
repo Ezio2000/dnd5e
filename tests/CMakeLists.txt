@@ -21,9 +21,9 @@ foreach(file ${SCENARIOS})
   get_filename_component(name ${file} NAME_WE)
   add_test(NAME scenario.${name} COMMAND scenario ${file})
 endforeach()
-# Everything once more on hexagons, except for the scripts that are broken on purpose.
+# Everything once more on hexagons and without a grid, except for the scripts that are broken on purpose.
 list(FILTER SCENARIOS EXCLUDE REGEX broken_rules)
-foreach(grid hex hex_flat)
+foreach(grid hex hex_flat free)
   add_test(NAME scenarios.on_${grid} COMMAND scenario --on ${grid} ${SCENARIOS})
 endforeach()
 

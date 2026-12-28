@@ -242,12 +242,13 @@ FN(side_of) // -1 or 1 for the two sides of a wall (inside and outside of a ring
     const enum grid_kind g = grid_of(&c->s->w, z->pos.map);
     const spot v = from_to(spot_of(g, z->pos), spot_of(g, e->pos)), d = bearing(g, z->dir_x, z->dir_y);
     if (z->shape == AREA_WALL) {
-        const i64 aside = cross(v, d);
-        *ret = aside * aside <= dot(g, d, d) ? 0 : aside < 0 ? -1 : 1;
+        const i64 aside = cross(v, d), near = 5 / cell_ft(g);
+        *ret = aside * aside <= near * near * dot(g, d, d) ? 0 : aside < 0 ? -1 : 1;
         return DND_OK;
     }
-    const i64 r = z->size / 5, v2 = dot(g, v, v); // a ring half as wide as the area, in half cells
-    *ret = v2 > unit2(g) * r * r ? 1 : v2 > unit2(g) * (r - 2) * (r - 2) ? 0 : -1;
+    const i64 r = z->size / cell_ft(g), v2 = dot(g, v, v); // a ring half as wide as the area, in half cells
+    const i64 inner = i64_max(r - 10 / cell_ft(g), 0);
+    *ret = v2 > unit2(g) * r * r ? 1 : v2 > unit2(g) * inner * inner ? 0 : -1;
     return DND_OK;
 }
 FN(senses_truly) // perceives by Blindsight or Truesight, which illusions don't fool
@@ -325,12 +326,12 @@ FN(terrain_near)
 {
     const point p = point_unpack(a[0]);
     const enum grid_kind g = grid_of(&c->s->w, p.map);
-    const i32 r = (i32)i64_max(a[2], 0) / 5;
+    const i32 r = (i32)iclamp(sat_i32(a[2]), 0, 1'000) / cell_ft(g);
     for (i32 y = p.y - r; y <= p.y + r && *ret == 0; y++)
         for (i32 x = p.x - r; x <= p.x + r && *ret == 0; x++) {
             const cell *k = map_cell(&c->s->w, p.map, x, y);
-            *ret = k != nullptr && k->terrain == a[1] &&
-                   cells_apart(g, p, (point){.x = (i16)x, .y = (i16)y}) <= r;
+            const point q = {.x = (i16)x, .y = (i16)y};
+            *ret = k != nullptr && k->terrain == a[1] && steps_between(g, p, one_cell(g), q, one_cell(g)) <= r;
         }
     return DND_OK;
 }

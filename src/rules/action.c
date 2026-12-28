@@ -596,6 +596,8 @@ static status pick_place(session *s, use_ctx *u, const dnd_command *cmd, bool di
                 break;
             last = p;
         }
+        if (grid == GRID_FREE)
+            last.z = (i16)imax(last.z, height_at(s, last));
         u->point = last;
     }
     return direction && wall ? ask_wall_direction(s, u, cause, u->area_size, u->area_width) : DND_OK;

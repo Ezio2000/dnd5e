@@ -12,7 +12,8 @@ static const struct {
 } PARAMS[] = {
     {0, "name", FTEXT}, {0, "actor", FACTOR}, {0, "target", FTARGET}, {0, "team", FA}, {0, "controller", FB},
     {DND_CMD_MAP, "width", FA}, {DND_CMD_MAP, "height", FB}, {DND_CMD_MAP, "light", FC},
-    {DND_CMD_TERRAIN, "height", FA}, {DND_CMD_TERRAIN, "light", FB},
+    {DND_CMD_TERRAIN, "height", FA}, {DND_CMD_TERRAIN, "light", FB}, {DND_CMD_TERRAIN, "width", FC},
+    {DND_CMD_TERRAIN, "rise", FD},
     {DND_CMD_ZONE, "seconds", FA}, {DND_CMD_ZONE, "dc", FB}, {DND_CMD_ZONE, "level", FC},
     {DND_CMD_SPAWN, "level", FC}, {DND_CMD_CREATE_CHARACTER, "level", FC}, {DND_CMD_CREATE_CHARACTER, "wealth", FDIR_X},
     {DND_CMD_SET, "property", FTEXT}, {DND_CMD_SET, "value", FA},
@@ -62,6 +63,7 @@ static const struct {
     {DND_CMD_MAP, "light", "bright", FC, 3, false},
     {DND_CMD_MAP, "grid", "square", FD, DND_GRID_SQUARE, false}, {DND_CMD_MAP, "grid", "hex", FD, DND_GRID_HEX, false},
     {DND_CMD_MAP, "grid", "hex_flat", FD, DND_GRID_HEX_FLAT, false},
+    {DND_CMD_MAP, "grid", "free", FD, DND_GRID_FREE, false},
     {DND_CMD_READY, "when", "manual", FB, 0, false}, {DND_CMD_READY, "when", "approach", FB, 1, false},
     {DND_CMD_READY, "when", "attack", FB, 2, false}, {DND_CMD_READY, "when", "cast", FB, 3, false},
     {DND_CMD_READY, "when", "move", FB, 4, false},
@@ -245,6 +247,16 @@ static status build_command(session *s, const json *req, u32 cmd, dnd_command *c
             c->d = (i32)spell;
             continue;
         }
+        if (cmd == DND_CMD_TERRAIN && (sv_is(k, "from") || sv_is(k, "to"))) { // the corners of a rectangle
+            if (places == nullptr && (places = arena_array(&s->tmp, dnd_point, 2)) == nullptr)
+                return DND_E_NOMEM;
+            if (!point_param(v, &places[sv_is(k, "to") ? 1 : 0]))
+                return refuse_param(s, k, "bad_point");
+            c->path = places;
+            c->path_count++;
+            c->c = 1;
+            continue;
+        }
         if (sv_is(k, "to") || sv_is(k, "at")) {
             if (!point_param(v, &c->point))
                 return refuse_param(s, k, "bad_point");
@@ -273,7 +285,9 @@ static status build_command(session *s, const json *req, u32 cmd, dnd_command *c
             c->path = places;
             continue;
         }
-        if (sv_is(k, "targets") || sv_is(k, "spells") || sv_is(k, "dice_results")) {
+        c->d = sv_is(k, "kinds") ? 1 : c->d;
+        if (sv_is(k, "targets") || sv_is(k, "spells") || sv_is(k, "dice_results") || sv_is(k, "heights") ||
+            sv_is(k, "kinds")) {
             u32 *list = arena_array(&s->tmp, u32, v->count + 1);
             if (list == nullptr)
                 return DND_E_NOMEM;

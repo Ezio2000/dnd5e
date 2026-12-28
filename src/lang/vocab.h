@@ -234,7 +234,8 @@ constexpr u32 HOOK_WORDS = (HOOK_COUNT + 63) / 64;
     X(WHO, "who", VT_ENT, CX_WHO, 0)                                                               \
     X(THAT, "that", VT_EFF, CX_THAT, 0)                                                            \
     X(MOVER, "mover", VT_ENT, CX_MOVE, 0)                                                          \
-    X(DISTANCE_FALLEN, "distance_fallen", VT_INT, CX_MOVE, 0)
+    X(DISTANCE_FALLEN, "distance_fallen", VT_INT, CX_MOVE, 0)                                      \
+    X(DISTANCE_MOVED, "distance_moved", VT_INT, CX_MOVE, 0) /* feet since the last time */
 
 enum field_id : u8 {
 #define X(n, s, t, c, w) F_##n,

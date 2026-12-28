@@ -209,7 +209,7 @@ typedef struct rctx {
     ent_id subject; // whom the event being answered is about
     def_id form;  // stat block being considered
     eff_id that;
-    i32 fallen;
+    i32 fallen, walked; // feet
     u64 against;  // conditions applied after the save about to be made (see OP_VS)
     bool *cancel; // set by cancel()
     bool hook;    // an effect or zone reacting to an event: `use` belongs to somebody else
@@ -262,6 +262,8 @@ struct dnd_session {
     void *decide_user;
     // output
     vec(event_slot) events;
+    u32 stretch_event;      // free maps: from this one on, news about a creature on its way may go on; 0 = none
+    u32 stretch_decision;   // ... unless somebody has decided anything since
     vec(dnd_term) terms;
     vec(u8) rolls;
     u32 delivered;          // handed to the host already (across replays)
@@ -556,13 +558,18 @@ typedef struct area_shape_inst {
 [[nodiscard]] u32 area_entities(session *s, const area_inst *a, ent_id *out, u32 cap);
 
 // --- movement --------------------------------------------------------------------------------------------------------
+constexpr i32 FINE = 1'024; // what movement costs is reckoned in so many parts of a foot
+constexpr i32 LEDGE = 5;    // feet: whoever walks can step onto something as high as that, and down again
+[[nodiscard]] i32 rim_room(enum grid_kind g, u32 i); // free maps: a body may lean over a ledge with its i-th cell
+
 // path.c
 typedef struct step_info {
     bool ok;
-    i32 cost;
+    i32 cost;            // parts of a foot
     enum move_mode mode; // the speed that pays for the step
 } step_info;
-[[nodiscard]] status step_price(session *s, ent *e, point from, point to, enum move_mode mode, step_info *out);
+[[nodiscard]] status step_price(session *s, ent *e, point from, point to, enum move_mode mode, i32 length,
+                                step_info *out);
 [[nodiscard]] enum move_mode way_to(session *s, ent *e, point to, enum move_mode wish); // how it really gets there
 [[nodiscard]] status find_path(session *s, ent *e, point dest, i32 within, enum move_mode *mode, i32 feet, point *out,
                                u32 cap, u32 *n, i32 *cost); // feet: the most it may take, -1 = whatever it takes
@@ -636,11 +643,11 @@ typedef struct zone_args {
 [[nodiscard]] bool gap_has_cell(session *s, const zone *z, opening g, point p);
 // Hexagons: the cells that a gap takes out of the area, one after the other. `i` starts at 0.
 [[nodiscard]] bool next_in_gap(session *s, const zone *z, opening g, u32 *i, point *p);
-[[nodiscard]] status open_gap(session *s, zone_id id, point at, i32 cells, bool *done); // cells = 0: a section
+[[nodiscard]] status open_gap(session *s, zone_id id, point at, i32 feet, bool *done); // feet = 0: a section
 [[nodiscard]] status wall_section(session *s, point at, ent_id *out); // the object to strike there, 0 = none
 [[nodiscard]] status section_falls(session *s, ent_id who);
-// The ground turns into other terrain (-1 = as it is) or sinks, n cells across; whoever stands there falls.
-[[nodiscard]] status change_ground(session *s, point p, i32 n, i32 terrain, i32 depth);
+// The ground turns into other terrain (-1 = as it is) or sinks, so many feet across; whoever stands there falls.
+[[nodiscard]] status change_ground(session *s, point p, i32 feet, i32 terrain, i32 depth);
 [[nodiscard]] status tidy_ground(session *s); // doors that aren't there any more
 [[nodiscard]] bool zone_affects(session *s, zone *z, ent *e);
 [[nodiscard]] status zone_exempt(session *s, zone_id id, ent_id who); // spares one creature

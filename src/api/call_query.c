@@ -124,8 +124,9 @@ static void zone_summary(jw *w, session *s, const zone *z)
         jw_open(w, '[');
         for (u32 i = 0; i < z->n_gaps; i++) {
             const opening g = z->gaps[i];
-            if (grid_of(&s->w, z->pos.map) == GRID_SQUARE) {
-                write_gap(w, (point){.x = g.x, .y = g.y, .z = z->pos.z, .map = z->pos.map}, g.cells * 5);
+            if (!is_hex(grid_of(&s->w, z->pos.map))) {
+                write_gap(w, (point){.x = g.x, .y = g.y, .z = z->pos.z, .map = z->pos.map},
+                          g.cells * cell_ft(grid_of(&s->w, z->pos.map)));
                 continue;
             }
             point p;
@@ -795,7 +796,7 @@ static status query_map(session *s, const json *req, jw *w)
     const u8 id = (u8)json_int(req, "map", 1);
     if (id == 0 || id >= MAX_MAPS || !s->w.hdr->maps[id].used)
         return refuse(s, DND_E_NOT_FOUND, "no_such_map", 0, 0, id);
-    static const char *const grids[] = {"square", "hex", "hex_flat"};
+    static const char *const grids[GRID_COUNT] = {"square", "hex", "hex_flat", "free"};
     const map_rec *m = &s->w.hdr->maps[id];
     JW_STR(w, "grid", grids[m->grid]);
     JW_INT(w, "width", m->w);

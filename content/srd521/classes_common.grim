@@ -24,7 +24,7 @@ fn stride_at_once(feet: int) {
 }
 effect unhindered_stride "Unhindered Stride" (feet) {
   flag no_opportunity
-  on moved { feet -= 5; if feet <= 0 { end } }
+  on moved { feet -= distance_moved; if feet <= 0 { end } }
 }
 
 // Regains expended spell slots of level 5 or lower worth up to `budget` levels.

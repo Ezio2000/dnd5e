@@ -123,7 +123,9 @@ function play(seed) {
     if (parsed.events) since = request.op === 'answer' || request.op === 'cancel' ? `${since.slice(0, 300)} ${text}` : text;
     return parsed;
   };
-  const cell = () => [below(24), below(18), 0, 1];
+  const grid = pick(['square', 'hex', 'hex_flat', 'free']);
+  const size = grid === 'free' ? { width: 60, height: 45 } : { width: 24, height: 18 };
+  const cell = () => [below(size.width), below(size.height), 0, 1];
   const answer = (d) => {
     if (next() < 0.02) return undefined; // changed its mind
     if (d.kind === 'confirm') return next() < 0.5;
@@ -148,7 +150,11 @@ function play(seed) {
     }
     return response;
   };
-  send({ op: 'map', map: 1, width: 24, height: 18, terrain: 'floor', light: pick(['dark', 'dim', 'bright']), grid: pick(['square', 'hex', 'hex_flat']) });
+  send({ op: 'map', map: 1, ...size, terrain: 'floor', light: pick(['dark', 'dim', 'bright']), grid });
+  if (grid === 'free') { // a hill with a cliff behind it
+    send({ op: 'terrain', from: [20, 0], to: [34, 30], height: 0, rise: 15 });
+    send({ op: 'terrain', terrain: 'rubble', from: [2, 20], to: [12, 40], height: 2 });
+  }
   for (let i = 0; i < 2; i++) {
     run({ op: 'create_character', class: pick(classes), name: `Hero ${i + 1}`, at: [3, 4 + 5 * i, 0, 1], team: 1 });
     for (let l = below(6); l > 0; l--) run({ op: 'level_up', actor: i + 1, force: true });

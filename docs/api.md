@@ -2,7 +2,7 @@
 
 同一套能力有两种用法：结构化的 C 接口，和一个收发 JSON 文本的函数 `dnd_call()`。JavaScript 绑定建立在后者之上。
 
-- [概念](#概念)：[六边形地图](#六边形地图)
+- [概念](#概念)：[六边形地图](#六边形地图) · [自由地图](#自由地图)
 - [C 接口](#c-接口)
 - [JSON 接口](#json-接口)：[命令](#命令) · [查询](#查询) · [事件](#事件) · [问题](#问题) · [状态码](#状态码)
 - [可选规则](#可选规则)
@@ -14,7 +14,7 @@
 
 **id 与定义。** 生物、物品、效果、区域用数字 id 引用，0 表示“无”；失效的 id 永远不会指向别的东西。规则元素用名字引用：`"fireball"`、`"goblin_warrior"`，嵌套定义形如 `"knight.greatsword"`。
 
-**空间。** 地图由 5 尺格组成，每张地图各自选择网格：方格，或尖顶、平顶的六边形（见[下文](#六边形地图)）。位置是 `[x, y, z, 地图]`，`z` 以 5 尺为一级：省略 `z` 即地面，移动时则保持在空中或水中的现有高度；省略地图即该生物所在的地图，没有则为 1 号。体型大的生物以坐标最小的一格定位。距离按格计算，斜向同价。地图编号 0 表示不用网格（“剧场式”）：大家彼此相邻，攻击与法术照常进行。范围以所给的点为中心：球与圆柱按半径，立方体按边长；边长为偶数格时，多出的一格在坐标较大的一侧。锥形、直线与从自身发出的立方体由施放者的位置沿 `direction` 展开。
+**空间。** 地图由 5 尺格组成，每张地图各自选择网格：方格，或尖顶、平顶的六边形（见[下文](#六边形地图)）；也可以不分格子，让生物自由站位（见[自由地图](#自由地图)）。位置是 `[x, y, z, 地图]`，`z` 以 5 尺为一级：省略 `z` 即地面，移动时则保持在空中或水中的现有高度；省略地图即该生物所在的地图，没有则为 1 号。体型大的生物以坐标最小的一格定位。距离按格计算，斜向同价。地图编号 0 表示不用网格（“剧场式”）：大家彼此相邻，攻击与法术照常进行。范围以所给的点为中心：球与圆柱按半径，立方体按边长；边长为偶数格时，多出的一格在坐标较大的一侧。锥形、直线与从自身发出的立方体由施放者的位置沿 `direction` 展开。
 
 **墙与门。** `attack`、`cast`（可以物体为目标的法术）与 `damage` 可以用 `at` 指明一格墙、门、窗、铁栏、家具，引擎便在那里放一个代表它的物体（带有 AC 与生命值），此后也可以用它的编号攻击；它被摧毁时地形随之改变（`terrain_changed`）。门另有 `open_door`（每回合一次免费）与 `pick_door_lock` 两个动作，用 `at` 指明是哪一扇。
 
@@ -49,6 +49,30 @@
 - **逐格报告。** `terrain_changed`、`zone_breached` 与 `state` 的 `zones[].gaps` 不用方块，而是逐格列出，`size` 都是 5。
 
 以格宽为单位，格心在屏幕上的位置是 `(x + (y&1)/2, y·√3/2)`（`hex`）或 `(x·√3/2, y + (x&1)/2)`（`hex_flat`）。[`examples/shared/grid.js`](../examples/shared/grid.js) 有现成的换算：格心与角点、点选、占位、方向。
+
+### 自由地图
+
+`grid` 为 `free` 的地图上没有看得见的格子，适合《博德之门 3》那样自由走位、地形高低起伏的玩法。规则照旧，命令、查询与事件的格式也不变，变的是单位和形状：
+
+- **单位是尺。** 地图的宽与高、位置的 x 和 y、高度 z 与地形的海拔都以 1 尺为单位，全部是整数。引擎内部用 1 尺见方的小格记录地形，这也是位置的精度。
+- **体型是圆。** 生物的位置是身体的中心。中型及以下占直径 3 尺的圆，大型 6 尺，超大型 10 尺，巨型 15 尺；身高依次按 5、10、15、20 尺计。身体之间不能重叠。
+- **距离是直线。** 从身体边缘量到身体边缘，高低差也计算在内，不足 1 尺的进位；紧贴着是 1 尺。球、锥形、直线与立方体都是真正的几何形状，可以朝任意方向；身体有一部分在范围内就会被波及。
+- **走法。** `move` 的 `to` 由引擎寻路；`path` 则是一串拐点，两点之间走直线，因此可以直接交给它前端自己的寻路结果。花费按实际长度计，精确到千分之一尺；`moved` 事件每走完一段直线、或途中被打断时发出一个。借机攻击在离开触及范围的那一刻触发；“每移动 5 尺”的效果按累计路程计算。
+- **坡、台阶与悬崖。** 45° 以内的坡不多花移动力。再陡的，或 5 尺以内的台阶，可以直接走上去，每升高 1 尺按攀爬计价；下降 5 尺以内也不会摔。更高的悬崖要用 `mode: "climb"` 攀爬，或者跳、飞。
+- **视线从眼睛出发。** 膝盖高的起伏不挡视线，土坡与墙会挡。掩护看目标的左、中、右三处在高、低两个高度上有几处被挡：一至三处是半身掩护，更多是四分之三，全挡住是完全掩护；近旁的矮墙与路上的其他生物也算。
+- **推与摔。** 被推开的生物沿准确的方向滑出去，过了边缘继续飞完剩下的距离再坠落。
+- **会变的地形。** 门、窗、树这样的东西占好几个小格，开关与破坏时整个一起变。`terrain_changed` 说明的是：自 `at` 起边长 `size` 尺的方块内，原来是 `was` 的部分变成了 `terrain`。区域的缺口（`zone_breached` 与 `gaps`）以 `at` 为中心。
+
+成片的地形不必逐格列出：`terrain` 可以用 `from`、`to` 指明一个矩形，加上 `rise` 就是坡道；`heights` 与 `kinds` 则逐行给出整块地形的海拔与种类。
+
+```json
+{"op": "map", "map": 1, "width": 200, "height": 160, "grid": "free"}
+{"op": "terrain", "from": [60, 0], "to": [79, 40], "height": 0, "rise": 15}
+{"op": "terrain", "from": [80, 0], "to": [140, 40], "height": 15}
+{"op": "terrain", "terrain": "wall", "from": [30, 50], "to": [31, 90]}
+```
+
+每个地点只有一层地面：桥下能走人、屋里分楼层，都请用不同的地图表示。
 
 ## C 接口
 
@@ -134,8 +158,8 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 
 | 命令 | 参数 | 作用 |
 |---|---|---|
-| `map` | **map**：整数，**width**：整数，**height**：整数，terrain：`terrain`，light：`dark` / `dim` / `bright`，grid：`square` / `hex` / `hex_flat` | 创建（或替换）一张由 5 尺格组成的地图，编号从 1 起。`grid` 是这张地图的网格：方格（默认）、尖顶六边形、平顶六边形，见“六边形地图”。 |
-| `terrain` | terrain：`terrain`，**cells**：位置列表，map：整数，height：整数，light：整数 | 修改格子的地形、海拔（5 尺为一级）与光照（0 随地图，1 黑暗，2 微光，3 明亮）。 |
+| `map` | **map**：整数，**width**：整数，**height**：整数，terrain：`terrain`，light：`dark` / `dim` / `bright`，grid：`square` / `hex` / `hex_flat` / `free` | 创建（或替换）一张由 5 尺格组成的地图，或一张以尺计量的自由地图，编号从 1 起。`grid` 是这张地图的网格：方格（默认）、尖顶六边形、平顶六边形，见“六边形地图”。 |
+| `terrain` | terrain：`terrain`，cells：位置列表，from：位置，to：位置，direction：方向，rise：整数，heights：整数列表，kinds：整数列表，at：位置，width：整数，map：整数，height：整数，light：整数 | 修改格子的地形、海拔（5 尺为一级，自由地图上为尺）与光照（0 随地图，1 黑暗，2 微光，3 明亮）。用 `cells` 逐格列出，或用 `from`、`to` 指明矩形的两角，`rise` 是坡道升高多少（沿 `direction`，否则沿较长的一边）；`heights`（海拔）或 `kinds`（`map_info` 中 `terrain_names` 的序号）自 `at` 起逐行给出整块地形，每行 `width` 格。 |
 | `zone` | **zone**：`zone`，at：位置，direction：方向，target：生物，actor：生物，seconds：整数，dc：整数，level：整数 | 在世界中放置一个区域：陷阱、云雾、整张地图的天气。`target` 为它跟随的生物，`actor` 为归属者，`level` 供陷阱等按等级伸缩。 |
 | `spawn` | **monster**：`monster`，at：位置，name：文本，team：整数，controller：整数，level：整数 | 按数据卡放入一个生物或物件。`level` 供随法术环阶伸缩的召唤物使用。 |
 | `create_character` | **class**：`class`，name：文本，at：位置，team：整数，controller：整数，species：`species`，level：整数，alignment：`lawful_good` / `neutral_good` / `chaotic_good` / `lawful_neutral` / `neutral` / `chaotic_neutral` / `lawful_evil` / `neutral_evil` / `chaotic_evil` / `unaligned`，wealth：布尔 | 创建角色；`choices` 未涵盖的选择会逐一询问。`wealth` 给予较高起始等级（5 级起）的额外金钱。 |
@@ -337,7 +361,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `traveled` | `miles_tenths` `hours` `pace` `lost` | 旅行结果 |
 | `crafted` | `who` `item_type` `days` `cost_cp` | 制作完成 |
 | `discovered` | `who` `zone` `zone_type` | 发现隐藏的陷阱等区域 |
-| `terrain_changed` | `at` `size` `terrain` `depth` | 脚本改变了地形：自 `at` 起边长 `size` 尺的方块变为 `terrain`，或下沉 `depth` 尺；六边形地图上每格一个事件 |
+| `terrain_changed` | `at` `size` `was` `terrain` `depth` | 脚本改变了地形：自 `at` 起边长 `size` 尺的方块变为 `terrain`，或下沉 `depth` 尺；六边形地图上每格一个事件，自由地图上只涉及方块内原来是 `was` 的部分 |
 | `preset_ignored` | `who` `prompt` | `choices` 中的答案不合法，改为询问 |
 | `note` | `who` `key` `rule` `value` | 其他值得显示的信息，`key` 为稳定的标识 |
 | `narrative` | `who` `rule` `text` | 由主持人裁定的效果，`text` 为说明 |

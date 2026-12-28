@@ -81,20 +81,74 @@ static status make_map(session *s, const dnd_command *c)
     return st;
 }
 
+static i8 elevation(i32 v) { return (i8)iclamp(v, -100, 100); }
+
+static status lay_cell(session *s, const dnd_command *c, dnd_point p, i32 height, i32 no)
+{
+    cell *k = edit_cell(&s->w, p.map != 0 ? p.map : c->point.map != 0 ? c->point.map : 1, p.x, p.y);
+    if (k == nullptr)
+        return refuse(s, DND_E_ARG, "outside_the_map", 0, 0, no);
+    if (c->def != 0)
+        k->terrain = db_index(s->db, c->def);
+    k->height = elevation(height);
+    k->light = (u8)iclamp(c->b, 0, 3);
+    return DND_OK;
+}
+
+// A rectangle, level or as a ramp.
+static status lay_block(session *s, const dnd_command *c)
+{
+    const dnd_point a = c->path[0], b = c->path[1];
+    const i32 x0 = imin(a.x, b.x), x1 = imax(a.x, b.x), y0 = imin(a.y, b.y), y1 = imax(a.y, b.y);
+    i32 dx = c->dir_x, dy = c->dir_y;
+    if (dx == 0 && dy == 0) { // along the longer side
+        dx = x1 - x0 >= y1 - y0 ? b.x - a.x : 0;
+        dy = dx == 0 ? b.y - a.y : 0;
+    }
+    const i32 low = imin(x0 * dx, x1 * dx) + imin(y0 * dy, y1 * dy);
+    const i32 far = imax(x0 * dx, x1 * dx) + imax(y0 * dy, y1 * dy) - low;
+    for (i32 y = y0; y <= y1; y++)
+        for (i32 x = x0; x <= x1; x++) {
+            const i32 up = far == 0 ? 0 : floor_div(2 * c->d * (x * dx + y * dy - low) + far, 2 * far);
+            TRY(lay_cell(s, c, (dnd_point){(i16)x, (i16)y, 0, a.map, 0}, c->a + up, 0));
+        }
+    return DND_OK;
+}
+
+// Whole landscapes: heights or kinds of terrain, row by row.
+static status lay_rows(session *s, const dnd_command *c)
+{
+    const point at = to_point(s, c->point, 0);
+    const i32 wide = imax(c->c, 1);
+    for (u32 i = 0; i < c->target_count; i++) {
+        cell *k = edit_cell(&s->w, at.map, at.x + (i32)i % wide, at.y + (i32)i / wide);
+        if (k == nullptr)
+            return refuse(s, DND_E_ARG, "outside_the_map", 0, 0, (i32)i);
+        if (c->d == 0)
+            k->height = elevation((i32)c->targets[i]);
+        else if (c->targets[i] < s->db->by_kind[K_TERRAIN].len)
+            k->terrain = (u8)c->targets[i];
+        else
+            return refuse(s, DND_E_ARG, "not_terrain", 0, 0, (i32)i);
+    }
+    return DND_OK;
+}
+
 static status set_terrain(session *s, const dnd_command *c)
 {
     if (c->def != 0 && db_def(s->db, c->def)->kind != K_TERRAIN)
         return refuse(s, DND_E_ARG, "not_terrain", c->def, 0, 0);
-    for (u32 i = 0; i < c->path_count; i++) {
-        const dnd_point p = c->path[i];
-        cell *k = edit_cell(&s->w, p.map != 0 ? p.map : c->point.map != 0 ? c->point.map : 1, p.x, p.y);
-        if (k == nullptr)
-            return refuse(s, DND_E_ARG, "outside_the_map", 0, 0, (i32)i);
-        if (c->def != 0)
-            k->terrain = db_index(s->db, c->def);
-        k->height = (i8)iclamp(c->a, -100, 100);
-        k->light = (u8)iclamp(c->b, 0, 3);
+    if (c->target_count == 0 && c->path_count == 0)
+        return refuse(s, DND_E_ARG, "no_cells", 0, 0, 0);
+    if (c->target_count > 0) {
+        TRY(lay_rows(s, c));
+    } else if (c->c != 0) {
+        if (c->path_count != 2 || iabs(c->dir_x) > 100 || iabs(c->dir_y) > 100 || iabs(c->d) > 200)
+            return refuse(s, DND_E_ARG, "bad_rectangle", 0, 0, 0);
+        TRY(lay_block(s, c));
     }
+    for (u32 i = 0; c->c == 0 && i < c->path_count; i++)
+        TRY(lay_cell(s, c, c->path[i], c->a, (i32)i));
     return tidy_ground(s);
 }
 
@@ -212,7 +266,9 @@ static status jump(session *s, ent *e, point dest)
 {
     dest.z = (i16)height_at(s, dest);
     const enum grid_kind g = grid_of(&s->w, e->pos.map);
-    const i32 steps = cells_apart(g, e->pos, dest), feet = steps * 5, up = (dest.z - e->pos.z) * 5;
+    const bool roams = g == GRID_FREE; // in one leap instead of many steps
+    const i32 steps = roams ? 1 : cells_apart(g, e->pos, dest), up = (dest.z - e->pos.z) * cell_ft(g);
+    const i32 feet = steps_between(g, e->pos, one_cell(g), dest, one_cell(g)) * cell_ft(g);
     const bool nimble = has_tagged_effect(s, e, "jumps_with_dexterity") &&
         ability_score(s, e, 1) > ability_score(s, e, 0);
     const u32 ability = nimble ? 1 : 0;
@@ -334,6 +390,11 @@ static status land(session *s, ent_id who)
     TRY(need_turn(s, e));
     point path[64];
     u32 n = 0;
+    if (grid_of(&s->w, e->pos.map) == GRID_FREE && in_the_air(s, e->pos)) {
+        path[n] = e->pos;
+        path[n++].z = (i16)height_at(s, e->pos);
+        return move_along(s, who, path, n, MM_FLY, false);
+    }
     for (i32 z = e->pos.z - 1; z >= height_at(s, e->pos) && n < countof(path); z--) {
         path[n] = e->pos;
         path[n++].z = (i16)z;

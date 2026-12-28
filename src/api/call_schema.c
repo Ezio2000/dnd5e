@@ -15,13 +15,17 @@ static const op_doc COMMANDS[] = {
     {"zone", "zone:@zone! at:point direction:direction target:creature actor:creature seconds:int dc:int level:int",
      "Puts an area into the world: a trap, a cloud, the weather of a map. target = what it moves with, actor = "
      "whose it is."},
-    {"map", "map:int! width:int! height:int! terrain:@terrain light:dark|dim|bright grid:square|hex|hex_flat",
+    {"map", "map:int! width:int! height:int! terrain:@terrain light:dark|dim|bright grid:square|hex|hex_flat|free",
      "Creates (or replaces) a map of 5-foot cells. Maps have numbers from 1, and each has a grid of its own: squares, "
      "hexagons in rows of which the odd ones are shifted to the right by half a cell (hex), or hexagons in columns of "
-     "which the odd ones are shifted down (hex_flat)."},
-    {"terrain", "terrain:@terrain cells:points! map:int height:int light:int",
-     "Changes cells: their terrain, their elevation in 5-foot steps, their light (0 = as the map, 1 dark, 2 dim, "
-     "3 bright)."},
+     "which the odd ones are shifted down (hex_flat). On a free map nobody keeps to any cells: size, places and "
+     "heights are in feet there, and creatures stand and walk wherever they like."},
+    {"terrain", "terrain:@terrain cells:points from:point to:point direction:direction rise:int heights:ints "
+     "kinds:ints at:point width:int map:int height:int light:int",
+     "Changes cells: their terrain, their elevation in 5-foot steps (free maps: in feet), their light (0 = as the map, "
+     "1 dark, 2 dim, 3 bright). Either those listed in `cells`, or a rectangle with the corners `from` and `to`, which "
+     "rises by `rise` in a direction (else along its longer side) if it is a ramp. For whole landscapes, `heights` or "
+     "`kinds` (numbers in terrain_names, see map_info) go row by row from `at`, `width` cells in each."},
     {"spawn", "monster:@monster! at:point name:text team:int controller:int level:int",
      "Brings in a creature or object from a stat block. level = level of the spell for scaling stat blocks."},
     {"create_character", "class:@class! name:text at:point team:int controller:int species:@species level:int "

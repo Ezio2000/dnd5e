@@ -276,7 +276,9 @@ static status make_room(session *s, ent_id who, def_id cause)
     const enum grid_kind g = grid_of(&s->w, here.map);
     const i32 n = space_of(s, e);
     for (u32 i = space_size(g, n); i-- > 0;) {
-        const point p = space_with(g, here, n, i);
+        point p = space_with(g, here, n, i);
+        if (g == GRID_FREE)
+            p.z = usual_level(s, e, p);
         if (can_stand(s, e, p, false))
             to = p;
     }

@@ -376,6 +376,7 @@ static status field_get(rctx *c, enum field_id f, i64 *out)
     case F_THAT: v = c->that; break;
     case F_MOVER: v = c->mover; break;
     case F_DISTANCE_FALLEN: v = c->fallen; break;
+    case F_DISTANCE_MOVED: v = c->walked; break;
     case F_COUNT: unreachable();
     }
     *out = v;

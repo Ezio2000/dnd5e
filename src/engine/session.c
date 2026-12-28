@@ -130,6 +130,7 @@ void refuel(session *s)
 static void begin_run(session *s)
 {
     s->decision_no = 0;
+    s->stretch_event = 0;
     if (s->cmd.c.preset_count > 0)
         memset(s->cmd.asked, 0, s->cmd.c.preset_count);
     s->events.len = 0;

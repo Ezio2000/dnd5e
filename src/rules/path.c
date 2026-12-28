@@ -1,38 +1,10 @@
 // Where a creature can go and what it costs. Whoever walks keeps to the ground; whoever flies, climbs or swims under
 // water chooses its height as well.
-#include "engine/session.h"
+#include "rules/walker.h"
 
 constexpr i32 STEP = 5;
 
 // --- costs -----------------------------------------------------------------------------------------------------------
-// What a creature brings to every step it takes and whatever could be in its way, looked up once.
-typedef struct obstacle {
-    point pos;
-    i32 n;        // cells across
-    bool solid;   // can't be passed
-    bool slows;
-    bool perilous; // can be entered, but nobody would unless told to
-} obstacle;
-typedef struct zone_edge {
-    area_inst area;
-    i32 difficult;
-    bool blocks, confines, inside;
-} zone_edge;
-typedef struct walker {
-    enum grid_kind grid;
-    i32 n;        // cells across
-    u32 cells;    // that it takes up
-    bool ghost, water_walk, fast_climb, sure_footed, crawls, ice_walk, earth_glide;
-    bool swims, climbs;
-    bool careful; // looks for a way on its own
-    i32 drag;     // extra feet per step for a creature held in a grapple
-    obstacle *obst;
-    zone_edge *edges;
-    u32 n_obst, n_edges;
-    void *mem;
-    usize bytes;
-} walker;
-
 static bool may_pass(session *s, ent *e, ent *o)
 {
     return is_ally(s, e, o) || has_flag(s, o, FL_CANT_ACT) || size_of(s, o) == SZ_TINY ||
@@ -42,19 +14,19 @@ static bool may_pass(session *s, ent *e, ent *o)
            size_of(s, o) <= stat_value(s, e, ST_OVERRUNS, 0, SZ_TINY, nullptr, nullptr);
 }
 
-static i32 grapple_drag(session *s, ent *e)
+static bool drags_somebody(session *s, ent *e)
 {
     FOR_ROWS(&s->w, TB_EFFECT, effect, f)
         if (f->def == s->db->wk.grappled && f->source == e->h.id && f->owner != e->h.id) {
             ent *held = E(s, f->owner);
             if (held != nullptr && size_of(s, held) != SZ_TINY && size_of(s, e) - size_of(s, held) < 2 &&
                 !(size_of(s, held) <= size_of(s, e) && has_tagged_effect(s, e, "fast_wrestler")))
-                return STEP;
+                return true;
         }
-    return 0;
+    return false;
 }
 
-static status walker_open(session *s, ent *e, walker *w)
+status walker_open(session *s, ent *e, walker *w)
 {
     *w = (walker){
         .grid = grid_of(&s->w, e->pos.map),
@@ -68,7 +40,7 @@ static status walker_open(session *s, ent *e, walker *w)
         .earth_glide = has_tagged_effect(s, e, "earth_glide"),
         .swims = speed_of(s, e, MM_SWIM) > 0,
         .climbs = speed_of(s, e, MM_CLIMB) > 0,
-        .drag = grapple_drag(s, e),
+        .drags = drags_somebody(s, e),
     };
     w->cells = space_size(w->grid, w->n);
     const table_state *t = s->w.hdr->t;
@@ -100,14 +72,17 @@ static status walker_open(session *s, ent *e, walker *w)
     }
     return DND_OK;
 }
-static void walker_close(session *s, walker *w) { mem_free(&s->alloc, w->mem, w->bytes); }
+void walker_close(session *s, walker *w) { mem_free(&s->alloc, w->mem, w->bytes); }
 
 static bool footprint_clear(session *s, const walker *w, point to, bool *difficult)
 {
     for (u32 k = 0; k < w->cells; k++) {
         const point q = space_cell(w->grid, to, w->n, k);
-        const terrain_def *t = terrain_at(s, q);
-        if (t == nullptr || (t->blocks_move && !w->ghost && !(t->earth && w->earth_glide)) || q.z < height_at(s, q))
+        const cell *c = map_cell(&s->w, q.map, q.x, q.y);
+        const terrain_def *t =
+            c != nullptr ? DB_GET(s->db, terrain, s->db->enum_def[K_TERRAIN][c->terrain]) : nullptr;
+        if (t == nullptr || (t->blocks_move && !w->ghost && !(t->earth && w->earth_glide)) ||
+            c->height > q.z + rim_room(w->grid, k))
             return false;
         for (u32 i = 0; i < w->n_edges; i++) {
             const zone_edge *z = &w->edges[i];
@@ -118,7 +93,8 @@ static bool footprint_clear(session *s, const walker *w, point to, bool *difficu
     }
     for (u32 i = 0; i < w->n_obst; i++) {
         const obstacle *o = &w->obst[i];
-        if (!spaces_meet(w->grid, o->pos, o->n, to, w->n) || o->pos.z >= to.z + w->n || to.z >= o->pos.z + o->n)
+        if (!spaces_meet(w->grid, o->pos, o->n, to, w->n) ||
+            gap_between(o->pos.z, tall(w->grid, o->n), to.z, tall(w->grid, w->n)) > 0)
             continue;
         if (o->solid || (o->perilous && w->careful))
             return false;
@@ -127,16 +103,17 @@ static bool footprint_clear(session *s, const walker *w, point to, bool *difficu
     return true;
 }
 
-// `mode` is how the creature wants to move; the step may have to be paid with another speed.
-static step_info step_cost(session *s, const walker *w, point from, point to, enum move_mode mode)
+// Steps lead to a neighboring cell. On free maps those who walk take the ground as it comes, as long as it doesn't rise
+// or fall by more than they can step onto; it is climbing where it gets steeper than a slope.
+step_info step_cost(session *s, const walker *w, point from, point to, enum move_mode mode, i32 length)
 {
+    const bool roams = w->grid == GRID_FREE, flying = mode == MM_FLY, below = map_info(&s->w, to.map)->underwater;
+    const i32 dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z, away = cells_apart(w->grid, from, to);
     // Climbing is every step that ends hanging on the wall, and every way down from there.
-    const bool flying = mode == MM_FLY;
-    const bool aloft = mode == MM_CLIMB &&
-                       (to.z > height_at(s, to) || (to.z != from.z && from.z > height_at(s, from)));
-    step_info r = {.cost = STEP, .mode = MM_WALK};
-    const i32 dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
-    if (from.map != to.map || imax(cells_apart(w->grid, from, to), iabs(dz)) != 1)
+    const bool aloft = mode == MM_CLIMB && (to.z > height_at(s, to) || (dz != 0 && from.z > height_at(s, from)));
+    step_info r = {.cost = STEP * FINE, .mode = MM_WALK};
+    if (from.map != to.map || (!roams && imax(away, iabs(dz)) != 1) ||
+        (roams && (away > 1 || iabs(dz) > (flying || aloft || below ? 1 : LEDGE))))
         return r;
     bool difficult = false;
     if (!footprint_clear(s, w, to, &difficult))
@@ -156,17 +133,18 @@ static step_info step_cost(session *s, const walker *w, point from, point to, en
         }
     }
     const terrain_def *t = terrain_at(s, to);
-    const bool below = map_info(&s->w, to.map)->underwater, grounded = !flying && (!below || to.z <= height_at(s, to));
+    const bool grounded = !flying && (!below || to.z <= height_at(s, to));
+    const i32 rise = roams && grounded && !aloft && dz > 1 ? dz * FINE : 0; // on top of the way along the ground
+    i32 times = 1;     // feet of movement for every foot of the way
+    bool hard = false; // it climbs without being made for it
     if (flying) {
         r.mode = MM_FLY;
     } else if (below || t->deep) {
         r.mode = w->swims ? MM_SWIM : MM_WALK;
-        if (r.mode == MM_WALK && (below || !w->water_walk))
-            r.cost += STEP;
-    } else if (t->climb || dz > 0 || aloft) {
+        times += r.mode == MM_WALK && (below || !w->water_walk);
+    } else if (t->climb || aloft || (roams ? rise > 0 : dz > 0)) {
         r.mode = w->climbs ? MM_CLIMB : MM_WALK;
-        if (r.mode == MM_WALK && !w->fast_climb)
-            r.cost += STEP;
+        hard = r.mode == MM_WALK && !w->fast_climb;
     } else if (t->liquid && !w->water_walk && !w->swims) {
         difficult = true; // shin- to waist-deep
     }
@@ -179,20 +157,22 @@ static step_info step_cost(session *s, const walker *w, point from, point to, en
         for (u32 i = 0; i < w->n_edges; i++)
             if (w->edges[i].difficult > factor && area_has_cell(s, &w->edges[i].area, to))
                 factor = w->edges[i].difficult;
-        r.cost += STEP * (factor - 1);
+        times += factor - 1;
     }
-    if (w->crawls && !flying)
-        r.cost += STEP;
-    r.cost += w->drag;
+    times += (w->crawls && !flying) + w->drags;
+    if (roams)
+        r.cost = length * (times + (hard && (t->climb || aloft))) + rise * (times + hard);
+    else
+        r.cost *= times + hard;
     r.ok = true;
     return r;
 }
 
-status step_price(session *s, ent *e, point from, point to, enum move_mode mode, step_info *out)
+status step_price(session *s, ent *e, point from, point to, enum move_mode mode, i32 length, step_info *out)
 {
     walker w;
     TRY(walker_open(s, e, &w));
-    *out = step_cost(s, &w, from, to, mode);
+    *out = step_cost(s, &w, from, to, mode, length);
     walker_close(s, &w);
     return DND_OK;
 }
@@ -211,8 +191,7 @@ enum move_mode way_to(session *s, ent *e, point to, enum move_mode wish)
 }
 
 // --- searching: A* over cells, with the cost function of real movement -----------------------------------------------
-// Costs are kept in fractions of a foot so that of two equally long ways the straighter one wins.
-constexpr i32 PATH_SCALE = 1'024;
+// Costs are kept in parts of a foot (FINE) so that of two equally long ways the straighter one wins.
 constexpr i32 HEADROOM = 4;   // how much higher than everything else a flight may lead: over the heads of giants
 constexpr i32 MAX_LAYERS = 320;
 constexpr i32 DETOUR = 32;    // cells by which a flight or a climb may stray from the direct way
@@ -232,8 +211,7 @@ typedef struct survey {
     i32 low, layers;        // ... and the heights, for those who choose
     u32 cells, nodes, start;
     i32 *cost;              // the cheapest way found so far
-    i32 *rank;              // the same plus what is still to come at least
-    u32 *heap, *slot, n;    // nodes by rank, and where in the heap each of them is, counted from 1
+    frontier next;          // by that plus what is still to come at least
     u8 *from;               // the step that led there
     void *mem;
     usize bytes;
@@ -253,34 +231,34 @@ static point place_of(const survey *v, u32 node)
     return p;
 }
 
-static void put(survey *v, u32 at, u32 node)
+static void put(frontier *f, u32 at, u32 node)
 {
-    v->heap[at] = node;
-    v->slot[node] = at + 1;
+    f->heap[at] = node;
+    f->slot[node] = at + 1;
 }
 
-static void enqueue(survey *v, u32 node) // a new one, or one that has moved up in rank
+void frontier_put(frontier *f, u32 node)
 {
-    u32 i = v->slot[node] != 0 ? v->slot[node] - 1 : v->n++;
-    for (; i > 0 && v->rank[v->heap[(i - 1) / 2]] > v->rank[node]; i = (i - 1) / 2)
-        put(v, i, v->heap[(i - 1) / 2]);
-    put(v, i, node);
+    u32 i = f->slot[node] != 0 ? f->slot[node] - 1 : f->n++;
+    for (; i > 0 && f->rank[f->heap[(i - 1) / 2]] > f->rank[node]; i = (i - 1) / 2)
+        put(f, i, f->heap[(i - 1) / 2]);
+    put(f, i, node);
 }
 
-static u32 dequeue(survey *v)
+u32 frontier_take(frontier *f)
 {
-    const u32 top = v->heap[0], last = v->heap[--v->n];
-    v->slot[top] = 0;
+    const u32 top = f->heap[0], last = f->heap[--f->n];
+    f->slot[top] = 0;
     u32 i = 0;
-    for (u32 c; (c = 2 * i + 1) < v->n; i = c) {
-        if (c + 1 < v->n && v->rank[v->heap[c + 1]] < v->rank[v->heap[c]])
+    for (u32 c; (c = 2 * i + 1) < f->n; i = c) {
+        if (c + 1 < f->n && f->rank[f->heap[c + 1]] < f->rank[f->heap[c]])
             c++;
-        if (v->rank[v->heap[c]] >= v->rank[last])
+        if (f->rank[f->heap[c]] >= f->rank[last])
             break;
-        put(v, i, v->heap[c]);
+        put(f, i, f->heap[c]);
     }
-    if (v->n > 0)
-        put(v, i, last);
+    if (f->n > 0)
+        put(f, i, last);
     return top;
 }
 
@@ -337,13 +315,13 @@ static status survey_open(session *s, ent *e, const point *dest, enum move_mode 
     }
     v->w.careful = true;
     v->cost = v->mem;
-    v->rank = v->cost + v->nodes;
-    v->heap = (u32 *)(void *)(v->rank + v->nodes);
-    v->slot = v->heap + v->nodes;
-    v->from = (u8 *)(v->slot + v->nodes);
+    v->next.rank = v->cost + v->nodes;
+    v->next.heap = (u32 *)(void *)(v->next.rank + v->nodes);
+    v->next.slot = v->next.heap + v->nodes;
+    v->from = (u8 *)(v->next.slot + v->nodes);
     for (u32 i = 0; i < v->nodes; i++) {
         v->cost[i] = INT32_MAX;
-        v->slot[i] = 0;
+        v->next.slot[i] = 0;
     }
     return DND_OK;
 }
@@ -397,10 +375,10 @@ static u32 explore(survey *v, const goal *g, i32 feet)
     const enum move_mode gait = v->mode == MM_FLY || v->mode == MM_CLIMB ? v->mode : MM_WALK;
     v->start = node_at(v, v->e->pos);
     v->cost[v->start] = 0;
-    v->rank[v->start] = steps_left(v, v->e->pos, g) * STEP * PATH_SCALE;
-    enqueue(v, v->start);
-    while (v->n > 0) {
-        const u32 here = dequeue(v);
+    v->next.rank[v->start] = steps_left(v, v->e->pos, g) * STEP * FINE;
+    frontier_put(&v->next, v->start);
+    while (v->next.n > 0) {
+        const u32 here = frontier_take(&v->next);
         const point p = place_of(v, here);
         if (g != nullptr && steps_left(v, p, g) == 0 && (here == v->start || can_stand(s, v->e, p, false)))
             return here;
@@ -418,15 +396,15 @@ static u32 explore(survey *v, const goal *g, i32 feet)
                 continue;
             if (!conceivable(v, p, q))
                 continue;
-            const step_info st = step_cost(s, &v->w, p, q, gait);
-            const i32 cost = v->cost[here] + st.cost * PATH_SCALE + detour(v, p, q, g);
+            const step_info st = step_cost(s, &v->w, p, q, gait, STEP * FINE);
+            const i32 cost = v->cost[here] + st.cost + detour(v, p, q, g);
             const u32 there = node_at(v, q);
-            if (!st.ok || cost >= v->cost[there] || (feet >= 0 && cost / PATH_SCALE > feet))
+            if (!st.ok || cost >= v->cost[there] || (feet >= 0 && cost / FINE > feet))
                 continue;
             v->cost[there] = cost;
-            v->rank[there] = cost + steps_left(v, q, g) * STEP * PATH_SCALE;
+            v->next.rank[there] = cost + steps_left(v, q, g) * STEP * FINE;
             v->from[there] = (u8)k;
-            enqueue(v, there);
+            frontier_put(&v->next, there);
         }
     }
     return v->nodes;
@@ -442,6 +420,8 @@ static status search(session *s, ent *e, point dest, i32 within, enum move_mode 
 {
     *n = 0;
     *cost = 0;
+    if (grid_of(&s->w, e->pos.map) == GRID_FREE)
+        return roam_search(s, e, dest, within, mode, feet, out, cap, n, cost);
     survey v;
     TRY(survey_open(s, e, &dest, mode, feet, &v));
     const goal g = {.at = dest, .within = within / STEP};
@@ -463,7 +443,7 @@ static status search(session *s, ent *e, point dest, i32 within, enum move_mode 
         }
         if (len <= cap) {
             *n = len;
-            *cost = v.cost[end] / PATH_SCALE;
+            *cost = v.cost[end] / FINE;
         }
     }
     survey_close(&v);
@@ -502,6 +482,8 @@ status survey_reach(session *s, ent *e, enum move_mode mode, i32 feet, reach_map
     *out = (reach_map){};
     if (!on_a_map(s, e))
         return DND_OK;
+    if (grid_of(&s->w, e->pos.map) == GRID_FREE)
+        return roam_reach(s, e, mode, feet, out);
     survey v;
     TRY(survey_open(s, e, nullptr, mode, feet, &v));
     (void)explore(&v, nullptr, feet);
@@ -514,7 +496,7 @@ status survey_reach(session *s, ent *e, enum move_mode mode, i32 feet, reach_map
         p.z = (i16)(v.layered && mode != MM_CLIMB ? imax(e->pos.z, ground) : ground);
         const bool looked = !v.layered || (p.z >= v.low && p.z < v.low + v.layers);
         const i32 cost = looked ? v.cost[node_at(&v, p)] : INT32_MAX;
-        out->cost[i] = cost != INT32_MAX && can_stand(s, e, p, false) ? cost / PATH_SCALE : -1;
+        out->cost[i] = cost != INT32_MAX && can_stand(s, e, p, false) ? cost / FINE : -1;
     }
     survey_close(&v);
     return st;

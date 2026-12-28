@@ -694,7 +694,9 @@ zone rolling_stone_trap "Rolling Stone" {
   text "A pressure plate releases an orb of solid stone, which rolls where the zone points until it hits a wall."
   tags [trap]; secret; detect investigation 15
   area cube 5; affects any
-  on enter when !who.flying {
+  vars sprung = 0
+  on enter when !who.flying && sprung == 0 {
+    sprung = 1 // the stone itself may touch the plate
     note("trap_sprung")
     let stone = summon(rolling_stone, at: zone.point)
     apply(stone, rolling, var: facing(zone), free: true)

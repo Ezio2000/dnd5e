@@ -34,7 +34,7 @@ const { actions, spells, economy } = game.call({ op: 'actions', actor: 1 });
 
 全部命令、查询与事件见[接口文档](../../docs/api.md)；在 TypeScript 中它们都有精确的类型。
 
-地图的网格由 `map` 命令的 `grid` 决定：`'square'`、`'hex'` 或 `'hex_flat'`。引擎只谈列与行；怎样画六边形、怎样由点击算出格子，见 [`examples/shared/grid.js`](../../examples/shared/grid.js)。
+地图的网格由 `map` 命令的 `grid` 决定：`'square'`、`'hex'`、`'hex_flat'`，或不分格子、以尺计量的 `'free'`。引擎只谈列与行；怎样画六边形、怎样由点击算出格子，见 [`examples/shared/grid.js`](../../examples/shared/grid.js)。
 
 ### 决定
 
