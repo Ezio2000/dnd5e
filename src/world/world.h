@@ -225,6 +225,7 @@ typedef struct effect {
     u32 born;        // world_hdr.births when it was applied
     ent_id anchor;   // durations in combat elapse on this creature's turn
     i64 expires;
+    i64 since;       // when it was applied; `on day` comes round every 24 hours from then on
     u32 once_turn, once_turn_mask, once_round, once_round_mask, once_rest_mask;
     i64 vars[EFFECT_VARS];
     eff_id next, prev;

@@ -189,7 +189,7 @@ static bool creature_sound(const checker *c, const ent *e)
 
 static bool effect_sound(const checker *c, const effect *f)
 {
-    return f->def != 0 && of_kind(c, f->def, K_EFFECT) && f->origin < c->db->defs.len && when(f->expires) &&
+    return f->def != 0 && of_kind(c, f->def, K_EFFECT) && f->origin < c->db->defs.len && when(f->expires) && when(f->since) &&
            f->until <= UNTIL_DAWN && !(f->state & EFS_ENDING);
 }
 

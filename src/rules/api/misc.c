@@ -180,16 +180,17 @@ FN(pay)
     return change_money(c->s, (ent_id)a[0], -a[1]);
 }
 
+FN(refuse_)
+{
+    return refuse(c->s, DND_E_REQUIREMENT, db_str(c->s->db, (str_id)a[0]), cause_of(c), actor_of(c), 0);
+}
+
 // --- miscellaneous -----------------------------------------------------------------------------------------------------------------------------------------
 FN(narrate)
 {
     EMIT(c->s, NARRATIVE, narrative, cause_of(c), .who = actor_of(c), .rule = cause_of(c),
          .text = db_str(c->s->db, (str_id)a[0]));
     return DND_OK;
-}
-FN(refuse_)
-{
-    return refuse(c->s, DND_E_REQUIREMENT, db_str(c->s->db, (str_id)a[0]), cause_of(c), actor_of(c), 0);
 }
 FN(note_)
 {

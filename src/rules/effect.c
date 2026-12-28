@@ -386,6 +386,7 @@ status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out)
     }
     NEW_ROW(s, TB_EFFECT, effect, f);
     f->born = ++s->w.hdr->births;
+    f->since = s->w.hdr->time;
     f->def = a->def;
     f->owner = target;
     f->source = source;

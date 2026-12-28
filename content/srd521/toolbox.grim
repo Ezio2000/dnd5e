@@ -433,7 +433,7 @@ poison midnight_tears "Midnight Tears" {
   duration dispelled
   tags [silent_poison]
   exposure { apply(self, midnight_tears, free: true) }
-  on day { save_half(self, con, 9d6 poison, 17); end }
+  on midnight { save_half(self, con, 9d6 poison, 17); end }
 }
 item midnight_tears "Midnight Tears" {
   text "Ingested poison"; cost 1500 gp; weight 0; consumable

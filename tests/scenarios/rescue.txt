@@ -82,13 +82,13 @@ dice 1
 {"op":"use","actor":"$thug","action":"free_creature","target":"$guard"}
 = {"error":{"reason":"invalid_target"}}
 dice 3
-{"op":"use","actor":"$thug","action":"cut_web","target":"$guard"}
+{"op":"use","actor":"$thug","action":"cut_loose","target":"$guard"}
 - effect_lost {"who":"$guard"}
 dice 15 1
-{"op":"use","actor":"$thug","action":"cut_web","target":"$guard"}
+{"op":"use","actor":"$thug","action":"cut_loose","target":"$guard"}
 - effect_lost {"who":"$guard"}
 dice 15 2
-{"op":"use","actor":"$thug","action":"cut_web","target":"$guard"}
+{"op":"use","actor":"$thug","action":"cut_loose","target":"$guard"}
 + effect_lost {"who":"$guard","effect":"webbed"}
 {"op":"remove","target":"$spider"}
 @spider {"op":"spawn","monster":"giant_spider","at":[14,6,0,1],"team":1,"name":"Spider"}

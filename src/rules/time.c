@@ -108,6 +108,29 @@ static status each_creature(session *s, event_id ev)
     return DND_OK;
 }
 
+// Effects that count days do so from the moment they began.
+static bool counts_days(const session *s, const effect *f)
+{
+    const u32 hid = hook_id(EV_DAY, 0);
+    return (db_effect(s->db, f->def)->hook_mask[hid / 64] & bit64(hid % 64)) != 0;
+}
+
+static status another_day(session *s)
+{
+    const u32 hid = hook_id(EV_DAY, 0);
+    const i64 now = s->w.hdr->time;
+    FOR_ROWS(&s->w, TB_EFFECT, effect, f) {
+        if ((f->state & EFS_ENDING) || now == f->since || (now - f->since) % DAY != 0 || !counts_days(s, f))
+            continue;
+        const ent *e = E(s, f->owner);
+        if (e != nullptr && !e->dead) {
+            const rctx c = ctx_for_effect(s, f);
+            TRY(run_effect_hooks(s, f->h.id, hid, &c));
+        }
+    }
+    return DND_OK;
+}
+
 static status dying_and_stable(session *s, bool *urgent)
 {
     *urgent = false;
@@ -138,9 +161,12 @@ status pass_time(session *s, i64 seconds)
         // Advance to the next moment at which something can happen.
         const i64 beat = somebody_counts_minutes(s) ? TEN_MINUTES : HOUR;
         i64 step = i64_min(left, beat - h->time % beat);
-        FOR_ROWS(&s->w, TB_EFFECT, effect, f)
+        FOR_ROWS(&s->w, TB_EFFECT, effect, f) {
             if (f->expires > h->time)
                 step = i64_min(step, f->expires - h->time);
+            if (counts_days(s, f))
+                step = i64_min(step, DAY - (h->time - f->since) % DAY);
+        }
         if (dying)
             step = i64_min(step, 6);
         h->time += step;
@@ -148,6 +174,7 @@ status pass_time(session *s, i64 seconds)
         left -= step;
         TRY(burn_items(s, step));
         TRY(eff_expire_time(s));
+        TRY(another_day(s));
         TRY(dying_and_stable(s, &dying));
         FOR_ROWS(&s->w, TB_ENT, ent, b)
             TRY(breathe(s, b->h.id, step));
@@ -170,7 +197,7 @@ status pass_time(session *s, i64 seconds)
         if (h->time % DAY == DUSK)
             TRY(recharge_items(s, PER_DUSK));
         if (h->time % DAY == 0) {
-            TRY(each_creature(s, EV_DAY));
+            TRY(each_creature(s, EV_MIDNIGHT));
             FOR_ROWS(&s->w, TB_ENT, ent, e)
                 if (!e->dead && e->kind == ENT_CREATURE)
                     TRY(end_of_day(s, e->h.id));

@@ -151,16 +151,20 @@ monster djinni "Djinni" {
     use { concentrate(); create_zone(whirlwind) }
   }
   zone whirlwind "Whirlwind" {
+    vars moving = false
     area cylinder 20 60
     affects others
     once_per_turn
     on appear|enter when !has(who, caught_up) { if !save(who, str) { apply(who, caught_up) } }
+    on leave when !moving && has(who, caught_up) { remove(who, caught_up) }
     on turn_start as source {
       let to = pick_point(1000, seen: false)
       if feet_between(zone.point, to) <= 20 {
         let along = creatures_in(zone) where has(it, caught_up)
+        moving = true
         move_zone(zone, to)
         each t in along { hurl_to(t, to) }
+        moving = false
       }
     }
   }
@@ -340,10 +344,18 @@ monster dryad "Dryad" {
     spells 1 [entangle, pass_without_trace]
   }
   bonus_action tree_stride "Tree Stride" {
-    text "Works between two Large or bigger trees within 60 feet of each other."
+    requires terrain_near(self.point, tree) "no_tree_nearby"
     target point seen
-    range 60
-    use { teleport(self, point) }
+    range 70
+    use {
+      if !terrain_near(point, tree) { refuse("no_tree_there") }
+      teleport(self, point)
+    }
+  }
+  trait lasting_charm "Lasting Charm" {
+    text "Charm Monster lasts 24 hours; it ends early if the dryad casts the spell again."
+    on cast when cast_spell == charm_monster { each old in creatures_with(charmed_until_harmed, self) { remove(old, charmed_until_harmed) } }
+    on after_cast when cast_spell == charm_monster { each t in creatures_with(charmed_until_harmed, self) { extend(effect_on(t, charmed_until_harmed, self), 24 hours) } }
   }
   action cast_charm_monster "Spellcasting: Charm Monster" { magic; casts charm_monster }
 }
@@ -418,34 +430,47 @@ monster erinyes "Erinyes" {
   senses truesight 120 passive 16
   languages [infernal] telepathy 120
   cr 12 xp 8400 pb 4
-  multi withering_sword*3, entangling_rope
+  multi withering_sword*3, magic_rope.entangling_rope
   trait diabolical_restoration "Diabolical Restoration" {
     text "If the erinyes dies outside the Nine Hells, its body disappears in sulfurous smoke, and it gains a new body instantly, reviving with all its Hit Points somewhere in the Nine Hells."
     on death { note("returns_elsewhere", 0, self) }
   }
   trait magic_resistance
-  trait magic_rope "Magic Rope" { text "The erinyes has a magic rope. While bearing it, the erinyes can use the Entangling Rope action. The rope has AC 20, HP 90, and Immunity to Poison and Psychic damage. The rope turns to dust if reduced to 0 Hit Points, if it is 5+ feet away from the erinyes for 1 hour or more, or if the erinyes dies. If the rope is damaged or destroyed, the erinyes can fully restore it when finishing a Short or Long Rest." }
+  trait magic_rope "Magic Rope" {
+    text "AC 20, 90 Hit Points, Immunity to Poison and Psychic damage. Turns to dust an hour after leaving the erinyes."
+    vars frayed = 0 // damage the rope has taken since the last rest
+    on short_rest|long_rest { frayed = 0 }
+    action entangling_rope "Entangling Rope" {
+      requires frayed < 90 "rope_destroyed"
+      target creature other seen
+      range 120
+      dc 16
+      use {
+        each old in creatures_with(entangled, self) { remove(old, entangled) }
+        if !save(target, str) {
+          damage(target, 4d6 force)
+          let loop = apply(target, entangled, var: frayed)
+          set_var(loop, 1, 20)
+          set_var(loop, 2, 90)
+        }
+      }
+    }
+    bonus_action release_rope "Release the Rope" {
+      requires count(creatures_with(entangled, self)) > 0 "nobody_entangled"
+      use { each old in creatures_with(entangled, self) { remove(old, entangled) } }
+    }
+  }
   attack withering_sword "Withering Sword" {
     melee +8 reach 5
     hit 2d8 + 4 slashing, 2d10 necrotic
   }
-  action entangling_rope "Entangling Rope" {
-    target creature other seen
-    range 120
-    dc 16
-    use {
-      each old in creatures_near(self, 100000) where has(it, entangled, self) { remove(old, entangled) }
-      if !save(target, str) { damage(target, 4d6 force); apply(target, entangled) }
-    }
-  }
-  effect entangled "Entangled by a Magic Rope" {
+  effect entangled "Entangled by a Magic Rope" (cut, armor, holds) {
+    tags [breakable]
     duration dispelled
     conditions [restrained]
+    on end { set_var(effect_on(source, magic_rope), 0, cut) }
     on death as observer when target == source { end }
-  }
-  bonus_action release_rope "Release the Rope" {
-    requires count(creatures_near(self, 100000) where has(it, entangled, self)) > 0 "nobody_entangled"
-    use { each t in creatures_near(self, 100000) where has(it, entangled, self) { remove(t, entangled) } }
+    action hack_free "Attack the Rope" { cost attack; use { strike_bond(self) } }
   }
   reaction parry "Parry" { trigger attack_hit as target when melee; use { apply(self, parrying, var: 4) } }
 }

@@ -117,25 +117,28 @@ fn paralyze_the_fallen(t: ent) { if t.hp == 0 && !t.dead { stabilize(t); apply(t
 // The attacker hangs on to its victim and moves with it until torn off (Athletics against dc).
 fn cling_to(t: ent, what: effect, dc: int) { carry(self, t); apply(t, what, dc: dc, free: true) }
 
-effect webbed "Caught in Webbing" (cut) {
-  tags [escapable web]
+effect webbed "Caught in Webbing" (cut, armor, holds) {
+  tags [escapable breakable]
   duration dispelled
   text "The web has AC 10 and 5 Hit Points, Vulnerability to Fire damage and Immunity to Poison and Psychic damage."
   while restrained
   on damaged when has_type(fire) { end }
-  action hack_free "Attack the Web" { cost attack; use { strike_web(self) } }
+  action hack_free "Attack the Web" { cost attack; use { strike_bond(self) } }
 }
-action cut_web "Cut a Creature out of a Web" {
+action cut_loose "Cut a Creature Loose" {
   universal; cost attack
-  target creature other where tagged(it, "web"); range touch
-  use { strike_web(target) }
+  target creature other where tagged(it, "breakable"); range touch
+  use { strike_bond(target) }
 }
-fn strike_web(t: ent) {
-  let web = effect_tagged(t, "web")
+// Webs, magic ropes: the first variables of the effect are the damage taken so far, the AC and the Hit Points of
+// what holds the creature, a web's unless it says otherwise.
+fn strike_bond(t: ent) {
+  let bond = effect_tagged(t, "breakable")
   let edge = max(mod(str), mod(dex))
-  if roll(1d20) + pb + edge >= 10 {
-    let cut = get_var(web, 0) + max(roll(1d8) + edge, 0)
-    if cut >= 5 { end_effect(web) } else { set_var(web, 0, cut) }
+  if roll(1d20) + pb + edge >= max(get_var(bond, 1), 10) {
+    let cut = get_var(bond, 0) + max(roll(1d8) + edge, 0)
+    set_var(bond, 0, cut)
+    if cut >= max(get_var(bond, 2), 5) { end_effect(bond) }
   }
 }
 

@@ -1256,6 +1256,7 @@ monster bulette "Bulette" {
     range 15
     dc 15
     use {
+      if count(creatures_at(point, 0) where it != self && it.size <= large) == 0 { refuse("nobody_there") }
       add_movement(self, -5)
       hurl_to(self, point, onto: true)
       let under = creatures_near(self, 0) where it.size <= large

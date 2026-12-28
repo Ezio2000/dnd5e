@@ -320,6 +320,17 @@ FN(on_terrain)
     *ret = k != nullptr && k->terrain == a[1];
     return DND_OK;
 }
+FN(terrain_near)
+{
+    const point p = point_unpack(a[0]);
+    const i32 r = (i32)i64_max(a[2], 0) / 5;
+    for (i32 y = p.y - r; y <= p.y + r && *ret == 0; y++)
+        for (i32 x = p.x - r; x <= p.x + r && *ret == 0; x++) {
+            const cell *k = map_cell(&c->s->w, p.map, x, y);
+            *ret = k != nullptr && k->terrain == a[1];
+        }
+    return DND_OK;
+}
 FN(never_sleeps)
 {
     ent *e = who(c, a[0]);
@@ -734,6 +745,8 @@ static const builtin TABLE[] = {
     {"occupied", 0, "p:point -> bool", occupied, "Something solid or a creature fills the space."},
     {"in_sunlight", 0, "t:ent -> bool", in_sunlight_, "Stands in sunlight, natural or magical."},
     {"on_terrain", 0, "t:ent, what:terrain -> bool", on_terrain, "Stands on this kind of terrain."},
+    {"terrain_near", 0, "p:point, what:terrain, feet:int=5 -> bool", terrain_near,
+     "There is such terrain within some feet of a point."},
     {"movement_left", 0, "t:ent -> int", movement_left_, "Feet of movement the creature has left this turn."},
     {"stored_dice", 0, "v:var -> dmg", stored_dice, "Reads dice kept in a variable."},
     {"never_sleeps", 0, "t:ent -> bool", never_sleeps, "Doesn't sleep, or is immune to Exhaustion."},

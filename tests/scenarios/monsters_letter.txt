@@ -247,3 +247,67 @@ dice 1
 {"op":"use","actor":"$chuul","action":"chuul.paralyzing_tentacles","target":"$golem"}
 + note {"who":"$golem","key":"immune_to_condition","rule":"poisoned"}
 - effect_gained {"who":"$golem"}
+
+# --- the erinyes' rope can be hacked to pieces, and what it has suffered stays with it until the next rest
+seed 10
+{"op":"map","map":1,"width":60,"height":20,"terrain":"floor","light":"bright"}
+@erinyes {"op":"spawn","monster":"erinyes","at":[5,10,0,1],"team":2,"name":"Erinyes"}
+@giant {"op":"spawn","monster":"fire_giant","at":[12,10,0,1],"team":1,"name":"Giant"}
+dice 1
+{"op":"use","actor":"$erinyes","action":"erinyes.magic_rope.entangling_rope","target":"$giant"}
++ condition {"who":"$giant","condition":"restrained","active":true}
+dice 5
+{"op":"use","actor":"$giant","action":"erinyes.entangled.hack_free"}
+- effect_lost {}
+# --- a whirlwind lets go of whoever is pushed out of it and takes along whom it holds
+@djinni {"op":"spawn","monster":"djinni","at":[30,10,0,1],"team":2,"name":"Djinni"}
+@out {"op":"spawn","monster":"ogre","at":[40,10,0,1],"team":1,"name":"Out"}
+@in {"op":"spawn","monster":"ogre","at":[44,10,0,1],"team":1,"name":"In"}
+dice 1 1
+{"op":"use","actor":"$djinni","action":"djinni.create_whirlwind","at":[42,10,0,1]}
++ effect_gained {"who":"$out","effect":"djinni.caught_up"}
++ effect_gained {"who":"$in","effect":"djinni.caught_up"}
+{"op":"push","target":"$out","at":[42,10,0,1],"feet":20}
++ effect_lost {"who":"$out","effect":"djinni.caught_up"}
+{"op":"place","actor":"$out","at":[2,18,0,1]}
+dice 20 1 2
+{"op":"start_combat","targets":["$djinni","$in"]}
+= {"status":"pending","decision":{"prompt":"point"}}
+{"op":"answer","value":[45,10]}
++ zone_moved {}
++ pushed {"who":"$in"}
+- effect_lost {"who":"$in"}
+{"op":"end_combat"}
+# --- the dryad strides from tree to tree; its Charm Monster lasts a day or until it charms again
+@dryad {"op":"spawn","monster":"dryad","at":[2,2,0,1],"team":2,"name":"Dryad"}
+@man {"op":"spawn","monster":"commoner","at":[8,2,0,1],"team":1,"name":"Man"}
+@boy {"op":"spawn","monster":"commoner","at":[8,4,0,1],"team":1,"name":"Boy"}
+{"op":"use","actor":"$dryad","action":"dryad.tree_stride","at":[11,3,0,1]}
+= {"error":{"reason":"no_tree_nearby"}}
+{"op":"terrain","terrain":"tree","cells":[[2,3,0,1],[12,3,0,1]]}
+{"op":"use","actor":"$dryad","action":"dryad.tree_stride","at":[8,3,0,1]}
+= {"error":{"reason":"no_tree_there"}}
+{"op":"use","actor":"$dryad","action":"dryad.tree_stride","at":[11,3,0,1]}
++ teleported {"who":"$dryad"}
+{"op":"end_concentration","actor":"$djinni"}
+dice 1
+{"op":"cast","actor":"$dryad","spell":"charm_monster","target":"$man"}
+{"op":"advance_time","seconds":50000}
+- effect_lost {"who":"$man"}
+dice 1
+{"op":"cast","actor":"$dryad","spell":"charm_monster","target":"$boy"}
++ effect_lost {"who":"$man","effect":"charmed_until_harmed"}
++ effect_gained {"who":"$boy","effect":"charmed_until_harmed"}
+{"op":"advance_time","seconds":90000}
++ effect_lost {"who":"$boy","effect":"charmed_until_harmed"}
+# --- "every 24 hours" counts from the bite, not from midnight
+@dog {"op":"spawn","monster":"death_dog","at":[20,18,0,1],"team":2,"name":"Dog"}
+@prey {"op":"spawn","monster":"ogre","at":[21,18,0,1],"team":1,"name":"Prey"}
+{"op":"advance_time","seconds":36000}
+dice 15 1 1
+{"op":"use","actor":"$dog","action":"death_dog.bite","target":"$prey"}
++ condition {"who":"$prey","condition":"poisoned","active":true}
+{"op":"advance_time","seconds":79200}
+- d20_test {"who":"$prey"}
+{"op":"advance_time","seconds":7200}
++ d20_test {"who":"$prey","kind":"save","ability":"con","target_number":12}

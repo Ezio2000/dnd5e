@@ -426,7 +426,7 @@ action untie "Untie a Creature" {
 // bond, the number needed to burst it.
 action free_creature "Free a Creature" {
   universal
-  target creature other held_inside where tagged(it, "escapable") && !tagged(it, "web"); range touch
+  target creature other held_inside where tagged(it, "escapable") && !tagged(it, "breakable"); range touch
   use {
     let bond = effect_tagged(target, "escapable")
     if tagged(target, "burns_rescuers") { damage(self, 3d6 acid) }
