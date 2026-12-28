@@ -939,7 +939,13 @@ status run_query(session *s, const json *req, sv op, jw *w)
     const u32 forced_n = h->forced_n;
     u8 forced[MAX_FORCED];
     memcpy(forced, h->forced, sizeof forced);
-    const status st = answer_query(s, req, op, w);
+    refuel(s);
+    s->err_key = nullptr;
+    s->err_line = 0;
+    status st = answer_query(s, req, op, w);
+    if (st == DND_OK && s->broken)
+        st = DND_E_SCRIPT;
+    s->broken = false;
     s->w.hdr->dice = dice;
     s->w.hdr->forced_n = forced_n;
     memcpy(s->w.hdr->forced, forced, sizeof forced);

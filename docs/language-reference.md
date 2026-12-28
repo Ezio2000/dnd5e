@@ -179,7 +179,7 @@
 | 属于 | 属性 |
 |---|---|
 | ent | `hp`: int, `max_hp`: int, `temp_hp`: int, `ac`: int, `level`: int, `cr`: int, `pb`: int, `speed`: int, `size`: size, `type`: ctype, `str`: int, `dex`: int, `con`: int, `int`: int, `wis`: int, `cha`: int, `exhaustion`: int, `dead`: bool, `bloodied`: bool, `is_object`: bool, `is_pc`: bool, `point`: point, `concentrating`: bool, `concentration`: spell, `inspired`: bool, `moved_this_turn`: int, `hit_dice`: int, `summoner`: ent, `armor`: int, `has_shield`: bool, `flying`: bool, `in_water`: bool, `underwater`: bool, `spell_mod`: int, `spell_dc`: int, `spell_attack`: int, `in_combat`: bool, `cr8`: int, `weight`: int, `load`: int, `stat_block`: monster, `mount`: ent |
-| item | `bonus`: int, `charges`: int, `def`: itemdef, `is_magic`: bool, `holder`: ent, `equipped`: bool |
+| item | `bonus`: int, `damage_type`: damage, `charges`: int, `def`: itemdef, `is_magic`: bool, `holder`: ent, `equipped`: bool |
 | eff | `source`: ent, `target`: ent, `def`: effect, `level`: int, `is_magic`: bool, `spell`: spell, `dc`: int, `stacks`: int |
 | zone | `source`: ent, `point`: point, `host`: ent, `secret`: bool, `level`: int |
 | spell | `level`: int, `school`: school, `concentration`: bool, `ritual`: bool |
@@ -318,6 +318,7 @@
 | `carries_flame(t:ent) -> bool` | Carries something that burns with an open flame. |
 | `snuff(t:ent, all:bool=0)` | Puts out the open flames a creature carries; all = lanterns too. |
 | `toggle_hood(i:item) -> bool` | Lowers or raises the hood of a lantern; true if it is down now. |
+| `metal_gear(t:ent, worn:bool=0) -> bool` | Holds a metal weapon or, if worn is true, wears metal armor. |
 | `weapon_is(w:item, prop:str) -> bool` | Weapon property test. |
 | `item_is(i:item, d:itemdef) -> bool` | Item is of this type. |
 | `held(t:ent=0) -> item` | Weapon in the main hand. |

@@ -4,6 +4,8 @@
 // --- refusals and output ------------------------------------------------------------------------------------
 status refuse(session *s, status code, const char *key, def_id def, ent_id who, i32 value)
 {
+    if (s->broken)
+        return code; // the broken script is what has to be reported
     s->err_key = key;
     s->err_def = def;
     s->err_ent = who;
@@ -114,6 +116,16 @@ static status store_command(session *s, const dnd_command *c)
 }
 
 // --- the replay loop ----------------------------------------------------------------------------------------------------
+// Before every command, every repetition of it and every question.
+void refuel(session *s)
+{
+    s->fuel = COMMAND_FUEL;
+    s->depth = 0;
+    s->broken = false;
+    s->hooks = nullptr;
+    s->open = nullptr;
+}
+
 static void begin_run(session *s)
 {
     s->decision_no = 0;
@@ -123,9 +135,7 @@ static void begin_run(session *s)
     s->terms.len = 0;
     s->rolls.len = 0;
     s->scratch_top = 0;
-    s->fuel = COMMAND_FUEL;
-    s->depth = 0;
-    s->hooks = nullptr;
+    refuel(s);
     s->has_pending = false;
     s->err_key = nullptr;
     s->err_param = nullptr;
@@ -142,6 +152,9 @@ static status run_command(session *s)
             s->oom = false;
             st = DND_E_NOMEM;
         }
+        if (s->broken && st != DND_E_CAPACITY)
+            st = DND_E_SCRIPT;
+        s->broken = false;
         if (st == DND_OK) {
             s->running = false;
             return DND_OK;
@@ -157,7 +170,7 @@ static status run_command(session *s)
                 continue;
             st = g;
         }
-        s->running = false;
+        s->running = s->has_pending = false;
         s->events.len = 0;
         s->delivered = 0;
         return st;

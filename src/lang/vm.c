@@ -490,6 +490,9 @@ static i64 prop_get(session *s, enum prop_id p, i64 ref)
 // --- interpreter ----------------------------------------------------------------------------------
 static status script_error(session *s, u32 ip, const char *key)
 {
+    if (s->broken)
+        return DND_E_SCRIPT; // the first mistake is the one worth reporting
+    s->broken = true;
     const u32 where = ip < s->db->code_line.len ? s->db->code_line.data[ip] : 0;
     s->err_file = where >> 20;
     s->err_line = where & 0xF'FFFF;
@@ -516,8 +519,9 @@ static status run_code(rctx *c, code_ref code, const i64 *args, u32 n_args, i64 
     u32 sp = 0;
     u32 ip = code.at;
     for (;;) {
-        if (s->fuel-- == 0)
+        if (s->fuel == 0)
             return script_error(s, ip, "script_ran_too_long");
+        s->fuel--;
         const u32 at = ip;
         const u32 ins = text[ip++];
         const enum opcode op = ins_op(ins);

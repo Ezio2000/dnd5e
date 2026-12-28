@@ -246,7 +246,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 
 每个事件都有 `type`，可能有 `cause`（负责的规则元素）、`terms`（数值由哪些部分组成）、`rolls`（各骰结果）。值为空的成员省略：没有 `success` 即为失败。
 
-事件足以还原局面：位置、生命值、状态、专注、区域、物品、金钱、效果的每次变化都有事件，前端可以只听事件而不必反复查询（随机对局测试时刻核对这一点）。`rest` 与 `level_gained` 之后资源整体更新，应重新查询人物卡。命令停在问题上时，已给出的事件是暂定的：`cancel` 会使它们全部作废。
+事件足以还原局面：位置、生命值、状态、专注、区域、物品、金钱、效果的每次变化都有事件，前端可以只听事件而不必反复查询（随机对局测试时刻核对这一点）。`rest` 与 `level_gained` 之后资源整体更新，应重新查询人物卡。命令停在问题上时，已给出的事件是暂定的：`cancel`，或作答之后命令终被拒绝（响应带有 `error`），都使它们全部作废。
 
 | 事件 | 成员 | 含义 |
 |---|---|---|
@@ -277,7 +277,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `action` | `who` `action` `cost` `with_item` | 执行动作 |
 | `spell_cast` | `who` `spell` `level` `slot_spent` `ritual` `with_item` | 施放法术 |
 | `spell_failed` | `who` `spell` `reason` | 法术失败 |
-| `moved` | `who` `from` `to` `cost` `mode` | 移动一格；`mode` 为 walk、climb、swim、fly、burrow、jump，或 mount（上马）、dismount（下马）、carried（随坐骑或携带者移动）、along（随施法者同行）、fall（坠落） |
+| `moved` | `who` `from` `to` `cost` `mode` | 移动一格；`mode` 为 walk、climb、swim、fly、burrow、jump，或 mount（上马）、dismount（下马）、carried（随坐骑或携带者移动）、along（随施法者同行）、fall（坠落）、placed（主持人放置） |
 | `teleported` | `who` `from` `to` | 传送 |
 | `pushed` | `who` `from` `to` | 被推、拉、抬升或挤开；推拉每 5 尺一个事件 |
 | `fell` | `who` `feet` | 坠落 |

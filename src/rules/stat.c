@@ -223,6 +223,12 @@ static void add_term(dnd_term *terms, u32 *n, def_id def, const char *label, i32
 i32 stat_value(session *s, ent *e, stat_id st, u32 sel_bit, i32 base, dnd_term *terms, u32 *n_terms)
 {
     i32 v = base, add = 0, floor = INT32_MIN, cap = INT32_MAX, mul = 1, div = 1;
+    // What depends on itself is taken for what it is without its modifiers.
+    for (const open_stat *k = s->open; k != nullptr; k = k->outer)
+        if (k->who == e->h.id && k->stat == st && k->sel == sel_bit)
+            return base;
+    const open_stat here = {.outer = s->open, .who = e->h.id, .stat = st, .sel = sel_bit};
+    s->open = &here;
     effect *f;
     def_id def;
     const effect_def *d;
@@ -252,6 +258,7 @@ i32 stat_value(session *s, ent *e, stat_id st, u32 sel_bit, i32 base, dnd_term *
             }
         }
     }
+    s->open = here.outer;
     v += add;
     v = (i32)((i64)v * mul / div);
     return imin(imax(v, floor), cap);

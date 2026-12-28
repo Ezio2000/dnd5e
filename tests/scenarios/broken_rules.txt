@@ -1,0 +1,28 @@
+| // Rules somebody got wrong: the engine must neither hang nor lie about them.
+| effect feedback "Feedback" { // each of the three asks for the very number it is part of
+|   duration dispelled
+|   floor ability.str score(str); cap ability.str score(str) + 4; bonus ability.str mod(str)
+| }
+| effect echo "Echo" { duration dispelled; bonus speed self.speed; bonus max_hp self.max_hp / 2 }
+| fn spin() -> int { let n = 0; while n >= 0 { n = (n + 1) % 1000 } return n }
+| effect dizzy "Dizzy" { duration dispelled; bonus ac spin() }
+| action pirouette "Pirouette" { universal; use { spin() } }
+# --- a number that depends on itself is taken for what it is without that
+{"op":"map","map":1,"width":20,"height":20,"terrain":"floor","light":"bright"}
+@ogre {"op":"spawn","monster":"ogre","at":[5,5,0,1],"team":1,"name":"Ogre"}
+{"op":"apply","target":"$ogre","effect":"feedback"}
+{"op":"sheet","actor":"$ogre"}
+= {"status":"ok","sheet":{"abilities":{"str":{"score":23}}}}
+{"op":"apply","target":"$ogre","effect":"echo"}
+{"op":"sheet","actor":"$ogre"}
+= {"status":"ok","sheet":{"speeds":{"walk":80},"max_hp":102}}
+# --- a script that never ends is stopped, and the error says where it is
+{"op":"use","actor":"$ogre","action":"pirouette"}
+= {"status":"script_error","error":{"reason":"script_ran_too_long","file":"broken_rules.txt","line":7},"events":[]}
+{"op":"apply","target":"$ogre","effect":"dizzy"}
+{"op":"sheet","actor":"$ogre"}
+= {"status":"script_error","error":{"reason":"script_ran_too_long","line":7}}
+# --- the game goes on
+{"op":"unapply","target":"$ogre","effect":"dizzy"}
+{"op":"sheet","actor":"$ogre"}
+= {"status":"ok","sheet":{"ac":11}}

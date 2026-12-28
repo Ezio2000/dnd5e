@@ -214,6 +214,11 @@ typedef struct rctx {
 } rctx;
 
 // --- session ------------------------------------------------------------------------------------
+typedef struct open_stat {
+    const struct open_stat *outer;
+    ent_id who;
+    u32 stat, sel;
+} open_stat;
 typedef struct running_hook {
     eff_id eff;
     const hook *hook;
@@ -263,7 +268,9 @@ struct dnd_session {
     i64 choice_key;         // `choose` statement being assembled
     u32 choice_n, choice_base;
     u32 fuel, depth;
+    bool broken;            // a script failed, even if nobody noticed: the command can't succeed
     const running_hook *hooks; // whose scripts are being executed, innermost first
+    const open_stat *open;  // statistics being worked out, innermost first
     enum table_id full_table;
     bool oom;               // an output buffer could not grow
     // last refusal
@@ -288,6 +295,7 @@ static inline ent *E(session *s, ent_id id) { return ent_get(&s->w, id); }
     return st <= DND_E_NOT_TURN || st == DND_E_ARG || st == DND_E_STATE || st == DND_E_NOT_FOUND;
 }
 
+void refuel(session *s); // before every command, every repetition of it and every question
 // Refuses the command with a reason a frontend can show.
 [[nodiscard]] status refuse(session *s, status code, const char *key, def_id def, ent_id who,
                             i32 value);

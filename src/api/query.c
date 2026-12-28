@@ -3,6 +3,7 @@
 
 dnd_status dnd_get_entity(dnd_session *s, dnd_id id, dnd_entity *out)
 {
+    refuel(s);
     ent *e = E(s, id);
     if (e == nullptr)
         return DND_E_NOT_FOUND;
@@ -47,12 +48,14 @@ int64_t dnd_now(const dnd_session *s) { return s->w.hdr->time; }
 
 int32_t dnd_distance(dnd_session *s, dnd_id a, dnd_id b)
 {
+    refuel(s);
     ent *x = E(s, a), *y = E(s, b);
     return x != nullptr && y != nullptr ? distance_ft(s, x, y) : INT32_MAX;
 }
 
 bool dnd_can_see(dnd_session *s, dnd_id a, dnd_id b)
 {
+    refuel(s);
     ent *x = E(s, a), *y = E(s, b);
     return x != nullptr && y != nullptr && can_see(s, x, y);
 }
@@ -60,6 +63,7 @@ bool dnd_can_see(dnd_session *s, dnd_id a, dnd_id b)
 // --- what a creature can do ------------------------------------------------------------------------------------
 uint32_t dnd_list_actions(dnd_session *s, dnd_id creature, dnd_action_info *out, uint32_t capacity)
 {
+    refuel(s);
     ent *e = E(s, creature);
     if (e == nullptr)
         return 0;
@@ -89,6 +93,7 @@ uint32_t dnd_list_actions(dnd_session *s, dnd_id creature, dnd_action_info *out,
 
 uint32_t dnd_list_spells(dnd_session *s, dnd_id creature, dnd_spell_info *out, uint32_t capacity)
 {
+    refuel(s);
     ent *e = E(s, creature);
     if (e == nullptr)
         return 0;
@@ -107,6 +112,7 @@ uint32_t dnd_list_spells(dnd_session *s, dnd_id creature, dnd_spell_info *out, u
 uint32_t dnd_find_path(dnd_session *s, dnd_id creature, dnd_point to, int32_t within, uint32_t mode, dnd_point *out,
                        uint32_t capacity, int32_t *cost)
 {
+    refuel(s);
     ent *e = E(s, creature);
     point path[256];
     u32 n = 0;

@@ -22,6 +22,7 @@ jobs:
           - { runner: ubuntu-24.04, preset: asan }
           - { runner: ubuntu-24.04-arm, preset: release }
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15 # an engine that never returns is a failure, too
     container: gcc:15
     env:
       CC: gcc
@@ -38,6 +39,7 @@ jobs:
   clang-wasm:
     name: Clang 21, WebAssembly, JavaScript
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     env:
       CC: clang-21
       CXX: clang++-21

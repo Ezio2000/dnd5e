@@ -447,7 +447,8 @@ static void run_file(runner *r, const char *path)
     usize pack_len = 0;
     char *pack = read_pack(f, &pack_len);
     const dnd_content *usual = r->db;
-    dnd_content *own = pack != nullptr ? compile(path, pack, pack_len) : nullptr;
+    const char *name = strrchr(path, '/') != nullptr ? strrchr(path, '/') + 1 : path;
+    dnd_content *own = pack != nullptr ? compile(name, pack, pack_len) : nullptr;
     if (own != nullptr) {
         r->db = own;
         if (r->transcript != nullptr) {

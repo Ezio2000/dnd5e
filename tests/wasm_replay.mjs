@@ -2,6 +2,7 @@
 // compares every response byte for byte.
 //   node tests/wasm_replay.mjs TRANSCRIPT...
 import { readFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import { Engine } from '../bindings/js/src/index.js';
 
 const srd = await Engine.create({ wasm: process.env.DND_WASM });
@@ -17,7 +18,7 @@ for (const file of process.argv.slice(2)) {
     if (line === '') continue;
     if (line.startsWith('pack ')) {
       const text = JSON.parse(line.slice(5));
-      engine = await Engine.create({ wasm: process.env.DND_WASM, packs: [{ name: file, text }] });
+      engine = await Engine.create({ wasm: process.env.DND_WASM, packs: [{ name: basename(file), text }] });
     } else if (line.startsWith('seed ')) {
       session?.dispose();
       session = engine.createSession({ seed: BigInt(line.slice(5)) });

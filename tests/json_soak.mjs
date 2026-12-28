@@ -112,7 +112,8 @@ function play(seed) {
     const text = JSON.stringify(request), response = session.callText(text);
     log.push([text, response]);
     const parsed = JSON.parse(response);
-    if (request.op === 'cancel') heard = []; // the command leaves no trace
+    // Cancelled or refused after some questions, a command leaves no trace.
+    if (request.op === 'cancel' || (parsed.error && !parsed.decision)) heard = [];
     if (parsed.events) heard.push(...parsed.events);
     if (parsed.status !== 'pending' && !parsed.decision) heard.splice(0).forEach((e) => mirror.hear(e));
     const missed = request.op === 'state' ? mirror.compare(parsed) : request.op === 'sheet' && parsed.sheet ? mirror.compareSheet(parsed.sheet) : [];
