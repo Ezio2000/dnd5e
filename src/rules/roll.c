@@ -448,6 +448,8 @@ status saving_throw(session *s, const save_req *r, bool *ok, i32 *margin)
         *ok = true;
         return DND_OK;
     }
+    if (r->dc <= 0 && !r->open) // it would always succeed: the DC got lost on the way
+        return refuse(s, DND_E_SCRIPT, "save_without_dc", r->cause, who, 0);
     if (e->kind == ENT_OBJECT) { // no ability scores: every save fails
         *ok = false;
         return DND_OK;

@@ -339,11 +339,11 @@ auto {"op":"cast","actor":"$me","spell":"black_tentacles","at":[23,20,0,1]}
 + zone_added {"zone_type":"black_tentacles.tentacles"}
 + d20_test {"kind":"save","who":"$ogre","ability":"str","target_number":25}
 + damage {"target":"$ogre","damage_type":"bludgeoning"}
-+ effect_gained {"who":"$ogre","effect":"black_tentacles.grasped"}
++ effect_gained {"who":"$ogre","effect":"black_tentacles.grasped","seconds":60}
 + condition {"who":"$ogre","condition":"restrained","active":true}
 + d20_test {"kind":"save","who":"$zombie","ability":"str","target_number":25}
 + damage {"target":"$zombie","damage_type":"bludgeoning"}
-+ effect_gained {"who":"$zombie","effect":"black_tentacles.grasped"}
++ effect_gained {"who":"$zombie","effect":"black_tentacles.grasped","seconds":60}
 + condition {"who":"$zombie","condition":"restrained","active":true}
 auto {"op":"end_turn"}
 auto {"op":"end_turn"}
@@ -409,7 +409,7 @@ auto {"op":"start_combat"}
 auto {"op":"cast","actor":"$me","spell":"blink","target":"$ogre"}
 + effect_gained {"who":"$me","effect":"blink.blinking","seconds":60}
 auto {"op":"end_turn"}
-+ effect_gained {"who":"$me","effect":"blink.ethereal_step"}
++ effect_gained {"who":"$me","effect":"blink.ethereal_step","seconds":60}
 auto {"op":"end_turn"}
 auto {"op":"end_turn"}
 auto {"op":"end_turn"}
@@ -641,14 +641,15 @@ auto {"op":"cast","actor":"$me","spell":"conjure_animals","at":[23,20,0,1]}
 + zone_added {"zone_type":"conjure_animals.pack"}
 auto {"op":"end_turn"}
 auto {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$wolf","ability":"dex","target_number":25}
++ damage {"target":"$wolf","damage_type":"slashing"}
++ died {"who":"$wolf"}
 auto {"op":"end_turn"}
 + d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
 + damage {"target":"$ogre","damage_type":"slashing"}
 auto {"op":"end_turn"}
 + d20_test {"kind":"save","who":"$zombie","ability":"dex","target_number":25}
 + damage {"target":"$zombie","damage_type":"slashing"}
-+ d20_test {"kind":"save","who":"$zombie","ability":"con","target_number":23}
-+ died {"who":"$zombie"}
 auto {"op":"end_concentration","actor":"$me"}
 + concentration {"who":"$me","active":false}
 # Conjure Celestial
@@ -680,7 +681,7 @@ auto {"op":"end_turn"}
 auto {"op":"end_turn"}
 + d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
 + damage {"target":"$ogre","damage_type":"lightning"}
-+ effect_gained {"who":"$ogre","effect":"conjure_elemental.gripped"}
++ effect_gained {"who":"$ogre","effect":"conjure_elemental.gripped","seconds":600}
 + condition {"who":"$ogre","condition":"restrained","active":true}
 auto {"op":"end_concentration","actor":"$me"}
 + concentration {"who":"$me","active":false}
@@ -1085,10 +1086,10 @@ auto {"op":"cast","actor":"$me","spell":"entangle","at":[23,20,0,1]}
 + concentration {"who":"$me","active":true}
 + zone_added {"zone_type":"entangle.vines"}
 + d20_test {"kind":"save","who":"$ogre","ability":"str","target_number":25}
-+ effect_gained {"who":"$ogre","effect":"entangle.rooted"}
++ effect_gained {"who":"$ogre","effect":"entangle.rooted","seconds":60}
 + condition {"who":"$ogre","condition":"restrained","active":true}
 + d20_test {"kind":"save","who":"$zombie","ability":"str","target_number":25}
-+ effect_gained {"who":"$zombie","effect":"entangle.rooted"}
++ effect_gained {"who":"$zombie","effect":"entangle.rooted","seconds":60}
 + condition {"who":"$zombie","condition":"restrained","active":true}
 auto {"op":"end_concentration","actor":"$me"}
 + concentration {"who":"$me","active":false}
@@ -1200,7 +1201,7 @@ auto {"op":"cast","actor":"$me","spell":"feather_fall","target":"$ogre","force":
 + effect_gained {"who":"$ogre","effect":"feather_fall.drifting","seconds":60}
 # Find Familiar
 back
-auto {"op":"cast","actor":"$me","spell":"find_familiar","direction":[1,0]}
+auto {"op":"cast","actor":"$me","spell":"find_familiar","at":[21,20,0,1]}
 + entity_added {"name":"Baboon"}
 + effect_gained {"who":"$me","effect":"find_familiar.master"}
 auto {"op":"start_combat"}
@@ -1310,13 +1311,12 @@ auto {"op":"end_turn"}
 + d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
 + damage {"target":"$ogre","damage_type":"fire"}
 auto {"op":"end_turn"}
-+ d20_test {"kind":"save","who":"$zombie","ability":"dex","target_number":25}
-+ damage {"target":"$zombie","damage_type":"fire"}
 auto {"op":"end_turn"}
 auto {"op":"use","actor":"$me","action":"flaming_sphere.ball.roll","target":"$ogre"}
 + d20_test {"kind":"save","who":"$me","ability":"dex","target_number":25}
 + damage {"target":"$me","damage_type":"fire"}
 + d20_test {"kind":"save","who":"$me","ability":"con","target_number":10}
+auto {"op":"end_concentration","actor":"$me"}
 + concentration {"who":"$me","active":false}
 # Flesh to Stone
 back
@@ -1358,7 +1358,7 @@ auto {"op":"end_concentration","actor":"$me"}
 + concentration {"who":"$me","active":false}
 # Forbiddance
 back
-auto {"op":"cast","actor":"$me","spell":"forbiddance","at":[23,20,0,1]}
+auto {"op":"cast","actor":"$me","spell":"forbiddance","at":[21,20,0,1]}
 + zone_added {"zone_type":"forbiddance.ward"}
 auto {"op":"start_combat"}
 # Forcecage
@@ -1445,7 +1445,7 @@ auto {"op":"end_concentration","actor":"$me"}
 + concentration {"who":"$me","active":false}
 # Glyph of Warding
 back
-auto {"op":"cast","actor":"$me","spell":"glyph_of_warding","direction":[1,0]}
+auto {"op":"cast","actor":"$me","spell":"glyph_of_warding","at":[21,20,0,1]}
 + zone_added {"zone_type":"glyph_of_warding.rune"}
 auto {"op":"start_combat"}
 # Goodberry
@@ -1535,7 +1535,7 @@ auto {"op":"end_concentration","actor":"$me"}
 + concentration {"who":"$me","active":false}
 # Hallow
 back
-auto {"op":"cast","actor":"$me","spell":"hallow","direction":[1,0]}
+auto {"op":"cast","actor":"$me","spell":"hallow","at":[21,20,0,1]}
 + zone_added {"zone_type":"hallow.warded"}
 + zone_added {"zone_type":"hallow.untroubled"}
 + zone_added {"zone_type":"hallow.courage"}
@@ -1708,17 +1708,18 @@ auto {"op":"cast","actor":"$me","spell":"hypnotic_pattern","at":[23,20,0,1]}
 + effect_gained {"who":"$ogre","effect":"hypnotic_pattern.entranced","seconds":60}
 + condition {"who":"$ogre","condition":"charmed","active":true}
 + condition {"who":"$ogre","condition":"incapacitated","active":true}
++ d20_test {"kind":"save","who":"$wolf","ability":"wis","target_number":25}
++ effect_gained {"who":"$wolf","effect":"hypnotic_pattern.entranced","seconds":60}
++ condition {"who":"$wolf","condition":"charmed","active":true}
++ condition {"who":"$wolf","condition":"incapacitated","active":true}
 + d20_test {"kind":"save","who":"$zombie","ability":"wis","target_number":25}
-+ effect_gained {"who":"$zombie","effect":"hypnotic_pattern.entranced","seconds":60}
-+ condition {"who":"$zombie","condition":"charmed","active":true}
-+ condition {"who":"$zombie","condition":"incapacitated","active":true}
 auto {"op":"end_concentration","actor":"$me"}
 + concentration {"who":"$me","active":false}
 + effect_lost {"who":"$ogre","effect":"hypnotic_pattern.entranced"}
 + condition {"who":"$ogre","condition":"charmed","active":false}
 + condition {"who":"$ogre","condition":"incapacitated","active":false}
-+ effect_lost {"who":"$zombie","effect":"hypnotic_pattern.entranced"}
-+ condition {"who":"$zombie","condition":"charmed","active":false}
++ effect_lost {"who":"$wolf","effect":"hypnotic_pattern.entranced"}
++ condition {"who":"$wolf","condition":"charmed","active":false}
 # Ice Knife
 back
 auto {"op":"start_combat"}
@@ -1939,7 +1940,7 @@ auto {"op":"end_turn"}
 auto {"op":"use","actor":"$me","action":"mage_hand.hand.control_hand","target":"$ogre"}
 # Magic Circle
 back
-auto {"op":"cast","actor":"$me","spell":"magic_circle","direction":[1,0]}
+auto {"op":"cast","actor":"$me","spell":"magic_circle","at":[21,20,0,1]}
 + zone_added {"zone_type":"magic_circle.outward"}
 + zone_added {"zone_type":"magic_circle.haven"}
 auto {"op":"start_combat"}
@@ -2282,7 +2283,7 @@ auto {"op":"start_combat"}
 # Prestidigitation
 back
 auto {"op":"start_combat"}
-auto {"op":"cast","actor":"$me","spell":"prestidigitation","direction":[1,0]}
+auto {"op":"cast","actor":"$me","spell":"prestidigitation","at":[21,20,0,1]}
 + effect_gained {"who":"$me","effect":"described","seconds":3600}
 + narrative {"rule":"prestidigitation"}
 # Prismatic Spray
@@ -2380,7 +2381,7 @@ auto {"op":"cast","actor":"$me","spell":"protection_from_poison","target":"$guar
 # Purify Food and Drink
 back
 auto {"op":"start_combat"}
-auto {"op":"cast","actor":"$me","spell":"purify_food_and_drink","direction":[1,0]}
+auto {"op":"cast","actor":"$me","spell":"purify_food_and_drink","at":[21,20,0,1]}
 + narrative {"rule":"purify_food_and_drink"}
 # Raise Dead
 back
@@ -2470,13 +2471,13 @@ auto {"op":"cast","actor":"$me","spell":"reverse_gravity","at":[23,20,0,1]}
 + concentration {"who":"$me","active":true}
 + zone_added {"zone_type":"reverse_gravity.inversion"}
 + d20_test {"kind":"save","who":"$me","ability":"dex","target_number":25}
-+ effect_gained {"who":"$me","effect":"reverse_gravity.upended"}
++ effect_gained {"who":"$me","effect":"reverse_gravity.upended","seconds":60}
 + pushed {"who":"$me"}
 + d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
-+ effect_gained {"who":"$ogre","effect":"reverse_gravity.upended"}
++ effect_gained {"who":"$ogre","effect":"reverse_gravity.upended","seconds":60}
 + pushed {"who":"$ogre"}
 + d20_test {"kind":"save","who":"$guard","ability":"dex","target_number":25}
-+ effect_gained {"who":"$guard","effect":"reverse_gravity.upended"}
++ effect_gained {"who":"$guard","effect":"reverse_gravity.upended","seconds":60}
 auto {"op":"end_concentration","actor":"$me"}
 + concentration {"who":"$me","active":false}
 + effect_lost {"who":"$me","effect":"reverse_gravity.upended"}
@@ -2492,7 +2493,7 @@ auto {"op":"cast","actor":"$me","spell":"revivify","target":"$body"}
 # Rope Trick
 back
 auto {"op":"start_combat"}
-auto {"op":"cast","actor":"$me","spell":"rope_trick","direction":[1,0]}
+auto {"op":"cast","actor":"$me","spell":"rope_trick","at":[21,20,0,1]}
 + effect_gained {"who":"$me","effect":"described","seconds":3600}
 + narrative {"rule":"rope_trick"}
 # Sacred Flame
@@ -2803,7 +2804,7 @@ auto {"op":"end_concentration","actor":"$me"}
 # Stone Shape
 back
 auto {"op":"start_combat"}
-auto {"op":"cast","actor":"$me","spell":"stone_shape","direction":[1,0]}
+auto {"op":"cast","actor":"$me","spell":"stone_shape","at":[21,20,0,1]}
 + narrative {"rule":"stone_shape"}
 # Stoneskin
 back
@@ -2823,11 +2824,11 @@ auto {"op":"cast","actor":"$me","spell":"storm_of_vengeance","at":[23,20,0,1]}
 + d20_test {"kind":"save","who":"$me","ability":"con","target_number":25}
 + damage {"target":"$me","damage_type":"thunder"}
 + d20_test {"kind":"save","who":"$me","ability":"con","target_number":10}
-+ effect_gained {"who":"$me","effect":"storm_of_vengeance.deafened_by_thunder"}
++ effect_gained {"who":"$me","effect":"storm_of_vengeance.deafened_by_thunder","seconds":60}
 + condition {"who":"$me","condition":"deafened","active":true}
 + d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
 + damage {"target":"$ogre","damage_type":"thunder"}
-+ effect_gained {"who":"$ogre","effect":"storm_of_vengeance.deafened_by_thunder"}
++ effect_gained {"who":"$ogre","effect":"storm_of_vengeance.deafened_by_thunder","seconds":60}
 auto {"op":"end_turn"}
 auto {"op":"end_turn"}
 auto {"op":"end_turn"}
@@ -2907,7 +2908,7 @@ auto {"op":"end_turn"}
 + d20_test {"kind":"save","who":"$ogre","ability":"con","target_number":25}
 # Symbol
 back
-auto {"op":"cast","actor":"$me","spell":"symbol","direction":[1,0]}
+auto {"op":"cast","actor":"$me","spell":"symbol","at":[21,20,0,1]}
 + zone_added {"zone_type":"symbol.glyph"}
 auto {"op":"start_combat"}
 # Telekinesis
@@ -2949,7 +2950,7 @@ auto {"op":"cast","actor":"$me","spell":"teleport","target":"$ogre"}
 + teleported {"who":"$me"}
 # Teleportation Circle
 back
-auto {"op":"cast","actor":"$me","spell":"teleportation_circle","direction":[1,0]}
+auto {"op":"cast","actor":"$me","spell":"teleportation_circle","at":[21,20,0,1]}
 + zone_added {"zone_type":"teleportation_circle.portal"}
 auto {"op":"start_combat"}
 # Thaumaturgy
@@ -2983,7 +2984,7 @@ auto {"op":"cast","actor":"$me","spell":"tongues","target":"$guard"}
 # Transport Via Plants
 back
 auto {"op":"start_combat"}
-auto {"op":"cast","actor":"$me","spell":"transport_via_plants","direction":[1,0]}
+auto {"op":"cast","actor":"$me","spell":"transport_via_plants","at":[21,20,0,1]}
 + effect_gained {"who":"$me","effect":"described","seconds":60}
 + narrative {"rule":"transport_via_plants"}
 # Tree Stride
@@ -3194,11 +3195,11 @@ auto {"op":"cast","actor":"$me","spell":"web","at":[23,20,0,1]}
 auto {"op":"end_turn"}
 auto {"op":"end_turn"}
 + d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
-+ effect_gained {"who":"$ogre","effect":"web.stuck"}
++ effect_gained {"who":"$ogre","effect":"web.stuck","seconds":3600}
 + condition {"who":"$ogre","condition":"restrained","active":true}
 auto {"op":"end_turn"}
 + d20_test {"kind":"save","who":"$zombie","ability":"dex","target_number":25}
-+ effect_gained {"who":"$zombie","effect":"web.stuck"}
++ effect_gained {"who":"$zombie","effect":"web.stuck","seconds":3600}
 + condition {"who":"$zombie","condition":"restrained","active":true}
 auto {"op":"end_concentration","actor":"$me"}
 + concentration {"who":"$me","active":false}
@@ -3261,10 +3262,10 @@ auto {"op":"cast","actor":"$me","spell":"zone_of_truth","at":[23,20,0,1]}
 + zone_added {"zone_type":"zone_of_truth.candor"}
 + d20_test {"kind":"save","who":"$me","ability":"cha","target_number":25}
 + note {"key":"zone_of_truth_save"}
-+ effect_gained {"who":"$me","effect":"zone_of_truth.compelled_honesty"}
++ effect_gained {"who":"$me","effect":"zone_of_truth.compelled_honesty","seconds":600}
 + d20_test {"kind":"save","who":"$ogre","ability":"cha","target_number":25}
-+ effect_gained {"who":"$ogre","effect":"zone_of_truth.compelled_honesty"}
++ effect_gained {"who":"$ogre","effect":"zone_of_truth.compelled_honesty","seconds":600}
 + d20_test {"kind":"save","who":"$wolf","ability":"cha","target_number":25}
-+ effect_gained {"who":"$wolf","effect":"zone_of_truth.compelled_honesty"}
++ effect_gained {"who":"$wolf","effect":"zone_of_truth.compelled_honesty","seconds":600}
 + d20_test {"kind":"save","who":"$zombie","ability":"cha","target_number":25}
-+ effect_gained {"who":"$zombie","effect":"zone_of_truth.compelled_honesty"}
++ effect_gained {"who":"$zombie","effect":"zone_of_truth.compelled_honesty","seconds":600}

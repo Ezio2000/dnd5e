@@ -90,10 +90,9 @@ armor shield_of_the_cavalier "Shield of the Cavalier" {
 }
 fn put_up_the_field() {
   concentrate(1 minute)
-  each t in creatures_near(self, 5) where it.size > medium { push(t, 10) } // not completely inside
   create_zone(protective_field, at: self.point)
 }
-zone protective_field "Protective Field" { area sphere 5; affects any; blocks_move; confines; blocks_line; wards_spells 9 }
+zone protective_field "Protective Field" { area sphere 5; affects any; blocks_move; confines; expels; blocks_line; wards_spells 9 }
 
 wondrous slippers_of_spider_climbing "Slippers of Spider Climbing" {
   rarity uncommon; attunement; slot feet

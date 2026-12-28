@@ -51,6 +51,7 @@ const mirrorOf = () => {
           if (left > 0) items.get(e.lost).quantity = left; else items?.delete(e.lost);
           break;
         }
+        case 'item_stowed': if (at(e.who).items?.has(e.stowed)) at(e.who).items.get(e.stowed).container = e.container; break;
         case 'item_equipped': if (at(e.who).items?.has(e.equipped)) at(e.who).items.get(e.equipped).slot = e.slot; break;
         case 'item_unequipped': if (at(e.who).items?.has(e.unequipped)) at(e.who).items.get(e.unequipped).slot = undefined; break;
         case 'item_charges': if (at(e.who).items?.has(e.charged)) at(e.who).items.get(e.charged).charges = e.charges; break;
@@ -65,8 +66,8 @@ const mirrorOf = () => {
     // The same for what only the sheet tells.
     compareSheet(sheet) {
       const m = at(sheet.id), wrong = [], who = `${sheet.id} (${sheet.name})`;
-      const items = new Map(sheet.items.map((i) => [i.id, { quantity: i.quantity ?? 1, slot: i.slot, charges: i.charges }]));
-      const text = (i) => (i ? `${i.quantity} in ${i.slot ?? 'the pack'}${i.charges === undefined ? '' : `, ${i.charges} charges`}` : 'nothing');
+      const items = new Map(sheet.items.map((i) => [i.id, { quantity: i.quantity ?? 1, slot: i.slot, container: i.container, charges: i.charges }]));
+      const text = (i) => (i ? `${i.quantity} in ${i.slot ?? i.container ?? 'the pack'}${i.charges === undefined ? '' : `, ${i.charges} charges`}` : 'nothing');
       if (m.items)
         for (const id of new Set([...m.items.keys(), ...items.keys()])) {
           const mine = m.items.get(id), real = items.get(id);
@@ -169,7 +170,7 @@ function play(seed) {
       run(pick([
         { op: 'equip', actor, item: thing }, { op: 'equip', actor, item: thing }, { op: 'unequip', actor, item: thing },
         { op: 'transfer', actor, item: thing, target }, { op: 'transfer', actor, item: thing }, { op: 'pick_up', actor, item: lying },
-        { op: 'stow', actor, item: thing, container: pick(bag)?.id ?? 1 }, { op: 'buy', actor, item: pick(items), quantity: 1 + below(3) },
+        { op: 'stow', actor, item: thing, container: pick(bag)?.id ?? 1, ...(next() < 0.3 ? { quantity: 1 } : {}) }, { op: 'buy', actor, item: pick(items), quantity: 1 + below(3) },
         { op: 'sell', actor, item: thing }, { op: 'attune', actor, item: thing, now: true }, { op: 'light_item', actor, item: thing, on: true },
         { op: 'set', target: actor, property: 'money_cp', value: below(100000) }, { op: 'give_item', target, item: pick(items) },
         { op: 'mount', actor, target }, { op: 'dismount', actor }, { op: 'place', actor: target, at: cell() }, { op: 'teleport', target, to: cell() },

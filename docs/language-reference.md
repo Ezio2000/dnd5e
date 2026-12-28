@@ -60,6 +60,7 @@
 | `step_inside` | `zone` | who |  |
 | `short_rest` | `self` |  |  |
 | `long_rest` | `self` |  |  |
+| `bad_rest` | `self` |  |  |
 | `ten_minutes` | `self` |  |  |
 | `midnight` | `self` |  |  |
 | `hour` | `self` |  |  |
@@ -224,6 +225,7 @@
 | `pick_proficiency() -> int` | Chooses one of its own skill or tool proficiencies; -1 if it has none. |
 | `check_uses(proficiency:int) -> bool` | The check at hand uses this skill or tool, as chosen by pick_proficiency().（需要上下文：d20 test） |
 | `pick_creature_type(from:ints=0) -> ctype` | Chooses a creature type. |
+| `pick_creature_types(from:ints=0) -> int` | Chooses one or more creature types: a set that a variable can hold, see `types_in`. |
 | `pick_language(from:ints=0) -> language` | Chooses a language. |
 | `pick_direction() -> int` | Chooses a compass direction: 0 north, 2 east, 4 south, 6 west. |
 | `pick_effect(from:ints, prompt:str=0) -> effect` | Chooses one of several effects. |
@@ -308,6 +310,7 @@
 | `enemies_near(t:ent, feet:int) -> ents` | Enemies within a distance. |
 | `creatures_at(p:point, radius:int) -> ents` | Creatures in a sphere. |
 | `creatures_in_cube(p:point, side:int) -> ents` | Creatures in a cube around a point. |
+| `types_in(set:int) -> ints` | The creature types in a set made by `pick_creature_types`. |
 | `creatures_in_line(from:ent, to:point, length:int, width:int=5) -> ents` | Other creatures in a line that starts at a creature and points toward a place. |
 | `creatures_in(z:zone) -> ents` | Creatures inside a zone. |
 | `level_in(k:class, of:ent=0) -> int` | Levels in a class. |
@@ -471,7 +474,7 @@
 | `place(t:ent, p:point)` | Brings a creature back from elsewhere. |
 | `fall(t:ent, feet:int)` | Falls. |
 | `charged(t:ent) -> int` | Feet moved in a straight line just now. |
-| `create_zone(z:zonedef, at:point=0, dur:int=0, until:until=0, on:ent=0, size:int=0, facing:zone=0) -> zone` | Creates a zone at the chosen point or attached to a creature, pointing where another one points. |
+| `create_zone(z:zonedef, at:point=0, dur:int=0, until:until=0, on:ent=0, size:int=0, facing:zone=0, var:var=0) -> zone` | Creates a zone at the chosen point or attached to a creature, pointing where another one points; var = its first variable. |
 | `discover(s:skill, total:int, feet:int=10) -> int` | A Search or Study with this result reveals hidden traps close to the actor. |
 | `reveal_zone(z:zone)` | A hidden zone becomes known to everybody. |
 | `facing(z:zone) -> int` | Compass direction (0 north, clockwise) in which a zone points. |

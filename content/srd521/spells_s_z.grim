@@ -631,7 +631,7 @@ spell symbol "Symbol" {
     area sphere 5
     affects enemies
     on enter {
-      set_zone_var(create_zone(active_glyph, at: zone.point, dur: 10 minutes), 0, kind)
+      create_zone(active_glyph, at: zone.point, dur: 10 minutes, var: kind)
       end
     }
   }

@@ -335,6 +335,7 @@ typedef enum dnd_area_shape {
     X(ITEM_LOST, item_lost, DND_E(who) DND_I(lost) DND_D(item_type) DND_N(quantity))               \
     X(ITEM_EQUIPPED, item_equipped, DND_E(who) DND_I(equipped) DND_S(slot))                        \
     X(ITEM_UNEQUIPPED, item_unequipped, DND_E(who) DND_I(unequipped))                              \
+    X(ITEM_STOWED, item_stowed, DND_E(who) DND_I(stowed) DND_I(container))                         \
     X(ITEM_CHARGES, item_charges, DND_E(who) DND_I(charged) DND_N(charges))                        \
     X(ITEM_ATTUNED, item_attuned, DND_E(who) DND_I(attuned) DND_B(active))                         \
     X(ITEM_IDENTIFIED, item_identified, DND_E(who) DND_I(identified) DND_D(item_type))             \

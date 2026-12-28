@@ -427,6 +427,16 @@ static status refuse_target(session *s, status why, def_id cause, ent_id who, i3
 
 static status pick_place(session *s, use_ctx *u, const dnd_command *cmd, bool direction);
 
+// Darts and rays without a target of their own go where the others go.
+static void share_out(use_ctx *u, i32 count)
+{
+    const u32 named = u->n;
+    while (u->act->tgt.repeat && !u->act->tgt.unlimited && named > 0 && (i32)u->n < count) {
+        u->targets[u->n] = u->targets[u->n % named];
+        u->n++;
+    }
+}
+
 static status pick_entities(session *s, use_ctx *u, const dnd_command *cmd)
 {
     const target_spec *g = &u->act->tgt;
@@ -458,8 +468,7 @@ static status pick_entities(session *s, use_ctx *u, const dnd_command *cmd)
                     return refuse(s, DND_E_TARGET, "duplicate_target", cause, id, 0);
             u->targets[u->n++] = id;
         }
-        for (i32 i = (i32)n; g->repeat && !g->unlimited && i < count; i++) // darts and rays without a target of their own
-            u->targets[u->n++] = u->targets[(u32)i % n];
+        share_out(u, count);
         return DND_OK;
     }
     if (g->or_point && cmd != nullptr && cmd->has_point)
@@ -469,11 +478,12 @@ static status pick_entities(session *s, use_ctx *u, const dnd_command *cmd)
     FOR_ROWS(&s->w, TB_ENT, ent, t)
         if (n < countof(list) && judge_target(s, u, a, t) == DND_OK)
             list[n++] = t->h.id;
-    if (n == 0 && !g->or_point)
+    const bool nobody_will_do = g->or_point || g->optional;
+    if (n == 0 && !nobody_will_do)
         return refuse(s, DND_E_TARGET, "no_valid_target", cause, u->actor, 0);
     const i32 max = g->repeat ? count : imin(count, (i32)n);
     if (n > 0)
-        TRY(ask_entities(s, u->actor, "targets", cause, list, n, g->repeat ? max : g->or_point ? 0 : 1, max,
+        TRY(ask_entities(s, u->actor, "targets", cause, list, n, g->repeat ? max : nobody_will_do ? 0 : 1, max,
                          g->repeat, u->targets, &u->n));
     return u->n == 0 && g->or_point ? pick_place(s, u, cmd, false) : DND_OK;
 }
@@ -636,8 +646,13 @@ static status pick_area(session *s, use_ctx *u, const dnd_command *cmd)
 
 static status acquire_targets(session *s, use_ctx *u, const dnd_command *cmd)
 {
-    if (u->n > 0)
-        return DND_OK; // supplied by the caller
+    if (u->n > 0) { // supplied by the caller
+        rctx c = use_context(s, u);
+        i32 count = 1;
+        TRY(num_eval(&c, u->act->tgt.count, &count));
+        share_out(u, iclamp(count + u->extra_targets, 1, MAX_TARGETS));
+        return DND_OK;
+    }
     switch (u->act->tgt.kind) {
     case TGT_SELF:
         u->targets[0] = u->actor;

@@ -403,8 +403,9 @@ FN(create_zone)
     use_ctx *u = own_use(c);
     const effect *f = eff_get(&s->w, c->eff);
     const ent *e = who(c, dealer_of(c));
-    zone_args z = {.def = (def_id)a[0], .use = u, .by = u == nullptr ? f : nullptr, .seconds = a[2],
-                   .until = a[3], .host = (ent_id)a[4], .size = (i32)a[5], .source = dealer_of(c)};
+    const zone *from = u == nullptr && f == nullptr ? zone_get(&s->w, c->zone) : nullptr;
+    zone_args z = {.def = (def_id)a[0], .use = u, .by = u == nullptr ? f : nullptr, .by_zone = from, .seconds = a[2],
+                   .until = a[3], .host = (ent_id)a[4], .size = (i32)a[5], .source = dealer_of(c), .var = a[7]};
     if (a[1] != 0)
         z.at = point_unpack(a[1]);
     else if (u != nullptr && u->has_point)
@@ -892,8 +893,8 @@ static const builtin TABLE[] = {
     {"charged", 0, "t:ent -> int", charged, "Feet moved in a straight line just now."},
     // zones, summons, shapes
     {"create_zone", 0,
-     "z:zonedef, at:point=0, dur:int=0, until:until=0, on:ent=0, size:int=0, facing:zone=0 -> zone", create_zone,
-     "Creates a zone at the chosen point or attached to a creature, pointing where another one points."},
+     "z:zonedef, at:point=0, dur:int=0, until:until=0, on:ent=0, size:int=0, facing:zone=0, var:var=0 -> zone", create_zone,
+     "Creates a zone at the chosen point or attached to a creature, pointing where another one points; var = its first variable."},
     {"discover", 0, "s:skill, total:int, feet:int=10 -> int", discover,
      "A Search or Study with this result reveals hidden traps close to the actor."},
     {"reveal_zone", 0, "z:zone", reveal_zone, "A hidden zone becomes known to everybody."},

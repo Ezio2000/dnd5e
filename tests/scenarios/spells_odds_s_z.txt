@@ -1,0 +1,96 @@
+# Spells from S to Z: the parts of their scripts that no other file reaches.
+| monster caster "Caster" {
+|   size medium; type humanoid; alignment "Neutral"
+|   ac 12; init +2; hp 200 16d8+128
+|   speed 30
+|   abilities 10 14 18 20 12 10
+|   senses passive 11
+|   languages [common]
+|   cr 12 xp 8400 pb 4
+|   action everything "Everything" {
+|     casting int dc 17 attack 9
+|     spells at_will [searing_smite shining_smite sleep slow spare_the_dying spike_growth storm_of_vengeance summon_dragon symbol time_stop tiny_hut tsunami
+|       vicious_mockery wall_of_fire wall_of_force wall_of_ice wall_of_thorns warding_bond web wind_walk wind_wall wish fire_bolt]
+|   }
+| }
+seed 9
+{"op":"map","map":1,"width":120,"height":40,"terrain":"floor","light":"bright"}
+{"op":"option","option":"strict_hands","value":0}
+{"op":"option","option":"strict_materials","value":0}
+@c {"op":"spawn","monster":"caster","at":[10,10],"team":1,"name":"Caster"}
+@ogre {"op":"spawn","monster":"ogre","at":[20,10],"team":2,"name":"Ogre"}
+@guard {"op":"spawn","monster":"guard","at":[9,10],"team":1,"name":"Guard"}
+mark
+
+# --- The smites: more damage at once, fire on every turn or light that nothing hides from
+back
+@sword {"op":"give_item","target":"$c","item":"longsword"}
+{"op":"place","actor":"$ogre","at":[11,10]}
+dice 15 1 5
+{"op":"attack","actor":"$c","target":"$ogre","item":"$sword","choices":{"react":[["searing_smite"],["decline"]]}}
++ damage {"target":"$ogre","damage_type":"fire","amount":5}
++ effect_gained {"who":"$ogre","effect":"searing_smite.seared"}
+dice 20 1 6 2
+{"op":"start_combat","targets":["$ogre","$c"]}
++ damage {"target":"$ogre","damage_type":"fire","amount":6}
+{"op":"end_combat"}
+back
+@sword {"op":"give_item","target":"$c","item":"longsword"}
+{"op":"place","actor":"$ogre","at":[11,10]}
+{"op":"apply","target":"$ogre","effect":"invisible","seconds":600}
+dice 15 15 1 5 5
+{"op":"attack","actor":"$c","target":"$ogre","item":"$sword","choices":{"react":[["shining_smite"],["decline"]]}}
++ damage {"target":"$ogre","damage_type":"radiant","amount":10}
++ effect_gained {"who":"$ogre","effect":"shining_smite.gleaming"}
+{"op":"attack","actor":"$c","target":"$ogre","item":"$sword","choices":{"react":"decline"}}
++ d20_test {"kind":"attack","advantage":1}
+
+# --- Shillelagh and True Strike: Wisdom and Intelligence swing the weapon
+back
+@druid auto {"op":"create_character","class":"druid","level":5,"name":"Druid","at":[30,30],"team":1,"choices":{"species":"dwarf","class_equipment":"b","class_cantrips":[["shillelagh","guidance","produce_flame"]],"replace_cantrip":"keep","ability_method":"manual","abilities.str":8,"abilities.wis":18}}
+@club {"op":"give_item","target":"$druid","item":"club"}
+{"op":"equip","actor":"$druid","item":"$club"}
+{"op":"cast","actor":"$druid","spell":"shillelagh"}
++ effect_gained {"who":"$druid","effect":"shillelagh.imbued"}
+{"op":"place","actor":"$ogre","at":[31,30]}
+dice 15 10
+{"op":"attack","actor":"$druid","target":"$ogre","item":"$club","choices":{"shillelagh_force":"yes"}}
++ damage {"target":"$ogre","damage_type":"force"}
+back
+@wizard auto {"op":"create_character","class":"wizard","level":5,"name":"Wizard","at":[30,30],"team":1,"choices":{"species":"dwarf","class_equipment":"b","class_cantrips":[["true_strike","light","mage_hand"]],"replace_cantrip":"keep","ability_method":"manual","abilities.str":8,"abilities.int":18}}
+@staff {"op":"give_item","target":"$wizard","item":"quarterstaff"}
+{"op":"equip","actor":"$wizard","item":"$staff"}
+{"op":"place","actor":"$ogre","at":[31,30]}
+dice 15 6 6
+{"op":"cast","actor":"$wizard","spell":"true_strike","target":"$ogre","choices":{"true_strike_radiant":"yes"}}
++ damage {"target":"$ogre","damage_type":"radiant"}
+
+# --- Sleep ends with any damage; Slow may swallow a spell with gestures; Spare the Dying needs no kit
+back
+{"op":"place","actor":"$ogre","at":[16,10]}
+dice 2 2
+{"op":"cast","actor":"$c","spell":"sleep","at":[16,10],"choices":{"choose_affected":["$ogre"]}}
++ effect_gained {"who":"$ogre"}
+back
+@hero auto {"op":"create_character","class":"wizard","level":1,"name":"Hero","at":[11,11],"team":1}
+{"op":"damage","target":"$hero","dice":"8","type":"fire"}
+{"op":"cast","actor":"$c","spell":"spare_the_dying","target":"$hero"}
++ stabilized {"who":"$hero"}
+
+# --- Spike Growth: 2d4 for every 5 feet
+back
+{"op":"cast","actor":"$c","spell":"spike_growth","at":[25,10]}
+dice 1 1 1 1 1 1
+{"op":"move","actor":"$ogre","to":[23,10]}
++ damage {"target":"$ogre","damage_type":"piercing","amount":2}
+
+# --- Symbol: what was drawn decides what it does to everybody within 60 feet
+back
+{"op":"cast","actor":"$c","spell":"symbol","at":[11,10],"choices":{"symbol":"fear"}}
+{"op":"place","actor":"$c","at":[60,30]}
+{"op":"place","actor":"$guard","at":[60,31]}
+dice 2
+{"op":"move","actor":"$ogre","to":[12,10]}
++ zone_added {"zone_type":"symbol.active_glyph"}
++ effect_gained {"who":"$ogre","effect":"symbol.dread"}
+- damage {}

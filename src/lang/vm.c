@@ -288,12 +288,14 @@ static status field_get(rctx *c, enum field_id f, i64 *out)
                                : c->use;
         if (u == nullptr)
             break;
+        bool alone = u->n > 0 && u->act != nullptr && (u->act->tgt.kind == TGT_CREATURE || u->act->tgt.kind == TGT_ANY);
+        for (u32 i = 0; i < u->n; i++) // however many darts there are
+            alone &= u->targets[i] == c->self;
         const u8 parts = u->sp != nullptr && !u->subtle && !u->no_components ? u->sp->components : 0;
         v = f == F_CAST_BY           ? u->actor
             : f == F_CAST_SPELL      ? u->spell
             : f == F_CAST_SLOT       ? u->slot
-            : f == F_ALONE_TARGETED  ? u->n == 1 && u->targets[0] == c->self && u->act != nullptr &&
-                                           (u->act->tgt.kind == TGT_CREATURE || u->act->tgt.kind == TGT_ANY)
+            : f == F_ALONE_TARGETED  ? alone
             : f == F_BY_AREA         ? u->act != nullptr && u->act->tgt.kind == TGT_AREA
             : f == F_WITH_COMPONENTS ? parts != 0
             : f == F_WITH_GESTURES   ? (parts & COMP_S) != 0
@@ -354,8 +356,11 @@ static status field_get(rctx *c, enum field_id f, i64 *out)
         break;
     case F_FROM_SPELL: v = c->dmg != nullptr && c->dmg->spell; break;
     case F_FROM_MAGIC: v = c->dmg != nullptr && (c->dmg->magic || c->dmg->spell); break;
-    case F_BY_SPELL: { // the spell behind this damage or attack
-        const def_id cause = c->dmg != nullptr ? c->dmg->cause : c->atk != nullptr ? c->atk->test.cause : 0;
+    case F_BY_SPELL: { // the spell behind this damage, attack or healing
+        const def_id cause = c->dmg != nullptr    ? c->dmg->cause
+                             : c->heal != nullptr ? c->heal->cause
+                             : c->atk != nullptr  ? c->atk->test.cause
+                                                  : 0;
         v = db_def(s->db, cause)->kind == K_SPELL ? cause : 0;
         break;
     }

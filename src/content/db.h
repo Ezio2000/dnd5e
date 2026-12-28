@@ -184,6 +184,7 @@ typedef struct target_spec {
     bool must_see;
     bool held_inside;    // creatures inside another one can be reached as well
     bool unlimited;      // any number of targets
+    bool optional;       // nobody at all will do as well
     bool or_point;       // a point in space will do as well
     bool ground;         // points: on a surface
     bool include_self;   // areas: the actor may be affected
@@ -319,6 +320,7 @@ typedef struct zone_def {
     bool silence;
     bool blocks_move, blocks_sight, blocks_line;
     bool confines;         // the boundary can't be crossed in either direction
+    bool expels;           // whoever doesn't fit inside completely is moved out when it appears
     bool stops_missiles;   // projectiles that cross it miss
     num wards;             // spells of this level or lower cast from outside have no effect inside
     bool bars_teleport;    // nothing teleports in (or out, if it confines)

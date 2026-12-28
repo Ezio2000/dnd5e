@@ -470,8 +470,9 @@ status attack_roll(session *s, atk_ctx *a)
         if (t == nullptr)
             return DND_OK;
         a->ac = target_number(s, a);
-        if (!a->test.forced && a->test.d20 != 20 && !a->test.auto_succeed && a->test.d20 < a->crit_min &&
-            a->test.total < a->ac)
+        if (a->test.forced)
+            a->hit = a->test.success; // struck something else, for instance
+        else if (a->test.d20 != 20 && !a->test.auto_succeed && a->test.d20 < a->crit_min && a->test.total < a->ac)
             a->hit = false;
         if (has_flag(s, t, FL_NO_CRIT))
             a->crit = false;

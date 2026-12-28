@@ -332,74 +332,66 @@ spell hallow "Hallow" {
   target point
   range touch
   use {
-    let kind = pick_creature_type([aberration celestial elemental fey fiend undead])
-    let ward = create_zone(warded)
-    set_zone_var(ward, 0, kind)
-    set_zone_var(create_zone(untroubled), 0, kind)
+    let kinds = pick_creature_types([creature_type@aberration creature_type@celestial creature_type@elemental
+                                     creature_type@fey creature_type@fiend creature_type@undead])
+    create_zone(warded, var: kinds)
+    create_zone(untroubled, var: kinds)
     choose "hallow" {
-      "courage" { set_zone_var(create_zone(courage), 0, pick_creature_type()) }
+      "courage" { create_zone(courage, var: pick_creature_types()) }
       "darkness" { create_zone(gloom) }
       "daylight" { create_zone(sunlit) }
       "peaceful_rest" { create_zone(rest) }
-      "extradimensional_interference" { set_zone_var(create_zone(sealed), 0, pick_creature_type()) }
-      "fear" { set_zone_var(create_zone(dread), 0, pick_creature_type()) }
-      "resistance" {
-        let z = create_zone(toughness)
-        set_zone_var(z, 0, pick_creature_type())
-        set_zone_var(z, 1, pick_damage())
-      }
+      "extradimensional_interference" { create_zone(sealed, var: pick_creature_types()) }
+      "fear" { create_zone(dread, var: pick_creature_types()) }
+      "resistance" { let z = create_zone(toughness, var: pick_creature_types()); set_zone_var(z, 1, pick_damage()) }
       "silence" { create_zone(hush) }
-      "tongues" { set_zone_var(create_zone(tongues), 0, pick_creature_type()) }
-      "vulnerability" {
-        let z = create_zone(frailty)
-        set_zone_var(z, 0, pick_creature_type())
-        set_zone_var(z, 1, pick_damage())
-      }
+      "tongues" { create_zone(tongues, var: pick_creature_types()) }
+      "vulnerability" { let z = create_zone(frailty, var: pick_creature_types()); set_zone_var(z, 1, pick_damage()) }
     }
   }
-  zone warded "Hallowed Ward" { vars kind = -1; area sphere 60; affects any when who.type == kind; blocks_move }
+  zone warded "Hallowed Ward" { vars kinds = 0; area sphere 60; affects any when who.type in types_in(kinds); blocks_move }
   zone untroubled "Hallowed Ward: Clear Minds" { // nobody in it is possessed, Charmed or Frightened by such creatures
-    vars kind = -1
+    vars kinds = 0
     area sphere 60
     on appear|enter {
-      remove_by_type(who, charmed, [kind])
-      remove_by_type(who, frightened, [kind])
-      if tagged(who, "possession") && effect_tagged(who, "possession").source.type == kind { remove_tagged(who, "possession") }
+      remove_by_type(who, charmed, types_in(kinds))
+      remove_by_type(who, frightened, types_in(kinds))
+      if tagged(who, "possession") && effect_tagged(who, "possession").source.type in types_in(kinds) { remove_tagged(who, "possession") }
     }
-    inside { on apply when that.source != self && that.source.type == get_zone_var(zone, 0) && enthralls(that) { cancel() } }
+    inside { on apply when that.source != self && that.source.type in types_in(get_zone_var(zone, 0)) && enthralls(that) { cancel() } }
   }
   zone courage "Hallow: Courage" {
-    vars kind = -1
+    vars kinds = 0
     area sphere 60
-    inside { immune_condition frightened when self.type == get_zone_var(zone, 0) }
+    inside { immune_condition frightened when self.type in types_in(get_zone_var(zone, 0)) }
   }
   zone gloom "Hallow: Darkness" { area sphere 60; darkness }
   zone sunlit "Hallow: Daylight" { area sphere 60; lit bright }
   zone rest "Hallow: Peaceful Rest" { area sphere 60; narrative "Bodies interred here can't be turned into Undead." }
   zone sealed "Hallow: Extradimensional Interference" {
-    vars kind = -1
+    vars kinds = 0
     area sphere 60
-    affects any when who.type == kind
+    affects any when who.type in types_in(kinds)
     bars_teleport
     inside { flag no_teleport }
   }
   zone dread "Hallow: Fear" {
-    vars kind = -1
+    vars kinds = 0
     area sphere 60
-    affects any when who.type == kind
+    affects any when who.type in types_in(kinds)
     inside { conditions [frightened] }
   }
   zone toughness "Hallow: Resistance" {
-    vars kind = -1, element = 0
+    vars kinds = 0, element = 0
     area sphere 60
-    inside { resist by get_zone_var(zone, 1) when self.type == get_zone_var(zone, 0) }
+    inside { resist by get_zone_var(zone, 1) when self.type in types_in(get_zone_var(zone, 0)) }
   }
   zone hush "Hallow: Silence" { area sphere 60; silence }
-  zone tongues "Hallow: Tongues" { vars kind = -1; area sphere 60; narrative "Creatures of the chosen type can communicate with any creature here." }
+  zone tongues "Hallow: Tongues" { vars kinds = 0; area sphere 60; narrative "Creatures of the chosen type can communicate with any creature here." }
   zone frailty "Hallow: Vulnerability" {
-    vars kind = -1, element = 0
+    vars kinds = 0, element = 0
     area sphere 60
-    inside { vulnerable by get_zone_var(zone, 1) when self.type == get_zone_var(zone, 0) }
+    inside { vulnerable by get_zone_var(zone, 1) when self.type in types_in(get_zone_var(zone, 0)) }
   }
 }
 

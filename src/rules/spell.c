@@ -345,7 +345,7 @@ status store_spell(session *s, item_id box, ent_id by, i32 most, bool *ok)
     if (i == nullptr || e == nullptr)
         return DND_OK;
     const u32 ability = a.ability != NO_INDEX ? a.ability : spell_ability_of(s, e, a.cls);
-    i->container = box;
+    put_inside(s, i, box);
     i->spell = spell;
     i->spell_level = u.slot;
     i->spell_ability = (u8)ability;

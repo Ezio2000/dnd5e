@@ -42,7 +42,7 @@ status cast_open(session *s, use_ctx *u, cast_id *out)
     k->mod = (i8)u->mod;
     k->concentration = u->concentration;
     k->ritual = u->ritual;
-    k->started = s->w.hdr->time;
+    k->ends = u->seconds > 0 ? s->w.hdr->time + u->seconds : NEVER;
     k->pos = u->point;
     u->cast = *out = k->h.id;
     if (u->concentration)
@@ -451,6 +451,8 @@ status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out)
     }
     set_expiry(s, a->until, default_seconds(d, a), source, &f->until, &f->until_skip, &f->until_ent,
                &f->anchor, &f->expires);
+    if (f->cast != 0 && f->expires == NEVER && f->until == 0 && d->dur.kind != DUR_DISPELLED)
+        f->expires = cast_get(&s->w, f->cast)->ends;
     link_effect(s, e, f);
     const eff_id id = f->h.id;
 
@@ -636,6 +638,15 @@ status eff_remove(session *s, eff_id id)
     return cast_release(s, cast);
 }
 
+i32 dc_of_source(session *s, ent_id by)
+{
+    ent *e = E(s, by);
+    if (e != nullptr && e->dc_fixed != 0)
+        return e->dc_fixed;
+    const u32 ability = e != nullptr ? spell_ability_of(s, e, 0) : NO_INDEX;
+    return ability != NO_INDEX ? spell_dc_of(s, e, ability) : 10;
+}
+
 // A creature comes into contact with a poison, a contagion or the like.
 status expose(session *s, ent_id who, def_id def, i32 level, i32 dc, ent_id by)
 {
@@ -645,7 +656,7 @@ status expose(session *s, ent_id who, def_id def, i32 level, i32 dc, ent_id by)
     if (by == 0)
         by = who;
     if (d->exposure.at == 0) {
-        const apply_args a = {.def = def, .source = by, .dc = dc, .no_cast = true};
+        const apply_args a = {.def = def, .source = by, .dc = dc > 0 ? dc : dc_of_source(s, by), .no_cast = true};
         return eff_apply(s, who, &a, nullptr);
     }
     use_ctx u = {.actor = by, .action = def, .ability = NO_INDEX, .slot = (u8)iclamp(level, 0, 20), .dc = dc,

@@ -1227,6 +1227,13 @@ export interface ItemUnequippedEvent extends EventBase {
   unequipped?: number;
 }
 
+export interface ItemStowedEvent extends EventBase {
+  type: 'item_stowed';
+  who?: EntityId;
+  stowed?: number;
+  container?: number;
+}
+
 export interface ItemChargesEvent extends EventBase {
   type: 'item_charges';
   who?: EntityId;
@@ -1425,6 +1432,7 @@ export type GameEvent =
   | ItemLostEvent
   | ItemEquippedEvent
   | ItemUnequippedEvent
+  | ItemStowedEvent
   | ItemChargesEvent
   | ItemAttunedEvent
   | ItemIdentifiedEvent

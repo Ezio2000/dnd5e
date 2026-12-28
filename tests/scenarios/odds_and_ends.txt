@@ -1,0 +1,131 @@
+# Small rules of the core, of equipment, species and epic boons that no other file covers.
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"fighter","level":5,"name":"Hero","at":[10,10],"team":1,"choices":{"species":"dwarf","ability_method":"manual","abilities.str":16,"abilities.dex":14,"abilities.con":14,"abilities.int":10,"abilities.wis":14,"abilities.cha":10,"class_equipment":"c","fighter.weapon_mastery.mastery":[["club","longbow","greataxe"],["javelin"]]}}
+@ogre {"op":"spawn","monster":"ogre","at":[11,10],"team":2,"name":"Ogre"}
+@friend {"op":"spawn","monster":"guard","at":[9,10],"team":1,"name":"Friend"}
+mark
+
+# --- Slow: 10 feet less until the attacker's next turn, however often it is hit
+@club {"op":"give_item","target":"$hero","item":"club"}
+{"op":"equip","actor":"$hero","item":"$club"}
+dice 15 2
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$club"}
++ effect_gained {"who":"$ogre","effect":"slowed_by_weapon"}
+dice 15 2
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$club"}
+{"op":"sheet","actor":"$ogre"}
+= {"sheet":{"speeds":{"walk":30}}}
+
+# --- Vials and nets are thrown in place of an attack: DC 8 + 2 + 3
+back
+@acid {"op":"give_item","target":"$hero","item":"acid_vial"}
+dice 6 6 5
+{"op":"use","actor":"$hero","action":"acid_vial.throw","item":"$acid","target":"$ogre"}
++ d20_test {"who":"$ogre","target_number":13}
++ damage {"target":"$ogre","amount":12,"damage_type":"acid"}
+@net {"op":"give_item","target":"$hero","item":"net"}
+dice 5
+{"op":"use","actor":"$hero","action":"net.throw","item":"$net","target":"$ogre"}
++ effect_gained {"who":"$ogre","effect":"netted"}
+@poison {"op":"give_item","target":"$hero","item":"basic_poison"}
+@dagger {"op":"give_item","target":"$hero","item":"dagger"}
+{"op":"equip","actor":"$hero","item":"$dagger"}
+{"op":"use","actor":"$hero","action":"basic_poison.coat","item":"$poison","choices":{"item":"dagger"}}
+dice 15 15 2 3
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$dagger"}
++ damage {"target":"$ogre","damage_type":"poison","amount":3}
+- damage {"damage_type":"acid"}
+
+# --- Things strewn on the ground, and a trap that holds
+back
+@spikes {"op":"give_item","target":"$hero","item":"caltrops"}
+{"op":"use","actor":"$hero","action":"caltrops.spread","item":"$spikes","at":[10,11]}
+{"op":"place","actor":"$ogre","at":[10,14]}
+dice 2
+{"op":"move","actor":"$ogre","path":[[10,13],[10,12],[10,11]]}
++ damage {"target":"$ogre","amount":1,"damage_type":"piercing"}
++ effect_gained {"who":"$ogre","effect":"pinned_foot"}
+back
+@trap {"op":"give_item","target":"$hero","item":"hunting_trap"}
+{"op":"use","actor":"$hero","action":"hunting_trap.set","item":"$trap","at":[10,11]}
+{"op":"place","actor":"$ogre","at":[10,14]}
+dice 2 4
+{"op":"move","actor":"$ogre","path":[[10,13],[10,12],[10,11]]}
++ damage {"target":"$ogre","amount":4,"damage_type":"piercing"}
++ effect_gained {"who":"$ogre","effect":"trapped_leg"}
+dice 1
+{"op":"use","actor":"$ogre","action":"trapped_leg.pry_open"}
++ damage {"target":"$ogre","amount":1}
+dice 20
+{"op":"use","actor":"$ogre","action":"trapped_leg.pry_open"}
++ effect_lost {"who":"$ogre","effect":"trapped_leg"}
+
+# --- First aid: a kit needs no check, hands alone a DC 10 Medicine check; whoever was knocked out wakes the same way
+back
+@kit {"op":"give_item","target":"$hero","item":"healers_kit"}
+@fallen auto {"op":"create_character","class":"wizard","level":1,"name":"Fallen","at":[10,9],"team":1}
+{"op":"damage","target":"$fallen","dice":"8","type":"fire"}
+{"op":"use","actor":"$hero","action":"healers_kit.treat","item":"$kit","target":"$fallen"}
++ stabilized {"who":"$fallen"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"items":[{"item":"healers_kit","charges":9}]}}
+{"op":"set","target":"$ogre","property":"hp","value":1}
+dice 15
+{"op":"attack","actor":"$hero","target":"$ogre","choices":{"knock_out":"yes"}}
++ effect_gained {"who":"$ogre","effect":"knocked_out"}
+dice 9
+{"op":"use","actor":"$hero","action":"help","target":"$ogre","choices":{"help":"wake"}}
++ effect_lost {"who":"$ogre","effect":"knocked_out"}
+
+# --- A chain takes a DC 13 Athletics check to put on, DC 18 Acrobatics to slip out of
+back
+@chain {"op":"give_item","target":"$hero","item":"chain"}
+{"op":"apply","target":"$ogre","effect":"grappled","actor":"$hero"}
+{"op":"apply","target":"$ogre","effect":"restrained"}
+dice 15
+{"op":"use","actor":"$hero","action":"chain.bind","item":"$chain","target":"$ogre"}
++ effect_gained {"who":"$ogre","effect":"chained"}
++ item_lost {"item_type":"chain"}
+dice 20
+{"op":"use","actor":"$ogre","action":"chained.wriggle_free"}
++ effect_lost {"who":"$ogre","effect":"chained"}
++ item_gained {"who":"$ogre","item_type":"chain"}
+
+# --- Goliaths: Fire's Burn on a hit, Storm's Thunder in answer to a wound
+back
+@giant auto {"op":"create_character","class":"fighter","level":5,"name":"Goliath","at":[12,12],"team":1,"choices":{"species":"goliath","giant_ancestry.option":"fires_burn"}}
+dice 15 9
+{"op":"attack","actor":"$giant","target":"$ogre","choices":{"fires_burn":"yes"}}
++ damage {"target":"$ogre","damage_type":"fire","amount":9}
++ resource {"resource":"giant_ancestry.boon","used":1}
+@storm auto {"op":"create_character","class":"fighter","level":5,"name":"Goliath","at":[13,10],"team":1,"choices":{"species":"goliath","giant_ancestry.option":"storms_thunder"}}
+dice 19 4 4 7
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$storm","choices":{"react":"giant_ancestry.storms_thunder.thunder"}}
++ damage {"target":"$ogre","damage_type":"thunder","amount":7}
+
+# --- Epic boons
+back
+@prowess auto {"op":"create_character","class":"fighter","level":19,"name":"Prowess","at":[12,12],"team":1,"choices":{"species":"dwarf","fighter.epic_boon.feat":"boon_of_combat_prowess"}}
+dice 1
+{"op":"attack","actor":"$prowess","target":"$ogre","choices":{"peerless_aim":"yes","heroic_inspiration":"no"}}
++ attack {"target":"$ogre","hit":true}
+dice 1
+{"op":"attack","actor":"$prowess","target":"$ogre","choices":{"heroic_inspiration":"no"}}
++ attack {"target":"$ogre","hit":false}
+back
+@traveler auto {"op":"create_character","class":"fighter","level":19,"name":"Traveler","at":[12,12],"team":1,"choices":{"species":"dwarf","fighter.epic_boon.feat":"boon_of_dimensional_travel"}}
+dice 20 20 1 1
+{"op":"start_combat","targets":["$traveler","$ogre"]}
+{"op":"use","actor":"$traveler","action":"boon_of_dimensional_travel.blink_steps","at":[17,12]}
+= {"error":{"reason":"after_attack_or_magic_action"}}
+dice 15
+{"op":"attack","actor":"$traveler","target":"$ogre"}
+{"op":"use","actor":"$traveler","action":"boon_of_dimensional_travel.blink_steps","at":[17,12]}
++ teleported {"who":"$traveler"}
+{"op":"end_combat"}
+back
+@offense auto {"op":"create_character","class":"fighter","level":19,"name":"Offense","at":[12,12],"team":1,"choices":{"species":"dwarf","fighter.epic_boon.feat":"boon_of_irresistible_offense","boon_of_irresistible_offense.ability":"str","ability_method":"manual","abilities.str":19}}
+@pick {"op":"give_item","target":"$offense","item":"handaxe"}
+dice 20 1 1 1 1
+{"op":"attack","actor":"$offense","target":"$ogre","item":"$pick","choices":{"remarkable_athlete":"no","tactical_master":"keep"}}
++ damage {"target":"$ogre","damage_type":"slashing","amount":27}

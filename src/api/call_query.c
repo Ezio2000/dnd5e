@@ -505,7 +505,7 @@ static void write_missing_target(jw *w, session *s, ent *e, const action_src *sr
 {
     const action_def *a = spell != 0 ? &db_spell(s->db, spell)->act : aimed_as(s, db_action(s->db, src->action));
     ent_id one;
-    if (a->triggers.n == 0 && aims_at_creatures(a) && possible_targets(s, e, src, spell, &one, 1) == 0)
+    if (a->triggers.n == 0 && aims_at_creatures(a) && !a->tgt.optional && possible_targets(s, e, src, spell, &one, 1) == 0)
         JW_BOOL(w, "no_target", true); // nobody around it could be aimed at
 }
 

@@ -516,16 +516,21 @@ FN(creatures_at)
     const u32 n = area_entities(c->s, &area, ids, countof(ids));
     return give_ids(c, ids, same_plane(c->s, who(c, actor_of(c)), ids, n), ret);
 }
-FN(creatures_in_cube) // centered on the point, as far as an even number of cells allows
+FN(creatures_in_cube)
 {
-    const i32 side = imax((i32)a[1], 5);
-    point p = point_unpack(a[0]);
-    p.x = (i16)(p.x - (side / 5 - 1) / 2);
-    p.y = (i16)(p.y - (side / 5 - 1) / 2);
-    const area_inst area = {.shape = AREA_CUBE, .origin = p, .size = side};
+    const area_inst area = {.shape = AREA_CUBE, .origin = point_unpack(a[0]), .size = imax((i32)a[1], 5)};
     ent_id ids[256];
     const u32 n = area_entities(c->s, &area, ids, countof(ids));
     return give_ids(c, ids, same_plane(c->s, who(c, actor_of(c)), ids, n), ret);
+}
+FN(types_in)
+{
+    i64 types[64];
+    u32 n = 0;
+    for (u32 i = 0; i < 64; i++)
+        if ((u64)a[0] & bit64(i))
+            types[n++] = i;
+    return list_new(c->s, types, n, ret);
 }
 FN(creatures_in_line) // from a creature toward a point
 {
@@ -839,6 +844,7 @@ static const builtin TABLE[] = {
     {"enemies_near", 0, "t:ent, feet:int -> ents", enemies_near, "Enemies within a distance."},
     {"creatures_at", 0, "p:point, radius:int -> ents", creatures_at, "Creatures in a sphere."},
     {"creatures_in_cube", 0, "p:point, side:int -> ents", creatures_in_cube, "Creatures in a cube around a point."},
+    {"types_in", 0, "set:int -> ints", types_in, "The creature types in a set made by `pick_creature_types`."},
     {"creatures_in_line", 0, "from:ent, to:point, length:int, width:int=5 -> ents", creatures_in_line,
      "Other creatures in a line that starts at a creature and points toward a place."},
     {"creatures_in", 0, "z:zone -> ents", creatures_in, "Creatures inside a zone."},

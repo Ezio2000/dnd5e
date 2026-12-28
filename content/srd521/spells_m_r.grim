@@ -43,43 +43,35 @@ spell magic_circle "Magic Circle" {
   use {
     let reversed = false
     choose "magic_circle" { "keep_out" { } "keep_in" { reversed = true } }
-    let z = reversed ? create_zone(inward) : create_zone(outward)
-    let haven = reversed ? z : create_zone(haven)
-    for i in 0..2 {
-      if i == 0 || confirm("ward_another_type") {
-        let kind = pick_creature_type([celestial elemental fey fiend undead])
-        set_zone_var(z, i, kind)
-        set_zone_var(haven, i, kind)
-      }
-    }
+    let kinds = pick_creature_types([creature_type@celestial creature_type@elemental creature_type@fey creature_type@fiend
+                                     creature_type@undead])
+    if reversed { create_zone(inward, var: kinds) }
+    else { create_zone(outward, var: kinds); create_zone(haven, var: kinds) }
   }
   zone outward "Magic Circle" {
-    vars first = -1, second = -1, third = -1
+    vars kinds = 0
     area cylinder 10 20
-    affects any when who.type == first || who.type == second || who.type == third
+    affects any when who.type in types_in(kinds)
     blocks_move
     bars_teleport save cha
   }
   zone inward "Magic Circle (Reversed)" {
-    vars first = -1, second = -1, third = -1
+    vars kinds = 0
     area cylinder 10 20
-    affects any when who.type == first || who.type == second || who.type == third
+    affects any when who.type in types_in(kinds)
     confines
     bars_teleport save cha
     inside { disadvantage attack when !in_same_zone(self, target, zone) }
   }
   zone haven "Magic Circle (Protected Ground)" {
-    vars first = -1, second = -1, third = -1
+    vars kinds = 0
     area cylinder 10 20
     inside {
-      disadvantage attack as target when warded_type(attacker.type, zone)
-      on apply when that.source != self && warded_type(that.source.type, zone) && enthralls(that) { cancel() }
+      disadvantage attack as target when attacker.type in types_in(get_zone_var(zone, 0))
+      on apply when that.source != self && that.source.type in types_in(get_zone_var(zone, 0)) && enthralls(that) { cancel() }
     }
   }
 }
-
-fn warded_type(kind: ctype, z: zone) -> bool =
-  kind == get_zone_var(z, 0) || kind == get_zone_var(z, 1) || kind == get_zone_var(z, 2)
 
 spell magic_jar "Magic Jar" {
   level 6; school necromancy; classes [wizard]
@@ -688,12 +680,11 @@ spell prismatic_wall "Prismatic Wall" {
   duration 10 minutes
   area wall 90 30
   use {
-    let z: zone = none
+    let friends = both(self, pick(creatures_near(self, 1000), 15, "who_may_pass", optional: true))
     choose "wall_shape" {
-      "wall" { z = create_zone(wall); create_zone(glare) }
-      "globe" { z = create_zone(globe); create_zone(globe_glare) }
+      "wall" { spare(create_zone(wall), friends); spare(create_zone(glare), friends) }
+      "globe" { spare(create_zone(globe), friends); spare(create_zone(globe_glare), friends) }
     }
-    spare(z, pick(both(self, allies_near(self, 1000)), 8, "who_may_pass", optional: true))
   }
   zone wall "Prismatic Wall" {
     tags [antimagic_proof]
@@ -701,7 +692,7 @@ spell prismatic_wall "Prismatic Wall" {
     area wall 90 30
     blocks_sight
     light 100 100
-    affects enemies
+    affects any
     on enter { prismatic_layers(who, gone) }
     free_action lose_layer "Prismatic Wall: A Layer Is Destroyed" { use { gone += 1; if gone >= 7 { end_spell() } } }
   }
@@ -711,18 +702,18 @@ spell prismatic_wall "Prismatic Wall" {
     area sphere 15
     blocks_sight
     light 100 100
-    affects enemies
+    affects any
     on enter { prismatic_layers(who, gone) }
     free_action lose_layer "Prismatic Globe: A Layer Is Destroyed" { use { gone += 1; if gone >= 7 { end_spell() } } }
   }
   zone glare "Prismatic Glare" {
     area wall 90 30 40
-    affects enemies
+    affects any
     on enter|start_inside when !has(who, blinded) { if !save(who, con) { apply(who, blinded, dur: 1 minute) } }
   }
   zone globe_glare "Prismatic Glare" {
     area sphere 35
-    affects enemies
+    affects any
     on enter|start_inside when !has(who, blinded) { if !save(who, con) { apply(who, blinded, dur: 1 minute) } }
   }
 }

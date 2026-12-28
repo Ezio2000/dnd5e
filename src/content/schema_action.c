@@ -54,6 +54,8 @@ static bool target_word(cc *c, target_spec *t)
         t->or_point = true;
     } else if (cc_accept_id(c, "any_number")) {
         t->unlimited = true;
+    } else if (cc_accept_id(c, "optional")) {
+        t->optional = true;
     } else if (cc_accept_id(c, "ally") || cc_accept_id(c, "allies")) {
         t->rel = REL_ALLY;
     } else if (cc_accept_id(c, "enemy") || cc_accept_id(c, "enemies")) {
@@ -451,6 +453,8 @@ bool zone_prop(cc *c, sv key, void *data)
         z->blocks_line = true;
     } else if (sv_is(key, "confines")) {
         z->confines = true;
+    } else if (sv_is(key, "expels")) {
+        z->expels = true;
     } else if (sv_is(key, "stops_missiles")) {
         z->stops_missiles = true;
     } else if (sv_is(key, "wards_spells")) { // wards_spells LEVEL

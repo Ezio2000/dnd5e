@@ -1146,9 +1146,9 @@ monster night_hag "Night Hag" {
   }
   effect haunted "Nightmare Haunting" {
     duration dispelled
-    tags [restless]
+    tags [no_long_rest]
     vars dreaming = false
-    on long_rest { dreaming = true; hurt_max_hp(self, damage(self, 3d6 psychic)); end }
+    on bad_rest { dreaming = true; hurt_max_hp(self, damage(self, 3d6 psychic)); end }
     on death when dreaming { apply(self, soul_in_a_bag, free: true) }
   }
   effect soul_in_a_bag "Soul in a Hag's Bag" {

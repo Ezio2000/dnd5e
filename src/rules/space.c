@@ -313,7 +313,8 @@ bool area_has_cell(session *s, const area_inst *a, point p)
         return vx * vx + vy * vy <= r * r && p.z >= o.z - 1 && (p.z - o.z) * FT < imax(a->width, FT);
     case AREA_CUBE: {
         const i32 n = imax(a->size / FT, 1);
-        i32 x0 = o.x, y0 = o.y;
+        const i32 half = (n - 1 + o.corner) / 2; // around the point, as far as an even number of cells allows
+        i32 x0 = o.x - half, y0 = o.y - half;
         if (a->dir_x != 0 || a->dir_y != 0) {
             // The origin lies on a face: the cube extends away from it, centered sideways.
             x0 = a->dir_x > 0 ? o.x + 1 : a->dir_x < 0 ? o.x - n : o.x - n / 2;

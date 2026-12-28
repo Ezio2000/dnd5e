@@ -428,6 +428,15 @@ static const char *answer_in_turn(const char *value, u32 turn)
     return value;
 }
 
+bool answered_beforehand(const session *s, const char *prompt)
+{
+    const dnd_command *c = &s->cmd.c;
+    for (u32 i = 0; i < c->preset_count; i++)
+        if (sv_is(sv_from(c->presets[i].prompt), prompt))
+            return true;
+    return false;
+}
+
 static bool from_preset(session *s, const dnd_decision *d, i64 *out, u32 cap, u32 *n)
 {
     const dnd_command *c = &s->cmd.c;

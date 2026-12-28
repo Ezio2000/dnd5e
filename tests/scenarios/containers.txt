@@ -1,0 +1,35 @@
+# What a container holds goes with it, and the events say so: whoever only listens knows where everything is.
+seed 3
+{"op":"map","map":1,"width":20,"height":20,"terrain":"floor","light":"bright"}
+@a {"op":"spawn","monster":"commoner","at":[5,5],"team":1,"name":"Ann"}
+@b {"op":"spawn","monster":"commoner","at":[6,5],"team":1,"name":"Bob"}
+@bag {"op":"give_item","target":"$a","item":"sack"}
+@pouch {"op":"give_item","target":"$a","item":"pouch"}
+@rations {"op":"give_item","target":"$a","item":"rations","quantity":5}
+@key {"op":"give_item","target":"$a","item":"dagger"}
+
+# --- part of a stack goes in: it becomes a stack of its own
+{"op":"stow","actor":"$a","item":"$rations","container":"$bag","quantity":2}
++ item_lost {"who":"$a","lost":"$rations","quantity":2}
++ item_gained {"who":"$a","item_type":"rations","quantity":2}
++ item_stowed {"who":"$a","container":"$bag"}
+
+# --- a pouch in the sack, a dagger in the pouch: all of it changes hands together
+{"op":"stow","actor":"$a","item":"$key","container":"$pouch"}
++ item_stowed {"who":"$a","stowed":"$key","container":"$pouch"}
+{"op":"stow","actor":"$a","item":"$pouch","container":"$bag"}
+{"op":"transfer","actor":"$a","target":"$b","item":"$bag"}
++ item_lost {"who":"$a","lost":"$key"}
++ item_gained {"who":"$b","gained":"$key","item_type":"dagger"}
++ item_stowed {"who":"$b","stowed":"$key","container":"$pouch"}
++ item_gained {"who":"$b","item_type":"rations","quantity":2}
+
+# --- out of the pouch again; dropped on the ground, the rest goes down with the sack
+{"op":"stow","actor":"$b","item":"$key"}
++ item_stowed {"who":"$b","stowed":"$key"}
+{"op":"transfer","actor":"$b","item":"$bag"}
++ item_lost {"who":"$b","lost":"$bag"}
++ item_lost {"who":"$b","lost":"$pouch"}
+- item_lost {"lost":"$key"}
+{"op":"transfer","actor":"$b","item":"$bag"}
+= {"status":"!ok"}

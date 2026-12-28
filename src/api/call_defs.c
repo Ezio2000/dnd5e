@@ -154,6 +154,7 @@ void write_target_spec(jw *w, const action_def *a)
         JW_BOOL(w, "any_number", true);
     else if (t->count.code.at == 0 && t->count.k > 1)
         JW_INT(w, "count", t->count.k);
+    when_true(w, "optional", t->optional);
     when_true(w, "seen", t->must_see);
     when_true(w, "held_inside", t->held_inside);
     if (a->range.k == RANGE_UNLIMITED)

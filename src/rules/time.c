@@ -377,6 +377,7 @@ status long_rest(session *s, const dnd_command *c)
         e->rest_left = 0;
         if (has_tagged_effect(s, e, "no_long_rest")) {
             note(s, who, "rest_brings_no_relief", 0, 0);
+            TRY(fire_simple(s, EV_BAD_REST, who));
             continue;
         }
         const bool restless = has_tagged_effect(s, e, "restless");

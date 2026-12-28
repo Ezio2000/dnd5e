@@ -347,6 +347,54 @@ status zone_exempt(session *s, zone_id id, ent_id who)
 }
 
 // --- lifecycle ------------------------------------------------------------------------------------------------------
+static u32 cells_inside(session *s, const area_inst *a, ent *e, point at)
+{
+    const i32 n = space_of(s, e);
+    u32 k = 0;
+    for (i32 i = 0; i < n * n; i++)
+        k += area_has_cell(s, a, (point){.x = (i16)(at.x + i % n), .y = (i16)(at.y + i / n), .z = at.z, .map = at.map});
+    return k;
+}
+
+// "Creatures only partially inside the area, or those too large to fit inside it, are pushed away from the center of the
+// area until they are completely outside."
+static status expel(session *s, zone_id id)
+{
+    zone *z = zone_get(&s->w, id);
+    const area_inst area = zone_area(s, z);
+    const point here = z->pos;
+    z->pos.map = 0; // no obstacle yet
+    FOR_ROWS(&s->w, TB_ENT, ent, e) {
+        const i32 n = space_of(s, e);
+        const u32 in = e->dead || e->pos.map != area.origin.map ? 0 : cells_inside(s, &area, e, e->pos);
+        if (in == 0 || in == (u32)(n * n))
+            continue;
+        const point from = e->pos;
+        point best = from;
+        i32 way = INT32_MAX;
+        for (i32 i = 0; i < 25 * 25; i++) {
+            point to = {.x = (i16)(from.x - 12 + i % 25), .y = (i16)(from.y - 12 + i / 25), .z = from.z, .map = from.map};
+            const i32 dx = to.x - from.x, dy = to.y - from.y, d = dx * dx + dy * dy;
+            if (d >= way || map_cell(&s->w, to.map, to.x, to.y) == nullptr)
+                continue;
+            to.z = (i16)imax(to.z, height_at(s, to));
+            if (cells_inside(s, &area, e, to) == 0 && can_stand(s, e, to, false)) {
+                best = to;
+                way = d;
+            }
+        }
+        if (way == INT32_MAX)
+            continue;
+        EMIT(s, PUSHED, pushed, z->def, .who = e->h.id, .from = {from.x, from.y, from.z, from.map, 0},
+             .to = {best.x, best.y, best.z, best.map, 0});
+        TRY(relocate(s, e->h.id, best, true));
+        if ((z = zone_get(&s->w, id)) == nullptr)
+            return DND_OK;
+    }
+    z->pos = here;
+    return DND_OK;
+}
+
 status zone_create(session *s, const zone_args *a, zone_id *out)
 {
     static const char *const shapes[] = {AREA_NAMES};
@@ -360,7 +408,9 @@ status zone_create(session *s, const zone_args *a, zone_id *out)
         TRY(cast_open(s, a->use, &cast));
     else if (a->by != nullptr)
         cast = a->by->cast;
-    if ((a->use != nullptr && a->use->lapsed) || (a->use == nullptr && a->by != nullptr && cast_over(s, cast))) {
+    else if (a->by_zone != nullptr)
+        cast = a->by_zone->cast;
+    if ((a->use != nullptr && a->use->lapsed) || (a->use == nullptr && cast != 0 && cast_over(s, cast))) {
         *out = 0;
         return DND_OK;
     }
@@ -379,9 +429,19 @@ status zone_create(session *s, const zone_args *a, zone_id *out)
         z->dir_x = 1;
     z->thick = d->area.thick;
     z->secret = d->secret;
-    z->level = a->use != nullptr ? a->use->slot : a->by != nullptr ? a->by->level : 0;
-    z->dc = (i16)(a->use != nullptr ? a->use->dc : a->by != nullptr ? a->by->dc : 0);
-    z->atk = (i16)(a->use != nullptr ? a->use->atk : a->by != nullptr ? a->by->atk : 0);
+    if (a->use != nullptr) {
+        z->level = a->use->slot;
+        z->dc = (i16)a->use->dc;
+        z->atk = (i16)a->use->atk;
+    } else if (a->by != nullptr) {
+        z->level = a->by->level;
+        z->dc = a->by->dc;
+        z->atk = a->by->atk;
+    } else if (a->by_zone != nullptr) {
+        z->level = a->by_zone->level;
+        z->dc = a->by_zone->dc;
+        z->atk = a->by_zone->atk;
+    }
     if (cast != 0) {
         cast_rec *k = cast_get(&s->w, cast);
         if (k != nullptr) {
@@ -393,7 +453,9 @@ status zone_create(session *s, const zone_args *a, zone_id *out)
                         : a->until != 0 ? 0
                         : a->use != nullptr ? a->use->seconds
                                             : 0;
-    z->expires = seconds > 0 ? s->w.hdr->time + seconds : NEVER;
+    z->expires = seconds > 0                      ? s->w.hdr->time + seconds
+                 : z->cast != 0 && a->until == 0 ? cast_get(&s->w, z->cast)->ends
+                                                 : NEVER;
     z->until = (u8)((u64)a->until >> 56);
     z->until_ent = (ent_id)(u64)a->until;
     z->until_skip = z->until == UNTIL_TURN_END && is_turn_of(s, z->until_ent);
@@ -412,6 +474,8 @@ status zone_create(session *s, const zone_args *a, zone_id *out)
     z->hp = hp;
     for (u32 i = 0; i < d->n_vars; i++)
         TRY(vm_run(&c, d->var_init[i], &z->vars[i]));
+    if (a->var != 0)
+        z->vars[0] = a->var;
     const ent *h = E(s, z->host);
     if (h != nullptr)
         z->pos = h->pos;
@@ -421,7 +485,12 @@ status zone_create(session *s, const zone_args *a, zone_id *out)
          .size = size, .width = width, .dir_x = z->dir_x, .dir_y = z->dir_y);
     if (out != nullptr)
         *out = id;
+    if (d->expels)
+        TRY(expel(s, id));
     TRY(run_zone_hooks(s, id, hook_id(EV_BEGIN, 0), &c));
+    z = zone_get(&s->w, id);
+    if (z == nullptr)
+        return DND_OK;
     const area_inst area = zone_area(s, z);
     FOR_ROWS(&s->w, TB_ENT, ent, e) {
         if (zone_get(&s->w, id) == nullptr)

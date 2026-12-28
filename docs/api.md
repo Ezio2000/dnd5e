@@ -14,7 +14,7 @@
 
 **id 与定义。** 生物、物品、效果、区域用数字 id 引用，0 表示“无”；失效的 id 永远不会指向别的东西。规则元素用名字引用：`"fireball"`、`"goblin_warrior"`，嵌套定义形如 `"knight.greatsword"`。
 
-**空间。** 地图由 5 尺格组成。位置是 `[x, y, z, 地图]`，`z` 以 5 尺为一级：省略 `z` 即地面，移动时则保持在空中或水中的现有高度；省略地图即该生物所在的地图，没有则为 1 号。体型大的生物以坐标最小的一格定位。距离按格计算，斜向同价。地图编号 0 表示不用网格（“剧场式”）：大家彼此相邻，攻击与法术照常进行。
+**空间。** 地图由 5 尺格组成。位置是 `[x, y, z, 地图]`，`z` 以 5 尺为一级：省略 `z` 即地面，移动时则保持在空中或水中的现有高度；省略地图即该生物所在的地图，没有则为 1 号。体型大的生物以坐标最小的一格定位。距离按格计算，斜向同价。地图编号 0 表示不用网格（“剧场式”）：大家彼此相邻，攻击与法术照常进行。 范围以所给的点为中心：球与圆柱按半径，立方体按边长；边长为偶数格时，多出的一格在坐标较大的一侧。锥形、直线与从自身发出的立方体由施放者的位置沿 `direction` 展开。
 
 **命令要么成功，要么什么都不发生。** 不合规则的命令返回负的状态码与原因（如 `out_of_range`、`action_already_used`），局面保持不变。
 
@@ -187,9 +187,9 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `save` | **actor**：生物，**ability**：文本，dc：整数，advantage：整数，effect：`effect`，target：生物 | 豁免检定。`effect` 为所要抵御的效果（如 `poisoned`，影响对特定状态的优势），`target` 为迫使它豁免的生物。 |
 | `damage` | **target**：生物，**dice**：骰式，type：`damage_type`，actor：生物 | 造成伤害。 |
 | `heal` | **target**：生物，**dice**：骰式，actor：生物 | 恢复生命值。 |
-| `apply` | **target**：生物，**effect**：`effect`，seconds：整数，dc：整数，stacks：整数，actor：生物 | 施加状态或其他效果，不做豁免。 |
+| `apply` | **target**：生物，**effect**：`effect`，seconds：整数，dc：整数，stacks：整数，actor：生物 | 施加状态或其他效果，不做豁免。`dc` 是日后豁免的难度，省略时取 `actor` 的法术豁免 DC，没有则为 10。 |
 | `unapply` | **target**：生物，**effect**：`effect` | 结束状态或其他效果。 |
-| `expose` | **target**：生物，**effect**：`effect`，level：整数，dc：整数，actor：生物 | 接触毒药、疫病、诅咒或危害，含豁免；`level`、`dc` 可选。 |
+| `expose` | **target**：生物，**effect**：`effect`，level：整数，dc：整数，actor：生物 | 接触毒药、疫病、诅咒或危害，含豁免；`level`、`dc` 可选。省略 `dc` 时用它自带的难度，没有的话同 `apply`。 |
 | `kill` | **target**：生物，actor：生物 | 直接杀死。 |
 | `revive` | **target**：生物，hp：整数 | 复活。 |
 | `teleport` | **target**：生物，**to**：位置 | 传送。 |
@@ -288,9 +288,10 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `resource` | `who` `resource` `used` `maximum` | 资源使用量变化 |
 | `spell_slot` | `who` `level` `left` `pact` | 法术位变化 |
 | `item_gained` | `who` `gained` `item_type` `quantity` | 获得物品 |
-| `item_lost` | `who` `lost` `item_type` `quantity` | 失去物品 |
+| `item_lost` | `who` `lost` `item_type` `quantity` | 失去物品；容器易手时，里面的东西也各有一个事件 |
 | `item_equipped` | `who` `equipped` `slot` | 装备 |
 | `item_unequipped` | `who` `unequipped` | 卸下 |
+| `item_stowed` | `who` `stowed` `container` | 放进容器；没有 `container` 时是取出来，或随容器损坏而散落 |
 | `item_charges` | `who` `charged` `charges` | 充能变化 |
 | `item_attuned` | `who` `attuned` `active` | 同调变化 |
 | `item_identified` | `who` `identified` `item_type` | 鉴定完成 |
@@ -356,7 +357,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `roll_monster_hp` | 0 | 1：掷怪物的生命值而非取平均 |
 | `roll_hit_points` | 0 | 1：升级时掷生命骰而非取固定值 |
 | `average_monster_damage` | 0 | 1：怪物数据卡上的伤害取平均值而不掷骰 |
-| `ask_knock_out` | 0 | 1：近战击倒敌人时询问是否只是打昏 |
+| `ask_knock_out` | 0 | 1：近战击倒敌人时总是询问是否只是打昏；为 0 时，命令里写 `"choices":{"knock_out":"yes"}` 同样有效 |
 | `ask_to_fail_saves` | 1 | 是否询问要主动豁免失败：0 从不，1 仅限盟友的无害效果，2 总是 |
 | `inspiration_on_any_die` | 0 | 1：英雄激励也能重掷伤害骰、生命骰等 |
 | `strict_hands` | 1 | 姿势与材料成分需要空手或法器 |

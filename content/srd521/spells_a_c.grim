@@ -144,10 +144,11 @@ spell animate_dead "Animate Dead" {
   time 1 minute
   components V S M "a drop of blood, a piece of flesh, and a pinch of bone dust"
   range 10
-  target corpse count 1 + 2 * up where it.size in [small medium]
+  target corpse optional count 1 + 2 * up where it.size in [small medium]
   use {
     let mine = summons_of(self) where tagged(it, "animated_dead")
-    if count(mine) > 0 && confirm("reassert_control") {
+    if count(mine) + count(targets) == 0 { refuse("no_corpse") }
+    if count(targets) == 0 || (count(mine) > 0 && confirm("reassert_control")) {
       each m in pick(mine, 4 + 2 * up, "reassert_control", optional: true) { apply(m, under_control, dur: 24 hours, free: true) }
     } else {
       each t in targets {
@@ -1302,12 +1303,13 @@ spell create_undead "Create Undead" {
   level 6; school necromancy; classes [cleric warlock wizard]
   time 1 minute
   range 10
-  target corpse count 3 + up where it.size in [small medium]
+  target corpse optional count 3 + up where it.size in [small medium]
   requires hour_of_day() >= 18 || hour_of_day() < 6 "only_at_night"
   components V S M "one 150+ GP black onyx stone for each corpse" cost 450 gp
   use {
     let mine = summons_of(self) where tagged(it, "created_undead")
-    if count(mine) > 0 && confirm("reassert_control") {
+    if count(mine) + count(targets) == 0 { refuse("no_corpse") }
+    if count(targets) == 0 || (count(mine) > 0 && confirm("reassert_control")) {
       each m in pick(mine, 3 + up, "reassert_control", optional: true) { apply(m, kept_undead, dur: 24 hours, free: true) }
     } else {
       let kind: monster = ghoul

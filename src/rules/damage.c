@@ -120,7 +120,7 @@ static status drop_to_zero(session *s, dmg_ctx *d, ent_id target, i32 remainder)
     if (e == nullptr || e->dead || d->prevented)
         return DND_OK;
     if (d->atk != nullptr && d->atk->melee && e->kind == ENT_CREATURE && !d->knock_out &&
-        option(s, "ask_knock_out") != 0)
+        (option(s, "ask_knock_out") != 0 || answered_beforehand(s, "knock_out")))
         TRY(ask_confirm(s, d->dealer, "knock_out", 0, target, &d->knock_out));
     if (d->knock_out && e->kind == ENT_CREATURE) {
         e->hp = 0;

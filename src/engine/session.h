@@ -316,6 +316,7 @@ void note(session *s, ent_id who, const char *key, def_id rule, i32 value);
 // --- decisions ----------------------------------------------------------------------------------
 [[nodiscard]] u32 controller_of(session *s, const ent *e);
 [[nodiscard]] status ask(session *s, const dnd_decision *d, i64 *answers, u32 cap, u32 *n);
+[[nodiscard]] bool answered_beforehand(const session *s, const char *prompt); // `choices` of the command
 [[nodiscard]] status ask_confirm(session *s, ent_id who, const char *prompt, def_id def,
                                  ent_id subject, bool *yes);
 [[nodiscard]] status ask_option(session *s, ent_id who, const char *prompt, def_id def,
@@ -446,6 +447,7 @@ typedef struct apply_args {
 [[nodiscard]] status eff_remove(session *s, eff_id id);
 // Contact with a poison, contagion...: `by` is whom it came from (0 = nobody), a dc of 0 means the usual one.
 [[nodiscard]] status expose(session *s, ent_id who, def_id def, i32 level, i32 dc, ent_id by);
+[[nodiscard]] i32 dc_of_source(session *s, ent_id by); // for effects that come about without a DC of their own
 [[nodiscard]] status eff_remove_def(session *s, ent_id who, def_id def, bool *removed);
 [[nodiscard]] eff_id eff_find(session *s, const ent *e, def_id def, ent_id source); // source 0 = any
 [[nodiscard]] status eff_expire_turn(session *s, ent_id who, bool start); // turn-bound expiry
@@ -483,6 +485,7 @@ typedef struct save_req {
     u64 against;       // conditions at stake
     i32 adv;           // > 0 Advantage, < 0 Disadvantage
     bool harmful;      // damage is at stake
+    bool open;         // no DC: how high it gets is all that is asked
 } save_req;
 [[nodiscard]] status saving_throw(session *s, const save_req *r, bool *ok, i32 *margin);
 [[nodiscard]] status give_inspiration(session *s, ent_id who, def_id cause, bool *gained);
@@ -607,10 +610,12 @@ typedef struct zone_args {
     ent_id host;
     use_ctx *use;
     const effect *by;
+    const zone *by_zone;
     i64 seconds;
     i64 until;
     i32 size;     // 0 = from the definition
     ent_id source;
+    i64 var;      // its first variable, 0 = as the definition says
 } zone_args;
 [[nodiscard]] status zone_create(session *s, const zone_args *a, zone_id *out);
 [[nodiscard]] status zone_remove(session *s, zone_id id);
@@ -771,6 +776,7 @@ void free_uses(session *s, u32 first);
 // --- items ---------------------------------------------------------------------------------------------
 [[nodiscard]] status give_item(session *s, ent_id who, def_id def, def_id base, i32 qty, item_id *out);
 void inscribe(session *s, item_id id, def_id spell); // makes it a scroll of this spell
+void put_inside(session *s, item *i, item_id box); // 0 = out of its container
 [[nodiscard]] status take_item(session *s, item_id id, i32 qty); // consumes or destroys
 [[nodiscard]] status spend_charges(session *s, item_id id, i32 n);
 [[nodiscard]] status equip_item(session *s, ent_id who, item_id id, enum item_slot slot);

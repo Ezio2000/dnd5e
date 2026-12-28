@@ -64,7 +64,7 @@ effect infernal_wound "Infernal Wound" (count, sides) {
   tags [stanchable]
   duration 1 minute
   on turn_start { lose_hp(self, roll(dice(count, sides))) }
-  on healed when healing_slot > 0 { end }
+  on healed when by_spell != none { end }
 }
 fn wound(t: ent, count: int, sides: int, dc: int) {
   if !has(t, infernal_wound) {

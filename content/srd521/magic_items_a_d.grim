@@ -430,7 +430,7 @@ wondrous bead_of_force "Bead of Force" {
     }
   }
 }
-zone force_bubble "Sphere of Force" { area sphere 10; blocks_move; confines; blocks_line; wards_spells 9 }
+zone force_bubble "Sphere of Force" { area sphere 10; blocks_move; confines; expels; blocks_line; wards_spells 9 }
 effect in_a_force_bubble "Enclosed in Force" {
   text "The sphere weighs only 1 pound, no matter who is inside."
   action roll_along "Push against the Sphere" {

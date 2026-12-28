@@ -102,7 +102,9 @@ action whirling_blade "Whirling Blade" {
 ```
 
 **目标**：`target none | self | creature | object | any | corpse | point | item`，后面可以加
-`count N`、`any_number`、`ally`、`enemy`、`other`、`willing`、`seen`、`held_inside`（也够得着被怪物吞没、裹住的生物）、`max_size large`、`within 30`（彼此距离）、`where 条件`（候选者为 `it`）。
+`count N`、`any_number`、`optional`（一个都不选也行）、`ally`、`enemy`、`other`、`willing`、`seen`、`held_inside`（也够得着被怪物吞没、裹住的生物）、`max_size large`、`within 30`（彼此距离）、`where 条件`（候选者为 `it`）。
+
+几个动作共用同一份次数时，写在一个动作里，其余的写 `shares 那个动作`。
 
 **范围**：`area sphere R | cube S | cone L | line L 宽 | cylinder R 高 | emanation R | wall 长 高 [厚] | ring R 高`。
 
@@ -210,7 +212,7 @@ zone acid_mist "Acid Mist" {
 }
 ```
 
-在脚本中用 `create_zone(acid_mist, at: point)` 放置；`on: self` 让它跟随生物。`affects allies|enemies|others|chosen` 限定影响谁。区域也可以有动作、光照、墙体（`blocks_move`、`blocks_sight`、`cover total`）。陷阱是 `secret` 的区域，用 `detect perception 15` 说明如何发现。
+在脚本中用 `create_zone(acid_mist, at: point)` 放置；`on: self` 让它跟随生物。`affects allies|enemies|others|chosen` 限定影响谁。区域也可以有动作、光照、墙体（`blocks_move`、`blocks_sight`、`cover total`）；加上 `expels`，区域出现时把只有一部分在内的生物推到外面，力场笼就是这样。`create_zone(ward, var: 值)` 在区域生效之前就给它的第一个变量赋值，之后再改用 `set_zone_var`。陷阱是 `secret` 的区域，用 `detect perception 15` 说明如何发现。
 
 ## 物品
 
@@ -238,7 +240,7 @@ potion stone_skin_brew "Stoneskin Brew" {
 effect stone_brewed "Stoneskin Brew" { resist [bludgeoning piercing slashing]; penalty speed 10 }
 ```
 
-除物品自身的属性（价格、重量、槽位、伤害、护甲、充能……）外，其余属性构成“佩戴者获得的效果”，在装备并同调后生效；写在 `while_carried { }` 中的只需携带。`casts fireball charges 3 [dc 15]` 让物品施放法术。
+除物品自身的属性（价格、重量、槽位、伤害、护甲、充能……）外，其余属性构成“佩戴者获得的效果”，在装备并同调后生效；写在 `while_carried { }` 中的只需携带。`casts fireball charges 3` 让物品施放法术，后面还可以写 `level 5`、`dc 15`、`attack 7`、`per_level 1 max 9`（多花充能以更高环阶施放）、`uses 1 per dawn`、`self`（只对自己）、`area 60`（改变范围大小）、`where 条件`（限定目标）。佩戴中的物品的 `tags` 也算作佩戴者的标签。
 
 ## 怪物
 
@@ -366,6 +368,10 @@ fn bonus_speed(t: ent) { apply(t, rushing, until: end_of(t), free: true) }
 | 24 小时内不再受影响 | `immunize(target, "key")` 与 `immunized(target, "key")` |
 | 召唤 | `summon(wolf, at: point)`；随法术伸缩的数据卡用表达式：`ac 11 + slot` |
 | 变形 | 效果中 `on begin { transform(stat_block) }` |
+| 用别的属性攻击 | `attack_ability cha when weapon == blade`（可用，取较好的），`replace_attack_ability by spell_ability`（必须用） |
+| 用别的属性检定 | `check_ability [stealth survival] str when …` |
+| 获得掩护 | `set cover 1`（1 半身，2 四分之三） |
+| 选择一种或多种生物类型 | `create_zone(ward, var: pick_creature_types([creature_type@fey creature_type@fiend]))`，区域中 `affects any when who.type in types_in(kinds)` |
 | 主持人裁定 | `narrative "说明"` |
 
 不确定某个机制怎么写时，在 `content/srd521/` 中搜索最相近的法术或特性。

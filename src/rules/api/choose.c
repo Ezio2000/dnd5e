@@ -81,24 +81,39 @@ FN(pick_number)
     *ret = v;
     return DND_OK;
 }
-static status pick_enum(rctx *c, i64 list, def_kind kind, const char *prompt, i64 *ret)
+static u32 enum_options(session *s, i64 list, def_kind kind, dnd_option o[64])
 {
     const i64 *items;
-    session *s = c->s;
     const u32 n = list_get(s, list, &items);
-    dnd_option o[64];
     u32 k = 0;
-    for (u32 i = 0; i < n && k < countof(o); i++) {
+    for (u32 i = 0; i < n && k < 64; i++) {
         const def_id d = s->db->enum_def[kind][items[i] & 63];
         o[k++] = (dnd_option){.label = db_id(s->db, d), .def = d, .value = items[i]};
     }
-    for (u32 i = 0; n == 0 && i < s->db->by_kind[kind].len && k < countof(o); i++) {
+    for (u32 i = 0; n == 0 && i < s->db->by_kind[kind].len && k < 64; i++) {
         const def_id d = s->db->by_kind[kind].data[i];
         o[k++] = (dnd_option){.label = db_id(s->db, d), .def = d, .value = i};
     }
+    return k;
+}
+static status pick_enum(rctx *c, i64 list, def_kind kind, const char *prompt, i64 *ret)
+{
+    dnd_option o[64];
+    const u32 k = enum_options(c->s, list, kind, o);
     u32 pick = 0;
-    TRY(ask_option(s, actor_of(c), prompt, cause_of(c), o, k, &pick));
+    TRY(ask_option(c->s, actor_of(c), prompt, cause_of(c), o, k, &pick));
     *ret = o[pick].value;
+    return DND_OK;
+}
+FN(pick_ctypes) // a set: one bit for each type
+{
+    dnd_option o[64];
+    const u32 k = enum_options(c->s, a[0], K_CTYPE, o);
+    i64 picks[64];
+    u32 n = 0;
+    TRY(ask_options(c->s, actor_of(c), "creature_types", cause_of(c), o, k, 1, (i32)k, false, picks, &n));
+    for (u32 i = 0; i < n; i++)
+        *ret |= (i64)bit64(o[picks[i]].value);
     return DND_OK;
 }
 FN(pick_damage) { return pick_enum(c, a[0], K_DAMAGE, "damage_type", ret); }
@@ -380,6 +395,8 @@ static const builtin TABLE[] = {
     {"check_uses", CX_TEST, "proficiency:int -> bool", check_uses,
      "The check at hand uses this skill or tool, as chosen by pick_proficiency()."},
     {"pick_creature_type", 0, "from:ints=0 -> ctype", pick_ctype, "Chooses a creature type."},
+    {"pick_creature_types", 0, "from:ints=0 -> int", pick_ctypes,
+     "Chooses one or more creature types: a set that a variable can hold, see `types_in`."},
     {"pick_language", 0, "from:ints=0 -> language", pick_language, "Chooses a language."},
     {"pick_direction", 0, "-> int", pick_direction, "Chooses a compass direction: 0 north, 2 east, 4 south, 6 west."},
     {"pick_effect", 0, "from:ints, prompt:str=0 -> effect", pick_effect, "Chooses one of several effects."},

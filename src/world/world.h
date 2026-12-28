@@ -277,7 +277,7 @@ typedef struct cast_rec {
     i16 dc, atk;
     i8 mod;
     u32 refs;        // effects, zones and summons still attached
-    i64 started;
+    i64 ends;        // what comes of it later doesn't outlast it; NEVER without a limit
     point pos;
 } cast_rec;
 

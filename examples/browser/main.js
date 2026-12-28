@@ -49,7 +49,8 @@ function draw() {
     const [x, y] = z.position, r = (z.size / 5) * CELL;
     pen.fillStyle = 'rgb(140 120 210 / .22)';
     pen.beginPath();
-    if (z.shape === 'cube') pen.rect(x * CELL, y * CELL, r, r);
+    const half = Math.floor((z.size / 5 - 1) / 2); // a cube surrounds its point
+    if (z.shape === 'cube') pen.rect((x - half) * CELL, (y - half) * CELL, r, r);
     else pen.arc((x + .5) * CELL, (y + .5) * CELL, r, 0, 7);
     pen.fill();
   }

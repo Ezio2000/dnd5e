@@ -110,6 +110,7 @@ constexpr u32 EV_ROLES = 3;
     X(STEP_IN, "step_inside", CX_WHO, "zone", "", "")                                              \
     X(SHORT_REST, "short_rest", 0, "self", "", "")                                                 \
     X(LONG_REST, "long_rest", 0, "self", "", "")                                                   \
+    X(BAD_REST, "bad_rest", 0, "self", "", "")                                                     \
     X(TEN_MINUTES, "ten_minutes", 0, "self", "", "")                                               \
     X(MIDNIGHT, "midnight", 0, "self", "", "")                                                     \
     X(HOUR, "hour", 0, "self", "", "")                                                             \

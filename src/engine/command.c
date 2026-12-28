@@ -362,7 +362,7 @@ static status save_command(session *s, const dnd_command *c)
     if (ability == 0)
         return refuse(s, DND_E_ARG, "unknown_ability", 0, c->actor, 0);
     const save_req r = {.who = c->actor, .ability = db_index(s->db, ability), .dc = c->a, .source = c->target,
-                        .cause = c->def, .adv = c->b,
+                        .cause = c->def, .adv = c->b, .open = true,
                         .against = db_def(s->db, c->def)->kind == K_EFFECT ? conditions_of(s->db, c->def) : 0};
     bool ok = false;
     i32 margin = 0;
@@ -422,7 +422,7 @@ static status apply_command(session *s, const dnd_command *c)
     if (c->def == s->db->wk.exhaustion)
         return add_exhaustion(s, c->target, imax(c->c, 1), 0);
     const apply_args a = {.def = c->def, .source = c->actor != 0 ? c->actor : c->target, .seconds = c->a,
-                          .dc = c->b, .no_cast = true};
+                          .dc = c->b > 0 ? c->b : dc_of_source(s, c->actor), .no_cast = true};
     return eff_apply(s, c->target, &a, nullptr);
 }
 

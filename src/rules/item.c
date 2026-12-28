@@ -270,6 +270,14 @@ status give_item(session *s, ent_id who, def_id def, def_id base, i32 qty, item_
 
 static status move_contents(session *s, item_id box, ent_id to, point at, u32 depth);
 
+void put_inside(session *s, item *i, item_id box)
+{
+    if (i->container == box)
+        return;
+    i->container = box;
+    EMIT(s, ITEM_STOWED, item_stowed, 0, .who = i->owner, .stowed = i->h.id, .container = box);
+}
+
 status take_item(session *s, item_id id, i32 qty)
 {
     item *i = item_get(&s->w, id);
@@ -288,7 +296,7 @@ status take_item(session *s, item_id id, i32 qty)
     row_free(&s->w, TB_ITEM, id);
     FOR_ROWS(&s->w, TB_ITEM, item, k)
         if (k->container == id)
-            k->container = 0; // spills out
+            put_inside(s, k, 0); // spills out
     FOR_ROWS(&s->w, TB_EFFECT, effect, f)
         if ((f->state & EFS_ITEM) && f->item == id)
             TRY(eff_remove(s, f->h.id));
@@ -323,11 +331,16 @@ static status move_contents(session *s, item_id box, ent_id to, point at, u32 de
         if (k->container != box)
             continue;
         const item_id id = k->h.id;
+        if (k->owner != 0)
+            EMIT(s, ITEM_LOST, item_lost, 0, .who = k->owner, .lost = id, .item_type = k->def, .quantity = k->qty);
         unlink_item(s, k);
         k->pos = at;
         ent *e = E(s, to);
-        if (e != nullptr)
+        if (e != nullptr) {
             link_item(s, e, k);
+            EMIT(s, ITEM_GAINED, item_gained, 0, .who = to, .gained = id, .item_type = k->def, .quantity = k->qty);
+            EMIT(s, ITEM_STOWED, item_stowed, 0, .who = to, .stowed = id, .container = box);
+        }
         TRY(sync_effect(s, id));
         TRY(move_contents(s, id, to, at, depth + 1));
     }
@@ -953,7 +966,7 @@ static status stow_item(session *s, const dnd_command *c)
     else if (e->in_combat)
         TRY(pay_cost(s, e, COST_ACTION, 1, false, AF_UTILIZE, 0));
     if (box == nullptr) {
-        i->container = 0;
+        put_inside(s, i, 0);
         return DND_OK;
     }
     const item_def *d = db_item(s->db, box->def);
@@ -977,10 +990,13 @@ static status stow_item(session *s, const dnd_command *c)
         return astral_rift(s, c->item, (item_id)c->a, E(s, c->actor)->pos);
     item_id part = c->item;
     if (qty < i->qty) {
+        const def_id def = i->def;
         TRY(split_stack(s, c->item, qty, &part));
         link_item(s, E(s, c->actor), item_get(&s->w, part));
+        EMIT(s, ITEM_LOST, item_lost, 0, .who = c->actor, .lost = c->item, .item_type = def, .quantity = qty);
+        EMIT(s, ITEM_GAINED, item_gained, 0, .who = c->actor, .gained = part, .item_type = def, .quantity = qty);
     }
-    item_get(&s->w, part)->container = (item_id)c->a;
+    put_inside(s, item_get(&s->w, part), (item_id)c->a);
     mark_dirty(s, E(s, c->actor));
     return DND_OK;
 }

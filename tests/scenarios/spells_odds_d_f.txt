@@ -1,0 +1,228 @@
+# Spells from D to F: the parts of their scripts that no other file reaches.
+| monster caster "Caster" {
+|   size medium; type humanoid; alignment "Neutral"
+|   ac 12; init +2; hp 200 16d8+128
+|   speed 30
+|   abilities 10 14 18 20 12 10
+|   senses passive 11
+|   languages [common]
+|   cr 12 xp 8400 pb 4
+|   action everything "Everything" {
+|     casting int dc 17 attack 9
+|     spells at_will [delayed_blast_fireball detect_thoughts disintegrate dispel_evil_and_good dream earthquake faerie_fire faithful_hound
+|       find_familiar find_steed fire_shield fire_storm flesh_to_stone forbiddance forcecage foresight freedom_of_movement
+|       entangle cure_wounds dominate_person]
+|   }
+| }
+seed 6
+{"op":"map","map":1,"width":80,"height":40,"terrain":"floor","light":"bright"}
+{"op":"option","option":"strict_hands","value":0}
+{"op":"option","option":"strict_materials","value":0}
+@c {"op":"spawn","monster":"caster","at":[10,10],"team":1,"name":"Caster"}
+@ogre {"op":"spawn","monster":"ogre","at":[20,10],"team":2,"name":"Ogre"}
+@guard {"op":"spawn","monster":"guard","at":[9,10],"team":1,"name":"Guard"}
+mark
+
+# --- Delayed Blast Fireball: a die more at the end of each of the caster's turns; whoever touches the bead may set it off
+back
+{"op":"cast","actor":"$c","spell":"delayed_blast_fireball","at":[25,10]}
+dice 20 1
+{"op":"start_combat","targets":["$c","$ogre"]}
+{"op":"end_turn"}
+dice 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+{"op":"move","actor":"$ogre","path":[[21,10],[22,10],[23,10],[24,10]]}
++ concentration {"who":"$c","active":false}
++ damage {"target":"$ogre","damage_type":"fire","amount":13}
+
+# --- Detect Thoughts: the surface first, then deeper; a creature that resists ends the spell
+back
+{"op":"cast","actor":"$c","spell":"detect_thoughts"}
+{"op":"place","actor":"$ogre","at":[14,10]}
+{"op":"use","actor":"$c","action":"detect_thoughts.reading_minds.read_thoughts","target":"$ogre"}
++ note {"key":"surface_thoughts_revealed"}
+dice 2
+{"op":"use","actor":"$c","action":"detect_thoughts.reading_minds.read_thoughts","target":"$ogre"}
++ note {"key":"deep_thoughts_revealed"}
+dice 20
+{"op":"use","actor":"$c","action":"detect_thoughts.reading_minds.read_thoughts","target":"$ogre"}
++ concentration {"who":"$c","active":false}
+
+# --- Disintegrate: a Large object is gone at once, a creature only if nothing is left of it
+back
+@tree {"op":"spawn","monster":"oak_tree","at":[15,15],"name":"Tree"}
+{"op":"cast","actor":"$c","spell":"disintegrate","target":"$tree"}
++ entity_removed {"who":"$tree"}
+dice 6 6 6 6 6 6 6 6 6 6 2
+{"op":"cast","actor":"$c","spell":"disintegrate","target":"$ogre"}
++ died {"who":"$ogre"}
+
+# --- Dispel Evil and Good: such creatures strike at a disadvantage, and one of them can be sent home
+back
+@imp {"op":"spawn","monster":"imp","at":[11,10],"team":2,"name":"Imp"}
+{"op":"cast","actor":"$c","spell":"dispel_evil_and_good"}
+{"op":"use","actor":"$imp","action":"imp.sting","target":"$c"}
++ d20_test {"kind":"attack","advantage":-1}
+dice 1 1
+{"op":"use","actor":"$c","action":"dispel_evil_and_good.forbidding.dismissal","target":"$imp"}
++ concentration {"who":"$c","active":false}
+
+# --- Dream: a nightmare spoils the night and hurts in the morning
+back
+dice 2
+{"op":"cast","actor":"$c","spell":"dream","target":"$guard","choices":{"dream":"terrify","fail_save":"yes"}}
++ effect_gained {"who":"$guard","effect":"dream.nightmare"}
+dice 1 1 1
+{"op":"long_rest","targets":["$guard"]}
++ note {"key":"rest_brings_no_relief"}
++ damage {"target":"$guard","damage_type":"psychic","amount":3}
++ effect_lost {"effect":"dream.nightmare"}
+
+# --- Earthquake: shakes everybody on the ground at once and at the end of each of the caster's turns
+back
+dice 2 2 2
+{"op":"cast","actor":"$c","spell":"earthquake","at":[36,10]}
++ effect_gained {"who":"$ogre","effect":"prone"}
+{"op":"stand","actor":"$ogre"}
+dice 20 1
+{"op":"start_combat","targets":["$c","$ogre"]}
+dice 2 2 2
+{"op":"end_turn"}
++ effect_gained {"who":"$ogre","effect":"prone"}
+
+# --- Faerie Fire: attacks against whoever is outlined have Advantage
+back
+dice 2
+{"op":"cast","actor":"$c","spell":"faerie_fire","at":[20,10]}
++ effect_gained {"who":"$ogre","effect":"faerie_fire.outlined"}
+{"op":"place","actor":"$guard","at":[19,10]}
+{"op":"use","actor":"$guard","action":"guard.spear","target":"$ogre"}
++ d20_test {"kind":"attack","advantage":1}
+
+# --- Faithful Hound: barks at whoever comes within 30 feet, bites at 5, and vanishes when its master goes too far
+back
+{"op":"cast","actor":"$c","spell":"faithful_hound","at":[11,12]}
+{"op":"move","actor":"$ogre","to":[12,12]}
++ note {"key":"hound_barks","who":"$ogre"}
+dice 20 1 8 8 8 8 2
+{"op":"start_combat","targets":["$c","$ogre"]}
++ damage {"target":"$ogre","damage_type":"force","amount":32}
+{"op":"end_combat"}
+
+# --- Find Familiar: sent away and called back; Find Steed: healing magic reaches the steed as well
+back
+{"op":"cast","actor":"$c","spell":"find_familiar","at":[11,11],"choices":{"stat_block":"owl","creature_type":"fey"}}
++ entity_added {"cause":"owl"}
+{"op":"use","actor":"$c","action":"find_familiar.master.send_away_pet"}
+{"op":"use","actor":"$c","action":"find_familiar.master.call_back_pet","at":[12,12]}
++ teleported {"to":[12,12,0,1]}
+back
+@steed {"op":"cast","actor":"$c","spell":"find_steed","at":[11,11],"choices":{"steed_type":"fey"}}
++ entity_added {"cause":"fey_steed"}
+{"op":"damage","target":"$c","dice":"20","type":"fire"}
+{"op":"damage","target":"$steed","dice":"15","type":"fire"}
+dice 5 5
+{"op":"cast","actor":"$c","spell":"cure_wounds","target":"$c"}
++ healing {"target":"$c","amount":15}
++ healing {"target":"$steed","amount":15}
+{"op":"use","actor":"$steed","action":"fey_steed.fey_step","at":[18,10]}
++ teleported {"who":"$steed"}
+{"op":"use","actor":"$steed","action":"fey_steed.slam","target":"$ogre"}
+{"op":"kill","target":"$c"}
++ entity_removed {"who":"$steed"}
+
+# --- Fire Shield burns whoever strikes from nearby
+back
+{"op":"cast","actor":"$c","spell":"fire_shield","choices":{"fire_shield":"warm"}}
+{"op":"place","actor":"$ogre","at":[11,10]}
+dice 15 1 1 8 8
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$c"}
++ damage {"target":"$ogre","damage_type":"fire","amount":16}
+
+# --- Fire Storm: up to ten cubes, but nobody burns twice
+back
+@second {"op":"spawn","monster":"ogre","at":[30,20],"team":2,"name":"Second"}
+dice 10 10 10 10 10 10 10 2 2
+{"op":"cast","actor":"$c","spell":"fire_storm","at":[20,10],"choices":{"another_cube":[["yes"],["yes"],["no"]],"point":[[[30,20]],[[20,10]]]}}
++ damage {"target":"$ogre","damage_type":"fire","amount":70}
++ damage {"target":"$second","damage_type":"fire","amount":70}
+
+# --- Flesh to Stone: three failures turn to stone; a minute of Concentration makes it last
+back
+dice 2
+{"op":"cast","actor":"$c","spell":"flesh_to_stone","target":"$ogre"}
++ effect_gained {"who":"$ogre","effect":"flesh_to_stone.hardening"}
+dice 20 1
+{"op":"start_combat","targets":["$ogre","$guard"]}
+dice 2 2 2 2 2 2
+{"op":"end_turn"}
+{"op":"end_turn"}
+{"op":"end_turn"}
+{"op":"end_turn"}
+{"op":"end_turn"}
++ effect_gained {"who":"$ogre","effect":"flesh_to_stone.stone"}
+{"op":"end_combat"}
+{"op":"advance_time","seconds":60}
+{"op":"sheet","actor":"$ogre"}
+= {"sheet":{"effects":[{"effect":"petrified"}]}}
+
+# --- Forbiddance: 5d10 for the kinds of creatures named, and no teleporting in
+back
+{"op":"place","actor":"$c","at":[56,10]}
+{"op":"cast","actor":"$c","spell":"forbiddance","at":[57,10],"choices":{"damage_type":"radiant","creature_types":["fiend","undead"]}}
+@imp {"op":"spawn","monster":"imp","at":[5,30],"team":2,"name":"Imp"}
+@zombie {"op":"spawn","monster":"zombie","at":[5,31],"team":2,"name":"Zombie"}
+dice 1 1 1 1 1
+{"op":"place","actor":"$imp","at":[50,12]}
++ damage {"target":"$imp","damage_type":"radiant","amount":5}
+dice 1 1 1 1 1
+{"op":"place","actor":"$zombie","at":[51,12]}
++ damage {"target":"$zombie","damage_type":"radiant","amount":5}
+{"op":"place","actor":"$ogre","at":[53,12]}
+- damage {}
+
+# --- Forcecage: nobody walks out, and what is too large for a box is pushed away
+back
+{"op":"cast","actor":"$c","spell":"forcecage","at":[20,10],"choices":{"forcecage":"box"}}
++ zone_added {"zone_type":"forcecage.box"}
+{"op":"move","actor":"$ogre","to":[25,10]}
+= {"status":"!ok"}
+back
+@giant {"op":"spawn","monster":"hill_giant","at":[20,14],"team":2,"name":"Giant"}
+{"op":"cast","actor":"$c","spell":"forcecage","at":[21,15],"choices":{"forcecage":"box"}}
++ pushed {"who":"$giant"}
+
+# --- Foresight: Advantage on everything, Disadvantage for everybody who attacks its bearer
+back
+{"op":"cast","actor":"$c","spell":"foresight","target":"$guard"}
+{"op":"place","actor":"$ogre","at":[8,8]}
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$guard"}
++ d20_test {"kind":"attack","advantage":-1}
+{"op":"check","actor":"$guard","skill":"perception","dc":10}
++ d20_test {"advantage":1}
+# cast again, it leaves the first creature
+{"op":"cast","actor":"$c","spell":"foresight","target":"$c"}
++ effect_lost {"who":"$guard","effect":"foresight.farsighted"}
+
+# --- Freedom of Movement: 5 feet of movement slip out of a grapple or out of bonds
+back
+{"op":"cast","actor":"$c","spell":"freedom_of_movement","target":"$guard"}
+{"op":"place","actor":"$ogre","at":[8,8]}
+{"op":"apply","target":"$guard","effect":"grappled","actor":"$ogre"}
+{"op":"use","actor":"$guard","action":"freedom_of_movement.unbound.slip_free"}
++ effect_lost {"who":"$guard","effect":"grappled"}
+
+# --- Ensnaring Strike: a Large creature has Advantage on the save; the vines hurt every turn
+back
+@ranger auto {"op":"create_character","class":"ranger","level":5,"name":"Ranger","at":[14,14],"team":1,"choices":{"species":"dwarf","class_spells":[["ensnaring_strike","hunters_mark"]]}}
+{"op":"prepare","actor":"$ranger","class":"ranger","spells":["ensnaring_strike"]}
+@sword {"op":"give_item","target":"$ranger","item":"longsword"}
+{"op":"place","actor":"$ogre","at":[15,14]}
+dice 15 4 1 2
+{"op":"attack","actor":"$ranger","target":"$ogre","item":"$sword","choices":{"react":[["ensnaring_strike"],["decline"]],"slot":"slot_1","colossus_slayer":"no"}}
++ d20_test {"kind":"save","who":"$ogre","advantage":1}
++ effect_gained {"who":"$ogre","effect":"ensnaring_strike.snared"}
+dice 20 20 1 1 1 1
+{"op":"start_combat","targets":["$ranger","$ogre"]}
+dice 1
+{"op":"end_turn"}
++ damage {"target":"$ogre","damage_type":"piercing","amount":1}
