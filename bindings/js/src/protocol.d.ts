@@ -90,6 +90,7 @@ export interface ZoneRequest {
   seconds?: number;
   dc?: number;
   level?: number;
+  choices?: Choices;
 }
 
 /** Creates (or replaces) a map of 5-foot cells. Maps have numbers from 1. */
@@ -100,6 +101,7 @@ export interface MapRequest {
   height: number;
   terrain?: DefinitionId;
   light?: 'dark' | 'dim' | 'bright';
+  choices?: Choices;
 }
 
 /** Changes cells: their terrain, their elevation in 5-foot steps, their light (0 = as the map, 1 dark, 2 dim, 3 bright). */
@@ -107,8 +109,10 @@ export interface TerrainRequest {
   op: 'terrain';
   terrain?: DefinitionId;
   cells: Point[];
+  map?: number;
   height?: number;
   light?: number;
+  choices?: Choices;
 }
 
 /** Brings in a creature or object from a stat block. level = level of the spell for scaling stat blocks. */
@@ -120,9 +124,10 @@ export interface SpawnRequest {
   team?: number;
   controller?: number;
   level?: number;
+  choices?: Choices;
 }
 
-/** Creates a character; whatever `choices` leaves open is asked. */
+/** Creates a character; whatever `choices` leaves open is asked. wealth = extra money for starting at level 5 or higher. */
 export interface CreateCharacterRequest {
   op: 'create_character';
   class: DefinitionId;
@@ -132,6 +137,8 @@ export interface CreateCharacterRequest {
   controller?: number;
   species?: DefinitionId;
   level?: number;
+  alignment?: 'lawful_good' | 'neutral_good' | 'chaotic_good' | 'lawful_neutral' | 'neutral' | 'chaotic_neutral' | 'lawful_evil' | 'neutral_evil' | 'chaotic_evil' | 'unaligned';
+  wealth?: boolean;
   choices?: Choices;
 }
 
@@ -140,21 +147,24 @@ export interface PlaceRequest {
   op: 'place';
   actor: EntityId;
   at: Point;
+  choices?: Choices;
 }
 
 /** Takes a creature out of the game. */
 export interface RemoveRequest {
   op: 'remove';
   target: EntityId;
+  choices?: Choices;
 }
 
-/** Sets hp, temp_hp, team, controller, surprised, inspired, xp, money_cp, flying, alignment, exhaustion or treat_as_character of a creature; lair, underwater, strong_wind, heavy_rain, sunlight or light of a map; or the time. */
+/** Sets hp, temp_hp, team, controller, surprised, inspired, xp, money_cp, flying, alignment, exhaustion, initiative (first among equals) or treat_as_character of a creature; lair, underwater, strong_wind, heavy_rain, sunlight or light of a map; or the time. */
 export interface SetRequest {
   op: 'set';
   property: string;
   value: number;
   target?: EntityId;
   map?: number;
+  choices?: Choices;
 }
 
 /** Changes a house rule. */
@@ -162,34 +172,40 @@ export interface OptionRequest {
   op: 'option';
   option: DefinitionId;
   value: number;
+  choices?: Choices;
 }
 
 /** Fixes the results of the next dice. */
 export interface ForceDiceRequest {
   op: 'force_dice';
   dice_results: number[];
+  choices?: Choices;
 }
 
 /** Rolls Initiative for everybody, or for these. */
 export interface StartCombatRequest {
   op: 'start_combat';
   targets?: EntityId[];
+  choices?: Choices;
 }
 
 /** Ends the fight. */
 export interface EndCombatRequest {
   op: 'end_combat';
+  choices?: Choices;
 }
 
 /** Rolls Initiative for a newcomer. */
 export interface JoinCombatRequest {
   op: 'join_combat';
   target: EntityId;
+  choices?: Choices;
 }
 
 /** Ends the current turn and starts the next. */
 export interface EndTurnRequest {
   op: 'end_turn';
+  choices?: Choices;
 }
 
 /** Moves along the cheapest path, along a given one, or in a single jump. */
@@ -200,16 +216,18 @@ export interface MoveRequest {
   path?: Point[];
   mode?: 'walk' | 'climb' | 'swim' | 'fly' | 'burrow';
   jump?: boolean;
+  choices?: Choices;
 }
 
-/** Attacks with a weapon, or with an Unarmed Strike when no item is named. Several modes may be given as a list. */
+/** Attacks with a weapon, or with an Unarmed Strike when no item is named. Several modes may be given as a list; improvised = used contrary to its design, such as a bow swung like a club. */
 export interface AttackRequest {
   op: 'attack';
   actor: EntityId;
   target: EntityId;
   item?: ItemId;
   ammunition?: ItemId;
-  mode?: ('two_handed' | 'thrown' | 'light') | Array<'two_handed' | 'thrown' | 'light'>;
+  mode?: ('two_handed' | 'thrown' | 'light' | 'improvised') | Array<'two_handed' | 'thrown' | 'light' | 'improvised'>;
+  choices?: Choices;
 }
 
 /** Takes an action, Bonus Action or free action of a creature, its items or its surroundings. force ignores a missing trigger. */
@@ -242,34 +260,42 @@ export interface CastRequest {
   choices?: Choices;
 }
 
-/** Readies an action or spell until something happens within `range` feet. */
+/** Readies an action, an attack (action attack, with a weapon as item), a spell or, without any of them, movement until something happens within `range` feet. target = the only creature it waits for. */
 export interface ReadyRequest {
   op: 'ready';
   actor: EntityId;
   action?: DefinitionId;
+  item?: ItemId;
   spell?: DefinitionId;
   level?: number;
   when?: 'manual' | 'approach' | 'attack' | 'cast' | 'move';
   range?: number;
+  target?: EntityId;
   trigger?: string;
+  choices?: Choices;
 }
 
-/** What the creature was waiting for happens now. */
+/** What the creature was waiting for happens now. target, at = whom or where it strikes, or where it moves. */
 export interface TriggerReadyRequest {
   op: 'trigger_ready';
   actor: EntityId;
+  target?: EntityId;
+  at?: Point;
+  choices?: Choices;
 }
 
 /** Stands up. */
 export interface StandRequest {
   op: 'stand';
   actor: EntityId;
+  choices?: Choices;
 }
 
 /** Drops prone. */
 export interface DropProneRequest {
   op: 'drop_prone';
   actor: EntityId;
+  choices?: Choices;
 }
 
 /** Mounts a creature. */
@@ -278,18 +304,21 @@ export interface MountRequest {
   actor: EntityId;
   target: EntityId;
   independent?: boolean;
+  choices?: Choices;
 }
 
 /** Dismounts. */
 export interface DismountRequest {
   op: 'dismount';
   actor: EntityId;
+  choices?: Choices;
 }
 
 /** Flies down to the ground. */
 export interface LandRequest {
   op: 'land';
   actor: EntityId;
+  choices?: Choices;
 }
 
 /** Lets go of a grappled creature. */
@@ -297,12 +326,14 @@ export interface ReleaseRequest {
   op: 'release';
   actor: EntityId;
   target: EntityId;
+  choices?: Choices;
 }
 
 /** Stops concentrating. */
 export interface EndConcentrationRequest {
   op: 'end_concentration';
   actor: EntityId;
+  choices?: Choices;
 }
 
 /** Ends an effect or area of the actor's own; without an actor the game master ends any. */
@@ -311,16 +342,19 @@ export interface DismissRequest {
   actor?: EntityId;
   effect_id?: EffectId;
   zone_id?: ZoneId;
+  choices?: Choices;
 }
 
-/** Creates an item. base = the kind of weapon or armor a generic magic item is made of. */
+/** Creates an item. base = the kind of weapon or armor a generic magic item is made of; spell = what a Spell Scroll holds. */
 export interface GiveItemRequest {
   op: 'give_item';
   target: EntityId;
   item: DefinitionId;
   base?: DefinitionId;
+  spell?: DefinitionId;
   quantity?: number;
   unidentified?: boolean;
+  choices?: Choices;
 }
 
 /** Hands an item over, or drops it when nobody is named. */
@@ -330,6 +364,7 @@ export interface TransferRequest {
   item: ItemId;
   target?: EntityId;
   quantity?: number;
+  choices?: Choices;
 }
 
 /** Picks up an item within reach. */
@@ -337,6 +372,7 @@ export interface PickUpRequest {
   op: 'pick_up';
   actor: EntityId;
   item: ItemId;
+  choices?: Choices;
 }
 
 /** Puts an item into a container, or takes it out when none is named. */
@@ -346,6 +382,7 @@ export interface StowRequest {
   item: ItemId;
   container?: ItemId;
   quantity?: number;
+  choices?: Choices;
 }
 
 /** Wields or dons an item. */
@@ -354,6 +391,7 @@ export interface EquipRequest {
   actor: EntityId;
   item: ItemId;
   slot?: 'main_hand' | 'off_hand' | 'both_hands' | 'armor' | 'head' | 'eyes' | 'neck' | 'cloak' | 'body' | 'arms' | 'hands' | 'belt' | 'feet' | 'ring' | 'orbit' | 'carried';
+  choices?: Choices;
 }
 
 /** Sheathes or doffs an item. */
@@ -361,6 +399,7 @@ export interface UnequipRequest {
   op: 'unequip';
   actor: EntityId;
   item: ItemId;
+  choices?: Choices;
 }
 
 /** Attunes to an item during the next Short Rest, or at once. */
@@ -369,6 +408,7 @@ export interface AttuneRequest {
   actor: EntityId;
   item: ItemId;
   now?: boolean;
+  choices?: Choices;
 }
 
 /** Ends the attunement to an item. */
@@ -376,6 +416,7 @@ export interface EndAttunementRequest {
   op: 'end_attunement';
   actor: EntityId;
   item: ItemId;
+  choices?: Choices;
 }
 
 /** Identifies an item during the next Short Rest, or at once. */
@@ -384,6 +425,7 @@ export interface IdentifyRequest {
   actor: EntityId;
   item: ItemId;
   now?: boolean;
+  choices?: Choices;
 }
 
 /** Lights or puts out a torch, lamp or the like. */
@@ -392,6 +434,7 @@ export interface LightItemRequest {
   actor: EntityId;
   item: ItemId;
   on: boolean;
+  choices?: Choices;
 }
 
 /** Buys at list price. */
@@ -399,7 +442,10 @@ export interface BuyRequest {
   op: 'buy';
   actor: EntityId;
   item: DefinitionId;
+  base?: DefinitionId;
+  spell?: DefinitionId;
   quantity?: number;
+  choices?: Choices;
 }
 
 /** Sells: treasure at full price, equipment for half. */
@@ -408,6 +454,7 @@ export interface SellRequest {
   actor: EntityId;
   item: ItemId;
   quantity?: number;
+  choices?: Choices;
 }
 
 /** Crafts an item with the help of `targets`. keep_time leaves the clock alone. */
@@ -418,6 +465,7 @@ export interface CraftRequest {
   base?: DefinitionId;
   targets?: EntityId[];
   keep_time?: boolean;
+  choices?: Choices;
 }
 
 /** Writes a Spell Scroll. */
@@ -426,28 +474,34 @@ export interface ScribeRequest {
   actor: EntityId;
   spell: DefinitionId;
   keep_time?: boolean;
+  choices?: Choices;
 }
 
 /** Takes a Short Rest. */
 export interface ShortRestRequest {
   op: 'short_rest';
   targets: EntityId[];
+  choices?: Choices;
 }
 
-/** Takes a Long Rest. review asks about picks that may change, such as Weapon Mastery. */
+/** Takes a Long Rest. hours = when something interrupts it, resume = goes on with an interrupted one. review asks about picks that may change, such as Weapon Mastery. */
 export interface LongRestRequest {
   op: 'long_rest';
   targets: EntityId[];
+  hours?: number;
+  resume?: boolean;
   review?: boolean;
+  choices?: Choices;
 }
 
 /** Lets time pass outside combat. */
 export interface AdvanceTimeRequest {
   op: 'advance_time';
   seconds: number;
+  choices?: Choices;
 }
 
-/** Travels overland. actor = who navigates and forages. */
+/** Travels overland. actor = who navigates and forages; gallop = mounts cover twice the distance in the first hour; speed = Speed of special movement such as Wind Walk; vehicle = the ship that carries everybody. */
 export interface TravelRequest {
   op: 'travel';
   targets: EntityId[];
@@ -457,6 +511,10 @@ export interface TravelRequest {
   actor?: EntityId;
   road?: boolean;
   forage?: boolean;
+  gallop?: boolean;
+  speed?: number;
+  vehicle?: DefinitionId;
+  choices?: Choices;
 }
 
 /** Eats and drinks, in tenths of a pound and tenths of a gallon. */
@@ -465,6 +523,7 @@ export interface ConsumeRequest {
   actor: EntityId;
   food?: number;
   water?: number;
+  choices?: Choices;
 }
 
 /** Splits Experience Points. */
@@ -472,6 +531,7 @@ export interface AwardXpRequest {
   op: 'award_xp';
   targets: EntityId[];
   amount: number;
+  choices?: Choices;
 }
 
 /** Gains a level. force ignores missing Experience Points. */
@@ -489,42 +549,52 @@ export interface PrepareRequest {
   actor: EntityId;
   class?: DefinitionId;
   spells: DefinitionId[];
+  choices?: Choices;
 }
 
-/** Copies a spell into the spellbook. */
+/** Copies a spell into the spellbook, from another spellbook or from a scroll (item). */
 export interface CopySpellRequest {
   op: 'copy_spell';
   actor: EntityId;
   spell: DefinitionId;
+  item?: ItemId;
+  choices?: Choices;
 }
 
 /** Grants Heroic Inspiration. */
 export interface InspireRequest {
   op: 'inspire';
   target: EntityId;
+  choices?: Choices;
 }
 
-/** Makes an ability check. skill also takes an ability or a tool. */
+/** Makes an ability check. skill also takes an ability or a tool; sight, hearing = the senses it relies on, at = the place looked at. */
 export interface CheckRequest {
   op: 'check';
   actor: EntityId;
-  skill?: string;
+  skill: string;
   ability?: DefinitionId;
   tool?: DefinitionId;
   task?: DefinitionId;
   dc?: number;
   advantage?: number;
   sight?: boolean;
+  hearing?: boolean;
+  at?: Point;
   target?: EntityId;
+  choices?: Choices;
 }
 
-/** Makes a saving throw. */
+/** Makes a saving throw. effect = what it is meant to avert, target = who forces it. */
 export interface SaveRequest {
   op: 'save';
   actor: EntityId;
   ability: string;
   dc?: number;
   advantage?: number;
+  effect?: DefinitionId;
+  target?: EntityId;
+  choices?: Choices;
 }
 
 /** Deals damage. */
@@ -534,6 +604,7 @@ export interface DamageRequest {
   dice: string;
   type?: DefinitionId;
   actor?: EntityId;
+  choices?: Choices;
 }
 
 /** Restores Hit Points. */
@@ -541,6 +612,8 @@ export interface HealRequest {
   op: 'heal';
   target: EntityId;
   dice: string;
+  actor?: EntityId;
+  choices?: Choices;
 }
 
 /** Puts a condition or another effect on a creature. */
@@ -552,6 +625,7 @@ export interface ApplyRequest {
   dc?: number;
   stacks?: number;
   actor?: EntityId;
+  choices?: Choices;
 }
 
 /** Ends a condition or another effect. */
@@ -559,6 +633,7 @@ export interface UnapplyRequest {
   op: 'unapply';
   target: EntityId;
   effect: DefinitionId;
+  choices?: Choices;
 }
 
 /** Contact with a poison, contagion, curse or hazard, saving throw included. */
@@ -569,12 +644,15 @@ export interface ExposeRequest {
   level?: number;
   dc?: number;
   actor?: EntityId;
+  choices?: Choices;
 }
 
 /** Kills outright. */
 export interface KillRequest {
   op: 'kill';
   target: EntityId;
+  actor?: EntityId;
+  choices?: Choices;
 }
 
 /** Returns a creature to life. */
@@ -582,6 +660,7 @@ export interface ReviveRequest {
   op: 'revive';
   target: EntityId;
   hp?: number;
+  choices?: Choices;
 }
 
 /** Moves a creature instantly. */
@@ -589,6 +668,7 @@ export interface TeleportRequest {
   op: 'teleport';
   target: EntityId;
   to: Point;
+  choices?: Choices;
 }
 
 /** Pushes away from the actor or from a point; negative feet pull. */
@@ -598,6 +678,7 @@ export interface PushRequest {
   actor?: EntityId;
   at?: Point;
   feet: number;
+  choices?: Choices;
 }
 
 /** Rolls dice. */
@@ -605,6 +686,7 @@ export interface RollRequest {
   op: 'roll';
   actor?: EntityId;
   dice: string;
+  choices?: Choices;
 }
 
 /** Rolls on a random table and applies the result. */
@@ -612,6 +694,7 @@ export interface RollTableRequest {
   op: 'roll_table';
   actor?: EntityId;
   table: DefinitionId;
+  choices?: Choices;
 }
 
 export type CommandRequest =

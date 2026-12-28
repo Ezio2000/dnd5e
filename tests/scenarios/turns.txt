@@ -100,3 +100,17 @@ dice 20 2
 {"op":"end_turn"}
 {"op":"move","actor":"$ogre","to":[6,5,0,1],"choices":{"react":0,"release_readied":"yes","targets":"$guard"}}
 + attack {"attacker":"$guard","target":"$ogre"}
+
+# --- readied movement goes wherever the player says when the moment has come
+seed 5
+{"op":"map","map":1,"width":30,"height":20,"terrain":"floor","light":"bright"}
+@mage {"op":"spawn","monster":"mage","at":[5,5,0,1],"team":1,"name":"Mage"}
+@guard {"op":"spawn","monster":"guard","at":[15,5,0,1],"team":2,"name":"Guard"}
+dice 20 1
+{"op":"start_combat"}
+{"op":"ready","actor":"$mage"}
+{"op":"end_turn"}
+{"op":"trigger_ready","actor":"$mage","at":[8,5]}
++ moved {"who":"$mage","to":[8,5,0,1]}
+{"op":"trigger_ready","actor":"$mage","at":[9,5]}
+= {"error":{"reason":"nothing_readied"}}

@@ -1,11 +1,12 @@
-// {"op": "schema"}: the JSON interface describes itself. Bindings, type definitions and the check of the
-// documentation are generated from this, so there is one place to edit.
+// {"op": "schema"}: the JSON interface describes itself. Requests are checked against this description; bindings, type
+// definitions and the check of the documentation are generated from it. There is one place to edit.
 #include "api/call.h"
 
 // Parameters are written as "name:type", "name:type!" when required. Types: `int`, `bool`, `text`, `dice`
 // ("2d6+3"), `point` ([x, y, z, map]), `points`, `direction` ([dx, dy]), `creature`, `item`, `effect`, `zone`
 // (ids), `creatures`, `ints`, `choices` (prepared answers by prompt), `kind` (of definitions), `any`, `a|b|c` (one
-// of these words) and `@kind` or `@kind*` (one or several definition ids of a kind).
+// of these words), `a|b|c*` (one or a list of them), `@kind` and `@kind*` (one and several definition ids of a kind).
+// Every command takes `choices` as well.
 typedef struct op_doc {
     const char *op, *params, *text;
 } op_doc;
@@ -16,14 +17,14 @@ static const op_doc COMMANDS[] = {
      "whose it is."},
     {"map", "map:int! width:int! height:int! terrain:@terrain light:dark|dim|bright",
      "Creates (or replaces) a map of 5-foot cells. Maps have numbers from 1."},
-    {"terrain", "terrain:@terrain cells:points! height:int light:int",
+    {"terrain", "terrain:@terrain cells:points! map:int height:int light:int",
      "Changes cells: their terrain, their elevation in 5-foot steps, their light (0 = as the map, 1 dark, 2 dim, "
      "3 bright)."},
     {"spawn", "monster:@monster! at:point name:text team:int controller:int level:int",
      "Brings in a creature or object from a stat block. level = level of the spell for scaling stat blocks."},
     {"create_character", "class:@class! name:text at:point team:int controller:int species:@species level:int "
      "alignment:lawful_good|neutral_good|chaotic_good|lawful_neutral|neutral|chaotic_neutral|lawful_evil|neutral_evil|"
-     "chaotic_evil|unaligned wealth:bool choices:choices",
+     "chaotic_evil|unaligned wealth:bool",
      "Creates a character; whatever `choices` leaves open is asked. wealth = extra money for starting at level 5 or "
      "higher."},
     {"place", "actor:creature! at:point!", "Puts a creature somewhere without moving it there."},
@@ -40,19 +41,22 @@ static const op_doc COMMANDS[] = {
     {"end_turn", "", "Ends the current turn and starts the next."},
     {"move", "actor:creature! to:point path:points mode:walk|climb|swim|fly|burrow jump:bool",
      "Moves along the cheapest path, along a given one, or in a single jump."},
-    {"attack", "actor:creature! target:creature! item:item ammunition:item mode:two_handed|thrown|light|improvised",
+    {"attack", "actor:creature! target:creature! item:item ammunition:item mode:two_handed|thrown|light|improvised*",
      "Attacks with a weapon, or with an Unarmed Strike when no item is named. Several modes may be given as a list; "
      "improvised = used contrary to its design, such as a bow swung like a club."},
     {"use", "actor:creature! action:@action! target:creature targets:creatures at:point direction:direction "
-     "item:item force:bool choices:choices",
+     "item:item force:bool",
      "Takes an action, Bonus Action or free action of a creature, its items or its surroundings. force ignores a "
      "missing trigger."},
     {"cast", "actor:creature! spell:@spell! level:int ritual:bool target:creature targets:creatures at:point "
-     "direction:direction item:item force:bool choices:choices",
+     "direction:direction item:item force:bool",
      "Casts a spell with a slot of `level`, from an item when one is given. force waives slots and components."},
-    {"ready", "actor:creature! action:@action spell:@spell level:int when:manual|approach|attack|cast|move "
-     "range:int trigger:text", "Readies an action or spell until something happens within `range` feet."},
-    {"trigger_ready", "actor:creature!", "What the creature was waiting for happens now."},
+    {"ready", "actor:creature! action:@action item:item spell:@spell level:int when:manual|approach|attack|cast|move "
+     "range:int target:creature trigger:text",
+     "Readies an action, an attack (action attack, with a weapon as item), a spell or, without any of them, movement "
+     "until something happens within `range` feet. target = the only creature it waits for."},
+    {"trigger_ready", "actor:creature! target:creature at:point",
+     "What the creature was waiting for happens now. target, at = whom or where it strikes, or where it moves."},
     {"stand", "actor:creature!", "Stands up."},
     {"drop_prone", "actor:creature!", "Drops prone."},
     {"mount", "actor:creature! target:creature! independent:bool", "Mounts a creature."},
@@ -94,24 +98,26 @@ static const op_doc COMMANDS[] = {
     {"consume", "actor:creature! food:int water:int",
      "Eats and drinks, in tenths of a pound and tenths of a gallon."},
     {"award_xp", "targets:creatures! amount:int!", "Splits Experience Points."},
-    {"level_up", "actor:creature! class:@class force:bool choices:choices",
+    {"level_up", "actor:creature! class:@class force:bool",
      "Gains a level. force ignores missing Experience Points."},
     {"prepare", "actor:creature! class:@class spells:@spell*!", "Chooses the prepared spells."},
     {"copy_spell", "actor:creature! spell:@spell! item:item",
      "Copies a spell into the spellbook, from another spellbook or from a scroll (item)."},
     {"inspire", "target:creature!", "Grants Heroic Inspiration."},
-    {"check", "actor:creature! skill:text ability:@ability tool:@item task:@tag dc:int advantage:int sight:bool "
-     "target:creature", "Makes an ability check. skill also takes an ability or a tool."},
+    {"check", "actor:creature! skill:text! ability:@ability tool:@item task:@tag dc:int advantage:int sight:bool "
+     "hearing:bool at:point target:creature",
+     "Makes an ability check. skill also takes an ability or a tool; sight, hearing = the senses it relies on, at = the "
+     "place looked at."},
     {"save", "actor:creature! ability:text! dc:int advantage:int effect:@effect target:creature",
      "Makes a saving throw. effect = what it is meant to avert, target = who forces it."},
     {"damage", "target:creature! dice:dice! type:@damage_type actor:creature", "Deals damage."},
-    {"heal", "target:creature! dice:dice!", "Restores Hit Points."},
+    {"heal", "target:creature! dice:dice! actor:creature", "Restores Hit Points."},
     {"apply", "target:creature! effect:@effect! seconds:int dc:int stacks:int actor:creature",
      "Puts a condition or another effect on a creature."},
     {"unapply", "target:creature! effect:@effect!", "Ends a condition or another effect."},
     {"expose", "target:creature! effect:@effect! level:int dc:int actor:creature",
      "Contact with a poison, contagion, curse or hazard, saving throw included."},
-    {"kill", "target:creature!", "Kills outright."},
+    {"kill", "target:creature! actor:creature", "Kills outright."},
     {"revive", "target:creature! hp:int", "Returns a creature to life."},
     {"teleport", "target:creature! to:point!", "Moves a creature instantly."},
     {"push", "target:creature! actor:creature at:point feet:int!",
@@ -148,41 +154,141 @@ static const op_doc QUERIES[] = {
     {"schema", "", "This description."},
 };
 
-static bool next_word(const char **p, sv *word)
+typedef struct param {
+    sv name, type;
+    bool required;
+} param;
+
+static bool next_param(const char **text, param *out)
 {
-    while (**p == ' ')
-        ++*p;
-    word->p = *p;
-    while (**p != '\0' && **p != ' ')
-        ++*p;
-    word->n = (u32)(*p - word->p);
-    return word->n > 0;
+    const char *p = *text;
+    while (*p == ' ')
+        p++;
+    out->name = (sv){.p = p};
+    while (*p != '\0' && *p != ':')
+        p++;
+    out->name.n = (u32)(p - out->name.p);
+    if (*p == '\0')
+        return false;
+    out->type = (sv){.p = ++p};
+    while (*p != '\0' && *p != ' ')
+        p++;
+    out->type.n = (u32)(p - out->type.p);
+    out->required = p[-1] == '!';
+    out->type.n -= out->required;
+    *text = p;
+    return true;
 }
 
-static void write_params(jw *w, const char *p)
+// --- requests are what the description says ---------------------------------------------------------------------------------
+static const op_doc *find_op(sv op, bool *command)
 {
-    jw_key(w, "params");
-    jw_open(w, '[');
-    sv q;
-    while (next_word(&p, &q)) {
-        u32 colon = 0;
-        while (q.p[colon] != ':')
-            colon++;
-        const bool required = q.p[q.n - 1] == '!';
-        const sv name = {q.p, colon}, type = {q.p + colon + 1, q.n - colon - 1 - (required ? 1 : 0)};
-        jw_open(w, '{');
-        jw_key(w, "name");
-        jw_str(w, name);
-        jw_key(w, "type");
-        jw_str(w, type);
-        if (required)
-            JW_BOOL(w, "required", true);
-        jw_close(w, '}');
+    *command = true;
+    for (u32 i = 0; i < countof(COMMANDS); i++)
+        if (sv_is(op, COMMANDS[i].op))
+            return &COMMANDS[i];
+    *command = false;
+    for (u32 i = 0; i < countof(QUERIES); i++)
+        if (sv_is(op, QUERIES[i].op))
+            return &QUERIES[i];
+    return nullptr;
+}
+
+static bool one_of(sv words, sv word)
+{
+    for (u32 at = 0; at < words.n;) {
+        u32 end = at;
+        while (end < words.n && words.p[end] != '|')
+            end++;
+        if (word.n > 0 && word.n == end - at && memcmp(word.p, words.p + at, word.n) == 0)
+            return true;
+        at = end + 1;
     }
-    jw_close(w, ']');
+    return false;
 }
 
-static void write_ops(jw *w, const char *key, const op_doc *list, u32 n)
+// What is wrong with the value of a parameter, if anything.
+static const char *judge_value(const json *v, sv type)
+{
+    static const struct {
+        const char *name;
+        u32 takes;
+        const char *otherwise;
+    } types[] = {
+        {"int", 1u << J_NUM, "expected_a_number"}, {"bool", 1u << J_BOOL | 1u << J_NUM, "expected_true_or_false"},
+        {"text", 1u << J_STR, "expected_text"}, {"dice", 1u << J_STR, "expected_text"},
+        {"point", 1u << J_ARR | 1u << J_OBJ, "bad_point"}, {"points", 1u << J_ARR, "expected_a_list"},
+        {"direction", 1u << J_ARR | 1u << J_OBJ, "bad_direction"}, {"creature", 1u << J_NUM, "expected_an_id"},
+        {"creatures", 1u << J_ARR, "expected_a_list"}, {"item", 1u << J_NUM, "expected_an_id"},
+        {"effect", 1u << J_NUM, "expected_an_id"}, {"zone", 1u << J_NUM, "expected_an_id"},
+        {"ints", 1u << J_ARR, "expected_a_list"}, {"choices", 1u << J_OBJ, "expected_answers_by_prompt"},
+        {"kind", 1u << J_STR, "expected_text"}, {"any", ~0u, ""},
+    };
+    for (u32 i = 0; i < countof(types); i++)
+        if (sv_is(type, types[i].name))
+            return (types[i].takes >> v->type & 1) != 0 ? nullptr : types[i].otherwise;
+    const bool several = type.p[type.n - 1] == '*';
+    if (type.p[0] == '@') {
+        if (several)
+            return v->type == J_ARR ? nullptr : "expected_a_list";
+        return v->type == J_STR || v->type == J_NUM ? nullptr : "expected_a_name";
+    }
+    type.n -= several;
+    for (const json *word = several && v->type == J_ARR ? v->child : v; word != nullptr; word = word->next) {
+        if (word->type != J_STR || !one_of(type, word->str))
+            return "unknown_word";
+        if (word == v)
+            break;
+    }
+    return nullptr;
+}
+
+status check_request(session *s, const json *req, sv op)
+{
+    bool command;
+    const op_doc *doc = find_op(op, &command);
+    if (doc == nullptr)
+        return DND_OK; // whoever runs it will notice
+    param p;
+    for (const json *v = req->child; v != nullptr; v = v->next) {
+        bool known = sv_is(v->key, "op");
+        const char *wrong = nullptr;
+        if (command && sv_is(v->key, "choices")) {
+            known = true;
+            wrong = v->type != J_NULL ? judge_value(v, sv_from("choices")) : nullptr;
+        }
+        for (const char *list = doc->params; !known && next_param(&list, &p);)
+            if (sv_eq(p.name, v->key)) {
+                known = true;
+                wrong = v->type != J_NULL ? judge_value(v, p.type) : nullptr;
+            }
+        if (!known || wrong != nullptr)
+            return refuse_param(s, v->key, known ? wrong : "unknown_parameter");
+    }
+    for (const char *list = doc->params; next_param(&list, &p);) {
+        const json *v = req->child;
+        while (v != nullptr && (v->type == J_NULL || !sv_eq(v->key, p.name)))
+            v = v->next;
+        if (p.required && v == nullptr)
+            return refuse_param(s, p.name, "missing_parameter");
+    }
+    return DND_OK;
+}
+
+// --- the description itself ------------------------------------------------------------------------------------------------------
+static void write_param(jw *w, param p)
+{
+    jw_open(w, '{');
+    jw_key(w, "name");
+    jw_str(w, p.name);
+    jw_key(w, "type");
+    jw_str(w, p.type);
+    if (p.required)
+        JW_BOOL(w, "required", true);
+    jw_close(w, '}');
+}
+
+static void write_ops(jw *w, const char *key, const op_doc *list, u32 n, bool commands)
 {
     jw_key(w, key);
     jw_open(w, '[');
@@ -190,7 +296,14 @@ static void write_ops(jw *w, const char *key, const op_doc *list, u32 n)
         jw_open(w, '{');
         JW_STR(w, "op", list[i].op);
         JW_STR(w, "text", list[i].text);
-        write_params(w, list[i].params);
+        jw_key(w, "params");
+        jw_open(w, '[');
+        param p;
+        for (const char *text = list[i].params; next_param(&text, &p);)
+            write_param(w, p);
+        if (commands)
+            write_param(w, (param){.name = sv_from("choices"), .type = sv_from("choices")});
+        jw_close(w, ']');
         jw_close(w, '}');
     }
     jw_close(w, ']');
@@ -214,8 +327,8 @@ status query_schema(session *s, jw *w)
 #undef X
     };
     JW_STR(w, "version", dnd_version());
-    write_ops(w, "commands", COMMANDS, countof(COMMANDS));
-    write_ops(w, "queries", QUERIES, countof(QUERIES));
+    write_ops(w, "commands", COMMANDS, countof(COMMANDS), true);
+    write_ops(w, "queries", QUERIES, countof(QUERIES), false);
     write_event_schema(w);
     jw_key(w, "decisions");
     jw_open(w, '[');

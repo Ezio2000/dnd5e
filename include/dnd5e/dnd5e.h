@@ -107,7 +107,8 @@ typedef struct dnd_point {
     /* setting the scene */                                                                        \
     X(ZONE, "zone")                     /* def=zone, point, dir, actor=source, a=seconds, b=dc */  \
     X(MAP, "map")                       /* point.map, a=width, b=height, def=terrain, c=light */   \
-    X(TERRAIN, "terrain")               /* def=terrain, path=cells, a=height */                    \
+    X(TERRAIN, "terrain")               /* def=terrain, path=cells, a=height, b=light,             \
+                                           point.map=map of cells without one */                   \
     X(SPAWN, "spawn")                   /* def=monster, point, text=name, a=team, b=controller */  \
     X(CREATE_CHARACTER, "create_character") /* def=class, def2=species, text=name, point, a=team,  \
                                            b=controller, c=level, d=alignment (1..9: LG NG CG LN   \
@@ -124,11 +125,16 @@ typedef struct dnd_point {
     X(JOIN_COMBAT, "join_combat")       /* target */                                               \
     X(END_TURN, "end_turn")                                                                        \
     X(MOVE, "move")                     /* actor, point or path, a=mode, b=jump */                 \
-    X(ATTACK, "attack")                 /* actor, target, item or def, a=mode bits, b=ammo item */ \
+    X(ATTACK, "attack")                 /* actor, target, item or def, b=ammo item, a=mode         \
+                                           bits: 1 two-handed 2 thrown 4 light 8 improvised */     \
     X(USE, "use")                       /* actor, def=action, targets, point, dir, item */         \
     X(CAST, "cast")                     /* actor, def=spell, a=slot level, b=ritual, item */       \
-    X(READY, "ready")                   /* actor, def=action/spell, text=trigger */                \
-    X(TRIGGER_READY, "trigger_ready")   /* actor: the readied trigger occurs now */                \
+    X(READY, "ready")                   /* actor, def=action/spell (0 = movement), a=slot          \
+                                           level, b=0 manual 1 approach 2 attack 3 cast 4 move,    \
+                                           c=range, target=whom it waits for, text=trigger,        \
+                                           item=weapon when the action is "attack" */              \
+    X(TRIGGER_READY, "trigger_ready")   /* actor: the readied trigger occurs now; target,          \
+                                           point=whom or where it strikes or moves */              \
     X(STAND, "stand")                                                                              \
     X(DROP_PRONE, "drop_prone")                                                                    \
     X(MOUNT, "mount")                   /* actor, target, a=1: a mount that ignores its rider */   \
@@ -155,7 +161,8 @@ typedef struct dnd_point {
     X(SCRIBE, "scribe")                 /* actor, def=spell */                                     \
     /* time and rest */                                                                            \
     X(SHORT_REST, "short_rest")         /* targets */                                              \
-    X(LONG_REST, "long_rest")           /* targets */                                              \
+    X(LONG_REST, "long_rest")           /* targets, a=hours until interrupted (0 = none),          \
+                                           b=review picks, c=goes on with an interrupted one */    \
     X(ADVANCE_TIME, "advance_time")     /* a=seconds */                                            \
     X(TRAVEL, "travel")                 /* targets, def=biome, a=pace, b=hours, c=road, d=forage,  \
                                            def2=vehicle, dir_x=special speed, dir_y=gallop */      \
@@ -167,15 +174,17 @@ typedef struct dnd_point {
     X(COPY_SPELL, "copy_spell")         /* actor, def=spell, item=scroll */                        \
     X(INSPIRE, "inspire")               /* target: grant Heroic Inspiration */                     \
     /* adjudication */                                                                             \
-    X(CHECK, "check")                   /* actor, text=skill/ability/tool, a=dc, b=adv, c=1 sight, \
-                                           def2=other ability, d=tag such as "climb" */            \
-    X(SAVE, "save")                     /* actor, text=ability, a=dc, b=adv */                     \
-    X(DAMAGE, "damage")                 /* target, text=dice expression, def=damage type */        \
-    X(HEAL, "heal")                     /* target, text=dice expression */                         \
+    X(CHECK, "check")                   /* actor, text=skill/ability/tool, a=dc, b=adv, c=1        \
+                                           sight 2 hearing, def=aiding tool, def2=other ability,   \
+                                           d=tag such as "climb", point=place looked at, target */ \
+    X(SAVE, "save")                     /* actor, text=ability, a=dc, b=adv, def=effect to         \
+                                           avert, target=who forces it */                          \
+    X(DAMAGE, "damage")                 /* target, text=dice expression, def=damage type, actor */ \
+    X(HEAL, "heal")                     /* target, text=dice expression, actor */                  \
     X(APPLY, "apply")                   /* target, def=effect, a=seconds, b=dc, actor=source */    \
     X(UNAPPLY, "unapply")               /* target, def=effect */                                   \
     X(EXPOSE, "expose")                 /* target, def=poison, contagion..., a=level, b=dc, actor */ \
-    X(KILL, "kill")                     /* target */                                               \
+    X(KILL, "kill")                     /* target, actor=killer */                                 \
     X(REVIVE, "revive")                 /* target, a=hit points */                                 \
     X(TELEPORT, "teleport")             /* target, point */                                        \
     X(PUSH, "push")                     /* target, actor or point=origin, a=feet, < 0 pulls */     \

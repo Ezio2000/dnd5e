@@ -182,6 +182,7 @@ constexpr u32 HOOK_WORDS = (HOOK_COUNT + 63) / 64;
     X(VS_SPELL, "vs_spell", VT_BOOL, CX_TEST, 0)                                                   \
     X(VS_CONCENTRATION, "vs_concentration", VT_BOOL, CX_TEST, 0)                                   \
     X(RELIES_ON_SIGHT, "relies_on_sight", VT_BOOL, CX_TEST, 0)                                     \
+    X(RELIES_ON_HEARING, "relies_on_hearing", VT_BOOL, CX_TEST, 0)                                 \
     X(SOCIAL, "social", VT_BOOL, CX_TEST, 0)                                                       \
     X(TASK, "task", VT_DEF + K_TAG, CX_TEST, 0)                                                         \
     X(PROFICIENT, "proficient", VT_BOOL, CX_TEST, 0)                                               \

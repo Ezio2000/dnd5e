@@ -173,7 +173,7 @@ static bool creature_sound(const checker *c, const ent *e)
         e->xp < 0 || e->money < 0 || e->money > ANY_TIME || !place_sound(c, e->pos) || e->summon_level > 9 ||
         !of_kind(c, e->monster, K_MONSTER) || !of_kind(c, e->form, K_MONSTER) ||
         !of_kind(c, e->species, K_SPECIES) || !of_kind(c, e->background, K_BACKGROUND) ||
-        !of_kind(c, e->turn.multi, K_ACTION) || !when(e->stable_until) || !when(e->last_long_rest) ||
+        !of_kind(c, e->turn.multi, K_ACTION) || !when(e->stable_until) || !when(e->last_long_rest) || !when(e->last_short_rest) ||
         !when(e->created) || !when(e->ice_stamp) || !when(e->rest_broken) || !amount(e->rest_left) || !when(e->died_at) || !when(e->preserved_at))
         return false;
     for (u32 i = 0; i < e->n_cls; i++)

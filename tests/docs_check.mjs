@@ -12,7 +12,9 @@ const api = read('api.md');
 for (const op of [...schema.commands, ...schema.queries]) {
   const row = api.split('\n').find((line) => line.startsWith(`| \`${op.op}\` |`));
   if (!row) problems.push(`api.md doesn't describe ${op.op}`);
-  else for (const p of op.params) if (!row.includes(p.name)) problems.push(`api.md: ${op.op} lacks ${p.name}`);
+  else
+    for (const p of op.params) // `choices` goes with every command and is explained once
+      if (p.name !== 'choices' && !row.includes(p.name)) problems.push(`api.md: ${op.op} lacks ${p.name}`);
 }
 const events = api.slice(api.indexOf('### 事件'));
 for (const e of schema.events) {

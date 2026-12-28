@@ -299,6 +299,7 @@ static status field_get(rctx *c, enum field_id f, i64 *out)
     case F_VS_SPELL: v = t->spell; break;
     case F_VS_CONCENTRATION: v = t->concentration; break;
     case F_RELIES_ON_SIGHT: v = t->sight; break;
+    case F_RELIES_ON_HEARING: v = t->hearing; break;
     case F_SOCIAL: v = t->social; break;
     case F_TASK: v = t->task; break;
     case F_PROFICIENT: v = t->proficient; break;

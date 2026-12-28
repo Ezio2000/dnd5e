@@ -125,6 +125,7 @@
 | `vs_spell` | bool | d20 test |  |
 | `vs_concentration` | bool | d20 test | 为维持专注而做的豁免 |
 | `relies_on_sight` | bool | d20 test | 依赖视觉的检定 |
+| `relies_on_hearing` | bool | d20 test | 依赖听觉的检定 |
 | `social` | bool | d20 test | 对某生物做的魅力检定 |
 | `task` | tag | d20 test | 检定的目的，是 climb 之类的标签 |
 | `proficient` | bool | d20 test |  |
@@ -212,6 +213,9 @@
 | `pick_damage(from:ints=0) -> damage` | Chooses a damage type from a list. |
 | `pick_ability(from:ints=0) -> ability` | Chooses an ability. |
 | `pick_skill(from:ints=0) -> skill` | Chooses a skill. |
+| `has_proficiencies(t:ent) -> bool` | Is proficient with some skill or tool. |
+| `pick_proficiency() -> int` | Chooses one of its own skill or tool proficiencies; -1 if it has none. |
+| `check_uses(proficiency:int) -> bool` | The check at hand uses this skill or tool, as chosen by pick_proficiency().（需要上下文：d20 test） |
 | `pick_creature_type(from:ints=0) -> ctype` | Chooses a creature type. |
 | `pick_language(from:ints=0) -> language` | Chooses a language. |
 | `pick_direction() -> int` | Chooses a compass direction: 0 north, 2 east, 4 south, 6 west. |
@@ -298,12 +302,16 @@
 | `col(name:str) -> int` | Class table column at the current class level.（需要上下文：effect） |
 | `is_proficient(t:ent, s:skill) -> bool` | Proficient in a skill. |
 | `speaks(t:ent, l:language) -> bool` | Knows a language. |
+| `understands(t:ent, speaker:ent) -> bool` | Shares a language with somebody, or is reached by that creature's telepathy. |
 | `on_list(s:spell, k:class) -> bool` | The spell is on the class list or was learned through the class. |
 | `speed_by(m:mode, of:ent=0) -> int` | Speed for a movement mode. |
 | `base_speed() -> int` | Own walking Speed before bonuses. |
 | `chosen(of:effect=0) -> var` | Value picked for this feature's latest choice.（需要上下文：effect） |
 | `is_chosen(x:var) -> bool` | Whether this was picked for the feature, at any time.（需要上下文：effect） |
 | `knows_mastery(w:item) -> bool` | May use the weapon's mastery property. |
+| `check_with(what:itemdef) -> bool` | The check at hand is made with the help of this item.（需要上下文：d20 test） |
+| `carries_flame(t:ent) -> bool` | Carries something that burns with an open flame. |
+| `toggle_hood(i:item) -> bool` | Lowers or raises the hood of a lantern; true if it is down now. |
 | `weapon_is(w:item, prop:str) -> bool` | Weapon property test. |
 | `item_is(i:item, d:itemdef) -> bool` | Item is of this type. |
 | `held(t:ent=0) -> item` | Weapon in the main hand. |
@@ -521,6 +529,8 @@
 | `add_range(feet:int)` | Extends the spell's range.（需要上下文：use） |
 | `scale_duration(times:int, most:int)` | Multiplies the spell's duration up to a limit.（需要上下文：use） |
 | `as_bonus_action()` | The spell is cast with a Bonus Action.（需要上下文：use） |
+| `may_quicken() -> bool` | The spell takes an action, and no spell of level 1+ was cast before it on this turn.（需要上下文：use） |
+| `quicken()` | The spell is cast with a Bonus Action, and none of level 1+ after it on this turn.（需要上下文：use） |
 | `as_action()` | The spell is cast with a Magic action.（需要上下文：use） |
 | `without_components(only_material:bool=0)` | The spell needs no components other than costly ones, or just no material.（需要上下文：use） |
 | `without_concentration()` | The spell needs no Concentration.（需要上下文：use） |

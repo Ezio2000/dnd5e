@@ -14,8 +14,12 @@ const base = {
   definition: 'DefinitionId',
 };
 const words = (type) => type.split('|').map((w) => `'${w}'`).join(' | ');
-const typeOf = (type) =>
-  base[type] ?? (type.startsWith('@') ? (type.endsWith('*') ? 'DefinitionId[]' : 'DefinitionId') : words(type));
+const typeOf = (type) => {
+  if (base[type]) return base[type];
+  const several = type.endsWith('*');
+  if (type.startsWith('@')) return several ? 'DefinitionId[]' : 'DefinitionId';
+  return several ? `(${words(type.slice(0, -1))}) | Array<${words(type.slice(0, -1))}>` : words(type);
+};
 const pascal = (name) => name.split('_').map((w) => w[0].toUpperCase() + w.slice(1)).join('');
 const wrap = (text, indent) => `${indent}/** ${text} */\n`;
 
@@ -45,11 +49,7 @@ ${Object.keys(schema.kinds).map((k) => `  | '${k}'`).join('\n')};
 const requests = (title, list) => {
   for (const op of list) {
     out += `\n${wrap(op.text, '')}export interface ${pascal(op.op)}Request {\n  op: '${op.op}';\n`;
-    for (const p of op.params) {
-      let type = typeOf(p.type);
-      if (op.op === 'attack' && p.name === 'mode') type = `(${type}) | Array<${type}>`;
-      out += `  ${p.name}${p.required ? '' : '?'}: ${type};\n`;
-    }
+    for (const p of op.params) out += `  ${p.name}${p.required ? '' : '?'}: ${typeOf(p.type)};\n`;
     out += '}\n';
   }
   out += `\nexport type ${title} =\n${list.map((op) => `  | ${pascal(op.op)}Request`).join('\n')};\n`;

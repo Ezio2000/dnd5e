@@ -127,7 +127,10 @@ condition charmed "Charmed" {
   advantage check as opponent when social && roller == source
 }
 
-condition deafened "Deafened" { flag cant_hear }
+condition deafened "Deafened" {
+  flag cant_hear
+  auto_fail check when relies_on_hearing
+}
 
 condition exhaustion "Exhaustion" {
   max_stacks 6
@@ -437,7 +440,7 @@ action escape_grapple "Escape a Grapple" {
   requires has(self, grappled) "not_grappled"
   use {
     let held = effect_on(self, grappled)
-    let edge = tagged(self, "escape_artist") ? 1 : 0
+    let edge = (tagged(self, "escape_artist") ? 1 : 0) - (tagged(self, "hard_to_escape") ? 1 : 0)
     if check(self, best_skill(self, athletics, acrobatics), held.dc, edge) { end_effect(held) }
   }
 }

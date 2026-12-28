@@ -100,20 +100,20 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 
 ### 命令
 
-粗体为必填。“生物”“物品”等为数字 id；带 `` `kind` `` 字样的参数取图鉴中的名字。`item` 写数字是已有的物品，写名字是一种物品。
+粗体为必填。“生物”“物品”等为数字 id；带 `` `kind` `` 字样的参数取图鉴中的名字。`item` 写数字是已有的物品，写名字是一种物品。表外的参数、错误的类型、缺少的必填项都会被拒绝，并在 `error.parameter` 中指明。
 
 #### 布置场景
 
 | 命令 | 参数 | 作用 |
 |---|---|---|
 | `map` | **map**：整数，**width**：整数，**height**：整数，terrain：`terrain`，light：`dark` / `dim` / `bright` | 创建（或替换）一张由 5 尺格组成的地图，编号从 1 起。 |
-| `terrain` | terrain：`terrain`，**cells**：位置列表，height：整数，light：整数 | 修改格子的地形、海拔（5 尺为一级）与光照（0 随地图，1 黑暗，2 微光，3 明亮）。 |
+| `terrain` | terrain：`terrain`，**cells**：位置列表，map：整数，height：整数，light：整数 | 修改格子的地形、海拔（5 尺为一级）与光照（0 随地图，1 黑暗，2 微光，3 明亮）。 |
 | `zone` | **zone**：`zone`，at：位置，direction：方向，target：生物，actor：生物，seconds：整数，dc：整数，level：整数 | 在世界中放置一个区域：陷阱、云雾、整张地图的天气。`target` 为它跟随的生物，`actor` 为归属者，`level` 供陷阱等按等级伸缩。 |
 | `spawn` | **monster**：`monster`，at：位置，name：文本，team：整数，controller：整数，level：整数 | 按数据卡放入一个生物或物件。`level` 供随法术环阶伸缩的召唤物使用。 |
-| `create_character` | **class**：`class`，name：文本，at：位置，team：整数，controller：整数，species：`species`，level：整数，choices：预答 | 创建角色；`choices` 未涵盖的选择会逐一询问。 |
+| `create_character` | **class**：`class`，name：文本，at：位置，team：整数，controller：整数，species：`species`，level：整数，alignment：`lawful_good` / `neutral_good` / `chaotic_good` / `lawful_neutral` / `neutral` / `chaotic_neutral` / `lawful_evil` / `neutral_evil` / `chaotic_evil` / `unaligned`，wealth：布尔 | 创建角色；`choices` 未涵盖的选择会逐一询问。`wealth` 给予较高起始等级（5 级起）的额外金钱。 |
 | `place` | **actor**：生物，**at**：位置 | 直接把生物放到某处，不算移动。 |
 | `remove` | **target**：生物 | 将生物移出游戏。 |
-| `set` | **property**：文本，**value**：整数，target：生物，map：整数 | 设置属性。生物：`hp` `temp_hp` `team` `controller` `surprised` `inspired` `xp` `money_cp` `flying` `alignment` `exhaustion` `treat_as_character`；地图：`lair` `underwater` `strong_wind` `heavy_rain` `sunlight` `light`；全局：`time`。 |
+| `set` | **property**：文本，**value**：整数，target：生物，map：整数 | 设置属性。生物：`hp` `temp_hp` `team` `controller` `surprised` `inspired` `xp` `money_cp` `flying` `alignment` `exhaustion` `initiative`（同先攻值时排在最前）`treat_as_character`；地图：`lair` `underwater` `strong_wind` `heavy_rain` `sunlight` `light`；全局：`time`。 |
 | `option` | **option**：`option`，**value**：整数 | 修改可选规则，见下文“可选规则”。 |
 | `force_dice` | **dice_results**：整数列表 | 指定接下来若干次骰子的结果（实体骰、测试）。 |
 
@@ -126,11 +126,11 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `join_combat` | **target**：生物 | 让新来者掷先攻加入。 |
 | `end_turn` | — | 结束当前回合，进入下一个。 |
 | `move` | **actor**：生物，to：位置，path：位置列表，mode：`walk` / `climb` / `swim` / `fly` / `burrow`，jump：布尔 | 沿最省的路线移动到 `to`，或沿指定的 `path`，或一次跳跃（`jump`）。 |
-| `attack` | **actor**：生物，**target**：生物，item：物品，ammunition：物品，mode：`two_handed` / `thrown` / `light` | 用武器攻击；不写 `item` 即徒手打击。`mode` 可以是列表，如 `["thrown","light"]`。怪物数据卡上的攻击用 `use`。 |
-| `use` | **actor**：生物，**action**：`action`，target：生物，targets：生物列表，at：位置，direction：方向，item：物品，force：布尔，choices：预答 | 执行动作、附赠动作或自由动作，来源可以是生物自己、它的物品或周围环境。`force` 忽略缺失的触发条件。 |
-| `cast` | **actor**：生物，**spell**：`spell`，level：整数，ritual：布尔，target：生物，targets：生物列表，at：位置，direction：方向，item：物品，force：布尔，choices：预答 | 以 `level` 环法术位施法；给出 `item` 时由物品施放。`force` 免除法术位与成分。 |
-| `ready` | **actor**：生物，action：`action`，spell：`spell`，level：整数，when：`manual` / `approach` / `attack` / `cast` / `move`，range：整数，trigger：文本 | 准备动作或法术，等待 `when` 所述的事在 `range` 尺内发生。 |
-| `trigger_ready` | **actor**：生物 | 所等待的事由主持人宣布发生。 |
+| `attack` | **actor**：生物，**target**：生物，item：物品，ammunition：物品，mode：`two_handed` / `thrown` / `light` / `improvised`（可为列表） | 用武器攻击；不写 `item` 即徒手打击。`mode` 可以是列表，如 `["thrown","light"]`；`improvised` 表示不按武器本来的用法使用，如抡起弓打人。怪物数据卡上的攻击用 `use`。 |
+| `use` | **actor**：生物，**action**：`action`，target：生物，targets：生物列表，at：位置，direction：方向，item：物品，force：布尔 | 执行动作、附赠动作或自由动作，来源可以是生物自己、它的物品或周围环境。`force` 忽略缺失的触发条件。 |
+| `cast` | **actor**：生物，**spell**：`spell`，level：整数，ritual：布尔，target：生物，targets：生物列表，at：位置，direction：方向，item：物品，force：布尔 | 以 `level` 环法术位施法；给出 `item` 时由物品施放。`force` 免除法术位与成分。 |
+| `ready` | **actor**：生物，action：`action`，item：物品，spell：`spell`，level：整数，when：`manual` / `approach` / `attack` / `cast` / `move`，range：整数，target：生物，trigger：文本 | 准备动作、武器攻击（`action` 为 `attack`，`item` 为武器）或法术，都不写则准备移动；等待 `when` 所述的事在 `range` 尺内发生，`target` 表示只等待这一个生物。 |
+| `trigger_ready` | **actor**：生物，target：生物，at：位置 | 所等待的事由主持人宣布发生。`target`、`at` 指明攻击或施法的对象与地点，或移动的去处。 |
 | `stand` | **actor**：生物 | 从倒地起身。 |
 | `drop_prone` | **actor**：生物 | 主动倒地。 |
 | `mount` | **actor**：生物，**target**：生物，independent：布尔 | 骑乘。`independent` 表示坐骑不受骑手控制。 |
@@ -144,7 +144,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 
 | 命令 | 参数 | 作用 |
 |---|---|---|
-| `give_item` | **target**：生物，**item**：`item`，base：`item`，quantity：整数，unidentified：布尔 | 凭空给予物品。`base` 指明通用魔法物品由哪种武器或护甲制成，如焰舌 + `longsword`。 |
+| `give_item` | **target**：生物，**item**：`item`，base：`item`，spell：`spell`，quantity：整数，unidentified：布尔 | 凭空给予物品。`base` 指明通用魔法物品由哪种武器或护甲制成，如焰舌 + `longsword`；`spell` 为法术卷轴（`spell_scroll`）所载的法术。 |
 | `transfer` | **actor**：生物，**item**：物品，target：生物，quantity：整数 | 交给他人；不写 `target` 即丢在地上。 |
 | `pick_up` | **actor**：生物，**item**：物品 | 捡起触及范围内的物品。 |
 | `stow` | **actor**：生物，**item**：物品，container：物品，quantity：整数 | 放入容器；不写 `container` 即取出。 |
@@ -154,7 +154,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `end_attunement` | **actor**：生物，**item**：物品 | 解除同调。 |
 | `identify` | **actor**：生物，**item**：物品，now：布尔 | 在下次短休中鉴定，`now` 则立刻完成。 |
 | `light_item` | **actor**：生物，**item**：物品，**on**：布尔 | 点燃或熄灭火把、提灯等。 |
-| `buy` | **actor**：生物，**item**：`item`，quantity：整数 | 按标价购买。 |
+| `buy` | **actor**：生物，**item**：`item`，base：`item`，spell：`spell`，quantity：整数 | 按标价购买；`base`、`spell` 同 `give_item`。 |
 | `sell` | **actor**：生物，**item**：物品，quantity：整数 | 出售：财宝全价，装备半价。 |
 | `craft` | **actor**：生物，**item**：`item`，base：`item`，targets：生物列表，keep_time：布尔 | 制作物品，`targets` 为协助者。`keep_time` 不推进时间。 |
 | `scribe` | **actor**：生物，**spell**：`spell`，keep_time：布尔 | 抄写法术卷轴。 |
@@ -164,9 +164,9 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | 命令 | 参数 | 作用 |
 |---|---|---|
 | `short_rest` | **targets**：生物列表 | 短休。 |
-| `long_rest` | **targets**：生物列表，review：布尔 | 长休。`review` 会询问可以更换的选择，如武器精通。 |
+| `long_rest` | **targets**：生物列表，hours：整数，resume：布尔，review：布尔 | 长休。`hours` 为休息多少小时后被打断，`resume` 继续被打断的长休；`review` 会询问可以更换的选择，如武器精通。 |
 | `advance_time` | **seconds**：整数 | 在战斗外推进时间。 |
-| `travel` | **targets**：生物列表，**biome**：`biome`，pace：`slow` / `normal` / `fast`，hours：整数，actor：生物，road：布尔，forage：布尔 | 野外旅行。`actor` 负责导航与觅食。 |
+| `travel` | **targets**：生物列表，**biome**：`biome`，pace：`slow` / `normal` / `fast`，hours：整数，actor：生物，road：布尔，forage：布尔，gallop：布尔，speed：整数，vehicle：`vehicle` | 野外旅行，步速默认 `normal`。`actor` 负责导航与觅食；`gallop` 表示坐骑第一小时疾驰；`speed` 为御风而行等特殊移动的速度；`vehicle` 为众人搭乘的船只或载具。 |
 | `consume` | **actor**：生物，food：整数，water：整数 | 进食饮水，单位为十分之一磅、十分之一加仑。 |
 
 #### 成长
@@ -174,30 +174,30 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | 命令 | 参数 | 作用 |
 |---|---|---|
 | `award_xp` | **targets**：生物列表，**amount**：整数 | 平分经验值。 |
-| `level_up` | **actor**：生物，class：`class`，force：布尔，choices：预答 | 升级。`force` 忽略经验值不足。 |
+| `level_up` | **actor**：生物，class：`class`，force：布尔 | 升级。`force` 忽略经验值不足。 |
 | `prepare` | **actor**：生物，class：`class`，**spells**：`spell` 列表 | 决定准备哪些法术。 |
-| `copy_spell` | **actor**：生物，**spell**：`spell` | 把法术抄入法术书。 |
+| `copy_spell` | **actor**：生物，**spell**：`spell`，item：物品 | 把法术抄入法术书；`item` 为抄写的来源卷轴，无论成败都会耗尽。 |
 | `inspire` | **target**：生物 | 给予英雄激励。 |
 
 #### 主持人裁定
 
 | 命令 | 参数 | 作用 |
 |---|---|---|
-| `check` | **actor**：生物，skill：文本，ability：`ability`，tool：`item`，task：`tag`，dc：整数，advantage：整数，sight：布尔，target：生物 | 属性检定。`skill` 也接受属性或工具；`task` 说明目的（如 `climb`）。 |
-| `save` | **actor**：生物，**ability**：文本，dc：整数，advantage：整数 | 豁免检定。 |
+| `check` | **actor**：生物，**skill**：文本，ability：`ability`，tool：`item`，task：`tag`，dc：整数，advantage：整数，sight：布尔，hearing：布尔，at：位置，target：生物 | 属性检定。`skill` 也接受属性或工具；`tool` 为辅助的工具；`task` 说明目的（如 `climb`）；`sight`、`hearing` 表示依赖视觉、听觉，`at` 为所看的地方。 |
+| `save` | **actor**：生物，**ability**：文本，dc：整数，advantage：整数，effect：`effect`，target：生物 | 豁免检定。`effect` 为所要抵御的效果（如 `poisoned`，影响对特定状态的优势），`target` 为迫使它豁免的生物。 |
 | `damage` | **target**：生物，**dice**：骰式，type：`damage_type`，actor：生物 | 造成伤害。 |
-| `heal` | **target**：生物，**dice**：骰式 | 恢复生命值。 |
+| `heal` | **target**：生物，**dice**：骰式，actor：生物 | 恢复生命值。 |
 | `apply` | **target**：生物，**effect**：`effect`，seconds：整数，dc：整数，stacks：整数，actor：生物 | 施加状态或其他效果，不做豁免。 |
 | `unapply` | **target**：生物，**effect**：`effect` | 结束状态或其他效果。 |
 | `expose` | **target**：生物，**effect**：`effect`，level：整数，dc：整数，actor：生物 | 接触毒药、疫病、诅咒或危害，含豁免；`level`、`dc` 可选。 |
-| `kill` | **target**：生物 | 直接杀死。 |
+| `kill` | **target**：生物，actor：生物 | 直接杀死。 |
 | `revive` | **target**：生物，hp：整数 | 复活。 |
 | `teleport` | **target**：生物，**to**：位置 | 传送。 |
 | `push` | **target**：生物，actor：生物，at：位置，**feet**：整数 | 推离 `actor` 或某点；尺数为负则拉近。 |
 | `roll` | actor：生物，**dice**：骰式 | 掷骰。 |
 | `roll_table` | actor：生物，**table**：`table` | 掷随机表并执行结果。 |
 
-`choices` 预先回答命令途中的问题，键为问题的 `prompt`：
+每个命令都接受 `choices`：预先回答命令途中的问题，键为问题的 `prompt`：
 
 ```json
 {"op": "create_character", "class": "wizard", "name": "赛弗", "level": 1, "choices": {
@@ -335,7 +335,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 
 `ok` `pending` `bad_argument` `out_of_memory` `capacity` `parse_error` `link_error` `wrong_state` `not_found` `script_error` `limit_exceeded` `bad_format` `version_mismatch` `not_your_turn` `no_action` `no_bonus_action` `no_reaction` `no_movement` `incapacitated` `out_of_range` `no_line_of_sight` `blocked` `invalid_target` `no_spell_slot` `no_uses_left` `missing_component` `requirement_not_met` `spell_not_prepared` `hands_full` `not_enough_money` `already` `attunement` `no_ammunition` `dead`
 
-失败的响应带有 `error`：`reason`（更具体的原因，如 `already_mounted`）、`rule`、`entity`、`value`（例如所需的距离）。脚本错误另有 `file` 与 `line`。
+失败的响应带有 `error`：`reason`（更具体的原因，如 `already_mounted`）、`rule`、`entity`、`value`（例如所需的距离）。请求本身有误时，`parameter` 指出是哪个参数；脚本错误另有 `file` 与 `line`。
 
 ## 可选规则
 
@@ -348,10 +348,15 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `group_initiative` | 1 | 同阵营的相同怪物共用一次先攻 |
 | `roll_monster_hp` | 0 | 1：掷怪物的生命值而非取平均 |
 | `roll_hit_points` | 0 | 1：升级时掷生命骰而非取固定值 |
+| `average_monster_damage` | 0 | 1：怪物数据卡上的伤害取平均值而不掷骰 |
 | `ask_knock_out` | 0 | 1：近战击倒敌人时询问是否只是打昏 |
+| `ask_to_fail_saves` | 1 | 是否询问要主动豁免失败：0 从不，1 仅限盟友的无害效果，2 总是 |
+| `inspiration_on_any_die` | 0 | 1：英雄激励也能重掷伤害骰、生命骰等 |
 | `strict_hands` | 1 | 姿势与材料成分需要空手或法器 |
 | `strict_materials` | 1 | 材料成分需要材料包或法器 |
-| `strict_preparation` | 0 | 1：只有刚完成长休才能更换准备的法术 |
+| `strict_preparation` | 1 | 只有刚完成长休（或升级）才能更换准备的法术；0：随时可以 |
+| `strict_saddles` | 0 | 1：骑乘会飞或会游泳的坐骑需要特制鞍具 |
+| `carrying_capacity` | 1 | 负重超限时速度降低；0：不计负重 |
 | `survival` | 0 | 1：记录饮食，缺乏时力竭 |
 | `sell_percent` | 50 | 装备的回收价百分比 |
 | `long_rest_hours` | 8 | 长休时长 |

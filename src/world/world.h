@@ -167,7 +167,7 @@ typedef struct ent {
     i64 ice_stamp;     // turn (or moment) in which it last kept its footing on ice
     i64 rest_broken;   // when its last Long Rest was interrupted ...
     i32 rest_left;     // ... and the seconds it takes to finish that rest, 0 = none
-    i64 last_long_rest;
+    i64 last_long_rest, last_short_rest;
     i64 created;
     i64 died_at;
     i64 preserved_at;  // since then decay doesn't count (Gentle Repose), 0 = it does

@@ -15,7 +15,7 @@ seed 1
 {"op":"inspire","target":"$bob"}
 = {"error":{"reason":"already_inspired"}}
 # --- ... and it may reroll any die, if the table wants to be asked
-{"op":"option","name":"inspiration_on_any_die","value":1}
+{"op":"option","option":"inspiration_on_any_die","value":1}
 {"op":"damage","target":"$ann","dice":"8","type":"fire"}
 dice 1 2 6
 {"op":"heal","target":"$ann","dice":"2d8","actor":"$ann"}
@@ -29,7 +29,7 @@ seed 2
 {"op":"map","map":1,"width":30,"height":20,"terrain":"floor","light":"bright"}
 @ann auto {"op":"create_character","class":"cleric","level":5,"name":"Ann","at":[5,5,0,1],"team":1,"choices":{"species":"dwarf"}}
 {"op":"prepare","actor":"$ann","class":"cleric","spells":["calm_emotions","hold_person","bless"]}
-{"op":"option","name":"strict_hands","value":0}
+{"op":"option","option":"strict_hands","value":0}
 @guard {"op":"spawn","monster":"guard","at":[8,5,0,1],"team":1,"name":"Guard"}
 @bandit {"op":"spawn","monster":"bandit","at":[16,5,0,1],"team":2,"name":"Bandit"}
 {"op":"cast","actor":"$ann","spell":"calm_emotions","at":[10,5,0,1],"level":2}
@@ -42,10 +42,10 @@ seed 2
 + effect_gained {"who":"$guard","effect":"calm_emotions.soothed"}
 {"op":"cast","actor":"$ann","spell":"hold_person","target":"$bandit","level":2}
 + d20_test {"who":"$bandit","kind":"save"}
-{"op":"option","name":"ask_to_fail_saves","value":2}
+{"op":"option","option":"ask_to_fail_saves","value":2}
 {"op":"save","actor":"$bandit","ability":"wis","dc":1,"choices":{"fail_save":"yes"}}
 + check_result {"who":"$bandit","success":null}
-{"op":"option","name":"ask_to_fail_saves","value":0}
+{"op":"option","option":"ask_to_fail_saves","value":0}
 {"op":"save","actor":"$bandit","ability":"wis","dc":1}
 + check_result {"who":"$bandit","success":true}
 # --- fixed damage that isn't rolled gains no ability modifier
@@ -107,3 +107,39 @@ dice 15 10 5
 = {"status":"bad_argument","error":{"reason":"unknown_parameter","parameter":"targt"}}
 {"op":"spawn","monster":"no_such_beast"}
 = {"error":{"reason":"unknown_definition","parameter":"monster"}}
+
+# --- the interface takes what it describes and says what is wrong with anything else
+seed 3
+{"op":"map","map":1,"width":20,"height":20,"terrain":"floor","light":"bright"}
+@guard {"op":"spawn","monster":"guard","at":[5,5,0,1],"team":1,"name":"Guard"}
+@ogre {"op":"spawn","monster":"ogre","at":[9,5,0,1],"team":2,"name":"Ogre"}
+{"op":"cast","actor":"$guard"}
+= {"status":"bad_argument","error":{"reason":"missing_parameter","parameter":"spell"}}
+{"op":"move","actor":"$guard","to":[6,5],"mode":"teleport"}
+= {"error":{"reason":"unknown_word","parameter":"mode"}}
+{"op":"move","actor":"$guard","to":[6,5],"mode":["walk"]}
+= {"error":{"reason":"unknown_word","parameter":"mode"}}
+{"op":"damage","target":"$guard","dice":3}
+= {"error":{"reason":"expected_text","parameter":"dice"}}
+{"op":"sheet","actor":"guard"}
+= {"error":{"reason":"expected_an_id","parameter":"actor"}}
+{"op":"distance","actor":"$guard","target":"$ogre","unit":"feet"}
+= {"error":{"reason":"unknown_parameter","parameter":"unit"}}
+{"op":"attack","actor":"$guard","target":"$ogre","mode":["thrown","sideways"]}
+= {"error":{"reason":"unknown_word","parameter":"mode"}}
+{"op":"remove","target":null}
+= {"error":{"reason":"missing_parameter","parameter":"target"}}
+{"op":"dance","partner":1}
+= {"error":{"reason":"unknown_op"}}
+# a check that relies on hearing fails for whoever hears nothing
+{"op":"apply","target":"$guard","effect":"deafened"}
+{"op":"check","actor":"$guard","skill":"perception","dc":1,"hearing":true}
++ check_result {"who":"$guard"}
+- check_result {"success":true}
+{"op":"check","actor":"$guard","skill":"perception","dc":1,"sight":true}
++ check_result {"who":"$guard","success":true}
+# a place out of sight can't be searched by sight
+{"op":"terrain","terrain":"wall","map":1,"cells":[[7,0],[7,1],[7,2],[7,3],[7,4],[7,5],[7,6],[7,7],[7,8],[7,9],[7,10],[7,11],[7,12],[7,13],[7,14],[7,15],[7,16],[7,17],[7,18],[7,19]]}
+{"op":"check","actor":"$guard","skill":"perception","dc":1,"sight":true,"at":[9,5]}
++ check_result {"who":"$guard"}
+- check_result {"success":true}

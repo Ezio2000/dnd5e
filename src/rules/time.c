@@ -265,6 +265,9 @@ status rest_benefits(session *s, ent_id who)
     e = E(s, who);
     if (e == nullptr)
         return DND_OK;
+    e->last_short_rest = s->w.hdr->time;
+    for (u32 i = 0; i < e->n_cls; i++)
+        e->cls[i].exchanged = false;
     e->pact_used = 0;
     TRY(recharge_uses(s, e, PER_SHORT));
     FOR_ROWS(&s->w, TB_EFFECT, effect, f)

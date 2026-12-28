@@ -77,7 +77,7 @@ static status set_terrain(session *s, const dnd_command *c)
         return refuse(s, DND_E_ARG, "not_terrain", c->def, 0, 0);
     for (u32 i = 0; i < c->path_count; i++) {
         const dnd_point p = c->path[i];
-        cell *k = edit_cell(&s->w, p.map != 0 ? p.map : 1, p.x, p.y);
+        cell *k = edit_cell(&s->w, p.map != 0 ? p.map : c->point.map != 0 ? c->point.map : 1, p.x, p.y);
         if (k == nullptr)
             return refuse(s, DND_E_ARG, "outside_the_map", 0, 0, (i32)i);
         if (c->def != 0)

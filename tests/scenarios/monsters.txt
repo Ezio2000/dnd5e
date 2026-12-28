@@ -129,3 +129,14 @@ seed 1
 + note {"key":"head_dies","value":5}
 {"op":"end_turn"}
 - note {"key":"heads_grow_back"}
+
+# A mimic sticks to whoever touches it: checks to escape have Disadvantage.
+seed 9
+{"op":"map","map":1,"width":20,"height":20,"terrain":"floor","light":"bright"}
+@mimic {"op":"spawn","monster":"mimic","at":[5,5,0,1],"team":2,"name":"Mimic"}
+@guard {"op":"spawn","monster":"guard","at":[6,5,0,1],"team":1,"name":"Guard"}
+dice 15 1 1
+{"op":"use","actor":"$mimic","action":"mimic.pseudopod","target":"$guard"}
++ condition {"who":"$guard","condition":"grappled","active":true}
+{"op":"use","actor":"$guard","action":"escape_grapple"}
++ d20_test {"who":"$guard","target_number":13,"advantage":-1}

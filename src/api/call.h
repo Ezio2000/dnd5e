@@ -15,6 +15,10 @@ extern const char *const SLOT_NAMES[];
 extern const char *const COSTS[];
 extern const char *const RARITIES[];
 
+// Refuses a request because of one of its parameters.
+[[nodiscard]] status refuse_param(session *s, sv name, const char *reason);
+// Compares a request with the description of the interface: names, types and completeness of its parameters.
+[[nodiscard]] status check_request(session *s, const json *req, sv op);
 // Handles the read-only operations; members are added to the open response object.
 [[nodiscard]] status run_query(session *s, const json *req, sv op, jw *w);
 [[nodiscard]] status query_definition(session *s, const json *req, jw *w);  // one definition in full

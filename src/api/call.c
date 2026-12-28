@@ -2,17 +2,15 @@
 #include "api/call.h"
 
 // --- requests to commands -------------------------------------------------------------------------------
-enum field : u8 { FA, FB, FC, FD, FTEXT, FDEF2, FACTOR, FTARGET, FITEM, FDIR_X, FDIR_Y };
+enum field : u8 { FA, FB, FC, FD, FTEXT, FACTOR, FTARGET, FITEM, FDIR_X, FDIR_Y, FC_BIT0, FC_BIT1 };
 
-// Friendly parameter names. cmd 0 applies to every command.
+// Where the parameters described in call_schema.c go. cmd 0 applies to every command.
 static const struct {
     u8 cmd;
     const char *key;
     enum field field;
 } PARAMS[] = {
-    {0, "a", FA}, {0, "b", FB}, {0, "c", FC}, {0, "d", FD},
-    {0, "text", FTEXT}, {0, "name", FTEXT}, {0, "actor", FACTOR}, {0, "target", FTARGET},
-    {0, "item_id", FITEM}, {0, "team", FA}, {0, "controller", FB},
+    {0, "name", FTEXT}, {0, "actor", FACTOR}, {0, "target", FTARGET}, {0, "team", FA}, {0, "controller", FB},
     {DND_CMD_MAP, "width", FA}, {DND_CMD_MAP, "height", FB}, {DND_CMD_MAP, "light", FC},
     {DND_CMD_TERRAIN, "height", FA}, {DND_CMD_TERRAIN, "light", FB},
     {DND_CMD_ZONE, "seconds", FA}, {DND_CMD_ZONE, "dc", FB}, {DND_CMD_ZONE, "level", FC},
@@ -34,7 +32,7 @@ static const struct {
     {DND_CMD_CONSUME, "food", FA}, {DND_CMD_CONSUME, "water", FB},
     {DND_CMD_AWARD_XP, "amount", FA}, {DND_CMD_LEVEL_UP, "force", FA},
     {DND_CMD_CHECK, "skill", FTEXT}, {DND_CMD_CHECK, "dc", FA}, {DND_CMD_CHECK, "advantage", FB},
-    {DND_CMD_CHECK, "sight", FC}, {DND_CMD_SAVE, "ability", FTEXT}, {DND_CMD_SAVE, "dc", FA},
+    {DND_CMD_CHECK, "sight", FC_BIT0}, {DND_CMD_CHECK, "hearing", FC_BIT1}, {DND_CMD_SAVE, "ability", FTEXT}, {DND_CMD_SAVE, "dc", FA},
     {DND_CMD_SAVE, "advantage", FB}, {DND_CMD_DAMAGE, "dice", FTEXT}, {DND_CMD_HEAL, "dice", FTEXT},
     {DND_CMD_ROLL, "dice", FTEXT}, {DND_CMD_APPLY, "seconds", FA}, {DND_CMD_APPLY, "dc", FB},
     {DND_CMD_APPLY, "stacks", FC}, {DND_CMD_EXPOSE, "level", FA}, {DND_CMD_EXPOSE, "dc", FB}, {DND_CMD_REVIVE, "hp", FA}, {DND_CMD_PUSH, "feet", FA},
@@ -88,6 +86,8 @@ static void set_field(dnd_command *c, enum field f, i32 v, bool add)
     case FA: c->a = add ? c->a | v : v; break;
     case FB: c->b = v; break;
     case FC: c->c = v; break;
+    case FC_BIT0: c->c |= v != 0 ? 1 : 0; break;
+    case FC_BIT1: c->c |= v != 0 ? 2 : 0; break;
     case FD: c->d = v; break;
     case FACTOR: c->actor = (u32)v; break;
     case FTARGET: c->target = (u32)v; break;
@@ -176,37 +176,11 @@ static const char *answer_text(session *s, const json *v)
     return buf;
 }
 
-static status bad(session *s, sv key, const char *what)
+status refuse_param(session *s, sv name, const char *reason)
 {
-    const status st = refuse(s, DND_E_ARG, what, 0, 0, 0);
-    s->err_param = zstr(s, key);
+    const status st = refuse(s, DND_E_ARG, reason, 0, 0, 0);
+    s->err_param = zstr(s, name);
     return st;
-}
-
-static def_kind default_kind(u32 cmd)
-{
-    switch (cmd) {
-    case DND_CMD_MAP:
-    case DND_CMD_TERRAIN: return K_TERRAIN;
-    case DND_CMD_ZONE: return K_ZONE;
-    case DND_CMD_SPAWN: return K_MONSTER;
-    case DND_CMD_CREATE_CHARACTER:
-    case DND_CMD_LEVEL_UP:
-    case DND_CMD_PREPARE: return K_CLASS;
-    case DND_CMD_CAST:
-    case DND_CMD_SCRIBE:
-    case DND_CMD_COPY_SPELL: return K_SPELL;
-    case DND_CMD_GIVE_ITEM:
-    case DND_CMD_BUY:
-    case DND_CMD_CRAFT: return K_ITEM;
-    case DND_CMD_EXPOSE:
-    case DND_CMD_APPLY:
-    case DND_CMD_UNAPPLY: return K_EFFECT;
-    case DND_CMD_TRAVEL: return K_BIOME;
-    case DND_CMD_ROLL_TABLE: return K_TABLE;
-    case DND_CMD_DAMAGE: return K_DAMAGE;
-    default: return K_ACTION;
-    }
 }
 
 static status build_command(session *s, const json *req, u32 cmd, dnd_command *c)
@@ -222,27 +196,22 @@ static status build_command(session *s, const json *req, u32 cmd, dnd_command *c
             continue;
         }
         bool done = false;
-        if (sv_is(k, "def")) {
-            if (!def_param(s, v, default_kind(cmd), &c->def))
-                return bad(s, k, "unknown_definition");
-            continue;
-        }
         if (sv_is(k, "base") || (sv_is(k, "species") && cmd == DND_CMD_CREATE_CHARACTER) ||
             (sv_is(k, "vehicle") && cmd == DND_CMD_TRAVEL)) {
             if (!def_param(s, v, sv_is(k, "base") ? K_ITEM : sv_is(k, "vehicle") ? K_VEHICLE : K_SPECIES, &c->def2))
-                return bad(s, k, "unknown_definition");
+                return refuse_param(s, k, "unknown_definition");
             continue;
         }
         if (sv_is(k, "spell") && (cmd == DND_CMD_GIVE_ITEM || cmd == DND_CMD_BUY)) { // what a scroll holds
             dnd_def spell = 0;
             if (!def_param(s, v, K_SPELL, &spell))
-                return bad(s, k, "unknown_definition");
+                return refuse_param(s, k, "unknown_definition");
             c->d = (i32)spell;
             continue;
         }
-        if (sv_is(k, "point") || sv_is(k, "to") || sv_is(k, "at")) {
+        if (sv_is(k, "to") || sv_is(k, "at")) {
             if (!point_param(v, &c->point))
-                return bad(s, k, "bad_point");
+                return refuse_param(s, k, "bad_point");
             c->has_point = true;
             continue;
         }
@@ -250,38 +219,38 @@ static status build_command(session *s, const json *req, u32 cmd, dnd_command *c
             c->point.map = (u8)v->num;
             continue;
         }
-        if (sv_is(k, "direction") || sv_is(k, "dir")) {
+        if (sv_is(k, "direction")) {
             dnd_point p;
             if (!point_param(v, &p))
-                return bad(s, k, "bad_direction");
+                return refuse_param(s, k, "bad_direction");
             c->dir_x = p.x;
             c->dir_y = p.y;
             continue;
         }
         if (sv_is(k, "path") || sv_is(k, "cells")) {
             dnd_point *path = arena_array(&s->tmp, dnd_point, v->count + 1);
-            if (path == nullptr || v->type != J_ARR)
-                return bad(s, k, "bad_path");
+            if (path == nullptr)
+                return DND_E_NOMEM;
             for (const json *e = v->child; e != nullptr; e = e->next)
                 if (!point_param(e, &path[c->path_count++]))
-                    return bad(s, k, "bad_path");
+                    return refuse_param(s, k, "bad_path");
             c->path = path;
             continue;
         }
         if (sv_is(k, "targets") || sv_is(k, "spells") || sv_is(k, "dice_results")) {
             u32 *list = arena_array(&s->tmp, u32, v->count + 1);
-            if (list == nullptr || v->type != J_ARR)
-                return bad(s, k, "bad_list");
+            if (list == nullptr)
+                return DND_E_NOMEM;
             for (const json *e = v->child; e != nullptr; e = e->next) {
                 def_id d = 0;
                 if (e->type == J_STR && !def_param(s, e, K_SPELL, &d))
-                    return bad(s, k, "unknown_definition");
+                    return refuse_param(s, k, "unknown_definition");
                 list[c->target_count++] = e->type == J_STR ? d : (u32)e->num;
             }
             c->targets = list;
             continue;
         }
-        if (sv_is(k, "choices") && v->type == J_OBJ) {
+        if (sv_is(k, "choices")) {
             dnd_preset *p = arena_array(&s->tmp, dnd_preset, v->count + 1);
             if (p == nullptr)
                 return DND_E_NOMEM;
@@ -292,36 +261,25 @@ static status build_command(session *s, const json *req, u32 cmd, dnd_command *c
         }
         // One word, or a list of words that add up: {"mode": ["thrown", "light"]}.
         const json *word = v->type == J_ARR ? v->child : v;
-        for (; word != nullptr && word->type == J_STR; word = v->type == J_ARR ? word->next : nullptr) {
-            bool found = false;
-            for (u32 i = 0; i < countof(WORDS) && !found; i++)
-                if (WORDS[i].cmd == cmd && sv_is(k, WORDS[i].key) && sv_is(word->str, WORDS[i].word) &&
-                    (WORDS[i].add || v->type == J_STR)) {
+        for (; word != nullptr; word = v->type == J_ARR ? word->next : nullptr)
+            for (u32 i = 0; i < countof(WORDS) && word->type == J_STR; i++)
+                if (WORDS[i].cmd == cmd && sv_is(k, WORDS[i].key) && sv_is(word->str, WORDS[i].word)) {
                     set_field(c, WORDS[i].field, WORDS[i].value, WORDS[i].add);
-                    found = true;
+                    done = true;
                 }
-            done |= found;
-            if (!found)
-                break;
-        }
         for (u32 i = 0; i < countof(PARAMS) && !done; i++) {
             if ((PARAMS[i].cmd != 0 && PARAMS[i].cmd != cmd) || !sv_is(k, PARAMS[i].key))
                 continue;
-            if (PARAMS[i].field == FTEXT) {
-                if (v->type != J_STR)
-                    return bad(s, k, "expected_text");
+            if (PARAMS[i].field == FTEXT)
                 c->text = zstr(s, v->str);
-            } else if (v->type == J_NUM || v->type == J_BOOL) {
+            else
                 set_field(c, PARAMS[i].field, sat_i32(v->num), false);
-            } else {
-                return bad(s, k, "expected_number");
-            }
             done = true;
         }
         if (cmd == DND_CMD_CHECK && (sv_is(k, "task") || sv_is(k, "ability") || sv_is(k, "tool"))) {
             dnd_def what = 0; // {"skill": "intimidation", "ability": "str"}, {"skill": "athletics", "task": "climb"}
             if (!def_param(s, v, sv_is(k, "task") ? K_TAG : sv_is(k, "tool") ? K_ITEM : K_ABILITY, &what))
-                return bad(s, k, "unknown_definition");
+                return refuse_param(s, k, "unknown_definition");
             if (sv_is(k, "task"))
                 c->d = (i32)what;
             else if (sv_is(k, "tool"))
@@ -333,16 +291,16 @@ static status build_command(session *s, const json *req, u32 cmd, dnd_command *c
         for (u32 d = 1; d < K_COUNT && !done; d++)
             if (sv_is(k, kind_keyword((def_kind)d))) {
                 if (!def_param(s, v, (def_kind)d, &c->def))
-                    return bad(s, k, "unknown_definition");
+                    return refuse_param(s, k, "unknown_definition");
                 done = true;
             }
         if (!done && sv_is(k, "type") && cmd == DND_CMD_DAMAGE) {
             if (!def_param(s, v, K_DAMAGE, &c->def))
-                return bad(s, k, "unknown_definition");
+                return refuse_param(s, k, "unknown_definition");
             done = true;
         }
         if (!done)
-            return bad(s, k, "unknown_parameter");
+            return refuse_param(s, k, "unknown_parameter");
     }
     return DND_OK;
 }
@@ -600,23 +558,24 @@ const char *dnd_call(dnd_session *s, const char *request, size_t len)
         for (u32 i = 1; i < DND_CMD_COUNT; i++)
             if (sv_is(op, OPS[i]))
                 cmd = i;
-        if (sv_is(op, "answer")) {
-            command = true;
+        command = cmd != 0 || sv_is(op, "answer") || sv_is(op, "cancel");
+        const status fits = check_request(s, req, op);
+        if (fits != DND_OK) {
+            st = fits;
+        } else if (sv_is(op, "answer")) {
             const json *v = json_get(req, "value");
             i64 values[256];
             u32 n = 0;
             const dnd_decision *d = dnd_pending(s);
             if (d == nullptr)
                 st = refuse(s, DND_E_STATE, "nothing_to_answer", 0, 0, 0);
-            else if (v == nullptr || !parse_answer(s, d, answer_text(s, v), values, countof(values), &n))
+            else if (!parse_answer(s, d, answer_text(s, v), values, countof(values), &n))
                 st = refuse(s, DND_E_ARG, "invalid_answer", d->def, d->entity, 0);
             else
                 st = dnd_answer(s, values, n);
         } else if (sv_is(op, "cancel")) {
-            command = true;
             st = dnd_cancel(s);
         } else if (cmd != 0) {
-            command = true;
             dnd_command c;
             if (s->running) {
                 st = refuse(s, DND_E_STATE, "decision_pending", 0, 0, 0);

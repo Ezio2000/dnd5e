@@ -549,10 +549,13 @@ static void test_schema(void)
                 CHECK(i < countof(ops) && sv_is(name, ops[i]));
             CHECK(json_str(op, "text").n > 5);
             for (const json *p = json_get(op, "params")->child; p != nullptr; p = p->next) {
-                char request[256];
-                const sv param = json_str(p, "name");
-                snprintf(request, sizeof request, "{\"op\":\"%.*s\",\"%.*s\":%s}", (int)name.n, name.p, (int)param.n,
-                         param.p, sample_value(json_str(p, "type")));
+                char request[1'024]; // the parameter and whatever else is required
+                int n = snprintf(request, sizeof request, "{\"op\":\"%.*s\"", (int)name.n, name.p);
+                for (const json *q = json_get(op, "params")->child; q != nullptr; q = q->next)
+                    if (q == p || json_int(q, "required", 0) != 0)
+                        n += snprintf(request + n, sizeof request - (usize)n, ",\"%.*s\":%s", (int)json_str(q, "name").n,
+                                      json_str(q, "name").p, sample_value(json_str(q, "type")));
+                snprintf(request + n, sizeof request - (usize)n, "}");
                 const json *error = json_get(query(s, &mem, request), "error");
                 const sv reason = error != nullptr ? json_str(error, "reason") : (sv){};
                 if (sv_is(reason, "unknown_parameter") || sv_is(reason, "unknown_op") || sv_is(reason, "bad_point") ||

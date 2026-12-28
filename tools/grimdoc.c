@@ -25,6 +25,7 @@ static const gloss FIELD_NOTES[] = {
     {"slot_expended", "消耗的法术位环阶；戏法与免费施放为 0"}, {"charges_spent", "消耗的充能"},
     {"spell_seconds", "法术持续的秒数"}, {"d20", "生效的那枚 d20"}, {"total", "骰值加上加值"}, {"target_number", "DC 或 AC"},
     {"vs_magic", "对抗任何魔法"}, {"vs_concentration", "为维持专注而做的豁免"}, {"relies_on_sight", "依赖视觉的检定"},
+    {"relies_on_hearing", "依赖听觉的检定"},
     {"social", "对某生物做的魅力检定"}, {"task", "检定的目的，是 climb 之类的标签"}, {"weapon", "所用武器"},
     {"ammo", "射出的弹药"}, {"attack_number", "本回合已做的攻击次数"}, {"attack_die", "攻击时的 d20，掷伤害时也可读"},
     {"amount", "当前的伤害或治疗量"}, {"overkill", "超出 0 点生命值的伤害"}, {"who", "回合或区域事件所指的生物"},

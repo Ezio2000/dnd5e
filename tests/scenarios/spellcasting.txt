@@ -115,3 +115,27 @@ dice 6 6 6 6 6 6 6 6 6 6 1 20
 {"op":"zone","zone":"silence.hush","at":[5,15,0,1],"seconds":600}
 {"op":"cast","actor":"$lich","spell":"fireball","at":[25,15,0,1]}
 = {"status":"missing_component"}
+
+# --- changing prepared spells: wizards all of them after a Long Rest and one after a Short Rest, rangers one per Long Rest
+seed 7
+@wiz auto {"op":"create_character","class":"wizard","level":5,"name":"Wiz","team":1,"choices":{"species":"dwarf","spellbook_spells":["alarm","magic_missile","shield","sleep","mage_armor","burning_hands"],"replace_cantrip":"keep"}}
+{"op":"prepare","actor":"$wiz","class":"wizard","spells":["alarm","magic_missile","shield"]}
+{"op":"prepare","actor":"$wiz","class":"wizard","spells":["sleep","mage_armor","burning_hands"]}
+{"op":"advance_time","seconds":7200}
+{"op":"prepare","actor":"$wiz","class":"wizard","spells":["alarm","mage_armor","burning_hands"]}
+= {"error":{"reason":"only_after_a_long_rest"}}
+{"op":"damage","target":"$wiz","dice":"3","type":"fire"}
+auto {"op":"short_rest","targets":["$wiz"]}
+{"op":"prepare","actor":"$wiz","class":"wizard","spells":["alarm","shield","burning_hands"]}
+= {"error":{"reason":"only_one_spell_may_change"}}
+{"op":"prepare","actor":"$wiz","class":"wizard","spells":["alarm","mage_armor","burning_hands"]}
+{"op":"prepare","actor":"$wiz","class":"wizard","spells":["alarm","mage_armor","shield"]}
+= {"error":{"reason":"only_one_spell_may_change"}}
+@ran auto {"op":"create_character","class":"ranger","level":2,"name":"Ran","team":1,"choices":{"species":"dwarf","class_spells":["alarm","cure_wounds"]}}
+{"op":"sheet","actor":"$ran"}
+= {"sheet":{"spells":[{"spell":"alarm","prepared":true},{"spell":"cure_wounds","prepared":true}]}}
+{"op":"prepare","actor":"$ran","class":"ranger","spells":["goodberry","jump"]}
+= {"error":{"reason":"only_one_spell_may_change"}}
+@bard auto {"op":"create_character","class":"bard","level":2,"name":"Bard","team":1,"choices":{"species":"dwarf"}}
+{"op":"prepare","actor":"$bard","class":"bard","spells":["sleep"]}
+= {"error":{"reason":"only_after_a_long_rest"}}
