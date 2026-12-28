@@ -253,6 +253,14 @@ static status field_get(rctx *c, enum field_id f, i64 *out)
     case F_SPELL: v = spell_in(c); break;
     case F_ACTION: v = c->use != nullptr ? c->use->action : 0; break;
     case F_SPELL_ABILITY: v = spell_ability_in(c); break;
+    case F_AS_CLASS: {
+        const use_ctx *u = c->use != nullptr ? c->use : c->atk != nullptr ? c->atk->use : nullptr;
+        const effect *from = u != nullptr ? eff_get(&s->w, u->via) : nullptr; // later uses of a spell cast before
+        const def_id of = u == nullptr ? 0 : u->cls != 0 ? u->cls : from != nullptr ? from->origin : 0;
+        const def_kind kind = db_def(s->db, of)->kind;
+        v = kind == K_CLASS ? of : kind == K_SUBCLASS ? DB_GET(s->db, subclass, of)->cls : 0;
+        break;
+    }
     case F_SLOT_EXPENDED: v = c->use != nullptr ? c->use->slot_spent : 0; break;
     case F_WITH_ACTION: v = c->use != nullptr && c->use->cost == COST_ACTION; break;
     case F_WITH_BONUS: v = c->use != nullptr && c->use->cost == COST_BONUS; break;

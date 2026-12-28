@@ -102,3 +102,31 @@ dice 2 19 5
 dice 1
 {"op":"cast","actor":"$sor","spell":"fire_bolt","target":"$foe","choices":{"metamagic":"subtle_spell","seeking_spell":"no"}}
 + spell_cast {"spell":"fire_bolt"}
+
+# --- spells of the bloodline are Sorcerer spells, too: Innate Sorcery raises their DC
+seed 8
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+{"op":"option","option":"ask_to_fail_saves","value":0}
+@sorc auto {"op":"create_character","class":"sorcerer","level":20,"name":"Sorc","at":[5,5],"team":1,"choices":{"ability_method":"manual","abilities.str":10,"abilities.dex":12,"abilities.con":14,"abilities.int":10,"abilities.wis":10,"abilities.cha":15,"sorcerer.metamagic.option":[["empowered_spell","seeking_spell"],["subtle_spell","heightened_spell"],["careful_spell","distant_spell"]],"replace_choice":"keep","replace_cantrip":"keep"}}
+@ogre {"op":"spawn","monster":"hill_giant","at":[10,5],"team":2,"name":"Giant"}
+dice 1
+{"op":"cast","actor":"$sorc","spell":"command","target":"$ogre","level":1,"choices":{"metamagic":"none","command":"halt"}}
++ d20_test {"kind":"save","target_number":16}
+{"op":"unapply","target":"$ogre","effect":"command.halting"}
+{"op":"use","actor":"$sorc","action":"sorcerer.innate_sorcery.unleash"}
+dice 1
+{"op":"cast","actor":"$sorc","spell":"command","target":"$ogre","level":1,"choices":{"metamagic":"none","command":"halt"}}
++ d20_test {"kind":"save","target_number":17}
+# --- Arcane Apotheosis: one option on each turn is free, whichever it is
+dice 20 1
+{"op":"start_combat","choices":{"alert_swap":false}}
+{"op":"cast","actor":"$ogre","spell":"command","target":"$sorc"}
+= {"status":"!ok"}
+dice 2 1 18 1
+{"op":"cast","actor":"$sorc","spell":"fire_bolt","target":"$ogre","choices":{"metamagic":"none","seeking_spell":"yes","empowered_spell":"no"}}
++ attack {"target":"$ogre","hit":true}
+{"op":"sheet","actor":"$sorc"}
+= {"sheet":{"resources":[{"resource":"sorcerer.font_of_magic.points","left":20}]}}
+{"op":"end_turn"}
+{"op":"cast","actor":"$sorc","spell":"fire_bolt","target":"$ogre"}
+= {"error":{"reason":"not_your_turn"}}

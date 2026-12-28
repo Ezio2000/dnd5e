@@ -501,6 +501,8 @@ status cast_spell(session *s, ent_id actor, def_id spell, const dnd_command *cmd
                  .cost = sp->act.cost, .slot = sp->level};
     if (sp->act.triggers.n > 0 && cmd->c == 0)
         return refuse(s, DND_E_REQUIREMENT, "needs_its_trigger", spell, actor, 0);
+    if (sp->act.triggers.n == 0 && s->w.hdr->combat.active && e->in_combat && !is_turn_of(s, actor))
+        return refuse(s, DND_E_NOT_TURN, "not_your_turn", spell, actor, 0); // before anything is asked
     if (after_quickening(s, e, sp))
         return refuse(s, DND_E_REQUIREMENT, "quickened_a_spell_this_turn", spell, actor, 0);
     const spell_access *a = nullptr;

@@ -101,11 +101,11 @@ class druid "Druid" {
   feature elemental_fury "Elemental Fury" {
     choose option 1 from [potent_spellcasting primal_strike]
     feature potent_spellcasting "Potent Spellcasting" {
-      on damage_roll when by_spell != none && by_spell.level == 0 && on_list(by_spell, druid) {
+      on damage_roll when by_spell != none && by_spell.level == 0 && as_class == druid {
         add_damage(mod(wis))
       }
       on declare when class_level >= 15 && cast_spell != none && cast_spell.level == 0
-                      && on_list(cast_spell, druid) && use_range >= 10 { add_range(300) }
+                      && as_class == druid && use_range >= 10 { add_range(300) }
     }
     feature primal_strike "Primal Strike" {
       on damage_roll once turn ask "primal_strike" when hit && with_weapon && my_turn {

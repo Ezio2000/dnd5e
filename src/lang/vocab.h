@@ -168,6 +168,7 @@ constexpr u32 HOOK_WORDS = (HOOK_COUNT + 63) / 64;
     X(CHARGES_SPENT, "charges_spent", VT_INT, CX_USE, 0)                                           \
     X(IS_RITUAL, "is_ritual", VT_BOOL, CX_USE, 0)                                                  \
     X(SPELL_ABILITY, "spell_ability", VT_DEF + K_ABILITY, 0, 0)                                    \
+    X(AS_CLASS, "as_class", VT_DEF + K_CLASS, 0, 0) /* the class whose spell this is */            \
     X(WITH_COMPONENTS, "with_components", VT_BOOL, CX_USE, 0)                                      \
     X(WITH_GESTURES, "with_gestures", VT_BOOL, CX_USE, 0)                                          \
     X(DEALS_DAMAGE, "deals_damage", VT_BOOL, CX_USE, 0)                                            \

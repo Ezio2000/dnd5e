@@ -81,11 +81,11 @@ class cleric "Cleric" {
       }
     }
     feature potent_spellcasting "Potent Spellcasting" {
-      on damage_roll when by_spell != none && by_spell.level == 0 && on_list(by_spell, cleric) {
+      on damage_roll when by_spell != none && by_spell.level == 0 && as_class == cleric {
         add_damage(mod(wis))
       }
       on damaged as dealer once turn ask "potent_spellcasting"
-        when class_level >= 14 && by_spell != none && by_spell.level == 0 && on_list(by_spell, cleric) {
+        when class_level >= 14 && by_spell != none && by_spell.level == 0 && as_class == cleric {
         temp_hp(pick_one(both(self, creatures_near(self, 60)), "who_gains_vitality"), 2 * mod(wis))
       }
     }

@@ -35,8 +35,8 @@ class sorcerer "Sorcerer" {
       use { apply(self, unleashed, dur: 1 minute) }
     }
     effect unleashed "Innate Sorcery" {
-      on declare when on_list(cast_spell, sorcerer) { raise_dc(1) }
-      advantage attack.spell when on_list(by_spell, sorcerer)
+      on declare when as_class == sorcerer { raise_dc(1) }
+      advantage attack.spell when as_class == sorcerer
     }
   }
   feature font_of_magic "Font of Magic" {
@@ -98,7 +98,7 @@ class sorcerer "Sorcerer" {
     feature twinned_spell "Twinned Spell" { }
 
     on turn_start { free_spent = 0 }
-    on declare when cast_spell != none && metamagic_budget(free_spent) >= 1 && !is_ritual {
+    on declare when cast_spell != none && metamagic_budget(free_spent) >= 1 {
       careful = 0
       heightened = 0
       let picks = has(self, sorcery_incarnate) && has(self, innate_sorcery.unleashed) ? 2 : 1
@@ -125,20 +125,14 @@ class sorcerer "Sorcerer" {
             price = 2
           }
           "subtle_spell" when has(self, subtle_spell) && budget >= 1 { without_components() }
-          "transmuted_spell" when has(self, transmuted_spell) && budget >= 1 {
+          "transmuted_spell" when has(self, transmuted_spell) && deals_damage && budget >= 1 {
             swap_damage([damage_type@acid, damage_type@cold, damage_type@fire, damage_type@lightning,
                          damage_type@poison, damage_type@thunder],
                         pick_damage([acid cold fire lightning poison thunder]))
           }
           "twinned_spell" when has(self, twinned_spell) && adds_targets && budget >= 1 { raise_slot(1) }
         }
-        if price > 0 {
-          if has(self, arcane_apotheosis) && has(self, innate_sorcery.unleashed) && my_turn && free_spent == 0 {
-            free_spent = 1
-          } else {
-            spend(font_of_magic.points, price)
-          }
-        }
+        if price > 0 { if free_metamagic(free_spent) { free_spent = 1 } else { spend(font_of_magic.points, price) } }
       }
     }
     on cast when careful == 1 {
@@ -150,21 +144,23 @@ class sorcerer "Sorcerer" {
       if count(targets) > 0 { heighten(pick_one(targets, "heightened_spell")) }
     }
     on damage_rolled ask "empowered_spell"
-      when has(self, empowered_spell) && by_spell != none && left(font_of_magic.points) >= 1 {
-      if spend(font_of_magic.points) { reroll_dice(max(mod(cha), 1)) }
+      when has(self, empowered_spell) && by_spell != none && metamagic_budget(free_spent) >= 1 {
+      if free_metamagic(free_spent) { free_spent = 1 } else { spend(font_of_magic.points) }
+      reroll_dice(max(mod(cha), 1))
     }
     on attack_miss ask "seeking_spell"
-      when has(self, seeking_spell) && with_spell && left(font_of_magic.points) >= 1 {
-      if spend(font_of_magic.points) { redo_attack() }
+      when has(self, seeking_spell) && with_spell && metamagic_budget(free_spent) >= 1 {
+      if free_metamagic(free_spent) { free_spent = 1 } else { spend(font_of_magic.points) }
+      redo_attack()
     }
     effect extended_focus "Extended Spell" (which) { advantage concentration when self.concentration == which }
   }
 }
 
-// Sorcery Points available for Metamagic; one free use per turn counts as plenty.
-fn metamagic_budget(free_spent: int) -> int =
+// Arcane Apotheosis: one option on each of the sorcerer's turns costs nothing.
+fn free_metamagic(free_spent: int) -> bool =
   has(self, sorcerer.arcane_apotheosis) && has(self, sorcerer.innate_sorcery.unleashed) && my_turn && free_spent == 0
-    ? 99 : left(sorcerer.font_of_magic.points)
+fn metamagic_budget(free_spent: int) -> int = free_metamagic(free_spent) ? 99 : left(sorcerer.font_of_magic.points)
 
 subclass draconic_sorcery "Draconic Sorcery" of sorcerer {
   level 3 [draconic_resilience draconic_spells]
