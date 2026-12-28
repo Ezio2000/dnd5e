@@ -224,7 +224,11 @@ static status field_get(rctx *c, enum field_id f, i64 *out)
     case F_ROUND: v = s->w.hdr->combat.round; break;
     case F_NOW: v = s->w.hdr->time; break;
     case F_IN_COMBAT: v = self != nullptr ? self->in_combat : s->w.hdr->combat.active; break;
-    case F_MY_TURN: v = is_turn_of(s, c->self); break;
+    case F_MY_TURN: { // where nobody takes turns, everybody acts on their own
+        const ent *me = E(s, c->self);
+        v = is_turn_of(s, c->self) || !s->w.hdr->combat.active || (me != nullptr && !me->in_combat);
+        break;
+    }
     case F_IN_LAIR:
         v = self != nullptr && map_info(&s->w, self->pos.map)->lair;
         break;
@@ -263,6 +267,9 @@ static status field_get(rctx *c, enum field_id f, i64 *out)
     }
     case F_SLOT_EXPENDED: v = c->use != nullptr ? c->use->slot_spent : 0; break;
     case F_WITH_ACTION: v = c->use != nullptr && c->use->cost == COST_ACTION; break;
+    case F_WITH_MAGIC:
+        v = c->use != nullptr && c->use->cost == COST_ACTION && (c->use->spell != 0 || (c->use->act->flags & AF_MAGIC) != 0);
+        break;
     case F_WITH_BONUS: v = c->use != nullptr && c->use->cost == COST_BONUS; break;
     case F_USE_RANGE: v = c->use != nullptr ? c->use->range : 0; break;
     case F_SPELL_SECONDS: v = c->use != nullptr ? c->use->seconds : 0; break;
@@ -327,6 +334,7 @@ static status field_get(rctx *c, enum field_id f, i64 *out)
     case F_ONE_HAND: v = a->weapon && !a->two_hands; break;
     case F_THROWN: v = a->thrown; break;
     case F_OPPORTUNITY: v = a->opportunity; break;
+    case F_BY_ATTACK_ACTION: v = a->by_action; break;
     case F_EXTRA_LIGHT: v = a->extra_light; break;
     case F_CRIT: v = a->crit || (c->dmg != nullptr && c->dmg->crit); break;
     case F_HIT: v = a->hit; break;

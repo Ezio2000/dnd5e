@@ -162,6 +162,7 @@ constexpr u32 HOOK_WORDS = (HOOK_COUNT + 63) / 64;
     X(ALONE_TARGETED, "targets_only_me", VT_BOOL, 0, 0)                                            \
     X(SLOT_EXPENDED, "slot_expended", VT_INT, CX_USE, 0)                                           \
     X(WITH_ACTION, "with_action", VT_BOOL, CX_USE, 0)                                              \
+    X(WITH_MAGIC, "with_magic_action", VT_BOOL, CX_USE, 0)                                         \
     X(WITH_BONUS, "with_bonus_action", VT_BOOL, CX_USE, 0)                                         \
     X(USE_RANGE, "use_range", VT_INT, CX_USE, 0)                                                   \
     X(SPELL_SECONDS, "spell_seconds", VT_INT, CX_USE, 0)                                           \
@@ -206,6 +207,7 @@ constexpr u32 HOOK_WORDS = (HOOK_COUNT + 63) / 64;
     X(ONE_HAND, "one_hand", VT_BOOL, CX_ATK, 0)                                                    \
     X(THROWN, "thrown", VT_BOOL, CX_ATK, 0)                                                        \
     X(OPPORTUNITY, "opportunity", VT_BOOL, CX_ATK, 0)                                              \
+    X(BY_ATTACK_ACTION, "by_attack_action", VT_BOOL, CX_ATK, 0) /* one of the attacks of that action */ \
     X(EXTRA_LIGHT, "extra_light", VT_BOOL, CX_ATK, 0)                                              \
     X(CRIT, "crit", VT_BOOL, CX_ATK, 0)                                                            \
     X(HIT, "hit", VT_BOOL, CX_ATK, 0)                                                              \

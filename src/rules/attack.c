@@ -356,7 +356,9 @@ static void circumstances(session *s, const attack_req *r, ent *e, ent *t, atk_c
 status attack_prepare(session *s, const attack_req *r, atk_ctx *a)
 {
     *a = (atk_ctx){.attacker = r->attacker, .target = r->target, .use = r->use, .crit_min = 20,
-                   .opportunity = r->opportunity, .mastery = NO_INDEX, .dmg_type = NO_INDEX};
+                   .opportunity = r->opportunity, .mastery = NO_INDEX, .dmg_type = NO_INDEX,
+                   .by_action = !r->as_reaction && !r->opportunity && !r->extra_light &&
+                                (r->use == nullptr || r->use->cost == COST_ATTACK)};
     a->test = (test_ctx){.kind = TEST_ATTACK, .roller = r->attacker, .opponent = r->target,
                          .ability = NO_INDEX, .skill = NO_INDEX};
     a->dmg = (dmg_ctx){.dealer = r->attacker, .target = r->target, .atk = a};

@@ -92,3 +92,16 @@ dice 1
 + condition {"who":"$thug","condition":"grappled","active":true}
 {"op":"sheet","actor":"$thug"}
 = {"sheet":{"position":[9,5,0,1]}}
+
+# --- a Grappler punches and grabs with the Attack action, not with a Bonus Action
+seed 10
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+{"op":"option","option":"ask_to_fail_saves","value":0}
+@monk auto {"op":"create_character","class":"monk","level":4,"name":"Monk","at":[5,5],"team":1,"choices":{"monk.asi.feat":"grappler"}}
+@thug {"op":"spawn","monster":"ogre","at":[6,5],"team":2,"name":"Thug"}
+dice 15 1
+{"op":"use","actor":"$monk","action":"monk.martial_arts.bonus_strike","target":"$thug","choices":{"unarmed_strike":"damage"}}
+- condition {"who":"$thug"}
+dice 15 1 1
+{"op":"attack","actor":"$monk","target":"$thug","choices":{"punch_and_grab":"yes"}}
++ condition {"who":"$thug","condition":"grappled","active":true}

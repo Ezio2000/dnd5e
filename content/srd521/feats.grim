@@ -56,7 +56,7 @@ feat grappler "Grappler" {
   tags [fast_wrestler]
   choose ability 1 from [str dex]
   on attack_done once turn ask "punch_and_grab"
-    when hit && unarmed && my_turn && !opportunity && target.size <= self.size + 1 && !target.is_object {
+    when hit && unarmed && my_turn && by_attack_action && target.size <= self.size + 1 && !target.is_object {
     if !save(target, best_save(target, str, dex), unarmed_dc()) { grapple(target, unarmed_dc()) }
   }
   advantage attack when has(target, grappled, self)
@@ -101,9 +101,8 @@ feat boon_of_dimensional_travel "Boon of Dimensional Travel" {
   level 19
   choose ability 1 max 30
   vars ready = 0
-  on used when my_turn && with_action { ready = 1 }
-  on after_cast when my_turn && with_action { ready = 1 }
-  on attack_done when my_turn && !opportunity { ready = 1 }
+  on used|after_cast when my_turn && with_magic_action { ready = 1 }
+  on attack_done when my_turn && by_attack_action { ready = 1 }
   on turn_end { ready = 0 }
   free_action blink_steps "Blink Steps" {
     requires ready == 1 "after_attack_or_magic_action"

@@ -158,6 +158,7 @@ struct atk_ctx {
     test_ctx test;
     bool melee;
     bool weapon, spell, unarmed, extra_light, opportunity, thrown, two_hands;
+    bool by_action;     // one of the attacks of the Attack action
     item_id item;
     item_id ammo;       // piece of ammunition used
     def_id ammo_def, ammo_base;
