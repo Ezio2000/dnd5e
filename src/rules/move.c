@@ -12,6 +12,12 @@ i32 movement_left(session *s, ent *e, enum move_mode m)
 
 static bool counts_movement(session *s, const ent *e) { return s->w.hdr->combat.active && e->in_combat; }
 
+// Outside combat time doesn't matter, but nobody walks with a Speed of 0.
+static bool can_afford(session *s, ent *e, enum move_mode m, i32 cost)
+{
+    return counts_movement(s, e) ? movement_left(s, e, m) >= cost : speed_of(s, e, m) > 0;
+}
+
 // --- grapples ---------------------------------------------------------------------------------------------------
 status check_grapples(session *s, ent_id who)
 {
@@ -206,7 +212,7 @@ status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mo
     ent *e = E(s, who);
     if (e == nullptr || e->pos.map == 0 || e->pos.map == MAP_ELSEWHERE)
         return refuse(s, DND_E_TARGET, "not_on_a_map", 0, who, 0);
-    if (e->dead || has_flag(s, e, FL_CANT_ACT) || has_flag(s, e, FL_CANT_MOVE_WILLINGLY))
+    if (e->dead || has_flag(s, e, FL_CANT_MOVE_WILLINGLY))
         return refuse(s, DND_E_INCAPACITATED, "cannot_move", 0, who, 0);
     if (e->carrier != 0) // it goes where its victim or its captor goes
         return refuse(s, DND_E_STATE, "attached_to_somebody", 0, e->carrier, 0);
@@ -226,7 +232,7 @@ status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mo
         return refuse(s, DND_E_NO_MOVEMENT, "may_only_move_or_act", 0, who, 0);
     for (u32 i = 0; i < n; i++) {
         e = E(s, who);
-        if (e == nullptr || e->dead || has_flag(s, e, FL_CANT_ACT))
+        if (e == nullptr || e->dead)
             break; // something on the way stopped the creature
         const point from = e->pos;
         point to = path[i];
@@ -243,17 +249,17 @@ status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mo
             return refuse(s, DND_E_BLOCKED, "path_blocked", 0, who, (i32)i);
         const enum move_mode pay = mode == MM_BURROW ? MM_BURROW : jump ? MM_WALK : st.mode;
         const i32 cost = jump ? STEP : st.cost;
-        if (in_combat && movement_left(s, e, pay) < cost) {
+        if (!can_afford(s, e, pay, cost)) {
             if (i == 0)
-                return refuse(s, DND_E_NO_MOVEMENT, "not_enough_movement", 0, who, cost);
+                return refuse(s, DND_E_NO_MOVEMENT, speed_of(s, e, pay) == 0 ? "speed_is_zero" : "not_enough_movement", 0,
+                              who, cost);
             break;
         }
         if (approaches_fear(s, e, to))
             return refuse(s, DND_E_BLOCKED, "frightened_of_going_closer", 0, who, 0);
         TRY(provoke(s, who, to));
         e = E(s, who);
-        if (e == nullptr || e->dead || has_flag(s, e, FL_CANT_ACT) ||
-            (in_combat && movement_left(s, e, pay) < cost))
+        if (e == nullptr || e->dead || !can_afford(s, e, pay, cost))
             break;
         if (in_combat)
             e->turn.moved = (i16)(e->turn.moved + cost);
@@ -275,7 +281,7 @@ status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mo
     if (e == nullptr || e->dead)
         return DND_OK;
     // Nobody may choose to end a move in another creature's space; whoever is stopped there stays there.
-    const bool held = has_flag(s, e, FL_CANT_ACT) || speed_of(s, e, e->flying ? MM_FLY : MM_WALK) == 0;
+    const bool held = speed_of(s, e, e->flying ? MM_FLY : MM_WALK) == 0;
     if (!held && e->carrier == 0 && e->pos.map != MAP_ELSEWHERE && !can_stand(s, e, e->pos, false)) {
         const point to = can_stand(s, e, room, false) ? room : nearest_free(s, e, e->pos);
         EMIT(s, MOVED, moved, 0, .who = who, .from = pub(e->pos), .to = pub(to), .mode = names[mode]);

@@ -67,3 +67,18 @@ seed 1
 {"op":"equip","actor":"$hero","item":"$plate"}
 {"op":"use","actor":"$hero","action":"barbarian.rage.enter"}
 = {"error":{"reason":"heavy_armor_or_already_raging"}}
+
+# --- Primal Knowledge makes Strength checks of some others, with all that this implies
+seed 77
+{"op":"map","map":1,"width":20,"height":20,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"barbarian","level":18,"name":"Hero","at":[5,5],"team":1}
+@foe {"op":"spawn","monster":"ogre","at":[15,5],"team":2,"name":"Foe"}
+{"op":"check","actor":"$hero","skill":"stealth","dc":15}
++ d20_test {"kind":"check","ability":"dex","advantage":0}
+{"op":"use","actor":"$hero","action":"barbarian.rage.enter"}
+dice 1 2
+{"op":"check","actor":"$hero","skill":"stealth","dc":15}
++ d20_test {"kind":"check","ability":"str","advantage":1}
++ check_result {"success":true}
+{"op":"check","actor":"$hero","skill":"arcana","dc":15}
++ d20_test {"kind":"check","ability":"int","advantage":0}

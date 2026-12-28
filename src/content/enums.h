@@ -141,6 +141,7 @@ enum sel_kind : u8 { SEL_NONE, SEL_ABILITY, SEL_CHECK, SEL_DAMAGE, SEL_CONDITION
     X(PREPARED, "prepared_spells", SEL_NONE)                                                       \
     X(CANTRIPS, "cantrips", SEL_NONE)                                                              \
     X(ATTACK_ABILITY, "attack_ability", SEL_ABILITY)                                               \
+    X(CHECK_ABILITY, "check_ability", SEL_CHECK) /* these checks use another ability */            \
     X(WEAPON_DICE, "weapon_dice", SEL_NONE)                                                        \
     X(HIT_DIE, "hit_die_healing", SEL_NONE)
 

@@ -640,10 +640,28 @@ i32 save_bonus(session *s, ent *e, u32 ability, test_ctx *t)
     return sum;
 }
 
+// Some checks can be made with another ability than usual.
+static u32 ability_for(session *s, ent *e, u32 ability, u32 skill)
+{
+    effect *f;
+    def_id def;
+    const effect_def *d;
+    if (skill != NO_INDEX)
+        for (eff_iter it = eff_begin_stat(s, e, ST_CHECK_ABILITY); (d = eff_next(&it, &f, &def)) != nullptr;)
+            for (u32 i = 0; i < d->mods.n; i++)
+                if (d->mods.p[i].stat == ST_CHECK_ABILITY && (d->mods.p[i].sel & bit64(skill)) &&
+                    mod_applies(s, f, &d->mods.p[i], nullptr))
+                    return (u32)d->mods.p[i].a;
+    return ability;
+}
+
 i32 check_bonus(session *s, ent *e, u32 ability, u32 skill, def_id tool, test_ctx *t)
 {
     i32 sum = 0;
     derive(s, e);
+    ability = ability_for(s, e, ability, skill);
+    if (t != nullptr)
+        t->ability = (u8)ability;
     const monster_def *m = stat_block(s, e);
     const i32 mod = ability != NO_INDEX ? ability_mod(s, e, ability) : 0;
     const i32 pb = prof_bonus(s, e);
@@ -675,7 +693,7 @@ i32 check_bonus(session *s, ent *e, u32 ability, u32 skill, def_id tool, test_ct
             if (skilled && tooled)
                 t->adv++; // both proficiencies apply: Advantage instead of a second bonus
         }
-    } else if (e->d.skill_half != 0 && (skill == NO_INDEX || (e->d.skill_half & bit))) {
+    } else if (e->d.skill_half & bit) {
         term(t, &sum, 0, "half_proficiency", pb / 2);
     }
     return sum;

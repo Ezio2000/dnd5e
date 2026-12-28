@@ -246,6 +246,8 @@ static status move_command(session *s, const dnd_command *c)
 static status half_speed(session *s, ent *e)
 {
     const i32 cost = speed_of(s, e, MM_WALK) / 2;
+    if (has_flag(s, e, FL_CANT_MOVE_WILLINGLY))
+        return refuse(s, DND_E_INCAPACITATED, "cannot_move", 0, e->h.id, 0);
     if (!s->w.hdr->combat.active || !e->in_combat)
         return DND_OK;
     if (movement_left(s, e, MM_WALK) < cost || cost == 0)
@@ -261,10 +263,14 @@ static status stand_up(session *s, ent_id who)
     TRY(need_turn(s, e));
     if (!has_cond(s, e, s->db->wk.prone))
         return refuse(s, DND_E_ALREADY, "not_prone", 0, who, 0);
-    if (has_flag(s, e, FL_CANT_ACT) || speed_of(s, e, MM_WALK) == 0)
+    if (speed_of(s, e, MM_WALK) == 0)
         return refuse(s, DND_E_NO_MOVEMENT, "cannot_stand_up", 0, who, 0);
     TRY(half_speed(s, e));
-    return eff_remove_def(s, who, s->db->wk.prone, nullptr);
+    for (eff_id id; e != nullptr && (id = eff_find(s, e, s->db->wk.prone, 0)) != 0; e = E(s, who))
+        TRY(eff_remove(s, id));
+    return e != nullptr && has_cond(s, e, s->db->wk.prone) // some other effect keeps it down
+               ? refuse(s, DND_E_NO_MOVEMENT, "cannot_stand_up", 0, who, 0)
+               : DND_OK;
 }
 
 static status mount_command(session *s, const dnd_command *c)

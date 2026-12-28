@@ -109,3 +109,48 @@ seed 1
 {"op":"apply","target":"$a","effect":"stunned"}
 {"op":"save","actor":"$a","ability":"str","dc":1}
 + d20_test {"success":null}
+
+# --- the Incapacitated condition takes actions away, not legs: a harpy's victim walks into its arms, turned Undead flee
+seed 12
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+{"op":"option","option":"ask_to_fail_saves","value":0}
+@harpy {"op":"spawn","monster":"harpy","at":[5,5],"team":2,"name":"Harpy"}
+@man {"op":"spawn","monster":"commoner","at":[15,5],"team":1,"name":"Man"}
+dice 20 1
+{"op":"start_combat"}
+dice 1
+{"op":"use","actor":"$harpy","action":"harpy.luring_song"}
++ condition {"who":"$man","condition":"incapacitated","active":true}
+dice 1
+{"op":"end_turn"}
++ moved {"who":"$man","to":[9,5,0,1],"mode":"walk"}
+{"op":"use","actor":"$man","action":"dash"}
+= {"error":{"reason":"incapacitated"}}
+{"op":"end_combat"}
+{"op":"apply","target":"$man","effect":"stunned"}
+{"op":"move","actor":"$man","to":[12,9]}
++ moved {"who":"$man","to":[12,9,0,1]}
+# --- nobody goes anywhere with a Speed of 0, in combat or out of it
+{"op":"apply","target":"$man","effect":"restrained"}
+{"op":"move","actor":"$man","to":[13,9]}
+= {"status":"no_movement","error":{"reason":"speed_is_zero"}}
+seed 13
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+{"op":"option","option":"ask_to_fail_saves","value":0}
+@cleric auto {"op":"create_character","class":"cleric","level":3,"name":"Cleric","at":[10,10],"team":1}
+@zombie {"op":"spawn","monster":"zombie","at":[14,10],"team":2,"name":"Zombie"}
+dice 20 1
+{"op":"start_combat"}
+dice 1
+{"op":"use","actor":"$cleric","action":"cleric.channel_divinity.turn_undead","choices":{"choose_affected":"$zombie"}}
++ condition {"who":"$zombie","condition":"frightened","active":true}
+{"op":"end_turn"}
++ moved {"who":"$zombie","mode":"walk"}
+{"op":"distance","actor":"$cleric","target":"$zombie"}
+= {"feet":40}
+# --- who is kept down can't stand up
+{"op":"end_combat"}
+@bard {"op":"spawn","monster":"ogre","at":[30,10],"team":1,"name":"Ogre"}
+{"op":"apply","target":"$bard","effect":"hideous_laughter.laughing"}
+{"op":"stand","actor":"$bard"}
+= {"error":{"reason":"cannot_stand_up"}}

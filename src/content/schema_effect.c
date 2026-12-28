@@ -263,6 +263,7 @@ static bool modifier_prop(cc *c, sv key, effect_def *e)
         {"reduce", ST_REDUCE, SEL_DAMAGE, MOP_ADD},
         {"attack_ability", ST_ATTACK_ABILITY, SEL_ABILITY, MOP_GRANT},
         {"replace_attack_ability", ST_ATTACK_ABILITY, SEL_ABILITY, MOP_SET},
+        {"check_ability", ST_CHECK_ABILITY, SEL_CHECK, MOP_SET}, // check_ability [stealth survival] str
         {"expertise", ST_EXPERTISE, SEL_CHECK, MOP_GRANT},
         {"half_prof", ST_HALF_PROF, SEL_CHECK, MOP_GRANT},
         {"language", ST_LANGUAGE, SEL_LANG, MOP_GRANT},
@@ -284,6 +285,8 @@ static bool modifier_prop(cc *c, sv key, effect_def *e)
             m.sel = selector(c, sets[i].sel);
         if (m.op == MOP_ADD)
             parse_mod_value(c, &m);
+        else if (m.stat == ST_CHECK_ABILITY)
+            m.a = (i32)cc_enum(c, K_ABILITY);
         parse_when(c, &m);
         slice_push(c, &e->mods, &m);
         return true;

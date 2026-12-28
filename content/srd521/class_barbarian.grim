@@ -82,10 +82,10 @@ class barbarian "Barbarian" {
   }
   feature primal_knowledge "Primal Knowledge" {
     choose skill 1 from [animal_handling athletics intimidation nature perception survival]
-    // These checks become Strength checks while raging, with everything that implies.
-    bonus check[acrobatics intimidation perception stealth survival] max(mod(str) - mod(ability), 0)
-      when has(self, rage.raging)
-    advantage check[acrobatics intimidation perception stealth survival] when has(self, rage.raging)
+    // Strength checks while raging, unless the Advantage that goes with them isn't worth it.
+    check_ability [acrobatics stealth] str when has(self, rage.raging) && mod(str) + 4 >= mod(dex)
+    check_ability [perception survival] str when has(self, rage.raging) && mod(str) + 4 >= mod(wis)
+    check_ability intimidation str when has(self, rage.raging) && mod(str) + 4 >= mod(cha)
   }
   feature asi "Ability Score Improvement" { choose feat standard_feats() category general }
   feature fast_movement "Fast Movement" { bonus speed 10 when self.armor != 3 }

@@ -752,6 +752,8 @@ static void write_modifiers(jw *w, const session *s, const effect_def *d)
             if (m->op == MOP_MUL) {
                 JW_INT(w, "numerator", m->a);
                 JW_INT(w, "denominator", m->b);
+            } else if (m->stat == ST_CHECK_ABILITY) {
+                JW_STR(w, "ability", ABILITIES[m->a]);
             } else if (m->value.at != 0) {
                 JW_BOOL(w, "computed", true);
             } else if (m->op <= MOP_CAP) {
