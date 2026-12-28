@@ -113,14 +113,25 @@ fn paralyze_the_fallen(t: ent) { if t.hp == 0 && !t.dead { stabilize(t); apply(t
 // The attacker hangs on to its victim and moves with it until torn off (Athletics against dc).
 fn cling_to(t: ent, what: effect, dc: int) { carry(self, t); apply(t, what, dc: dc, free: true) }
 
-effect webbed "Caught in Webbing" (strength) {
-  tags [escapable]
+effect webbed "Caught in Webbing" (cut) {
+  tags [escapable web]
   duration dispelled
   text "The web has AC 10 and 5 Hit Points, Vulnerability to Fire damage and Immunity to Poison and Psychic damage."
   conditions [restrained]
   on damaged when has_type(fire) { end }
-  action hack_free "Attack the Web" {
-    use { if roll(1d20) + pb + max(mod(str), mod(dex)) >= 10 { strength += roll(1d8); if strength >= 5 { remove(self, webbed) } } }
+  action hack_free "Attack the Web" { cost attack; use { strike_web(self) } }
+}
+action cut_web "Cut a Creature out of a Web" {
+  universal; cost attack
+  target creature other where tagged(it, "web"); range touch
+  use { strike_web(target) }
+}
+fn strike_web(t: ent) {
+  let web = effect_tagged(t, "web")
+  let edge = max(mod(str), mod(dex))
+  if roll(1d20) + pb + edge >= 10 {
+    let cut = get_var(web, 0) + max(roll(1d8) + edge, 0)
+    if cut >= 5 { end_effect(web) } else { set_var(web, 0, cut) }
   }
 }
 

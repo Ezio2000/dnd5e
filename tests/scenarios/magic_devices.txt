@@ -218,3 +218,31 @@ dice 20 20 75
 {"op":"answer","value":"int"}
 {"op":"sheet","actor":"$mage"}
 = {"sheet":{"abilities":{"int":{"score":20}}}}
+
+# --- magic beans: toadstools and rainbow eggs can be eaten
+seed 21
+@eater {"op":"spawn","monster":"berserker","team":1,"name":"Eater"}
+@beans {"op":"give_item","target":"$eater","item":"bag_of_beans"}
+dice 1 1 1 1 1 1
+{"op":"use","actor":"$eater","action":"bag_of_beans.plant","item":"$beans","at":[0,0,0,0]}
++ item_gained {"who":"$eater","item_type":"bean_toadstool","quantity":5}
+@shroom {"op":"give_item","target":"$eater","item":"bean_toadstool","quantity":2}
+{"op":"damage","target":"$eater","dice":"7","type":"fire"}
+dice 2 4 4 4 4 4
+{"op":"use","actor":"$eater","action":"bean_toadstool.eat","item":"$shroom"}
++ temp_hp {"target":"$eater","amount":20}
+{"op":"advance_time","seconds":3700}
+{"op":"sheet","actor":"$eater"}
+= {"sheet":{"temp_hp":null}}
+dice 1 1 1 1 1 1 1
+{"op":"use","actor":"$eater","action":"bean_toadstool.eat","item":"$shroom"}
++ d20_test {"ability":"con","target_number":15}
++ damage {"amount":5,"damage_type":"poison"}
++ condition {"condition":"poisoned","active":true}
+# the lowest score of a berserker is Intelligence and Charisma alike (9)
+@egg {"op":"give_item","target":"$eater","item":"rainbow_egg","quantity":2}
+{"op":"unapply","target":"$eater","effect":"poisoned"}
+dice 20 1 6
+{"op":"use","actor":"$eater","action":"rainbow_egg.eat","item":"$egg"}
+{"op":"sheet","actor":"$eater"}
+= {"sheet":{"abilities":{"int":{"score":9},"cha":{"score":10}}}}

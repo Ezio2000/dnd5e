@@ -1,0 +1,159 @@
+# Freeing creatures from what holds them: by themselves and by their friends.
+seed 11
+{"op":"map","map":1,"width":40,"height":30,"terrain":"floor","light":"bright"}
+{"op":"option","option":"strict_hands","value":0}
+@rogue auto {"op":"create_character","class":"rogue","level":3,"name":"Rogue","at":[5,5,0,1],"team":1,"choices":{"species":"human","class_equipment":"a","ability_method":"standard_array"}}
+@thug {"op":"spawn","monster":"tough","at":[6,5,0,1],"team":2,"name":"Tough"}
+@guard {"op":"spawn","monster":"guard","at":[6,6,0,1],"team":2,"name":"Guard"}
+@cuffs {"op":"give_item","target":"$rogue","item":"manacles"}
+@rope {"op":"give_item","target":"$rogue","item":"rope"}
+# --- manacles: only for the helpless, DC 13; slipping out DC 20, bursting DC 25, the binder has the key
+{"op":"use","actor":"$rogue","action":"manacles.bind","item":"$cuffs","target":"$guard"}
+= {"error":{"reason":"invalid_target"}}
+{"op":"apply","target":"$guard","effect":"restrained","seconds":60}
+dice 1
+{"op":"use","actor":"$rogue","action":"manacles.bind","item":"$cuffs","target":"$guard"}
+- effect_gained {"effect":"manacled"}
+- item_lost {}
+dice 15
+{"op":"use","actor":"$rogue","action":"manacles.bind","item":"$cuffs","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"manacled"}
++ item_lost {"item_type":"manacles"}
+{"op":"unapply","target":"$guard","effect":"restrained"}
+dice 1
+{"op":"use","actor":"$guard","action":"manacled.slip_free"}
++ d20_test {"target_number":20}
+dice 20
+{"op":"use","actor":"$thug","action":"free_creature","target":"$guard"}
++ d20_test {"who":"$thug","skill":"athletics","target_number":25}
+{"op":"use","actor":"$thug","action":"open_manacles","target":"$guard"}
+= {"error":{"reason":"invalid_target"}}
+{"op":"give_item","target":"$thug","item":"thieves_tools"}
+dice 15
+{"op":"use","actor":"$thug","action":"open_manacles","target":"$guard"}
++ d20_test {"who":"$thug","skill":"sleight_of_hand","target_number":15,"success":true}
++ effect_lost {"who":"$guard","effect":"manacled"}
++ item_gained {"who":"$thug","item_type":"manacles"}
+@cuffs {"op":"give_item","target":"$rogue","item":"manacles"}
+{"op":"apply","target":"$guard","effect":"restrained","seconds":60}
+dice 15
+{"op":"use","actor":"$rogue","action":"manacles.bind","item":"$cuffs","target":"$guard"}
+{"op":"use","actor":"$rogue","action":"open_manacles","target":"$guard"}
+- d20_test {}
++ effect_lost {"who":"$guard","effect":"manacled"}
+# --- rope: a knot takes a DC 10 Sleight of Hand check; wriggling free DC 15 Acrobatics, bursting DC 20
+dice 1
+{"op":"use","actor":"$rogue","action":"rope.bind","item":"$rope","target":"$guard"}
+- effect_gained {"effect":"roped"}
+dice 10
+{"op":"use","actor":"$rogue","action":"rope.bind","item":"$rope","target":"$guard"}
++ d20_test {"skill":"sleight_of_hand","target_number":10,"success":true}
++ effect_gained {"who":"$guard","effect":"roped"}
+dice 1
+{"op":"use","actor":"$guard","action":"roped.wriggle_free"}
++ d20_test {"skill":"acrobatics","target_number":15}
+dice 1
+{"op":"use","actor":"$thug","action":"free_creature","target":"$guard"}
++ d20_test {"who":"$thug","skill":"athletics","target_number":20}
+- effect_lost {"who":"$guard"}
+{"op":"use","actor":"$thug","action":"untie","target":"$guard"}
++ effect_lost {"who":"$guard","effect":"roped"}
++ item_gained {"who":"$thug","item_type":"rope"}
+{"op":"unapply","target":"$guard","effect":"restrained"}
+# --- a hunting trap bites its victim whenever somebody fails to open it
+@trap {"op":"zone","zone":"set_hunting_trap","at":[9,6,0,1]}
+dice 1 2
+{"op":"move","actor":"$guard","to":[9,6]}
++ d20_test {"ability":"dex","target_number":13}
++ damage {"target":"$guard","amount":2,"damage_type":"piercing"}
+{"op":"place","actor":"$thug","at":[8,6,0,1]}
+dice 1
+{"op":"use","actor":"$thug","action":"free_creature","target":"$guard"}
++ d20_test {"who":"$thug","skill":"athletics","target_number":13}
++ damage {"target":"$guard","amount":1,"damage_type":"piercing"}
+dice 20
+{"op":"use","actor":"$thug","action":"free_creature","target":"$guard"}
++ effect_lost {"who":"$guard","effect":"trapped_leg"}
+# --- webs have AC 10 and 5 Hit Points: friends cut them, fire burns them, muscle alone does nothing
+@spider {"op":"spawn","monster":"giant_spider","at":[14,6,0,1],"team":1,"name":"Spider"}
+dice 1
+{"op":"use","actor":"$spider","action":"giant_spider.web","target":"$guard"}
++ condition {"who":"$guard","condition":"restrained","active":true}
+{"op":"use","actor":"$thug","action":"free_creature","target":"$guard"}
+= {"error":{"reason":"invalid_target"}}
+dice 3
+{"op":"use","actor":"$thug","action":"cut_web","target":"$guard"}
+- effect_lost {"who":"$guard"}
+dice 15 1
+{"op":"use","actor":"$thug","action":"cut_web","target":"$guard"}
+- effect_lost {"who":"$guard"}
+dice 15 2
+{"op":"use","actor":"$thug","action":"cut_web","target":"$guard"}
++ effect_lost {"who":"$guard","effect":"webbed"}
+{"op":"remove","target":"$spider"}
+@spider {"op":"spawn","monster":"giant_spider","at":[14,6,0,1],"team":1,"name":"Spider"}
+dice 1
+{"op":"use","actor":"$spider","action":"giant_spider.web","target":"$guard"}
+{"op":"damage","target":"$guard","dice":"1","type":"fire"}
++ effect_lost {"who":"$guard","effect":"webbed"}
+{"op":"remove","target":"$spider"}
+# --- a gelatinous cube: reaching in burns; DC 12
+@cube {"op":"spawn","monster":"gelatinous_cube","at":[14,6,0,1],"team":3,"name":"Cube"}
+{"op":"set","target":"$guard","property":"hp","value":11}
+{"op":"place","actor":"$guard","at":[12,6,0,1]}
+dice 1 1 1 1
+{"op":"use","actor":"$cube","action":"gelatinous_cube.engulf","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"gelatinous_cube.engulfed"}
+{"op":"move","actor":"$guard","to":[11,6]}
+= {"error":{"reason":"attached_to_somebody","entity":"$cube"}}
+{"op":"sheet","actor":"$cube"}
+{"op":"place","actor":"$thug","at":[13,7,0,1]}
+dice 1 1 1 20
+{"op":"use","actor":"$thug","action":"free_creature","target":"$guard"}
++ damage {"target":"$thug","amount":3,"damage_type":"acid"}
++ d20_test {"who":"$thug","skill":"athletics","target_number":12}
++ effect_lost {"who":"$guard","effect":"gelatinous_cube.engulfed"}
+# --- a darkmantle hangs on to one victim, can't go anywhere itself, and lets go for 5 feet of movement
+{"op":"remove","target":"$cube"}
+@mantle {"op":"spawn","monster":"darkmantle","at":[21,6,0,1],"team":3,"name":"Darkmantle"}
+@victim {"op":"spawn","monster":"berserker","at":[20,6,0,1],"team":1,"name":"Victim"}
+@friend {"op":"spawn","monster":"guard","at":[20,7,0,1],"team":1,"name":"Friend"}
+dice 15 1
+{"op":"use","actor":"$mantle","action":"darkmantle.crush","target":"$victim"}
++ effect_gained {"who":"$victim","effect":"darkmantle.clung_to"}
+{"op":"use","actor":"$mantle","action":"darkmantle.crush","target":"$friend"}
+= {"error":{"reason":"invalid_target"}}
+{"op":"move","actor":"$mantle","to":[24,6]}
+= {"error":{"reason":"attached_to_somebody","entity":"$victim"}}
+{"op":"move","actor":"$victim","to":[18,6]}
+{"op":"distance","actor":"$victim","target":"$mantle"}
+= {"feet":0}
+{"op":"place","actor":"$friend","at":[18,7,0,1]}
+dice 12
+{"op":"use","actor":"$friend","action":"free_creature","target":"$victim"}
++ d20_test {"skill":"athletics","target_number":13,"success":true}
++ effect_lost {"who":"$victim","effect":"darkmantle.clung_to"}
+dice 15 1
+{"op":"use","actor":"$mantle","action":"darkmantle.crush","target":"$victim"}
+{"op":"use","actor":"$mantle","action":"darkmantle.let_go"}
++ effect_lost {"who":"$victim","effect":"darkmantle.clung_to"}
+{"op":"move","actor":"$mantle","to":[20,6]}
++ moved {"who":"$mantle"}
+# --- a stirge comes off without a check
+@stirge {"op":"spawn","monster":"stirge","at":[17,6,0,1],"team":3,"name":"Stirge"}
+dice 15 1
+{"op":"use","actor":"$stirge","action":"stirge.proboscis","target":"$victim"}
+{"op":"use","actor":"$friend","action":"free_creature","target":"$victim"}
+- d20_test {}
++ effect_lost {"who":"$victim","effect":"stirge.drained_by_stirge"}
+# --- a Bag of Devouring swallows half of those who reach in, rescuers included; whoever is still there next turn is gone
+@bag {"op":"give_item","target":"$victim","item":"bag_of_devouring"}
+dice 50
+{"op":"use","actor":"$victim","action":"bag_of_devouring.reach_in","item":"$bag"}
++ effect_gained {"who":"$victim","effect":"in_the_maw"}
+{"op":"use","actor":"$friend","action":"free_creature","target":"$victim"}
+= {"error":{"reason":"invalid_target"}}
+dice 60 20
+{"op":"use","actor":"$friend","action":"pull_out_of_maw","target":"$victim"}
++ d20_test {"who":"$friend","skill":"athletics","target_number":20}
++ effect_lost {"who":"$victim","effect":"in_the_maw"}

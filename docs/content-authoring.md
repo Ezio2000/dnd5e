@@ -102,7 +102,7 @@ action whirling_blade "Whirling Blade" {
 ```
 
 **目标**：`target none | self | creature | object | any | corpse | point | item`，后面可以加
-`count N`、`any_number`、`ally`、`enemy`、`other`、`willing`、`seen`、`max_size large`、`within 30`（彼此距离）、`where 条件`（候选者为 `it`）。
+`count N`、`any_number`、`ally`、`enemy`、`other`、`willing`、`seen`、`held_inside`（也够得着被怪物吞没、裹住的生物）、`max_size large`、`within 30`（彼此距离）、`where 条件`（候选者为 `it`）。
 
 **范围**：`area sphere R | cube S | cone L | line L 宽 | cylinder R 高 | emanation R | wall 长 高 [厚] | ring R 高`。
 

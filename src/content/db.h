@@ -173,6 +173,7 @@ typedef struct target_spec {
     enum relation rel;   // who qualifies / who is affected inside an area
     bool repeat;         // one target may be chosen several times
     bool must_see;
+    bool held_inside;    // creatures inside another one can be reached as well
     bool unlimited;      // any number of targets
     bool or_point;       // a point in space will do as well
     bool ground;         // points: on a surface

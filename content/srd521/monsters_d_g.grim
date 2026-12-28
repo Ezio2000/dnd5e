@@ -1,5 +1,6 @@
 // SRD 5.2.1 stat blocks: Monsters, D to G.
 
+fn clasped_by(m: ent) -> int = count(creatures_near(m, 5) where has(it, darkmantle.darkness_wraps, m) || has(it, darkmantle.clung_to, m))
 monster darkmantle "Darkmantle" {
   size small; type aberration; alignment "Unaligned"
   ac 11; init +3; hp 22 5d6+5
@@ -11,6 +12,7 @@ monster darkmantle "Darkmantle" {
   cr 1/2 xp 100 pb 2
   attack crush "Crush" {
     melee +5 reach 5
+    target any other where clasped_by(self) == 0 || has(it, darkness_wraps, self) || has(it, clung_to, self)
     hit 1d6 + 3 bludgeoning
     with_advantage when has(target, darkness_wraps, self) || has(target, clung_to, self)
     on_hit {
@@ -665,7 +667,7 @@ monster gelatinous_cube "Gelatinous Cube" {
     }
   }
   effect engulfed "Engulfed" {
-    tags [escapable]
+    tags [escapable burns_rescuers]
     duration dispelled
     conditions [restrained]
     flags [inside_source cant_speak]

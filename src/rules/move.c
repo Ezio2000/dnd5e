@@ -351,6 +351,8 @@ status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mo
         return refuse(s, DND_E_TARGET, "not_on_a_map", 0, who, 0);
     if (e->dead || has_flag(s, e, FL_CANT_ACT) || has_flag(s, e, FL_CANT_MOVE_WILLINGLY))
         return refuse(s, DND_E_INCAPACITATED, "cannot_move", 0, who, 0);
+    if (e->carrier != 0) // it goes where its victim or its captor goes
+        return refuse(s, DND_E_STATE, "attached_to_somebody", 0, e->carrier, 0);
     const bool in_combat = counts_movement(s, e);
     if (mode == MM_FLY && speed_of(s, e, MM_FLY) == 0)
         return refuse(s, DND_E_NO_MOVEMENT, "no_fly_speed", 0, who, 0);

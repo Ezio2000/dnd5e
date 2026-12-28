@@ -68,7 +68,7 @@ FN(ability_check_)
 FN(tool_check)
 {
     bool ok = false;
-    TRY(ability_check(c->s, (ent_id)a[0], NO_INDEX, NO_INDEX, (def_id)a[1], (i32)a[2], 0, cause_of(c), 0, &ok,
+    TRY(ability_check(c->s, (ent_id)a[0], NO_INDEX, (u32)a[3], (def_id)a[1], (i32)a[2], 0, cause_of(c), 0, &ok,
                       nullptr));
     *ret = ok;
     return DND_OK;
@@ -684,7 +684,8 @@ static const builtin TABLE[] = {
      "Skill check; the task (climb, swim, ...) matters to some features."},
     {"check_total", 0, "t:ent, s:skill, adv:int=0 -> int", check_total, "Skill check without a DC."},
     {"ability_check", 0, "t:ent, a:ability, dc:int, adv:int=0 -> bool", ability_check_, "Plain ability check."},
-    {"tool_check", 0, "t:ent, tool:itemdef, dc:int -> bool", tool_check, "Ability check with a tool."},
+    {"tool_check", 0, "t:ent, tool:itemdef, dc:int, s:skill=255 -> bool", tool_check,
+     "Ability check with a tool; a skill that goes with it as well gives Advantage."},
     {"best_skill", 0, "t:ent, a:skill, b:skill -> skill", best_skill, "The better of two skills."},
     {"best_save", 0, "t:ent, a:ability, b:ability -> ability", best_save, "The better of two saves."},
     // attacks

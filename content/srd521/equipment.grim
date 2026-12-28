@@ -357,53 +357,74 @@ effect trapped_leg "Caught in a Trap" {
     use { if check(self, athletics, effect.dc) { remove(self, trapped_leg) } else { damage(self, 1 piercing) } }
   }
 }
+// What binds a creature is no longer in its owner's hands. Whoever opens it, or slips out of it, holds it afterwards; what
+// is burst is gone.
 fn can_be_bound(t: ent) -> bool = has(t, grappled) || has(t, incapacitated) || has(t, restrained)
 item manacles "Manacles" {
-  cost 2 gp; weight 6; consumable
+  cost 2 gp; weight 6
   action bind "Bind with Manacles" {
     utilize; target creature other where it.size in [small medium] && can_be_bound(it); range touch
-    use { if check(self, sleight_of_hand, 13) { apply(target, manacled, dc: 20) } }
+    use { if check(self, sleight_of_hand, 13) { apply(target, manacled, dc: 25); consume(item) } }
   }
 }
 effect manacled "Manacled" {
   tags [escapable]
   disadvantage attack
-  action slip_free "Slip out of the Manacles" { use { if check(self, sleight_of_hand, 20) { remove(self, manacled) } } }
+  action slip_free "Slip out of the Manacles" { use { if check(self, sleight_of_hand, 20) { remove(self, manacled); give(self, manacles) } } }
   action burst "Burst the Manacles" { use { if check(self, athletics, 25) { remove(self, manacled) } } }
+}
+// Whoever put them on has the key; anybody else needs Thieves' Tools.
+action open_manacles "Open the Manacles" {
+  universal; utilize
+  target creature where has(it, manacled) && (has(it, manacled, self) || owns(self, thieves_tools) != none); range touch
+  use {
+    if has(target, manacled, self) || tool_check(self, thieves_tools, 15, sleight_of_hand) { remove(target, manacled); give(self, manacles) }
+  }
 }
 item rope "Rope" {
   cost 1 gp; weight 5
   action bind "Bind with Rope" {
     utilize; target creature other where can_be_bound(it); range touch
-    use { apply(target, roped, dc: 15) }
+    use { if check(self, sleight_of_hand, 10) { apply(target, roped, dc: 20); consume(item) } }
   }
 }
 effect roped "Bound with Rope" {
   tags [escapable]
   conditions [restrained]
-  action wriggle_free "Wriggle Free" { use { if check(self, acrobatics, 15) { remove(self, roped) } } }
+  action wriggle_free "Wriggle Free" { use { if check(self, acrobatics, 15) { remove(self, roped); give(self, rope) } } }
   action burst "Burst the Rope" { use { if check(self, athletics, 20) { remove(self, roped) } } }
 }
 item chain "Chain" {
   cost 5 gp; weight 10
   action bind "Bind with a Chain" {
     utilize; target creature other where can_be_bound(it); range touch
-    use { if check(self, athletics, 13) { apply(target, chained, dc: 18) } }
+    use { if check(self, athletics, 13) { apply(target, chained, dc: 20); consume(item) } }
   }
 }
 effect chained "Bound with a Chain" {
   tags [escapable]
   conditions [restrained]
-  action wriggle_free "Wriggle Free" { use { if check(self, acrobatics, 18) { remove(self, chained) } } }
+  action wriggle_free "Wriggle Free" { use { if check(self, acrobatics, 18) { remove(self, chained); give(self, chain) } } }
   action burst "Burst the Chain" { use { if check(self, athletics, 20) { remove(self, chained) } } }
 }
-// Anybody nearby may help a creature out of nets, ropes and traps.
-action free_creature "Free a Creature" {
+action untie "Untie a Creature" {
   universal; utilize
-  target creature other where tagged(it, "escapable"); range touch
+  target creature other where has(it, roped) || has(it, chained); range touch
+  use {
+    if has(target, roped) { remove(target, roped); give(self, rope) }
+    else { remove(target, chained); give(self, chain) }
+  }
+}
+// Anybody nearby may help a creature out of nets, ropes and traps, or pull off what clings to it. The DC is that of the
+// bond, the number needed to burst it.
+action free_creature "Free a Creature" {
+  universal
+  target creature other held_inside where tagged(it, "escapable") && !tagged(it, "web"); range touch
   use {
     let bond = effect_tagged(target, "escapable")
-    if check(self, athletics, bond.dc) { end_effect(bond) }
+    if tagged(target, "burns_rescuers") { damage(self, 3d6 acid) }
+    if bond.dc == 0 || check(self, athletics, bond.dc) { end_effect(bond) }
+    else if has(target, trapped_leg) { damage(target, 1 piercing) }
   }
 }
 

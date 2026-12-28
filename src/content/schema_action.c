@@ -68,6 +68,8 @@ static bool target_word(cc *c, target_spec *t)
         t->rel = REL_CHOSEN;
     } else if (cc_accept_id(c, "seen")) {
         t->must_see = true;
+    } else if (cc_accept_id(c, "held_inside")) {
+        t->held_inside = true;
     } else if (cc_accept_id(c, "repeat")) {
         t->repeat = true;
     } else if (cc_accept_id(c, "ground")) {

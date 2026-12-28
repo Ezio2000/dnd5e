@@ -115,7 +115,6 @@ weapon energy_bow "Energy Bow" {
 }
 effect arrow_of_restraint "Arrow of Restraint" {
   conditions [restrained]
-  tags [escapable]
   action break_restraint "Break the Restraint" { use { if check(self, athletics, 20) { remove(self, arrow_of_restraint) } } }
 }
 zone energy_ladder "Energy Ladder" {

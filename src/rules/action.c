@@ -334,6 +334,8 @@ static status judge_target(session *s, use_ctx *u, ent *a, ent *t)
         return DND_E_TARGET;
     if (t->h.id == a->h.id)
         return DND_OK;
+    if (g->held_inside && t->carrier != 0) // reaching in: what counts is the creature around it
+        t = E(s, t->carrier);
     if (shielded_from(s, a->h.id, magic_use(u), -1, t))
         return DND_E_BLOCKED;
     if (u->range != RANGE_UNLIMITED && distance_ft(s, a, t) > u->range)
