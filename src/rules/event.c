@@ -96,6 +96,7 @@ static status run_hooks_of(session *s, eff_id id, def_id def, u32 hid, const rct
         c.eff = id;
         c.item = f->item;
         c.zone = f->zone;
+        c.cast = f->cast;
         c.hook = true;
         if (!vm_test(&c, h->when))
             continue;
@@ -110,9 +111,11 @@ static status run_hooks_of(session *s, eff_id id, def_id def, u32 hid, const rct
         if (f != nullptr)
             once_mark(s, f, h, i);
         s->hooks = &here;
+        cast_hold(s, c.cast);
         const status st = run_body(s, &c, h->body, def);
         s->hooks = here.outer;
         TRY(st);
+        TRY(cast_release(s, c.cast));
     }
     return DND_OK;
 }
@@ -184,9 +187,13 @@ status run_zone_hooks(session *s, zone_id id, u32 hid, const rctx *tmpl)
         c.self = c.source = z->source;
         c.eff = 0;
         c.zone = id;
+        c.cast = z->cast;
         c.hook = true;
-        if (vm_test(&c, h->when))
-            TRY(run_body(s, &c, h->body, z->def));
+        if (!vm_test(&c, h->when))
+            continue;
+        cast_hold(s, c.cast);
+        TRY(run_body(s, &c, h->body, z->def));
+        TRY(cast_release(s, c.cast));
     }
     return DND_OK;
 }

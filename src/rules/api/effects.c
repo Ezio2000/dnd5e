@@ -17,7 +17,8 @@ FN(apply)
                           .seconds = lasting ? 100 * 365 * (i64)86'400 : potent(u, a[2]),
                           .until = lasting ? 0 : a[3], .dc = (i32)a[4], .level = (i32)a[5],
                           .stacks = (i32)a[6], .vars = {a[7]}, .n_vars = a[7] != 0, .no_cast = a[8] != 0,
-                          .linked = a[9] != 0, .parent = (eff_id)a[10], .item = c->item};
+                          .linked = a[9] != 0, .parent = (eff_id)a[10], .item = c->item,
+                          .cast = u == nullptr ? c->cast : 0};
     eff_id id = 0;
     TRY(eff_apply(s, target, &k, &id));
     *ret = id;

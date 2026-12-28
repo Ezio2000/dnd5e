@@ -97,6 +97,20 @@ status cast_end(session *s, cast_id id)
     return cast_release(s, id);
 }
 
+// Keeps the record of a casting while a script that belongs to it runs: it may replace one effect by another.
+void cast_hold(session *s, cast_id id)
+{
+    cast_rec *k = cast_get(&s->w, id);
+    if (k != nullptr)
+        k->refs++;
+}
+
+bool cast_over(session *s, cast_id id)
+{
+    const cast_rec *k = cast_get(&s->w, id);
+    return id != 0 && (k == nullptr || k->ended);
+}
+
 status cast_release(session *s, cast_id id)
 {
     cast_rec *k = cast_get(&s->w, id);
@@ -318,7 +332,10 @@ status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out)
         const i32 level = a->level > 0 ? a->level : a->use != nullptr ? a->use->slot : 0;
         const bool lasting = d->cat == CAT_CONDITION && f->until == UNTIL_NONE && f->expires == NEVER &&
                              f->cast == 0 && f->parent == 0; // knocked prone while lying on the ground
-        if (d->keep || lasting || (f->state & EFS_PERMANENT) || (f->level > level && a->use != nullptr)) {
+        const cast_id same = a->no_cast ? 0 : a->use != nullptr ? a->use->cast : a->cast;
+        const bool again = same != 0 && f->cast == same && a->until == 0 && a->seconds == 0 && f->until == UNTIL_NONE &&
+                           !a->linked && a->parent == 0 && memcmp(f->vars, a->vars, a->n_vars * sizeof f->vars[0]) == 0;
+        if (d->keep || lasting || again || (f->state & EFS_PERMANENT) || (f->level > level && a->use != nullptr)) {
             *out = old; // the more potent (or permanent) instance keeps applying
             return DND_OK;
         }
@@ -334,6 +351,10 @@ status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out)
         if (a->use->lapsed)
             return DND_OK;
         e = E(s, target);
+    } else if (a->cast != 0 && !a->no_cast) {
+        if (cast_over(s, a->cast))
+            return DND_OK; // damage has just broken the Concentration, and the spell is over
+        cast = a->cast;
     } else if (by != nullptr && !a->no_cast) {
         cast = by->cast;
     } else if (bz != nullptr && !a->no_cast) {

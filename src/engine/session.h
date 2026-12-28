@@ -192,6 +192,7 @@ typedef struct rctx {
     ent_id self, source;
     eff_id eff;
     zone_id zone;
+    cast_id cast;  // the casting a hook belongs to: what the hook creates is part of it
     item_id item;
     ent_id object; // see action_src
     use_ctx *use;
@@ -409,6 +410,7 @@ typedef struct apply_args {
     use_ctx *use;     // links the effect to the spell being cast
     const effect *by; // ... or to the effect whose script applies it
     const zone *by_zone;
+    cast_id cast;     // ... or to the casting that script belongs to; nothing happens once it is over
     item_id item;
     def_id origin;
     i64 seconds;      // -1 = from the definition or the spell
@@ -441,6 +443,8 @@ typedef struct apply_args {
 
 // Spell instances, concentration
 [[nodiscard]] status cast_open(session *s, use_ctx *u, cast_id *out);
+void cast_hold(session *s, cast_id id); // until cast_release()
+[[nodiscard]] bool cast_over(session *s, cast_id id);
 [[nodiscard]] status cast_release(session *s, cast_id id); // drops one reference
 [[nodiscard]] status cast_end(session *s, cast_id id);     // ends everything it sustains
 [[nodiscard]] status end_concentration(session *s, ent_id who);

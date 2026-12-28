@@ -320,7 +320,7 @@ status zone_create(session *s, const zone_args *a, zone_id *out)
         TRY(cast_open(s, a->use, &cast));
     else if (a->by != nullptr)
         cast = a->by->cast;
-    if (a->use != nullptr && a->use->lapsed) {
+    if ((a->use != nullptr && a->use->lapsed) || (a->use == nullptr && a->by != nullptr && cast_over(s, cast))) {
         *out = 0;
         return DND_OK;
     }

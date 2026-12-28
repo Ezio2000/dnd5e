@@ -800,11 +800,13 @@ static status run_use(session *s, use_ctx *u, const dnd_command *cmd)
 
 status perform(session *s, use_ctx *u, const dnd_command *cmd)
 {
+    const cast_id ongoing = u->cast; // an action that is part of a spell cast before
+    cast_hold(s, ongoing);
     u->under_way = true;
     const status st = run_use(s, u, cmd);
     u->under_way = false;
-    if (u->opened && (st == DND_OK || is_refusal(st)))
-        TRY(cast_release(s, u->cast));
+    if ((u->opened || ongoing != 0) && (st == DND_OK || is_refusal(st)))
+        TRY(cast_release(s, ongoing != 0 ? ongoing : u->cast));
     return st;
 }
 
