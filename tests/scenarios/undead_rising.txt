@@ -1,0 +1,71 @@
+# Those whom the undead have slain, and what becomes of them.
+seed 1
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"dark"}
+{"op":"option","option":"ask_to_fail_saves","value":0}
+@wight {"op":"spawn","monster":"wight","at":[5,5,0,1],"team":2,"controller":7,"name":"Wight"}
+@ann {"op":"spawn","monster":"commoner","at":[6,5,0,1],"team":1,"name":"Ann"}
+@bob {"op":"spawn","monster":"commoner","at":[4,5,0,1],"team":1,"name":"Bob"}
+# --- a wight's victims rise as zombies 24 hours later, in its service, unless somebody restores them first
+dice 1
+{"op":"use","actor":"$wight","action":"wight.life_drain","target":"$ann"}
++ died {"who":"$ann"}
++ effect_gained {"who":"$ann","effect":"bound_to_rise","seconds":86400}
+dice 1
+{"op":"use","actor":"$wight","action":"wight.life_drain","target":"$bob"}
++ effect_gained {"who":"$bob","effect":"bound_to_rise"}
+{"op":"advance_time","seconds":3600}
+{"op":"revive","target":"$bob","hp":4}
+{"op":"advance_time","seconds":79200}
+- entity_added {}
+{"op":"advance_time","seconds":7200}
++ entity_added {"name":"Zombie"}
++ teleported {"who":"$ann","to":[0,0,0,255]}
+- teleported {"who":"$bob"}
+# --- a shadow rises from the corpse of a Humanoid within hours, the corpse stays
+@shadow {"op":"spawn","monster":"shadow","at":[15,5,0,1],"team":2,"name":"Shadow"}
+@cat {"op":"spawn","monster":"commoner","at":[16,5,0,1],"team":1,"name":"Cat"}
+dice 19 5 6 4 1
+{"op":"use","actor":"$shadow","action":"shadow.draining_swipe","target":"$cat"}
++ died {"who":"$cat"}
++ effect_gained {"who":"$cat","effect":"shadow.shadow_rising"}
+{"op":"advance_time","seconds":14400}
++ entity_added {"name":"Shadow"}
+- teleported {"who":"$cat"}
+# --- whom a vampire has drained rises at sunset, but only if it has been buried
+@vampire {"op":"spawn","monster":"vampire","at":[25,5,0,1],"team":2,"name":"Vampire"}
+@dan {"op":"spawn","monster":"commoner","at":[26,5,0,1],"team":1,"name":"Dan"}
+{"op":"apply","target":"$dan","effect":"grappled","actor":"$vampire"}
+dice 1
+{"op":"use","actor":"$vampire","action":"vampire.bite","target":"$dan"}
++ effect_gained {"who":"$dan","effect":"drained_by_a_vampire"}
+{"op":"advance_time","seconds":86400}
+- entity_added {}
+{"op":"use","actor":"$bob","action":"bury","target":"$dan"}
+= {"error":{"reason":"out_of_range"}}
+{"op":"place","actor":"$bob","at":[27,5,0,1]}
+{"op":"use","actor":"$bob","action":"bury","target":"$dan"}
++ effect_gained {"who":"$dan","effect":"bound_to_rise"}
+{"op":"advance_time","seconds":86400}
++ entity_added {"name":"Vampire Spawn"}
+# --- a wraith calls each spirit once, within a minute
+@wraith {"op":"spawn","monster":"wraith","at":[40,5,0,1],"team":2,"name":"Wraith"}
+@eve {"op":"spawn","monster":"commoner","at":[41,5,0,1],"team":1,"name":"Eve"}
+{"op":"kill","target":"$eve"}
+{"op":"use","actor":"$wraith","action":"wraith.create_specter","target":"$eve"}
++ entity_added {"name":"Specter"}
+{"op":"use","actor":"$wraith","action":"wraith.create_specter","target":"$eve"}
+= {"error":{"reason":"invalid_target"}}
+# --- the light of a vanished wisp vanishes with it
+seed 2
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"dark"}
+@wisp {"op":"spawn","monster":"will_o_wisp","at":[30,15,0,1],"team":2,"name":"Wisp"}
+@man {"op":"spawn","monster":"commoner","at":[32,15,0,1],"team":1,"name":"Man"}
+{"op":"can_see","actor":"$man","target":"$wisp"}
+= {"visible":true}
+{"op":"use","actor":"$wisp","action":"will_o_wisp.vanish"}
++ condition {"who":"$wisp","condition":"invisible","active":true}
+{"op":"can_see","actor":"$wisp","target":"$man"}
+= {"visible":true}
+@torch {"op":"spawn","monster":"commoner","at":[34,15,0,1],"team":1,"name":"Other"}
+{"op":"can_see","actor":"$man","target":"$torch"}
+= {"visible":false}

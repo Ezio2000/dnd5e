@@ -288,6 +288,28 @@ trait vampire_weakness "Vampire Weakness" {
   on turn_start when in_sunlight(self) { damage(self, 20 radiant) }
   on turn_end when self.in_water && on_terrain(self, running_water) { damage(self, 20 acid) }
 }
+// The slain who rise again in the service of their slayer, unless they are restored to life or destroyed first.
+effect bound_to_rise "Bound to Rise" (as_what: monster, most) {
+  tags [posthumous]
+  on end when self.dead && count(summons_of(source)) < most { raise_corpse(self, as_what) }
+}
+fn rises_later(t: ent, as_what: monster, wait: int, most: int) {
+  if t.hp == 0 && t.type == humanoid { let doom = apply(t, bound_to_rise, dur: wait, var: as_what, free: true); set_var(doom, 1, most) }
+}
+effect drained_by_a_vampire "Drained by a Vampire" { tags [posthumous]; duration dispelled } // rises at sunset if buried
+action bury "Bury a Body" {
+  universal
+  time 1 hour
+  target corpse; range touch
+  use {
+    if has(target, drained_by_a_vampire) {
+      let doom = apply(target, bound_to_rise, by: effect_on(target, drained_by_a_vampire).source, free: true, var: monster@vampire_spawn,
+                       dur: (18 * 3600 - now % 86400 + 86400 - 1) % 86400 + 1)
+      set_var(doom, 1, 1000)
+    }
+  }
+}
+
 // A spawn is destroyed by it, a vampire paralyzed, and only where it rests.
 action drive_a_stake "Drive a Stake through a Vampire's Heart" {
   universal; utilize

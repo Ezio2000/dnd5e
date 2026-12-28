@@ -898,11 +898,15 @@ monster shadow "Shadow" {
       if !target.is_object {
         apply(target, drained_strength, stacks: roll(1d4))
         if score(str, target) <= 0 { kill(target) }
-        if target.hp == 0 && target.type == humanoid { note("shadow_rises_later", 0, target) }
+        if target.hp == 0 && target.type == humanoid { apply(target, shadow_rising, dur: roll(1d4) * 1 hour, free: true) }
       }
     }
   }
   effect drained_strength "Drained Strength" { tags [ability_drain]; duration dispelled; max_stacks 30; bonus ability.str -effect.stacks }
+  effect shadow_rising "A Shadow Will Rise" { // out of the corpse, which stays where it is
+    tags [posthumous]
+    on end when self.dead { set_side(summon(shadow, at: self.point), source) }
+  }
   bonus_action shadow_stealth "Shadow Stealth" { requires light_level(self) <= 2 && can_hide(self) "too_bright"; use { perform(hide) } }
 }
 
@@ -1987,7 +1991,7 @@ monster vampire "Vampire" {
         if spell != none { set_var(spell, 0, true) } // the bite doesn't break it
         drain_blood(target, 1d4 + 4 piercing, 3d8 necrotic)
         if spell != none { set_var(spell, 0, false) }
-        if target.hp == 0 && target.type == humanoid { note("rises_as_vampire_spawn_if_buried", 0, target) }
+        if target.hp == 0 && target.type == humanoid { apply(target, drained_by_a_vampire, free: true) }
       }
     }
   }
@@ -2482,7 +2486,7 @@ monster wight "Wight" {
     use {
       if !save(target, con) {
         hurt_max_hp(target, damage(target, 1d8 + 2 necrotic))
-        if target.hp == 0 && target.type == humanoid { note("rises_as_zombie_in_24_hours", 0, target) }
+        rises_later(target, zombie, 24 hours, 12)
       }
     }
   }
@@ -2500,7 +2504,7 @@ monster will_o_wisp "Will-o'-Wisp" {
   languages note "Common plus one other language"
   cr 2 xp 450 pb 2
   trait ephemeral "Ephemeral" { text "The wisp can't wear or carry anything." }
-  trait illumination(20, 20)
+  trait glow "Illumination" { active !has(self, vanished); light 20 20 }
   trait incorporeal_movement
   attack shock "Shock" {
     melee +4 reach 5
@@ -2575,10 +2579,10 @@ monster wraith "Wraith" {
     on_hit { hurt_max_hp(target, amount) }
   }
   action create_specter "Create Specter" {
-    target corpse where it.type == humanoid && dead_for(it) <= 1 minute
+    target corpse where it.type == humanoid && dead_for(it) <= 1 minute && !immunized(it, "spirit_risen")
     range 10
     requires count(summons_of(self)) < 7 "too_many_specters"
-    use { summon(specter, at: target.point) }
+    use { immunize(target, "spirit_risen"); summon(specter, at: target.point) }
   }
 }
 

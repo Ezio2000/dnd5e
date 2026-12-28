@@ -308,6 +308,7 @@ status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out)
     ent *e = E(s, target);
     const effect_def *d = db_effect(s->db, a->def);
     const bool on_corpse = a->on_corpse || db_has_tag(s->db, a->def, str_find(&s->db->strings, SV("beyond_revival"))) ||
+                           db_has_tag(s->db, a->def, str_find(&s->db->strings, SV("posthumous"))) ||
                            (a->use != nullptr && a->use->act != nullptr &&
                                             a->use->act->tgt.kind == TGT_CORPSE);
     if (e == nullptr || a->def == 0 ||
