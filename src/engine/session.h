@@ -439,6 +439,7 @@ typedef struct apply_args {
 [[nodiscard]] eff_id eff_find(session *s, const ent *e, def_id def, ent_id source); // source 0 = any
 [[nodiscard]] status eff_expire_turn(session *s, ent_id who, bool start); // turn-bound expiry
 [[nodiscard]] status eff_expire_time(session *s);                         // absolute time
+[[nodiscard]] status watch_conditions(session *s); // reports conditions that changed with the circumstances
 [[nodiscard]] status eff_expire_until(session *s, ent_id who, enum until_kind k);
 [[nodiscard]] status eff_saves(session *s, ent_id who, enum save_timing when); // `save_ends`
 [[nodiscard]] i64 until_pack(enum until_kind k, ent_id who);

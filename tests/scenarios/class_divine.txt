@@ -83,3 +83,34 @@ seed 9
 {"op":"unapply","target":"$pal","effect":"stunned"}
 {"op":"state"}
 = {"entities":[{},{"id":"$friend","conditions":null}]}
+
+# --- an aura that falters lets the fear of others return, and the event says so
+seed 41
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
+@pal auto {"op":"create_character","class":"paladin","level":10,"name":"Pal","at":[5,5,0,1],"team":1}
+@ally {"op":"spawn","monster":"mage","at":[25,5,0,1],"team":1,"name":"Ally"}
+@foe {"op":"spawn","monster":"ogre","at":[40,20,0,1],"team":2,"name":"Foe"}
+{"op":"apply","target":"$ally","effect":"frightened","actor":"$foe"}
++ condition {"who":"$ally","condition":"frightened","active":true}
+{"op":"place","actor":"$ally","at":[6,5,0,1]}
++ condition {"who":"$ally","condition":"frightened","active":null}
+{"op":"apply","target":"$pal","effect":"stunned","actor":"$foe","seconds":60}
++ condition {"who":"$ally","condition":"frightened","active":true}
+{"op":"advance_time","seconds":60}
++ condition {"who":"$ally","condition":"frightened","active":null}
+{"op":"place","actor":"$pal","at":[30,25,0,1]}
++ condition {"who":"$ally","condition":"frightened","active":true}
+# --- losing what kept a condition at bay has all the consequences of that condition
+{"op":"unapply","target":"$ally","effect":"frightened"}
+{"op":"apply","target":"$ally","effect":"essence_of_ether"}
++ condition {"who":"$ally","condition":"unconscious","active":true}
+{"op":"apply","target":"$ally","effect":"heroes_feast.feasted"}
++ condition {"who":"$ally","condition":"unconscious","active":null}
+{"op":"cast","actor":"$ally","spell":"fly","target":"$ally"}
++ concentration {"who":"$ally","active":true}
+{"op":"move","actor":"$ally","to":[10,5,6],"mode":"fly"}
+{"op":"unapply","target":"$ally","effect":"heroes_feast.feasted"}
++ condition {"who":"$ally","condition":"unconscious","active":true}
++ concentration {"who":"$ally","active":null}
++ moved {"who":"$ally","mode":"fall"}
++ fell {"who":"$ally","feet":30}

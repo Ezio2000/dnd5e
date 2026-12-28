@@ -630,6 +630,7 @@ status execute(session *s, const dnd_command *c)
         if (!s->w.hdr->combat.active || !e->in_combat)
             e->turn.reaction_used = false; // some time has passed since the last command
     TRY(dispatch(s, c));
+    TRY(watch_conditions(s));
     for (u32 i = 0; i < MAX_ORDER && turn_is_orphaned(s); i++)
         TRY(end_turn(s));
     return DND_OK;

@@ -177,6 +177,7 @@ typedef struct ent {
     i16 food_today, water_today; // tenths of a pound / of a gallon
     u8 hungry_days, thirsty_days;
     u8 travel_hours;
+    u64 told_conditions; // the conditions that events have reported so far
     i32 breath;       // seconds of air left, -1 = not holding breath
     // intrusive lists
     eff_id eff_first, eff_last;

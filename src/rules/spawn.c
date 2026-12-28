@@ -197,6 +197,7 @@ status clone_entity(session *s, ent_id of, ent_id maker, ent_id *out)
     e->mount = e->rider = e->carrier = 0;
     e->pc = e->in_combat = e->inspired = false;
     e->null_magic = e->extra_turns = 0;
+    e->told_conditions = 0;
     e->eff_first = e->eff_last = e->item_first = 0;
     e->attuning = e->studying = 0;
     e->spell_first = e->use_first = e->choice_first = 0;

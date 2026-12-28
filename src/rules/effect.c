@@ -202,12 +202,14 @@ static void next_in_line(session *s, ent *e, def_id def)
 }
 
 // --- consequences of changing conditions -----------------------------------------------------------------------
-static void report_conditions(session *s, ent *e, u64 before)
+static void report_conditions(session *s, ent *e)
 {
     derive(s, e);
-    FOR_BITS(k, before ^ e->d.conditions)
+    const u64 now = e->d.conditions, changed = e->told_conditions ^ now;
+    e->told_conditions = now;
+    FOR_BITS(k, changed)
         EMIT(s, CONDITION, condition, 0, .who = e->h.id, .condition = s->db->conditions[k],
-             .active = (e->d.conditions & bit64((u32)k)) != 0);
+             .active = (now & bit64((u32)k)) != 0);
 }
 
 static status enforce_conditions(session *s, ent_id who, u64 before)
@@ -239,6 +241,21 @@ static status enforce_conditions(session *s, ent_id who, u64 before)
             if (e->rider != 0)
                 TRY(keep_saddle(s, e->rider, false, &stays));
         }
+    }
+    return DND_OK;
+}
+
+// Some conditions come and go with circumstances: who stands where, who is conscious, what protects whom.
+status watch_conditions(session *s)
+{
+    FOR_ROWS(&s->w, TB_ENT, ent, e) {
+        derive(s, e);
+        const u64 before = e->told_conditions;
+        if (before == e->d.conditions)
+            continue;
+        const ent_id who = e->h.id;
+        report_conditions(s, e);
+        TRY(enforce_conditions(s, who, before));
     }
     return DND_OK;
 }
@@ -486,7 +503,7 @@ status eff_apply(session *s, ent_id target, const apply_args *a, eff_id *out)
         *out = id;
         return DND_OK;
     }
-    report_conditions(s, e, before);
+    report_conditions(s, e);
     for (u32 i = 0; i < d->grants.n; i++) {
         apply_args g = {.def = d->grants.p[i], .source = source, .parent = id, .origin = f->origin,
                         .state = a->state, .item = f->item, .no_cast = true};
@@ -583,11 +600,12 @@ status eff_remove(session *s, eff_id id)
         if (!quiet && !db_effect(s->db, def)->secret)
             EMIT(s, EFFECT_LOST, effect_lost, 0, .who = owner, .effect = def, .effect_id = (i32)id);
         // The row stays readable for `lost` listeners until the end of this function.
-        report_conditions(s, e, before);
+        report_conditions(s, e);
         if (!quiet && !waited) {
             fire_args fa = {.role = {owner, source}, .ctx = {.s = s, .that = id}};
             TRY(fire(s, EV_LOST, &fa));
         }
+        TRY(enforce_conditions(s, owner, before)); // what had kept others at bay may be what is lost
         e = E(s, owner);
         if (e != nullptr) {
             TRY(clamp_hp(s, e));
