@@ -486,6 +486,9 @@ static status dispatch(session *s, const dnd_command *c)
         if (!can_stand(s, e, p, false))
             return refuse(s, DND_E_BLOCKED, "space_is_occupied", 0, e->h.id, 0);
         e->flying = p.z > height_at(s, p);
+        if (e->pos.map != MAP_ELSEWHERE)
+            EMIT(s, MOVED, moved, 0, .who = e->h.id, .from = {e->pos.x, e->pos.y, e->pos.z, e->pos.map, 0},
+                 .to = {p.x, p.y, p.z, p.map, 0}, .mode = "placed");
         TRY(relocate(s, e->h.id, p, true));
         return weather_sweep(s, p.map);
     }

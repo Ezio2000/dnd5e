@@ -1620,7 +1620,13 @@ monster succubus "Succubus" {
     dc 15
     use { let ok = save(target, con); hurt_max_hp(target, damage(target, ok ? half(3d8 psychic) : 3d8 psychic)) }
   }
-  bonus_action shape_shift "Shape-Shift" { use { humanoid_guise(self) } }
+  bonus_action shape_shift "Shape-Shift" {
+    use {
+      if has(self, humanoid_form) { remove(self, humanoid_form) }
+      else { choose "shape" { "medium_humanoid" { apply(self, humanoid_form, var: medium) } "small_humanoid" { apply(self, humanoid_form, var: small) } } }
+    }
+  }
+  effect humanoid_form "Humanoid Form" (s) { duration dispelled; set size s; cap speed.fly 0 }
 }
 
 monster tarrasque "Tarrasque" {
@@ -1644,7 +1650,11 @@ monster tarrasque "Tarrasque" {
     on attack_declared as target when with_spell && ranged {
       if roll(1d6) == 6 { note("spell_reflected", 0, attacker); redirect_attack(attacker) } else { cancel() }
     }
-    on take_damage when by_spell == magic_missile { negate() }
+    on take_damage when by_spell == magic_missile {
+      let darts = amount
+      negate()
+      if roll(1d6) == 6 { note("spell_reflected", 0, dealer); damage(dealer, typed(darts, force)) }
+    }
   }
   trait siege_monster
   attack bite "Bite" {
@@ -1756,9 +1766,29 @@ monster treant "Treant" {
   action animate_trees "Animate Trees" {
     uses 1 per day
     requires !tagged(self, "animated_tree") "only_a_true_treant"
-    use { for i in 1..2 { apply(summon(treant, at: pick_point(60)), animated_tree, dur: 1 day) } }
+    use {
+      let awake = 0
+      for i in 1..2 {
+        let where_to = pick_point(60)
+        if terrain_near(where_to, tree, 0) {
+          set_terrain(where_to, 5, floor)
+          apply(summon(treant, at: where_to), animated_tree, dur: 1 day)
+          awake += 1
+        }
+      }
+      if awake == 0 { refuse("no_tree_there") }
+    }
   }
-  effect animated_tree "Animated Tree" { tags [animated_tree]; on end { dismiss(self) } }
+  effect animated_tree "Animated Tree" { // takes root again when it ends
+    tags [animated_tree]
+    cap ability.int 1
+    cap ability.cha 1
+    flag cant_speak
+    on moved|turn_end when distance(self, source) > 120 { end }
+    on moved as observer when mover == source && distance(self, source) > 120 { end }
+    on death as observer when target == source { end }
+    on end { set_terrain(self.point, 5, tree); dismiss(self) }
+  }
 }
 
 monster troll "Troll" {
@@ -1772,13 +1802,14 @@ monster troll "Troll" {
   cr 5 xp 1800 pb 3
   multi rend*3
   trait loathsome_limbs "Loathsome Limbs" {
-    vars slashed = 0, severed = 0
+    vars slashed = 0, severed = 0, today = 0
     on damaged when has_type(slashing) { slashed += taken_type(slashing) }
     on turn_end|turn_end as observer {
       let deep = slashed >= 15 && self.bloodied && !self.dead
       slashed = 0
-      if deep && severed < 4 { severed += 1; exhaust(self); summon(troll_limb) }
+      if deep && today < 4 { today += 1; severed += 1; exhaust(self); summon(troll_limb) }
     }
+    on dawn|long_rest { today = 0 }
     on healed when severed > 0 { exhaust(self, -severed); severed = 0 }
   }
   trait troll_regeneration(15)
@@ -1914,14 +1945,29 @@ monster vampire "Vampire" {
   multi grave_strike*2, bite
   trait legendary_resistance(3, 4)
   trait misty_escape "Misty Escape" {
-    text "In mist form with 0 Hit Points it must reach its resting place within 2 hours or be destroyed; there it is Paralyzed until it regains Hit Points, 1 after an hour."
-    on zero_hp when !in_sunlight(self) && !has(self, mist_form) && !self.in_water {
-      survive(1)
+    text "The game master marks the resting place with the area `vampire.resting_place`."
+    on zero_hp when !has(self, escaped_as_mist) && !tagged(self, "in_its_resting_place")
+                    && !in_sunlight(self) && !(self.in_water && on_terrain(self, running_water)) {
+      survive(1) // stands for the 0 Hit Points that the mist can't fall below
       remove(self, bat_form)
-      apply(self, mist_form, free: true)
+      remove(self, mist_form)
+      apply(self, escaped_as_mist, dur: 2 hours, free: true)
       note("escapes_as_mist", 0, self)
     }
   }
+  // Where it returns to its form, Paralyzed until it regains Hit Points or an hour has passed.
+  zone resting_place "Vampire's Resting Place" {
+    area cube 10
+    inside { tags [in_its_resting_place] }
+    on appear|enter when has(who, escaped_as_mist) {
+      apply(who, recovering, dur: 1 hour, free: true)
+      remove(who, escaped_as_mist)
+    }
+  }
+  effect escaped_as_mist "Escaped as Mist" extends mist_form {
+    on end when !has(self, recovering) { destroy(self) } // too late
+  }
+  effect recovering "Recovering in its Resting Place" { conditions [paralyzed]; on healed { end } }
   trait spider_climb
   trait vampire_weakness
   attack grave_strike "Grave Strike" {
@@ -1937,12 +1983,25 @@ monster vampire "Vampire" {
     dc 17
     use {
       if !save(target, con) {
+        let spell = effect_on(target, enthralled, self)
+        if spell != none { set_var(spell, 0, true) } // the bite doesn't break it
         drain_blood(target, 1d4 + 4 piercing, 3d8 necrotic)
+        if spell != none { set_var(spell, 0, false) }
         if target.hp == 0 && target.type == humanoid { note("rises_as_vampire_spawn_if_buried", 0, target) }
       }
     }
   }
   bonus_action charm "Charm" { recharge 5; casting cha dc 17 no_components; casts charm_person }
+  trait vampiric_charm "Vampiric Charm" {
+    text "Charm Person lasts 24 hours, and the vampire's Bite doesn't end it."
+    on after_cast when cast_spell == charm_person {
+      each t in creatures_with(charmed_until_harmed, self) { remove(t, charmed_until_harmed); apply(t, enthralled, dur: 24 hours, free: true) }
+    }
+  }
+  effect enthralled "Charmed by a Vampire" (biting) {
+    while charmed
+    on damaged when dealer != none && dealer != self && is_ally(source, dealer) && !biting { end }
+  }
   bonus_action shape_shift "Shape-Shift" {
     requires !in_sunlight(self) && !on_terrain(self, running_water) "not_in_sunlight_or_running_water"
     use {
@@ -1966,8 +2025,9 @@ monster vampire "Vampire" {
     floor speed.fly 20
     cap speed.climb 0
     flags [hover shared_space cant_speak no_action no_bonus_action]
-    resist all
-    free_action condense "Return to Vampire Form" { requires self.hp > 1 "too_weak"; use { remove(self, mist_form) } }
+    resist [acid bludgeoning cold fire force lightning necrotic piercing poison psychic slashing thunder]
+    resist radiant when !in_sunlight(self)
+    free_action condense "Return to Vampire Form" { requires !has(self, escaped_as_mist) "too_weak"; use { remove(self, mist_form) } }
   }
   legendary_action beguile "Beguile" {
     uses 1 per round
@@ -2007,7 +2067,7 @@ monster vrock "Vrock" {
   }
   effect infested "Vrock Spores" {
     duration dispelled
-    text "A flask of Holy Water emptied on the target ends the effect."
+    tags [washed_off_by_holy_water]
     while poisoned
     on turn_start { damage(self, 1d10 poison) }
     save_ends con
@@ -2079,10 +2139,18 @@ monster water_elemental "Water Elemental" {
   }
   action whelm "Whelm" {
     recharge 4
-    target creature count 2 other where distance(self, it) == 0
+    target creature any_number other where distance(self, it) == 0
     range 5
     dc 15
-    use { each t in save_half(targets, str, 4d8 + 4 bludgeoning) { if t.size <= large { seize_with(t, 14, 5, whelmed) } } }
+    use {
+      each t in save_half(targets, str, 4d8 + 4 bludgeoning) {
+        // one Large creature or two smaller ones at a time
+        let held = grappled_by(self)
+        if t.size == large && count(held) == 0 || t.size <= medium && count(held where it.size == large) == 0 && count(held) < 2 {
+          seize_with(t, 14, 5, whelmed)
+        }
+      }
+    }
   }
   effect whelmed "Whelmed" {
     tags [escapable]

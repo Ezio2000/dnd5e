@@ -237,7 +237,7 @@ i32 stat_value(session *s, ent *e, stat_id st, u32 sel_bit, i32 base, dnd_term *
                 (m->op == MOP_CAP || (m->op == MOP_ADD && x < 0) || (m->op == MOP_MUL && m->a < m->b)))
                 continue; // magic can't slow it down
             switch (m->op) {
-            case MOP_SET: v = imax(v, x); break;
+            case MOP_SET: v = st == ST_SIZE ? x : imax(v, x); break; // another shape may well be smaller
             case MOP_ADD:
                 add += x;
                 add_term(terms, n_terms, def, nullptr, x);

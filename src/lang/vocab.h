@@ -282,6 +282,7 @@ enum field_id : u8 {
     X(E_STAT_BLOCK, "stat_block", VT_ENT, VT_DEF + K_MONSTER)                                      \
     X(E_MOUNT, "mount", VT_ENT, VT_ENT)                                                            \
     X(I_BONUS, "bonus", VT_ITEM, VT_INT)                                                           \
+    X(I_DAMAGE_TYPE, "damage_type", VT_ITEM, VT_DEF + K_DAMAGE)                                    \
     X(I_CHARGES, "charges", VT_ITEM, VT_INT)                                                       \
     X(I_DEF, "def", VT_ITEM, VT_DEF + K_ITEM)                                                      \
     X(I_MAGIC, "is_magic", VT_ITEM, VT_BOOL)                                                       \

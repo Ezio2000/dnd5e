@@ -224,6 +224,10 @@ item holy_water "Holy Water" {
     cost attack; target creature seen; range 20; dc thrown_dc()
     use { if target.type in [fiend undead] { save_negates(target, dex, 2d8 radiant) } }
   }
+  action empty "Empty Holy Water on a Creature" { // against the spores of a vrock
+    utilize; target creature with_self; range touch
+    use { remove_tagged(target, "washed_off_by_holy_water") }
+  }
 }
 item net "Net" {
   cost 1 gp; weight 3; consumable

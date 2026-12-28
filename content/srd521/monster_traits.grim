@@ -282,12 +282,23 @@ trait troll_regeneration "Regeneration" (n) {
 }
 effect down_not_out "At 0 Hit Points" { duration dispelled; conditions [unconscious] }
 trait vampire_weakness "Vampire Weakness" {
-  text "A vampire can't enter a residence uninvited, and a weapon that deals Piercing damage driven into its heart while it is Incapacitated in its resting place paralyzes or destroys it."
+  text "A vampire can't enter a residence uninvited."
   disadvantage attack when in_sunlight(self)
   disadvantage check when in_sunlight(self)
   on turn_start when in_sunlight(self) { damage(self, 20 radiant) }
-  on turn_end when on_terrain(self, running_water) { damage(self, 20 acid) }
+  on turn_end when self.in_water && on_terrain(self, running_water) { damage(self, 20 acid) }
 }
+// A spawn is destroyed by it, a vampire paralyzed, and only where it rests.
+action drive_a_stake "Drive a Stake through a Vampire's Heart" {
+  universal; utilize
+  requires held(self) != none && held(self).damage_type == piercing "needs_a_piercing_weapon"
+  target creature other where has(it, vampire_weakness) && has(it, incapacitated)
+    && (!has(it, vampire.misty_escape) || tagged(it, "in_its_resting_place"))
+  range touch
+  use { if has(target, vampire.misty_escape) { apply(target, staked, free: true) } else { destroy(target) } }
+}
+effect staked "Staked" { duration dispelled; conditions [paralyzed] }
+action pull_out_the_stake "Pull out the Stake" { universal; utilize; target creature other where has(it, staked); range touch; use { remove(target, staked) } }
 fn helpless_before(t: ent, biter: ent) -> bool =
   is_ally(t, biter) || has(t, grappled) || has(t, incapacitated) || has(t, restrained)
 fn drain_blood(t: ent, wound_damage: dmg, blood: dmg) {

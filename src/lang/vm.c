@@ -446,6 +446,10 @@ static i64 prop_get(session *s, enum prop_id p, i64 ref)
     const zone *z = RECEIVER[p] == VT_ZONEI ? zone_get(w, (zone_id)ref) : nullptr;
     switch (p) {
     case P_I_BONUS: return i != nullptr ? item_bonus(s, i) : 0;
+    case P_I_DAMAGE_TYPE: {
+        def_id base = 0;
+        return i != nullptr ? (i64)dice_type(weapon_of(s, i, &base)->damage) : -1;
+    }
     case P_I_CHARGES: return i != nullptr ? i->charges : 0;
     case P_I_DEF: return i != nullptr ? i->def : 0;
     case P_I_MAGIC:

@@ -503,3 +503,100 @@ dice 20 8
 + effect_gained {"who":"$shark","effect":"suffocating"}
 {"op":"move","actor":"$shark","to":[46,5]}
 + effect_lost {"who":"$shark","effect":"suffocating"}
+
+# --- a succubus in human guise can't fly; the tarrasque's carapace throws magic missiles off or back
+seed 17
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
+@succubus {"op":"spawn","monster":"succubus","at":[15,5,0,1],"team":2,"name":"Succubus"}
+{"op":"use","actor":"$succubus","action":"succubus.shape_shift","choices":{"shape":"small_humanoid"}}
+{"op":"sheet","actor":"$succubus"}
+= {"sheet":{"size":"small","speeds":{"walk":30,"fly":null}}}
+{"op":"use","actor":"$succubus","action":"succubus.shape_shift"}
+{"op":"sheet","actor":"$succubus"}
+= {"sheet":{"size":"medium","speeds":{"fly":60}}}
+@beast {"op":"spawn","monster":"tarrasque","at":[30,5,0,1],"team":2,"name":"Tarrasque"}
+@hag {"op":"spawn","monster":"night_hag","at":[26,5,0,1],"team":1,"name":"Hag"}
+{"op":"cast","actor":"$hag","spell":"magic_missile","targets":["$beast","$beast","$beast","$beast","$beast","$beast"],"choices":{"protective_magic":"no"}}
++ damage {"target":"$beast","amount":0}
+
+# --- a vampire flees as mist to where it rests and sleeps there for an hour; a stake finds it, and its spawn anywhere
+seed 18
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"dim"}
+{"op":"option","option":"ask_to_fail_saves","value":0}
+@vampire {"op":"spawn","monster":"vampire","at":[5,5,0,1],"team":2,"name":"Vampire"}
+@hero {"op":"spawn","monster":"warrior_infantry","at":[9,5,0,1],"team":1,"name":"Hero"}
+@spawn {"op":"spawn","monster":"vampire_spawn","at":[6,8,0,1],"team":2,"name":"Spawn"}
+{"op":"zone","zone":"vampire.resting_place","at":[15,5,0,1]}
+{"op":"use","actor":"$vampire","action":"vampire.shape_shift","choices":{"shape":"bat"}}
+{"op":"sheet","actor":"$vampire"}
+= {"sheet":{"size":"tiny","speeds":{"walk":5,"fly":30}}}
+{"op":"use","actor":"$vampire","action":"vampire.grave_strike","target":"$hero"}
+= {"error":{"reason":"not_in_this_form"}}
+{"op":"damage","target":"$vampire","dice":"300","type":"slashing"}
++ effect_gained {"who":"$vampire","effect":"vampire.escaped_as_mist","seconds":7200}
+- died {}
+{"op":"use","actor":"$vampire","action":"vampire.mist_form.condense"}
+= {"error":{"reason":"too_weak"}}
+{"op":"damage","target":"$vampire","dice":"1","type":"slashing"}
++ damage {"target":"$vampire","amount":0,"resisted":true}
+{"op":"move","actor":"$vampire","to":[15,5]}
++ effect_gained {"who":"$vampire","effect":"vampire.recovering"}
++ condition {"who":"$vampire","condition":"paralyzed","active":true}
+{"op":"place","actor":"$hero","at":[14,5,0,1]}
++ moved {"who":"$hero","mode":"placed"}
+{"op":"use","actor":"$hero","action":"drive_a_stake","target":"$vampire"}
++ effect_gained {"who":"$vampire","effect":"staked"}
+{"op":"advance_time","seconds":3600}
+- condition {"who":"$vampire"}
+{"op":"use","actor":"$hero","action":"pull_out_the_stake","target":"$vampire"}
++ condition {"who":"$vampire","condition":"paralyzed","active":null}
+dice 1
+{"op":"use","actor":"$vampire","action":"vampire.charm","target":"$hero"}
++ effect_gained {"who":"$hero","effect":"vampire.enthralled","seconds":86400}
+{"op":"set","target":"$hero","property":"hp","value":9}
+dice 1 1 1 1 1
+{"op":"use","actor":"$vampire","action":"vampire.bite","target":"$hero"}
++ damage {"target":"$hero","damage_type":"necrotic"}
+- effect_lost {"who":"$hero"}
+{"op":"apply","target":"$spawn","effect":"stunned"}
+{"op":"place","actor":"$hero","at":[6,7,0,1]}
+{"op":"use","actor":"$hero","action":"drive_a_stake","target":"$spawn"}
++ died {"who":"$spawn"}
+# --- in its resting place there is nowhere left to flee
+{"op":"damage","target":"$vampire","dice":"300","type":"slashing"}
++ died {"who":"$vampire"}
+
+# --- trees walk only where there are trees, and take root again; four limbs a day; holy water washes spores off
+seed 19
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+{"op":"option","option":"ask_to_fail_saves","value":0}
+@treant {"op":"spawn","monster":"treant","at":[5,5,0,1],"team":1,"name":"Treant"}
+{"op":"use","actor":"$treant","action":"treant.animate_trees","choices":{"point":[12,5]}}
+= {"error":{"reason":"no_tree_there"}}
+{"op":"terrain","terrain":"tree","cells":[[12,5,0,1]]}
+{"op":"use","actor":"$treant","action":"treant.animate_trees","choices":{"point":[12,5]}}
++ terrain_changed {"terrain":"floor"}
++ entity_added {"name":"Treant"}
+{"op":"kill","target":"$treant"}
++ terrain_changed {"terrain":"tree"}
++ entity_removed {}
+@vrock {"op":"spawn","monster":"vrock","at":[30,20,0,1],"team":2,"name":"Vrock"}
+@man {"op":"spawn","monster":"ogre","at":[32,20,0,1],"team":1,"name":"Man"}
+dice 1
+{"op":"use","actor":"$vrock","action":"vrock.spores"}
++ condition {"who":"$man","condition":"poisoned","active":true}
+@water {"op":"give_item","target":"$man","item":"holy_water"}
+{"op":"use","actor":"$man","action":"holy_water.empty","item":"$water","target":"$man"}
++ effect_lost {"who":"$man","effect":"vrock.infested"}
+# --- a water elemental drowns one Large creature or two smaller ones at a time
+@wave {"op":"spawn","monster":"water_elemental","at":[40,10,0,1],"team":2,"name":"Wave"}
+@k1 {"op":"spawn","monster":"knight","at":[45,10,0,1],"team":1,"name":"K1"}
+@k2 {"op":"spawn","monster":"knight","at":[45,11,0,1],"team":1,"name":"K2"}
+@k3 {"op":"spawn","monster":"knight","at":[46,10,0,1],"team":1,"name":"K3"}
+{"op":"move","actor":"$wave","to":[45,10],"choices":{"react":"decline"}}
+dice 1 1 1 1 1 1 1
+{"op":"use","actor":"$wave","action":"water_elemental.whelm","targets":["$k1","$k2","$k3"]}
++ damage {"target":"$k3","damage_type":"bludgeoning"}
++ effect_gained {"who":"$k1","effect":"water_elemental.whelmed"}
++ effect_gained {"who":"$k2","effect":"water_elemental.whelmed"}
+- effect_gained {"who":"$k3"}
