@@ -160,7 +160,7 @@ export interface RemoveRequest {
   choices?: Choices;
 }
 
-/** Sets the charges of an item; hp, temp_hp, team, controller, surprised, inspired, xp, money_cp, flying, alignment, exhaustion, initiative (first among equals) or treat_as_character of a creature; lair, underwater, strong_wind, heavy_rain, sunlight or light of a map; or the time. */
+/** Sets the charges of an item; hp, max_hp, ac, temp_hp, team, controller, surprised, inspired, xp, money_cp, flying, alignment, exhaustion, initiative (first among equals) or treat_as_character of a creature; lair, underwater, strong_wind, heavy_rain, sunlight or light of a map; or the time. */
 export interface SetRequest {
   op: 'set';
   property: string;

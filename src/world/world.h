@@ -161,7 +161,7 @@ typedef struct ent {
     bool independent;  // as a mount: ignores its rider's control
     u32 acted_round;   // round in which it acted on its rider's turn
     ent_id carrier;   // creature this one is attached to or inside of; it moves along
-    u32 section_of;   // object: the section of this wall (a zone) that somebody has struck
+    u32 section_of;   // object: the section of this wall (a zone) that somebody has struck, or of the ground
     // survival clock
     i64 stable_until;  // a Stable creature regains 1 Hit Point at this time
     u32 slot_turn;     // turn in which a spell slot was last expended to cast
@@ -290,6 +290,7 @@ typedef struct opening {
     u8 cells;
 } opening;
 constexpr u32 ZONE_GAPS = 16;
+constexpr u32 OF_THE_GROUND = UINT32_MAX; // ent.section_of: a door, a piece of a wall and the like
 
 typedef struct zone {
     row_hdr h;

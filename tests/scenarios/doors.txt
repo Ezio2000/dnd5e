@@ -1,0 +1,122 @@
+# Doors, walls and other things: opened, picked, locked by magic, broken down.
+| monster caster "Caster" {
+|   size medium; type humanoid; alignment "Neutral"
+|   ac 12; init +2; hp 200 16d8+128
+|   speed 30
+|   abilities 10 14 18 20 12 10
+|   senses passive 11
+|   languages [common]
+|   cr 12 xp 8400 pb 4
+|   action everything "Everything" { casting int dc 17 attack 9; spells at_will [knock arcane_lock passwall fire_bolt disintegrate] }
+| }
+seed 5
+{"op":"map","map":1,"width":30,"height":20,"terrain":"floor","light":"bright"}
+{"op":"option","option":"strict_hands","value":0}
+{"op":"option","option":"strict_materials","value":0}
+{"op":"terrain","terrain":"wall","cells":[[10,0],[10,1],[10,2],[10,3],[10,4],[10,6],[10,7],[10,8],[10,9],[10,10],[10,11],[10,12],[10,13],[10,14],[10,15],[10,16],[10,17],[10,18],[10,19]]}
+{"op":"terrain","terrain":"door_closed","cells":[[10,5]]}
+@a {"op":"spawn","monster":"guard","at":[9,5],"team":1,"name":"Ann"}
+@b {"op":"spawn","monster":"guard","at":[11,5],"team":2,"name":"Bob"}
+@c {"op":"spawn","monster":"caster","at":[8,5],"team":1,"name":"Caster"}
+mark
+
+# --- one door for free on each turn, the next takes an action
+back
+{"op":"path","actor":"$a","to":[12,6]}
+= {"found":false}
+{"op":"use","actor":"$c","action":"open_door","at":[10,5]}
+= {"status":"requirement_not_met"}
+dice 20 1 1
+{"op":"start_combat","targets":["$a","$b"]}
+{"op":"use","actor":"$a","action":"open_door","at":[10,5]}
++ terrain_changed {"terrain":"door_open","at":[10,5,0,1]}
+{"op":"use","actor":"$a","action":"open_door","at":[10,5]}
++ terrain_changed {"terrain":"door_closed"}
+{"op":"use","actor":"$a","action":"open_door","at":[10,5]}
+= {"status":"no_action"}
+
+# --- a lock wants Thieves' Tools and a steady hand, or a spell
+back
+{"op":"terrain","terrain":"door_locked","cells":[[10,5]]}
+{"op":"use","actor":"$a","action":"open_door","at":[10,5]}
++ note {"key":"locked"}
+{"op":"use","actor":"$a","action":"pick_door_lock","at":[10,5]}
+= {"status":"!ok"}
+{"op":"give_item","target":"$a","item":"thieves_tools"}
+dice 2
+{"op":"use","actor":"$a","action":"pick_door_lock","at":[10,5]}
+- terrain_changed {}
+dice 19
+{"op":"use","actor":"$a","action":"pick_door_lock","at":[10,5]}
++ terrain_changed {"terrain":"door_closed"}
+{"op":"terrain","terrain":"door_locked","cells":[[10,5]]}
+{"op":"cast","actor":"$c","spell":"knock","at":[10,5]}
++ terrain_changed {"terrain":"door_closed"}
+
+# --- Arcane Lock keeps out everybody but the caster and their friends; Knock suppresses it for 10 minutes
+back
+{"op":"place","actor":"$c","at":[9,4]}
+{"op":"cast","actor":"$c","spell":"arcane_lock","at":[10,5]}
++ zone_added {"zone_type":"arcane_lock.seal"}
+{"op":"use","actor":"$b","action":"open_door","at":[10,5]}
++ note {"key":"locked_by_magic"}
+- terrain_changed {}
+{"op":"use","actor":"$a","action":"open_door","at":[10,5]}
++ terrain_changed {"terrain":"door_open"}
+{"op":"use","actor":"$a","action":"open_door","at":[10,5]}
+{"op":"cast","actor":"$c","spell":"knock","at":[10,5]}
+{"op":"use","actor":"$b","action":"open_door","at":[10,5]}
++ terrain_changed {"terrain":"door_open"}
+{"op":"use","actor":"$b","action":"open_door","at":[10,5]}
+{"op":"advance_time","seconds":600}
+{"op":"use","actor":"$b","action":"open_door","at":[10,5]}
++ note {"key":"locked_by_magic"}
+
+# --- broken down: Armor Class 15 and 18 Hit Points for the door, 17 and 27 for the wall
+back
+dice 15 6
+@door {"op":"attack","actor":"$a","at":[10,5]}
++ entity_added {"name":"Door"}
++ attack {"ac":15,"hit":true}
+{"op":"damage","target":"$door","dice":"5","type":"poison"}
++ damage {"target":"$door","amount":0}
+{"op":"damage","at":[10,5],"dice":"20","type":"fire"}
++ terrain_changed {"terrain":"floor","at":[10,5,0,1]}
++ entity_removed {"who":"$door"}
+{"op":"place","actor":"$b","at":[20,15]}
+{"op":"path","actor":"$a","to":[12,6]}
+= {"found":true}
+dice 19 10 10 10
+@wall {"op":"cast","actor":"$c","spell":"fire_bolt","at":[10,8]}
++ attack {"ac":17,"hit":true}
++ terrain_changed {"terrain":"rubble","at":[10,8,0,1]}
+
+# --- a damaged door is forgotten when it is replaced; an object of its own with any Armor Class
+back
+dice 15 3
+@door {"op":"attack","actor":"$a","at":[10,5]}
+{"op":"terrain","terrain":"bars","cells":[[10,5]]}
++ entity_removed {"who":"$door"}
+@chest {"op":"spawn","monster":"small_object","at":[8,7],"name":"Iron Chest"}
+{"op":"set","target":"$chest","property":"ac","value":19}
+{"op":"set","target":"$chest","property":"max_hp","value":30}
+{"op":"place","actor":"$a","at":[8,8]}
+dice 15
+{"op":"use","actor":"$a","action":"guard.spear","target":"$chest"}
++ attack {"ac":19,"hit":false}
+{"op":"damage","target":"$chest","dice":"29","type":"force"}
+- died {}
+{"op":"damage","target":"$chest","dice":"1","type":"force"}
++ died {"who":"$chest"}
+
+# --- Passwall: through 20 feet of wall for an hour, and out of it before it closes
+back
+{"op":"terrain","terrain":"wall","cells":[[11,8],[12,8],[13,8],[14,8]]}
+{"op":"cast","actor":"$c","spell":"passwall","at":[10,8],"choices":{"compass_direction":"east","direction":"east"}}
++ terrain_changed {"terrain":"floor","at":[10,8,0,1]}
++ terrain_changed {"terrain":"floor","at":[13,8,0,1]}
+- terrain_changed {"at":[14,8,0,1]}
+{"op":"place","actor":"$a","at":[12,8]}
+{"op":"advance_time","seconds":3600}
++ terrain_changed {"terrain":"wall","at":[12,8,0,1]}
++ teleported {"who":"$a"}

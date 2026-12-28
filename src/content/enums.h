@@ -304,6 +304,7 @@ enum cost_kind : u8 {
     COST_MOVE,      // spends movement
     COST_TIME,      // minutes or longer
     COST_LAIR,
+    COST_OBJECT,    // handling one thing is free on each turn, the next takes the Utilize action
 };
 
 enum usage_per : u8 { PER_NONE, PER_TURN, PER_ROUND, PER_SHORT, PER_LONG, PER_DAWN, PER_RECHARGE,

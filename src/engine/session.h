@@ -535,6 +535,7 @@ void set_temp_hp(session *s, ent *e, i32 n); // likewise
 [[nodiscard]] u8 obscurement_at(session *s, point p); // 0 none, 1 light, 2 heavy (without light)
 [[nodiscard]] i32 height_at(session *s, point p);
 [[nodiscard]] const terrain_def *terrain_at(session *s, point p);
+[[nodiscard]] bool faces(session *s, point from, point p, bool sight); // the surface of a wall, a door
 [[nodiscard]] bool can_stand(session *s, ent *e, point p, bool ignore_creatures);
 [[nodiscard]] bool cuts_corner(session *s, ent *e, point to); // a diagonal step past something that fills its space
 [[nodiscard]] point nearest_free(session *s, ent *e, point p);
@@ -635,6 +636,9 @@ typedef struct zone_args {
 [[nodiscard]] status open_gap(session *s, zone_id id, point at, i32 cells, bool *done); // cells = 0: a section
 [[nodiscard]] status wall_section(session *s, point at, ent_id *out); // the object to strike there, 0 = none
 [[nodiscard]] status section_falls(session *s, ent_id who);
+// A square of n × n cells turns into other terrain (-1 = as it is) or sinks; whoever stands there falls.
+[[nodiscard]] status change_ground(session *s, point p, i32 n, i32 terrain, i32 depth);
+[[nodiscard]] status tidy_ground(session *s); // doors that aren't there any more
 [[nodiscard]] bool zone_affects(session *s, zone *z, ent *e);
 [[nodiscard]] status zone_exempt(session *s, zone_id id, ent_id who); // spares one creature
 [[nodiscard]] status zone_turn(session *s, zone_id id, i32 dir_x, i32 dir_y);

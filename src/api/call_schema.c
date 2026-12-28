@@ -30,7 +30,7 @@ static const op_doc COMMANDS[] = {
     {"place", "actor:creature! at:point!", "Puts a creature somewhere without moving it there."},
     {"remove", "target:creature!", "Takes a creature out of the game."},
     {"set", "property:text! value:int! target:creature item:item map:int",
-     "Sets the charges of an item; hp, temp_hp, team, controller, surprised, inspired, xp, money_cp, flying, alignment, exhaustion, "
+     "Sets the charges of an item; hp, max_hp, ac, temp_hp, team, controller, surprised, inspired, xp, money_cp, flying, alignment, exhaustion, "
      "initiative (first among equals) or treat_as_character of a creature; lair, underwater, strong_wind, heavy_rain, "
      "sunlight or light of a map; or the time."},
     {"option", "option:@option! value:int!", "Changes a house rule."},

@@ -185,7 +185,7 @@ static bool cost_prop(cc *c, action_def *a)
     } costs[] = {
         {"action", COST_ACTION}, {"bonus", COST_BONUS}, {"reaction", COST_REACTION},
         {"free", COST_FREE}, {"attack", COST_ATTACK}, {"legendary", COST_LEGENDARY},
-        {"move", COST_MOVE}, {"lair", COST_LAIR},
+        {"move", COST_MOVE}, {"lair", COST_LAIR}, {"object", COST_OBJECT},
     };
     if (c->tok.kind == TK_INT) { // `time 10 minutes`
         a->cost = COST_TIME;

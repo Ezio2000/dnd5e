@@ -378,8 +378,10 @@ spell arcane_lock "Arcane Lock" {
   components V S M "gold dust worth 25+ GP" cost 25 gp consumed
   range touch
   duration dispelled
+  target point
   narrative "The door, window, gate, container or hatch can't be opened by nonmagical means except by you and creatures you designate."
-  target none
+  use { create_zone(seal) }
+  zone seal "Arcane Lock" { tags [arcane_lock]; vars suppressed_until = 0; area cube 5 } // see `open_door`: allies may pass
 }
 
 spell arcane_sword "Arcane Sword" {

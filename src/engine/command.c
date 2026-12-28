@@ -94,7 +94,7 @@ static status set_terrain(session *s, const dnd_command *c)
         k->height = (i8)iclamp(c->a, -100, 100);
         k->light = (u8)iclamp(c->b, 0, 3);
     }
-    return DND_OK;
+    return tidy_ground(s);
 }
 
 static status set_property(session *s, const dnd_command *c)
@@ -139,6 +139,16 @@ static status set_property(session *s, const dnd_command *c)
         set_hp(s, e, iclamp(v, 0, max_hp(s, e)));
     else if (sv_is(key, "temp_hp"))
         set_temp_hp(s, e, imax(v, 0));
+    else if (sv_is(key, "ac"))
+        e->ac_fixed = (i16)iclamp(v, 0, 99); // 0 = as the stat block and the armor say
+    else if (sv_is(key, "max_hp")) {
+        const i32 was = max_hp(s, e);
+        const bool whole = e->hp >= was;
+        e->hp_base = imax(e->hp_base + imax(v, 1) - was, 1);
+        mark_dirty(s, e);
+        const i32 now = max_hp(s, e);
+        set_hp(s, e, whole ? now : imin(e->hp, now));
+    }
     else if (sv_is(key, "team"))
         e->team = (u16)v;
     else if (sv_is(key, "controller"))

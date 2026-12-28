@@ -440,30 +440,6 @@ FN(discover)
     *ret = n;
     return DND_OK;
 }
-// The square of cells around a point: one cell for 5 feet, 2 x 2 for 10.
-static status each_ground(rctx *c, i64 at, i64 feet, i32 terrain, i32 depth)
-{
-    session *s = c->s;
-    const point p = point_unpack(at);
-    const i32 n = imax((i32)feet / 5, 1), x0 = p.x - (n - 1) / 2, y0 = p.y - (n - 1) / 2;
-    for (i32 y = y0; y < y0 + n; y++)
-        for (i32 x = x0; x < x0 + n; x++) {
-            cell *k = edit_cell(&s->w, p.map, x, y);
-            if (k == nullptr)
-                continue;
-            if (terrain >= 0)
-                k->terrain = (u8)terrain;
-            k->height = (i8)iclamp(k->height - depth / 5, -128, 127);
-        }
-    EMIT(s, TERRAIN_CHANGED, terrain_changed, 0, .at = {(i16)x0, (i16)y0, p.z, p.map, 0}, .size = n * 5,
-         .terrain = terrain >= 0 ? s->db->enum_def[K_TERRAIN][terrain & 63] : 0, .depth = depth);
-    if (depth <= 0)
-        return DND_OK;
-    FOR_ROWS(&s->w, TB_ENT, ent, e)
-        if (e->pos.map == p.map && !e->flying && in_the_air(s, e->pos))
-            TRY(settle(s, e->h.id));
-    return DND_OK;
-}
 FN(reveal_zone)
 {
     zone *z = zone_get(&c->s->w, (zone_id)a[0]);
@@ -505,8 +481,16 @@ FN(step_) // 5 feet in a compass direction, through creatures but not through wa
          .to = {p.x, p.y, p.z, p.map, 0}, .cost = 5, .mode = "walk");
     return relocate(s, (ent_id)a[0], p, true);
 }
-FN(set_terrain) { return each_ground(c, a[0], a[1], (i32)a[2], 0); }
-FN(dig) { return each_ground(c, a[0], a[1], -1, (i32)a[2]); }
+// The square of cells around a point: one cell for 5 feet, 2 x 2 for 10.
+FN(set_terrain) { return change_ground(c->s, point_unpack(a[0]), imax((i32)a[1] / 5, 1), (i32)a[2], 0); }
+FN(dig) { return change_ground(c->s, point_unpack(a[0]), imax((i32)a[1] / 5, 1), -1, (i32)a[2]); }
+FN(terrain_at_)
+{
+    const point p = point_unpack(a[0]);
+    const cell *k = map_cell(&c->s->w, p.map, p.x, p.y);
+    *ret = k != nullptr ? k->terrain : 0;
+    return DND_OK;
+}
 FN(end_zone) { return zone_remove(c->s, (zone_id)a[0]); }
 FN(move_zone) { return zone_move(c->s, (zone_id)a[0], point_unpack(a[1])); }
 FN(my_zone) // a zone of this kind created by the actor
@@ -932,6 +916,7 @@ static const builtin TABLE[] = {
      "Moves 5 feet in a compass direction, through other creatures' spaces; false if something solid is in the way."},
     {"beside", 0, "p:point, feet:int, dir:int -> point", beside, "The point some feet away in a compass direction."},
     {"set_terrain", 0, "at:point, feet:int, what:terrain", set_terrain, "Changes the ground in a square around a point."},
+    {"terrain_at", 0, "p:point -> terrain", terrain_at_, "The terrain of a cell."},
     {"dig", 0, "at:point, feet:int, depth:int", dig, "Lowers the ground in a square; whoever stands there falls."},
     {"end_zone", 0, "z:zone", end_zone, "Removes a zone."},
     {"move_zone", 0, "z:zone, to:point", move_zone, "Moves a zone."},

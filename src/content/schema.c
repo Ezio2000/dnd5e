@@ -217,6 +217,9 @@ bool terrain_prop(cc *c, sv key, void *data)
         if (i < 0)
             cc_error(c, "unknown cover '%v'", c->prev.text);
         t->cover = (u8)imax(i, 0);
+    } else if (sv_is(key, "breaks")) { // breaks OBJECT TERRAIN: what is struck, and what is left of it
+        t->breaks = cc_ref(c, K_MONSTER);
+        t->leaves = (u8)cc_enum(c, K_TERRAIN);
     } else
         return false;
     return true;

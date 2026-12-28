@@ -568,6 +568,8 @@ typedef struct terrain_def {
     u8 cover;
     u8 obscured;
     i16 light;       // -1 inherits the map's ambient light
+    def_id breaks;   // the object to strike in its place, 0 = nothing can break it
+    u8 leaves;       // ... and the terrain that remains
 } terrain_def;
 
 typedef struct biome_def {

@@ -481,6 +481,7 @@
 | `step(t:ent, dir:int) -> bool` | Moves 5 feet in a compass direction, through other creatures' spaces; false if something solid is in the way. |
 | `beside(p:point, feet:int, dir:int) -> point` | The point some feet away in a compass direction. |
 | `set_terrain(at:point, feet:int, what:terrain)` | Changes the ground in a square around a point. |
+| `terrain_at(p:point) -> terrain` | The terrain of a cell. |
 | `dig(at:point, feet:int, depth:int)` | Lowers the ground in a square; whoever stands there falls. |
 | `end_zone(z:zone)` | Removes a zone. |
 | `move_zone(z:zone, to:point)` | Moves a zone. |

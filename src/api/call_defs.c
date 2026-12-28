@@ -11,7 +11,7 @@ static const char *const EFFECT_CATS[] = {EFFECT_CAT_LIST(X)};
 static const char *const EVENT_NAMES[] = {EVENT_LIST(X)};
 #undef X
 const char *const COSTS[] = {"action", "bonus", "reaction", "free", "attack",
-                             "legendary", "movement", "time", "lair"};
+                             "legendary", "movement", "time", "lair", "object"};
 const char *const RARITIES[] = {"none", "common", "uncommon", "rare", "very_rare", "legendary", "artifact"};
 static const char *const PERIODS[] = {"", "turn", "round", "short_rest", "long_rest", "dawn", "recharge",
                                       "combat", "ever", "dusk", "cooldown"};

@@ -16,7 +16,11 @@
 
 **空间。** 地图由 5 尺格组成。位置是 `[x, y, z, 地图]`，`z` 以 5 尺为一级：省略 `z` 即地面，移动时则保持在空中或水中的现有高度；省略地图即该生物所在的地图，没有则为 1 号。体型大的生物以坐标最小的一格定位。距离按格计算，斜向同价。地图编号 0 表示不用网格（“剧场式”）：大家彼此相邻，攻击与法术照常进行。 范围以所给的点为中心：球与圆柱按半径，立方体按边长；边长为偶数格时，多出的一格在坐标较大的一侧。锥形、直线与从自身发出的立方体由施放者的位置沿 `direction` 展开。
 
-**墙。** 法术造成的墙是区域。冰墙、石墙可以打穿：`attack`、`cast`（可以物体为目标的法术）与 `damage` 用 `at` 指明墙上的一格，引擎便在那里放一个代表这段墙的物体，此后也可以用它的编号攻击；它的生命值降为 0 时发出 `zone_breached`，这一段从此可以通行。`state` 的 `zones[].gaps` 列出所有缺口。
+**墙与门。** `attack`、`cast`（可以物体为目标的法术）与 `damage` 可以用 `at` 指明一格墙、门、窗、铁栏、家具，引擎便在那里放一个代表它的物体（带有 AC 与生命值），此后也可以用它的编号攻击；它被摧毁时地形随之改变（`terrain_changed`）。门另有 `open_door`（每回合一次免费）与 `pick_door_lock` 两个动作，用 `at` 指明是哪一扇。
+
+法术造成的墙是区域。冰墙、石墙同样可以打穿：摧毁一段时发出 `zone_breached`，这一段从此可以通行，`state` 的 `zones[].gaps` 列出所有缺口。
+
+场景中其他可以破坏的东西用 `spawn` 放置：`tiny_object`、`small_object`、`medium_object`、`large_object`，易碎的在前面加 `fragile_`；`set` 可以改变它的 `ac` 与 `max_hp`。
 
 **命令要么成功，要么什么都不发生。** 不合规则的命令返回负的状态码与原因（如 `out_of_range`、`action_already_used`），局面保持不变。
 
@@ -115,7 +119,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `create_character` | **class**：`class`，name：文本，at：位置，team：整数，controller：整数，species：`species`，level：整数，alignment：`lawful_good` / `neutral_good` / `chaotic_good` / `lawful_neutral` / `neutral` / `chaotic_neutral` / `lawful_evil` / `neutral_evil` / `chaotic_evil` / `unaligned`，wealth：布尔 | 创建角色；`choices` 未涵盖的选择会逐一询问。`wealth` 给予较高起始等级（5 级起）的额外金钱。 |
 | `place` | **actor**：生物，**at**：位置 | 直接把生物放到某处，不算移动。 |
 | `remove` | **target**：生物 | 将生物移出游戏。 |
-| `set` | **property**：文本，**value**：整数，target：生物，item：物品，map：整数 | 设置属性。物品：`charges`；生物：`hp` `temp_hp` `team` `controller` `surprised` `inspired` `xp` `money_cp` `flying` `alignment` `exhaustion` `initiative`（同先攻值时排在最前）`treat_as_character`；地图：`lair` `underwater` `strong_wind` `heavy_rain` `sunlight` `light`；全局：`time`。 |
+| `set` | **property**：文本，**value**：整数，target：生物，item：物品，map：整数 | 设置属性。物品：`charges`；生物与物体：`hp` `max_hp` `ac`（0 表示照数据卡与护甲计算） `temp_hp` `team` `controller` `surprised` `inspired` `xp` `money_cp` `flying` `alignment` `exhaustion` `initiative`（同先攻值时排在最前）`treat_as_character`；地图：`lair` `underwater` `strong_wind` `heavy_rain` `sunlight` `light`；全局：`time`。 |
 | `option` | **option**：`option`，**value**：整数 | 修改可选规则，见下文“可选规则”。 |
 | `force_dice` | **dice_results**：整数列表 | 指定接下来若干次骰子的结果（实体骰、测试），接在先前指定的之后；空列表则全部作废。 |
 

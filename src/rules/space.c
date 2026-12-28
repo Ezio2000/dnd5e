@@ -214,6 +214,23 @@ bool line_clear(session *s, point a, point b, bool sight)
                  2 * b.x + 1 - b.corner, 2 * b.y + 1 - b.corner, b.z, sight, a, b, zones);
 }
 
+// The surface of something solid is within view, or reach, if one of the open cells in front of it is.
+bool faces(session *s, point from, point p, bool sight)
+{
+    if (line_clear(s, from, p, sight))
+        return true;
+    if (from.map != p.map || !cell_blocks(s, p.map, p.x, p.y, p.z, sight))
+        return false;
+    for (i32 i = 0; i < 4; i++) {
+        point q = p;
+        q.x = (i16)(q.x + (i == 0) - (i == 1));
+        q.y = (i16)(q.y + (i == 2) - (i == 3));
+        if (!cell_blocks(s, q.map, q.x, q.y, q.z, sight) && line_clear(s, from, q, sight))
+            return true;
+    }
+    return false;
+}
+
 // --- cover: 0 none, 1 half, 2 three-quarters, 3 total ----------------------------------------------------------------
 static u8 creature_cover(session *s, point from, ent_id from_ent, ent *target, i32 tx, i32 ty)
 {
@@ -290,6 +307,8 @@ u8 cover_between(session *s, point from, ent_id from_ent, ent *target)
                 best = d->cover;
         }
     }
+    if (target->section_of != 0 && best < 3)
+        return 0; // the rest of the wall doesn't shelter a piece of it
     return best == 3 ? 3 : (u8)iclamp(stat_value(s, target, ST_COVER, 0, best, nullptr, nullptr), best, 2);
 }
 
@@ -611,7 +630,7 @@ bool can_see_point(session *s, ent *a, point p)
     if (a->pos.map != p.map || p.map == MAP_ELSEWHERE || has_flag(s, a, FL_UNAWARE))
         return false;
     const i32 d = distance_point(s, a, p);
-    if (d > sense_range(s, a, ST_XRAY) && !line_clear(s, a->pos, p, true))
+    if (d > sense_range(s, a, ST_XRAY) && !faces(s, a->pos, p, true))
         return false;
     return d <= sense_range(s, a, ST_BLINDSIGHT) || sees_cell(s, a, p, d);
 }

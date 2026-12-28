@@ -627,7 +627,7 @@ eager {"op":"use","actor":"$u","action":"staff_of_the_magi.retributive_strike","
 back
 eager {"op":"cast","actor":"$u","spell":"arcane_lock","item":"$item","target":"$a"}
 + spell_cast {"who":"$u","spell":"arcane_lock","level":2}
-+ effect_gained {"who":"$u","effect":"described"}
++ zone_added {"zone_type":"arcane_lock.seal","shape":"cube","size":5}
 + narrative {"rule":"arcane_lock","cause":"arcane_lock"}
 back
 eager {"op":"cast","actor":"$u","spell":"conjure_elemental","item":"$item","target":"$a"}
@@ -691,12 +691,6 @@ back
 eager {"op":"cast","actor":"$u","spell":"mage_hand","item":"$item","target":"$a"}
 + spell_cast {"who":"$u","spell":"mage_hand","level":0}
 + zone_added {"zone_type":"mage_hand.hand","shape":"sphere","size":1}
-back
-eager {"op":"cast","actor":"$u","spell":"passwall","item":"$item","target":"$a"}
-+ item_charges {"who":"$u"}
-+ spell_cast {"who":"$u","spell":"passwall","level":5}
-+ effect_gained {"who":"$u","effect":"described","seconds":3600}
-+ narrative {"rule":"passwall","cause":"passwall"}
 back
 eager {"op":"cast","actor":"$u","spell":"plane_shift","item":"$item","target":"$a"}
 + item_charges {"who":"$u"}

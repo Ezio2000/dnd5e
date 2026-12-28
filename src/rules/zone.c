@@ -402,6 +402,47 @@ status wall_section(session *s, point at, ent_id *out)
                                        .exact = true, .section_of = id}, out));
         }
     }
+    const terrain_def *t = terrain_at(s, at);
+    if (*out != 0 || t == nullptr || t->breaks == 0)
+        return DND_OK;
+    FOR_ROWS(&s->w, TB_ENT, ent, e)
+        if (e->section_of == OF_THE_GROUND && e->pos.x == at.x && e->pos.y == at.y && e->pos.map == at.map)
+            *out = e->h.id;
+    return *out != 0 ? DND_OK
+                     : spawn(s, &(spawn_args){.monster = t->breaks, .at = at, .exact = true, .section_of = OF_THE_GROUND}, out);
+}
+
+status change_ground(session *s, point p, i32 n, i32 terrain, i32 depth)
+{
+    const i32 x0 = p.x - (n - 1) / 2, y0 = p.y - (n - 1) / 2;
+    for (i32 y = y0; y < y0 + n; y++)
+        for (i32 x = x0; x < x0 + n; x++) {
+            cell *k = edit_cell(&s->w, p.map, x, y);
+            if (k == nullptr)
+                continue;
+            if (terrain >= 0)
+                k->terrain = (u8)terrain;
+            k->height = (i8)iclamp(k->height - depth / 5, -128, 127);
+        }
+    EMIT(s, TERRAIN_CHANGED, terrain_changed, 0, .at = {(i16)x0, (i16)y0, p.z, p.map, 0}, .size = n * 5,
+         .terrain = terrain >= 0 ? s->db->enum_def[K_TERRAIN][terrain & 63] : 0, .depth = depth);
+    TRY(tidy_ground(s));
+    if (depth <= 0)
+        return DND_OK;
+    FOR_ROWS(&s->w, TB_ENT, ent, e)
+        if (e->pos.map == p.map && !e->flying && in_the_air(s, e->pos))
+            TRY(settle(s, e->h.id));
+    return DND_OK;
+}
+
+// A damaged door is of no interest once there is no such door any more.
+status tidy_ground(session *s)
+{
+    FOR_ROWS(&s->w, TB_ENT, ent, e) {
+        const terrain_def *t = e->section_of == OF_THE_GROUND ? terrain_at(s, e->pos) : nullptr;
+        if (t != nullptr && t->breaks != e->monster)
+            TRY(remove_entity(s, e->h.id));
+    }
     return DND_OK;
 }
 
@@ -437,6 +478,8 @@ status section_falls(session *s, ent_id who)
     const zone_id wall = e->section_of;
     const point at = e->pos;
     TRY(remove_entity(s, who));
+    if (wall == OF_THE_GROUND)
+        return change_ground(s, at, 1, terrain_at(s, at)->leaves, 0);
     bool done;
     return open_gap(s, wall, at, 0, &done);
 }

@@ -875,7 +875,13 @@ spell knock "Knock" {
   components V
   range 60
   target point seen
-  narrative "One lock, bar or jam gives way; an Arcane Lock is suppressed for 10 minutes. The knock is audible 300 feet away."
+  narrative "One lock, bar or jam gives way. The knock is audible 300 feet away."
+  use {
+    if terrain_at(point) == door_locked { set_terrain(point, 5, door_closed) }
+    let seal = zone_at(point, "arcane_lock")
+    if seal != none { set_zone_var(seal, 0, now + 10 minutes) } // suppressed for that long
+    each t in creatures_at(point, 0) { if remove(t, manacled) { break } }
+  }
 }
 
 spell legend_lore "Legend Lore" {

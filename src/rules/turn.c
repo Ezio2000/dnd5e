@@ -143,6 +143,12 @@ static status cost_step(session *s, ent *e, enum cost_kind k, i32 n, bool magic,
         if (take)
             t->moved = (i16)(t->moved + n);
         return DND_OK;
+    case COST_OBJECT:
+        if (!own || t->object_used)
+            return cost_step(s, e, COST_ACTION, 1, false, flags | AF_UTILIZE, action, take);
+        if (take)
+            t->object_used = true;
+        return DND_OK;
     case COST_TIME: return refuse(s, DND_E_STATE, "takes_too_long_in_combat", 0, who, 0);
     default: return DND_OK;
     }

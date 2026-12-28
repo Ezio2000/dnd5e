@@ -182,7 +182,8 @@ static bool creature_sound(const checker *c, const ent *e)
             !bools(&e->cls[i], &(const u16){offsetof(class_level, exchanged)}, 1))
             return false;
     const ent *m = ent_get(c->w, e->mount), *r = ent_get(c->w, e->rider);
-    return (e->section_of == 0 || (e->kind == ENT_OBJECT && zone_get(c->w, e->section_of) != nullptr)) &&
+    return (e->section_of == 0 ||
+            (e->kind == ENT_OBJECT && (e->section_of == OF_THE_GROUND || zone_get(c->w, e->section_of) != nullptr))) &&
            (e->mount == 0 || (m != nullptr && m->rider == e->h.id)) &&
            (e->rider == 0 || (r != nullptr && r->mount == e->h.id)) &&
            (e->carrier == 0 || ent_get(c->w, e->carrier) != nullptr);

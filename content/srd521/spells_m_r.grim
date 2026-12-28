@@ -457,7 +457,33 @@ spell passwall "Passwall" {
   range 30
   duration 1 hour
   target point seen
-  narrative "A passage up to 5 feet wide, 8 feet tall and 20 feet deep opens in wood, plaster or stone."
+  use {
+    let what = terrain_at(point)
+    if !(what in [terrain@wall, terrain@rock, terrain@door_closed, terrain@door_locked, terrain@low_wall, terrain@barricade]) {
+      refuse("no_wall_there")
+    }
+    let way = pick_direction()
+    let deep = 0
+    for i in 0..3 { // up to 20 feet
+      let p = beside(point, 5 * i, way)
+      if deep == i && terrain_at(p) == what { set_terrain(p, 5, floor); deep += 1 }
+    }
+    let z = create_zone(passage, var: what)
+    set_zone_var(z, 1, way)
+    set_zone_var(z, 2, deep)
+  }
+  zone passage "Passwall" {
+    vars what = 0, way = 0, deep = 0
+    area cube 5
+    on end { // whoever is still in there finds themselves next to the wall
+      for i in 0..(deep - 1) {
+        let p = beside(zone.point, 5 * i, way)
+        let caught = creatures_at(p, 0)
+        set_terrain(p, 5, what)
+        each t in caught { teleport_near(t, t) }
+      }
+    }
+  }
 }
 
 spell phantasmal_force "Phantasmal Force" {

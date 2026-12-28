@@ -580,8 +580,9 @@ static status pick_place(session *s, use_ctx *u, const dnd_command *cmd, bool di
         return refuse(s, DND_E_RANGE, "out_of_range", cause, u->actor, u->range);
     if (g->must_see && !can_see_point(s, a, u->point))
         return refuse(s, DND_E_NO_SIGHT, "cannot_see_point", cause, u->actor, 0);
-    // Placed beyond an obstruction, the origin comes into being on the near side.
-    if (u->range != RANGE_UNLIMITED && !line_clear(s, a->pos, u->point, false)) {
+    // Placed beyond an obstruction, the origin comes into being on the near side. A door or a wall itself may be meant.
+    const bool surface = g->kind == TGT_POINT && faces(s, a->pos, u->point, false);
+    if (u->range != RANGE_UNLIMITED && !surface && !line_clear(s, a->pos, u->point, false)) {
         const i32 steps = imax(iabs(u->point.x - a->pos.x), iabs(u->point.y - a->pos.y));
         point last = a->pos;
         for (i32 i = 1; i <= steps; i++) {
@@ -730,7 +731,7 @@ static status pay_usage(session *s, use_ctx *u)
 static status emit_use(session *s, const use_ctx *u)
 {
     static const char *const costs[] = {"action", "bonus", "reaction", "free", "attack",
-                                        "legendary", "movement", "time", "lair"};
+                                        "legendary", "movement", "time", "lair", "object"};
     if (u->spell != 0) {
         EMIT(s, SPELL_CAST, spell_cast, u->action, .who = u->actor, .spell = u->spell, .level = u->slot,
              .slot_spent = u->slot_spent != 0, .ritual = u->ritual, .with_item = u->from_item ? u->item : 0);

@@ -216,8 +216,8 @@ auto {"op":"end_concentration","actor":"$me"}
 # Arcane Lock
 back
 auto {"op":"start_combat"}
-auto {"op":"cast","actor":"$me","spell":"arcane_lock","target":"$ogre"}
-+ effect_gained {"who":"$me","effect":"described"}
+auto {"op":"cast","actor":"$me","spell":"arcane_lock","at":[21,20,0,1]}
++ zone_added {"zone_type":"arcane_lock.seal"}
 + narrative {"rule":"arcane_lock"}
 # Arcane Sword
 back
@@ -2180,12 +2180,6 @@ auto {"op":"cast","actor":"$me","spell":"pass_without_trace","target":"$ogre"}
 + zone_added {"zone_type":"pass_without_trace.hush"}
 auto {"op":"end_concentration","actor":"$me"}
 + concentration {"who":"$me","active":false}
-# Passwall
-back
-auto {"op":"start_combat"}
-auto {"op":"cast","actor":"$me","spell":"passwall","at":[23,20,0,1]}
-+ effect_gained {"who":"$me","effect":"described","seconds":3600}
-+ narrative {"rule":"passwall"}
 # Phantasmal Force
 back
 auto {"op":"start_combat"}
