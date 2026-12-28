@@ -1,7 +1,7 @@
 // Performing actions and spells: what is available, choosing targets, paying costs, resolving.
 #include "engine/session.h"
 
-// --- enumeration -------------------------------------------------------------------------------------------
+// --- enumeration -----------------------------------------------------------------------------------------------------
 static bool add_src(action_src *out, u32 *n, u32 cap, action_src v)
 {
     for (u32 i = 0; i < *n; i++)
@@ -65,7 +65,7 @@ action_src find_action(session *s, ent *e, def_id action)
     return (action_src){};
 }
 
-// --- availability ----------------------------------------------------------------------------------------------
+// --- availability ----------------------------------------------------------------------------------------------------
 def_id usage_key(const session *s, def_id action)
 {
     const def_id shared = db_action(s->db, action)->shared_use;
@@ -146,7 +146,8 @@ static status action_cost(session *s, ent *e, def_id action, const action_def *a
         !e->turn.bonus_used && has_tagged_effect(s, e, "fast_hands") &&
         check_cost(s, e, COST_BONUS, 1, false, 0, action) == DND_OK)
         return take ? pay_cost(s, e, COST_BONUS, 1, false, 0, action) : DND_OK;
-    if (stat_block(s, e) != nullptr && (a->cost == COST_ATTACK || (a->cost == COST_ACTION && !(a->flags & AF_UNIVERSAL))))
+    if (stat_block(s, e) != nullptr &&
+        (a->cost == COST_ATTACK || (a->cost == COST_ACTION && !(a->flags & AF_UNIVERSAL))))
         return stat_block_attack_cost(s, e, action, a, take);
     if (a->cost == COST_ATTACK) { // replaces one attack of the Attack action
         if (take)
@@ -218,7 +219,7 @@ status action_ready(session *s, ent *e, const action_src *src)
 
 bool action_available(session *s, ent *e, const action_src *src) { return action_ready(s, e, src) == DND_OK; }
 
-// --- numbers -----------------------------------------------------------------------------------------------------
+// --- numbers ---------------------------------------------------------------------------------------------------------
 static rctx use_context(session *s, use_ctx *u)
 {
     rctx c = u->trigger != nullptr ? *u->trigger : (rctx){.s = s};
@@ -337,7 +338,8 @@ static ent_id courier_for(session *s, const use_ctx *u, ent *a, ent *t)
 static bool in_touch(session *s, const use_ctx *u, ent *a, ent *t)
 {
     return !on_other_plane(s, a, t) ||
-           db_has_tag(s->db, u->spell != 0 ? u->spell : u->action, str_find(&s->db->strings, SV("reaches_other_planes")));
+           db_has_tag(s->db, u->spell != 0 ? u->spell : u->action,
+                      str_find(&s->db->strings, SV("reaches_other_planes")));
 }
 
 // DND_OK, or why `t` can't be a target.
@@ -687,7 +689,7 @@ static status acquire_targets(session *s, use_ctx *u, const dnd_command *cmd)
     }
 }
 
-// --- the pipeline -------------------------------------------------------------------------------------------------------------
+// --- the pipeline ----------------------------------------------------------------------------------------------------
 static status pay_usage(session *s, use_ctx *u)
 {
     ent *e = E(s, u->actor);
@@ -893,11 +895,13 @@ status perform_free(session *s, ent_id who, def_id action, ent_id target, const 
     if (e == nullptr || (db_action(s->db, key)->per != PER_NONE &&
                          uses_spent(s, who, 0, key) >= action_uses_max(s, e, action, 0)))
         return DND_OK;
-    use_ctx u = {.actor = who, .action = action, .act = d, .ability = d->cast_ability, .cost = COST_FREE, .readied = true,
+    use_ctx u = {.actor = who, .action = action, .act = d, .ability = d->cast_ability, .cost = COST_FREE,
+                 .readied = true,
                  .targets = {target}, .n = target != 0};
     inherit_numbers(s, e, &u);
     status st = DND_E_TARGET;
-    if (aim != nullptr && (aim->target != 0 || aim->target_count > 0 || aim->has_point || aim->dir_x != 0 || aim->dir_y != 0)) {
+    if (aim != nullptr &&
+        (aim->target != 0 || aim->target_count > 0 || aim->has_point || aim->dir_x != 0 || aim->dir_y != 0)) {
         use_ctx aimed = u;
         st = perform(s, &aimed, aim);
     }

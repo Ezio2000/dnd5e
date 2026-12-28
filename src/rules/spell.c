@@ -1,7 +1,7 @@
 // Spellcasting: access to spells, slots and components, casting, readying, preparing.
 #include "engine/session.h"
 
-// --- access -----------------------------------------------------------------------------------------------
+// --- access ----------------------------------------------------------------------------------------------------------
 static bool class_has_ritual_book(session *s, def_id cls)
 {
     return db_def(s->db, cls)->kind == K_CLASS && DB_GET(s->db, class, cls)->caster.ritual_book;
@@ -145,7 +145,7 @@ u32 list_spells(session *s, ent *e, def_id *out, u32 cap)
     return n;
 }
 
-// --- components and slots -------------------------------------------------------------------------------------
+// --- components and slots --------------------------------------------------------------------------------------------
 static bool has_focus(session *s, ent *e, def_id cls)
 {
     if (has_tagged_effect(s, e, "spellcasting_focus"))
@@ -290,7 +290,7 @@ static status choose_slot(session *s, use_ctx *u, const spell_access *a, i32 wan
     return DND_OK;
 }
 
-// --- spells kept for later (Ring of Spell Storing) ----------------------------------------------------------------------------
+// --- spells kept for later (Ring of Spell Storing) -------------------------------------------------------------------
 i32 stored_levels(session *s, item_id box)
 {
     i32 sum = 0;
@@ -409,7 +409,8 @@ static status cast_from_item(session *s, use_ctx *u, const dnd_command *cmd)
             TRY(ability_check(s, u->actor, ability, skill, 0, 10 + level, 0, i->def, 0, &ok, nullptr));
             if (!ok) {
                 u->cancelled = true;
-                EMIT(s, SPELL_FAILED, spell_failed, i->def, .who = u->actor, .spell = u->spell, .reason = "scroll_failed");
+                EMIT(s, SPELL_FAILED, spell_failed, i->def, .who = u->actor, .spell = u->spell,
+                     .reason = "scroll_failed");
                 return take_item(s, u->item, 1);
             }
         }
@@ -444,9 +445,9 @@ static status cast_from_item(session *s, use_ctx *u, const dnd_command *cmd)
     return DND_OK;
 }
 
-// "If you cast a spell that has a casting time of 1 minute or longer, you must take the Magic action on each turn of that
-// casting, and you must maintain Concentration while you do so. If your Concentration is broken, the spell fails, but you
-// don't expend a spell slot." Every `cast` of the same spell is one turn's work.
+// "If you cast a spell that has a casting time of 1 minute or longer, you must take the Magic action on each turn of
+// that casting, and you must maintain Concentration while you do so. If your Concentration is broken, the spell fails,
+// but you don't expend a spell slot." Every `cast` of the same spell is one turn's work.
 // "Nor can you cast a level 1+ spell on this turn after modifying a spell in this way."
 static bool after_quickening(const session *s, const ent *e, const spell_def *sp)
 {
@@ -695,7 +696,7 @@ status trigger_use(session *s, ent_id who, action_src src, def_id spell, rctx *t
     return perform(s, &u, nullptr);
 }
 
-// --- Ready ---------------------------------------------------------------------------------------------------------------
+// --- Ready -----------------------------------------------------------------------------------------------------------
 // Variables of the `readied` effect: what is held, spell slot, trigger kind, watched creature, range.
 enum ready_kind : u8 { READY_MANUAL, READY_APPROACH, READY_ATTACK, READY_CAST, READY_MOVE };
 
@@ -817,7 +818,7 @@ status release_ready(session *s, ent_id who, const dnd_command *cmd, rctx *trigg
     return perform(s, &u, cmd);
 }
 
-// --- learning and preparing ---------------------------------------------------------------------------------------------------
+// --- learning and preparing ------------------------------------------------------------------------------------------
 bool on_class_list(session *s, def_id spell, def_id cls)
 {
     const spell_def *sp = db_spell(s->db, spell);

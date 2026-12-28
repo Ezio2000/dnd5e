@@ -1,6 +1,6 @@
 // SRD 5.2.1 character origins: species and backgrounds.
 
-// --- dragonborn -----------------------------------------------------------------------------------
+// --- dragonborn ------------------------------------------------------------------------------------------------------
 species dragonborn "Dragonborn" {
   size medium; speed 30; type humanoid
   level 1 [draconic_ancestry breath_weapon darkvision_60]
@@ -59,7 +59,7 @@ trait draconic_flight "Draconic Flight" {
   }
 }
 
-// --- dwarf ------------------------------------------------------------------------------------------
+// --- dwarf -----------------------------------------------------------------------------------------------------------
 species dwarf "Dwarf" {
   size medium; speed 30; type humanoid
   level 1 [darkvision_120 dwarven_resilience dwarven_toughness stonecunning]
@@ -80,7 +80,7 @@ trait stonecunning "Stonecunning" {
   }
 }
 
-// --- elf --------------------------------------------------------------------------------------------
+// --- elf -------------------------------------------------------------------------------------------------------------
 species elf "Elf" {
   size medium; speed 30; type humanoid
   level 1 [darkvision_60 elven_lineage fey_ancestry keen_senses trance]
@@ -110,7 +110,7 @@ trait fey_ancestry "Fey Ancestry" { advantage save when against(charmed) }
 trait keen_senses "Keen Senses" { choose skill 1 from [insight perception survival] }
 trait trance "Trance" { tags [trance]; flag no_sleep } // a Long Rest takes 4 hours
 
-// --- gnome -----------------------------------------------------------------------------------------
+// --- gnome -----------------------------------------------------------------------------------------------------------
 species gnome "Gnome" {
   size small; speed 30; type humanoid
   level 1 [darkvision_60 gnomish_cunning gnomish_lineage]
@@ -144,7 +144,7 @@ item clockwork_device "Clockwork Device" { // Tiny; AC 5, 1 Hit Point
   bonus_action activate "Activate the Clockwork Device" { narrative "The device produces its effect, chosen when it was built." }
 }
 
-// --- goliath ----------------------------------------------------------------------------------------
+// --- goliath ---------------------------------------------------------------------------------------------------------
 species goliath "Goliath" {
   size medium; speed 35; type humanoid
   level 1 [giant_ancestry powerful_build]
@@ -213,7 +213,7 @@ trait powerful_build "Powerful Build" {
   mult carry 2
 }
 
-// --- halfling ---------------------------------------------------------------------------------------
+// --- halfling --------------------------------------------------------------------------------------------------------
 species halfling "Halfling" {
   size small; speed 30; type humanoid
   level 1 [brave halfling_nimbleness luck naturally_stealthy]
@@ -223,7 +223,7 @@ trait halfling_nimbleness "Halfling Nimbleness" { tags [slips_past_larger] }
 trait luck "Luck" { on d20_rolled when d20 == 1 { reroll() } }
 trait naturally_stealthy "Naturally Stealthy" { tags [hides_behind_creatures] }
 
-// --- human -------------------------------------------------------------------------------------------
+// --- human -----------------------------------------------------------------------------------------------------------
 species human "Human" {
   size [small medium]; speed 30; type humanoid
   level 1 [resourceful skillful versatile]
@@ -232,7 +232,7 @@ trait resourceful "Resourceful" { on long_rest { inspire(self) } }
 trait skillful "Skillful" { choose skill 1 }
 trait versatile "Versatile" { choose feat 1 category origin }
 
-// --- orc ----------------------------------------------------------------------------------------------
+// --- orc -------------------------------------------------------------------------------------------------------------
 species orc "Orc" {
   size medium; speed 30; type humanoid
   level 1 [adrenaline_rush darkvision_120 relentless_endurance]
@@ -247,7 +247,7 @@ trait relentless_endurance "Relentless Endurance" {
   on zero_hp once long ask "relentless_endurance" { survive() }
 }
 
-// --- tiefling -----------------------------------------------------------------------------------------
+// --- tiefling --------------------------------------------------------------------------------------------------------
 species tiefling "Tiefling" {
   size [small medium]; speed 30; type humanoid
   level 1 [darkvision_60 fiendish_legacy]
@@ -277,7 +277,7 @@ trait fiendish_legacy "Fiendish Legacy" {
   }
 }
 
-// --- backgrounds ----------------------------------------------------------------------------------------
+// --- backgrounds -----------------------------------------------------------------------------------------------------
 background acolyte "Acolyte" {
   abilities [int wis cha]
   feat magic_initiate_cleric

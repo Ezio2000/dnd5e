@@ -20,7 +20,7 @@ constexpr u32 MAX_DMG = 16;
 constexpr u32 MAX_DEPTH = 40;
 constexpr u32 COMMAND_FUEL = 4'000'000;
 
-// --- contexts -----------------------------------------------------------------------------------
+// --- contexts --------------------------------------------------------------------------------------------------------
 
 struct rctx;
 
@@ -216,7 +216,7 @@ typedef struct rctx {
     bool harmful; // ... with a script that deals damage
 } rctx;
 
-// --- session ------------------------------------------------------------------------------------
+// --- session ---------------------------------------------------------------------------------------------------------
 typedef struct open_stat {
     const struct open_stat *outer;
     ent_id who;
@@ -313,7 +313,7 @@ void emit_event(session *s, const dnd_event *ev);
     emit_event((s), &(dnd_event){.type = DND_EV_##upper, .cause = (cause_), .u.lower = {__VA_ARGS__}})
 void note(session *s, ent_id who, const char *key, def_id rule, i32 value);
 
-// --- decisions ----------------------------------------------------------------------------------
+// --- decisions -------------------------------------------------------------------------------------------------------
 [[nodiscard]] u32 controller_of(session *s, const ent *e);
 [[nodiscard]] status ask(session *s, const dnd_decision *d, i64 *answers, u32 cap, u32 *n);
 [[nodiscard]] bool answered_beforehand(const session *s, const char *prompt); // `choices` of the command
@@ -335,13 +335,13 @@ void note(session *s, ent_id who, const char *key, def_id rule, i32 value);
 [[nodiscard]] bool parse_answer(session *s, const dnd_decision *d, const char *text, i64 *out, u32 cap,
                                 u32 *n);
 
-// --- dice -----------------------------------------------------------------------------------------
+// --- dice ------------------------------------------------------------------------------------------------------------
 [[nodiscard]] status roll_die(session *s, ent_id who, const char *purpose, i32 sides, i32 *out);
 [[nodiscard]] status roll_dice(session *s, ent_id who, const char *purpose, dice_t d, i32 *total);
 [[nodiscard]] status roll_many(session *s, ent_id who, const char *purpose, i32 n, i32 sides,
                                u8 *out);
 
-// --- scripts --------------------------------------------------------------------------------------
+// --- scripts ---------------------------------------------------------------------------------------------------------
 [[nodiscard]] status vm_run(rctx *c, code_ref code, i64 *result);
 [[nodiscard]] status num_eval(rctx *c, num n, i32 *out);
 [[nodiscard]] i32 num_now(session *s, ent_id self, eff_id eff, num n); // for queries: never asks
@@ -354,7 +354,7 @@ void note(session *s, ent_id who, const char *key, def_id rule, i32 value);
 [[nodiscard]] rctx ctx_for_effect(session *s, const effect *f);
 [[nodiscard]] rctx ctx_for_entity(session *s, ent_id self);
 
-// --- events and hooks ----------------------------------------------------------------------------
+// --- events and hooks ------------------------------------------------------------------------------------------------
 typedef struct fire_args {
     ent_id role[2];  // creatures in role 0 and 1
     rctx ctx;        // template: contexts filled in, self/eff set per hook
@@ -371,7 +371,7 @@ typedef struct fire_args {
 void derive_triggers(session *s, ent *e);
 void renew_hooks(session *s, effect *f, enum usage_per rest); // `once short|long` hooks after a rest
 
-// --- statistics ----------------------------------------------------------------------------------
+// --- statistics ------------------------------------------------------------------------------------------------------
 void derive(session *s, ent *e);
 void mark_dirty(session *s, ent *e);
 [[nodiscard]] bool has_flag(session *s, ent *e, enum flag_id f);
@@ -420,7 +420,7 @@ typedef struct eff_iter {
 [[nodiscard]] eff_iter eff_begin_stat(session *s, const ent *e, stat_id st);
 [[nodiscard]] const effect_def *eff_next(eff_iter *it, effect **f, def_id *def);
 
-// --- effects -------------------------------------------------------------------------------------
+// --- effects ---------------------------------------------------------------------------------------------------------
 typedef struct apply_args {
     def_id def;
     ent_id source;
@@ -469,7 +469,7 @@ void cast_hold(session *s, cast_id id); // until cast_release()
 [[nodiscard]] status end_concentration(session *s, ent_id who);
 [[nodiscard]] status start_concentration(session *s, ent_id who, cast_id id);
 
-// --- D20 tests -----------------------------------------------------------------------------------
+// --- D20 tests -------------------------------------------------------------------------------------------------------
 [[nodiscard]] status run_test(session *s, test_ctx *t, atk_ctx *atk, use_ctx *use);
 void settle_outcome(test_ctx *t, const atk_ctx *atk); // total and success from the die and bonuses
 [[nodiscard]] i32 test_edge(const test_ctx *t);       // 1 Advantage, -1 Disadvantage, 0 neither
@@ -497,7 +497,7 @@ typedef struct save_req {
 void report_test(session *s, const test_ctx *t, bool revised); // tells the host about the roll
 [[nodiscard]] status preview_test(session *s, test_ctx *t); // bonus, terms and Advantage, but no roll
 
-// --- damage and healing --------------------------------------------------------------------------
+// --- damage and healing ----------------------------------------------------------------------------------------------
 void dmg_add(dmg_ctx *d, dice_t dice, u32 type, def_id from);
 [[nodiscard]] status dmg_roll_all(session *s, dmg_ctx *d, use_ctx *use);
 [[nodiscard]] status dmg_apply(session *s, dmg_ctx *d, ent_id target, i32 num, i32 den, use_ctx *use);
@@ -518,7 +518,7 @@ void set_temp_hp(session *s, ent *e, i32 n); // likewise
 [[nodiscard]] status lose_hp(session *s, ent_id who, i32 amount, def_id cause); // not damage
 [[nodiscard]] status clamp_hp(session *s, ent *e);
 
-// --- space ---------------------------------------------------------------------------------------
+// --- space -----------------------------------------------------------------------------------------------------------
 [[nodiscard]] bool same_map(const ent *a, const ent *b);
 [[nodiscard]] i32 distance_ft(session *s, ent *a, ent *b);      // INT32_MAX on different maps
 [[nodiscard]] i32 distance_point(session *s, ent *a, point p);
@@ -555,7 +555,7 @@ typedef struct area_shape_inst {
 [[nodiscard]] bool area_has_entity(session *s, const area_inst *a, ent *e);
 [[nodiscard]] u32 area_entities(session *s, const area_inst *a, ent_id *out, u32 cap);
 
-// --- movement ------------------------------------------------------------------------------------
+// --- movement --------------------------------------------------------------------------------------------------------
 // path.c
 typedef struct step_info {
     bool ok;
@@ -606,7 +606,7 @@ void reach_free(session *s, reach_map *r);
 [[nodiscard]] bool is_steered(session *s, const ent *mount);    // it acts on its rider's turn
 [[nodiscard]] status ride_along(session *s, ent_id rider);      // the mount takes over its rider's Initiative
 
-// --- zones ---------------------------------------------------------------------------------------
+// --- zones -----------------------------------------------------------------------------------------------------------
 typedef struct zone_args {
     def_id def;
     point at;
@@ -651,7 +651,7 @@ typedef struct zone_args {
 // Whether teleporting is possible; crossing some boundaries takes a saving throw.
 [[nodiscard]] status may_teleport(session *s, ent_id who, point to, bool *ok);
 
-// --- actions and combat ----------------------------------------------------------------------------
+// --- actions and combat ----------------------------------------------------------------------------------------------
 [[nodiscard]] status perform(session *s, use_ctx *u, const dnd_command *cmd); // target, pay, resolve
 [[nodiscard]] status declare_use(session *s, use_ctx *u); // numbers, then features that modify the use
 [[nodiscard]] status bounce_spell(session *s, const use_ctx *spell, ent_id by, ent_id onto);
@@ -661,7 +661,8 @@ void inherit_numbers(session *s, const ent *e, use_ctx *u); // from the effect o
 [[nodiscard]] status use_action(session *s, ent_id actor, def_id action, const dnd_command *cmd);
 [[nodiscard]] status cast_spell(session *s, ent_id actor, def_id spell, const dnd_command *cmd);
 [[nodiscard]] status cast_free(session *s, use_ctx *parent, ent_id actor, def_id spell, i32 level,
-                               const ent_id *targets, u32 n, point at, bool has_point, rctx *trigger, const dnd_command *cmd, bool bare);
+                               const ent_id *targets, u32 n, point at, bool has_point, rctx *trigger,
+                               const dnd_command *cmd, bool bare);
 // Whether the creature can provide the components of a spell that an action of its own casts.
 [[nodiscard]] status may_cast(session *s, ent_id who, def_id spell, bool bare);
 [[nodiscard]] bool needs_no_components(const use_ctx *u); // cast by an item, or by a stat block that says so
@@ -682,7 +683,8 @@ typedef struct action_src {
 [[nodiscard]] u32 list_actions(session *s, ent *e, action_src *out, u32 cap);
 [[nodiscard]] bool aims_at_creatures(const action_def *a);
 [[nodiscard]] u32 possible_targets(session *s, ent *e, const action_src *src, def_id spell, ent_id *out, u32 cap);
-[[nodiscard]] status perform_free(session *s, ent_id who, def_id action, ent_id target, const dnd_command *aim, bool *done);
+[[nodiscard]] status perform_free(session *s, ent_id who, def_id action, ent_id target, const dnd_command *aim,
+                                  bool *done);
 [[nodiscard]] bool could_perform(session *s, ent *e, def_id action, ent_id target);
 [[nodiscard]] ent *begins_at(session *s, const use_ctx *u, ent *actor); // whose space it is measured from
 [[nodiscard]] action_src find_action(session *s, ent *e, def_id action);
@@ -732,7 +734,7 @@ void reset_turn(session *s, ent *e);
 [[nodiscard]] status check_cost(session *s, ent *e, enum cost_kind k, i32 n, bool magic, u32 flags,
                                 def_id action);
 
-// --- spellcasting ----------------------------------------------------------------------------------
+// --- spellcasting ----------------------------------------------------------------------------------------------------
 [[nodiscard]] i32 slots_max(session *s, ent *e, u32 level);
 [[nodiscard]] i32 slots_left(session *s, ent *e, u32 level);
 [[nodiscard]] i32 pact_level(session *s, ent *e);
@@ -774,7 +776,7 @@ typedef struct spell_access {
 [[nodiscard]] status monster_cast_cost(session *s, ent *e, def_id spellcasting);
 [[nodiscard]] i32 max_spell_level(session *s, ent *e, def_id cls);
 
-// --- resources ---------------------------------------------------------------------------------------
+// --- resources -------------------------------------------------------------------------------------------------------
 [[nodiscard]] i32 uses_spent(session *s, ent_id owner, item_id item, def_id key);
 [[nodiscard]] status uses_add(session *s, ent_id owner, item_id item, def_id key, i32 delta);
 [[nodiscard]] item_id usage_item(session *s, def_id action, item_id thing); // `thing` if it counts the uses itself
@@ -786,7 +788,7 @@ void free_uses(session *s, u32 first);
 [[nodiscard]] status resource_change(session *s, ent *e, def_id res, i32 delta);
 [[nodiscard]] status recharge_uses(session *s, ent *e, enum usage_per per);
 
-// --- items ---------------------------------------------------------------------------------------------
+// --- items -----------------------------------------------------------------------------------------------------------
 [[nodiscard]] status give_item(session *s, ent_id who, def_id def, def_id base, i32 qty, item_id *out);
 void inscribe(session *s, item_id id, def_id spell); // makes it a scroll of this spell
 void put_inside(session *s, item *i, item_id box); // 0 = out of its container
@@ -828,7 +830,7 @@ void forget_ammunition(session *s, ent_id who); // 0 = everybody's
 [[nodiscard]] status attune_now(session *s, ent_id who, item_id id);
 [[nodiscard]] status identify_now(session *s, ent_id who, item_id id);
 
-// --- creatures -------------------------------------------------------------------------------------------
+// --- creatures -------------------------------------------------------------------------------------------------------
 typedef struct spawn_args {
     def_id monster;
     sv name;
@@ -862,7 +864,7 @@ typedef struct spawn_args {
 [[nodiscard]] bool has_tagged_effect(session *s, ent *e, const char *tag);
 [[nodiscard]] bool has_choice(session *s, ent_id who, u8 kind, u32 value);
 
-// --- time, rest, exploration ---------------------------------------------------------------------------
+// --- time, rest, exploration -----------------------------------------------------------------------------------------
 [[nodiscard]] status pass_time(session *s, i64 seconds);
 [[nodiscard]] status breathe(session *s, ent_id who, i64 seconds); // drowning and suffocation
 [[nodiscard]] bool in_sunlight(session *s, ent *e);

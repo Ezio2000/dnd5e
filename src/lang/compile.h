@@ -69,11 +69,11 @@ typedef struct cc {
 void cc_init(cc *c, dnd_content *db, u32 file, u32 pos, u32 line);
 void cc_free(cc *c);
 
-// --- diagnostics ---
+// --- diagnostics -----------------------------------------------------------------------------------------------------
 void cc_error(cc *c, const char *fmt, ...); // %s string, %d int, %v sv
 void cc_warn(cc *c, const char *fmt, ...);
 
-// --- token stream ---
+// --- token stream ----------------------------------------------------------------------------------------------------
 void cc_next(cc *c);
 [[nodiscard]] bool cc_is(const cc *c, u16 op);
 [[nodiscard]] bool cc_is_id(const cc *c, const char *word);
@@ -91,14 +91,14 @@ void cc_end_prop(cc *c);
 void cc_skip_block(cc *c);                // current token is '{'
 [[nodiscard]] str_id cc_intern(cc *c, sv s);
 
-// --- names ---
+// --- names -----------------------------------------------------------------------------------------------------------
 [[nodiscard]] def_id cc_resolve(cc *c, def_kind kind, sv name); // relative to scope; 0 if unknown
 [[nodiscard]] sv cc_dotted(cc *c);                              // consumes `a.b.c`
 [[nodiscard]] def_id cc_ref(cc *c, def_kind kind);              // consumes a (dotted) name
 [[nodiscard]] u32 cc_enum(cc *c, def_kind kind);                // registry index
 [[nodiscard]] u64 cc_enum_mask(cc *c, def_kind kind);           // `x` or `[x y z]`
 
-// --- code ---
+// --- code ------------------------------------------------------------------------------------------------------------
 typedef struct value_src { // constant or computed
     bool is_const;
     i64 k;
@@ -111,7 +111,7 @@ typedef struct value_src { // constant or computed
 [[nodiscard]] code_ref cc_block_code(cc *c, u32 cx); // `{ statements }`
 void cc_fn_code(cc *c, fn_def *fn);
 
-// --- shared tables ---
+// --- shared tables ---------------------------------------------------------------------------------------------------
 [[nodiscard]] vtype vt_parse(sv name);
 [[nodiscard]] vtype cc_var_type(cc *c); // `: type` after the name of a variable, VT_VOID if there is none
 [[nodiscard]] const char *vt_name(vtype t);

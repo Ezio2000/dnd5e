@@ -1,7 +1,7 @@
 // Damage, healing, dying and coming back.
 #include "engine/session.h"
 
-// --- building and rolling ---------------------------------------------------------------------------------
+// --- building and rolling --------------------------------------------------------------------------------------------
 static u8 main_type(const dmg_ctx *d)
 {
     if (d->atk != nullptr && d->atk->dmg_type != NO_INDEX)
@@ -92,7 +92,7 @@ status dmg_roll_all(session *s, dmg_ctx *d, use_ctx *use)
     return DND_OK;
 }
 
-// --- dropping to zero ------------------------------------------------------------------------------------------
+// --- dropping to zero ------------------------------------------------------------------------------------------------
 void set_hp(session *s, ent *e, i32 hp)
 {
     if (e->hp == hp)
@@ -210,7 +210,8 @@ status dmg_apply(session *s, dmg_ctx *d, ent_id target, i32 num_, i32 den_, use_
         return DND_OK;
     i32 reduce = d->reduction;
     u64 resist = damage_mask(s, e, ST_RESIST, &how);
-    if (is_underwater(s, e) && (d->cause == 0 || !db_has_tag(s->db, d->cause, str_find(&s->db->strings, SV("burns_underwater")))))
+    if (is_underwater(s, e) &&
+        (d->cause == 0 || !db_has_tag(s->db, d->cause, str_find(&s->db->strings, SV("burns_underwater")))))
         resist |= bit64(db_index(s->db, s->db->wk.fire));
     const u64 weak = damage_mask(s, e, ST_VULNERABLE, &how);
     ent *dealer = E(s, d->dealer);
@@ -310,7 +311,7 @@ status deal_simple(session *s, ent_id target, ent_id dealer, dice_t dice, u32 ty
     return DND_OK;
 }
 
-// --- healing --------------------------------------------------------------------------------------------------------------
+// --- healing ---------------------------------------------------------------------------------------------------------
 static status wake_up(session *s, ent_id who)
 {
     ent *e = E(s, who);
@@ -391,7 +392,7 @@ status lower_max_hp(session *s, ent_id who, i32 amount)
     return clamp_hp(s, e);
 }
 
-// --- death ----------------------------------------------------------------------------------------------------------------------
+// --- death -----------------------------------------------------------------------------------------------------------
 status kill_entity(session *s, ent_id who, ent_id killer, def_id cause)
 {
     ent *e = E(s, who);

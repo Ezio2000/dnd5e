@@ -22,7 +22,7 @@ static void check(bool ok, const char *what, int line)
 }
 #define CHECK(...) check((__VA_ARGS__), #__VA_ARGS__, __LINE__)
 
-// --- an allocator that watches its callers -------------------------------------------------------------------------
+// --- an allocator that watches its callers ---------------------------------------------------------------------------
 typedef struct watcher {
     usize live, blocks, calls;
     usize fail_at; // this allocation fails, and all that follow; 0 = never
@@ -64,7 +64,7 @@ static void *watch(void *user, void *p, size_t old_size, size_t new_size)
     return b + 1;
 }
 
-// --- base layer -----------------------------------------------------------------------------------------------------
+// --- base layer ------------------------------------------------------------------------------------------------------
 static void test_arithmetic(void)
 {
     CHECK(floor_div(-1, 2) == -1 && floor_div(1, 2) == 0 && floor_div(-4, 2) == -2 && floor_div(7, -2) == -4);
@@ -126,7 +126,8 @@ static void test_json(void)
     const dnd_allocator a = {watch, &w};
     arena mem;
     arena_init(&mem, &a);
-    const json *j = parse(&mem, " {\"a\": [1, -2.75, 3e2], \"b\": {\"c\": \"x\\n\\u00e9\\ud83d\\ude00\"}, \"t\": true, \"n\": null} ");
+    const json *j = parse(&mem,
+                          " {\"a\": [1, -2.75, 3e2], \"b\": {\"c\": \"x\\n\\u00e9\\ud83d\\ude00\"}, \"t\": true, \"n\": null} ");
     CHECK(j != nullptr && j->type == J_OBJ && j->count == 4);
     const json *list = json_get(j, "a");
     CHECK(list != nullptr && list->count == 3 && list->child->num == 1 && list->child->next->num == -2 &&
@@ -142,7 +143,8 @@ static void test_json(void)
         const char *text;
         i64 value;
     } numbers[] = {{"9223372036854775807", INT64_MAX}, {"-9223372036854775808", INT64_MIN}, {"1e30", INT64_MAX},
-                   {"-99999999999999999999", INT64_MIN}, {"2.5e1", 25}, {"125e-1", 12}, {"0.9", 0}, {"-0", 0}, {"1E2", 100},
+                   {"-99999999999999999999", INT64_MIN}, {"2.5e1", 25}, {"125e-1", 12}, {"0.9", 0}, {"-0", 0}, {"1E2",
+                    100},
                    {"0.00000000000000000000000001", 0}, {"12345.678e2", 1'234'567}};
     for (u32 i = 0; i < countof(numbers); i++) {
         const json *n = parse(&mem, numbers[i].text);
@@ -203,7 +205,7 @@ static void test_containers(void)
     CHECK(w.live == 0 && !w.cheated);
 }
 
-// --- the content language ------------------------------------------------------------------------------------------------
+// --- the content language --------------------------------------------------------------------------------------------
 // The least the rules kernel works with: everything it knows by name, without any content.
 static const char CORE[] =
 #define NEEDS_EFFECT(n) "condition " #n " \"" #n "\" { }\n"
@@ -341,7 +343,7 @@ static void test_diagnostics(void)
     REFUSED("monster cat \"Cat\" { size tiny; type beast; ac 10; hp 7 2d6; speed 999999 }", 1, "out of range");
 }
 
-// --- modding ------------------------------------------------------------------------------------------------------------
+// --- modding ---------------------------------------------------------------------------------------------------------
 static void test_patches(void)
 {
     dnd_content *c = compile(nullptr,
@@ -361,7 +363,7 @@ static void test_patches(void)
     dnd_content_destroy(c);
 }
 
-// --- memory --------------------------------------------------------------------------------------------------------------
+// --- memory ----------------------------------------------------------------------------------------------------------
 static dnd_status small_game(const dnd_allocator *a)
 {
     dnd_content *c = nullptr;
@@ -382,7 +384,8 @@ static dnd_status small_game(const dnd_allocator *a)
         st = dnd_session_create(c, &(dnd_config){.seed = 4, .entities = 8, .effects = 8, .items = 8}, &s);
     static const char *const requests[] = {
         "{\"op\":\"map\",\"map\":1,\"width\":8,\"height\":8,\"terrain\":\"floor\"}",
-        "{\"op\":\"spawn\",\"monster\":\"rat\",\"at\":[1,1,0,1]}", "{\"op\":\"spawn\",\"monster\":\"rat\",\"at\":[2,1,0,1]}",
+        "{\"op\":\"spawn\",\"monster\":\"rat\",\"at\":[1,1,0,1]}",
+        "{\"op\":\"spawn\",\"monster\":\"rat\",\"at\":[2,1,0,1]}",
         "{\"op\":\"use\",\"actor\":1,\"action\":\"curse\",\"target\":2}", "{\"op\":\"sheet\",\"actor\":2}",
         "{\"op\":\"save_game\"}", "{\"op\":\"start_combat\"}", "{\"op\":\"end_turn\"}"};
     for (u32 i = 0; i < countof(requests) && st == DND_OK; i++) {
@@ -450,7 +453,9 @@ static dnd_status compile_srd(const dnd_allocator *a)
 static dnd_status large_game(const dnd_allocator *a)
 {
     dnd_session *s = nullptr;
-    dnd_status st = dnd_session_create(srd_content(), &(dnd_config){.alloc = *a, .seed = 4, .entities = 4, .effects = 8, .items = 8}, &s);
+    dnd_status st = dnd_session_create(srd_content(),
+                                       &(dnd_config){.alloc = *a, .seed = 4, .entities = 4, .effects = 8, .items = 8},
+                                       &s);
     static const char *const requests[] = {
         "{\"op\":\"map\",\"map\":1,\"width\":30,\"height\":30,\"terrain\":\"floor\"}",
         "{\"op\":\"spawn\",\"monster\":\"lich\",\"at\":[1,1,0,1]}",
@@ -479,7 +484,8 @@ static void run_dry(dnd_status (*work)(const dnd_allocator *), usize points, con
         const usize n = w.fail_at;
         const dnd_status st = work(&a);
         if (st != DND_E_NOMEM || w.live != 0 || w.cheated)
-            fprintf(stderr, "  %s, allocation %zu of %zu: status %d, %zu bytes left\n", what, n, total, (int)st, w.live);
+            fprintf(stderr, "  %s, allocation %zu of %zu: status %d, %zu bytes left\n", what, n, total, (int)st,
+                    w.live);
         CHECK(st == DND_E_NOMEM && w.live == 0 && !w.cheated);
     }
 }
@@ -490,7 +496,7 @@ static void test_much_memory(void)
     run_dry(large_game, 400, "game");
 }
 
-// --- the public interface -------------------------------------------------------------------------------------------------
+// --- the public interface --------------------------------------------------------------------------------------------
 static const json *query(dnd_session *s, arena *mem, const char *request)
 {
     const char *r = dnd_call(s, request, strlen(request));
@@ -506,7 +512,8 @@ static const char *sample_value(sv type)
         const char *type, *value;
     } samples[] = {{"int", "1"}, {"bool", "true"}, {"text", "\"x\""}, {"dice", "\"1d4\""}, {"point", "[1,1,0,1]"},
                    {"points", "[[1,1,0,1]]"}, {"direction", "[1,0]"}, {"creature", "1"}, {"creatures", "[1]"},
-                   {"item", "1"}, {"effect", "1"}, {"zone", "1"}, {"ints", "[3]"}, {"choices", "{\"a\":1}"}, {"any", "0"},
+                   {"item", "1"}, {"effect", "1"}, {"zone", "1"}, {"ints", "[3]"}, {"choices", "{\"a\":1}"}, {"any",
+                    "0"},
                    {"kind", "\"spell\""}};
     for (u32 i = 0; i < countof(samples); i++)
         if (sv_is(type, samples[i].type))
@@ -553,7 +560,8 @@ static void test_schema(void)
                 int n = snprintf(request, sizeof request, "{\"op\":\"%.*s\"", (int)name.n, name.p);
                 for (const json *q = json_get(op, "params")->child; q != nullptr; q = q->next)
                     if (q == p || json_int(q, "required", 0) != 0)
-                        n += snprintf(request + n, sizeof request - (usize)n, ",\"%.*s\":%s", (int)json_str(q, "name").n,
+                        n += snprintf(request + n, sizeof request - (usize)n, ",\"%.*s\":%s",
+                                      (int)json_str(q, "name").n,
                                       json_str(q, "name").p, sample_value(json_str(q, "type")));
                 snprintf(request + n, sizeof request - (usize)n, "}");
                 const json *error = json_get(query(s, &mem, request), "error");
@@ -588,7 +596,8 @@ static void test_api(void)
     dnd_entity e;
     CHECK(dnd_get_entity(s, 77, &e) == DND_E_NOT_FOUND);
     for (int i = 0; i < 40; i++) { // more than the tables hold at first
-        CHECK(dnd_submit(s, &(dnd_command){.type = DND_CMD_SPAWN, .def = dnd_content_find(c, "monster", "rat"), .a = i % 3}) == DND_OK);
+        CHECK(dnd_submit(s, &(dnd_command){.type = DND_CMD_SPAWN, .def = dnd_content_find(c, "monster", "rat"),
+                                           .a = i % 3}) == DND_OK);
         dnd_event ev;
         u32 events = 0;
         while (dnd_next_event(s, &ev))
@@ -638,7 +647,8 @@ static void test_lists(void) // the structured queries say the same as the JSON 
     u32 i = 0;
     for (const json *a = json_get(menu, "actions")->child; a != nullptr && i < n; a = a->next, i++)
         CHECK(sv_is(json_str(a, "action"), dnd_def_id(c, actions[i].action)) &&
-              (json_int(a, "available", 0) != 0) == actions[i].available && sv_is(json_str(a, "cost"), actions[i].cost) &&
+              (json_int(a, "available", 0) != 0) == actions[i].available &&
+              sv_is(json_str(a, "cost"), actions[i].cost) &&
               json_int(a, "uses_left", -1) == actions[i].uses_left);
     dnd_point path[32];
     int32_t cost = 0;
@@ -649,7 +659,7 @@ static void test_lists(void) // the structured queries say the same as the JSON 
     dnd_session_destroy(s);
 }
 
-// --- paths -------------------------------------------------------------------------------------------------------------
+// --- paths -----------------------------------------------------------------------------------------------------------
 static i32 movement_spent(dnd_session *s, dnd_id who, dnd_point *at, bool *fell)
 {
     i32 feet = 0;
@@ -669,20 +679,23 @@ static u32 below(rng *dice, u32 n) { return rng_u32(dice) % n; }
 static dnd_session *wilderness(u32 seed, rng *dice) // hills, water and trees, with all sorts of creatures between them
 {
     static const char *const grounds[] = {"wall", "rubble", "deep_water", "shallow_water", "tree", "ladder", "floor"};
-    static const char *const kinds[] = {"ogre", "giant_spider", "cat", "crocodile", "giant_eagle", "ghost", "roc", "hunter_shark"};
+    static const char *const kinds[] = {"ogre", "giant_spider", "cat", "crocodile", "giant_eagle", "ghost", "roc",
+                                        "hunter_shark"};
     dnd_content *c = srd_content();
     dnd_session *s = nullptr;
     CHECK(dnd_session_create(c, &(dnd_config){.seed = seed}, &s) == DND_OK);
     (void)dnd_submit(s, &(dnd_command){.type = DND_CMD_MAP, .point.map = 1, .a = 24, .b = 20});
     for (u32 i = 0; i < 120; i++) {
         const dnd_point p = {(i16)below(dice, 24), (i16)below(dice, 20), 0, 1, 0};
-        (void)dnd_submit(s, &(dnd_command){.type = DND_CMD_TERRAIN, .path = &p, .path_count = 1, .a = (i32)below(dice, 4),
+        (void)dnd_submit(s, &(dnd_command){.type = DND_CMD_TERRAIN, .path = &p, .path_count = 1,
+                                           .a = (i32)below(dice, 4),
                                            .def = dnd_content_find(c, "terrain", grounds[i % countof(grounds)])});
     }
     if (seed % 3 == 0)
         (void)dnd_submit(s, &(dnd_command){.type = DND_CMD_SET, .text = "underwater", .a = 1, .point.map = 1});
     for (u32 i = 0; i < countof(kinds); i++)
-        (void)dnd_submit(s, &(dnd_command){.type = DND_CMD_SPAWN, .def = dnd_content_find(c, "monster", kinds[i]), .a = i % 2,
+        (void)dnd_submit(s, &(dnd_command){.type = DND_CMD_SPAWN, .def = dnd_content_find(c, "monster", kinds[i]),
+                                           .a = i % 2,
                                            .point = {(i16)below(dice, 24), (i16)below(dice, 20), 0, 1, 0}});
     return s;
 }
@@ -701,7 +714,9 @@ static void test_paths(void) // what a way is said to cost is what it costs to g
             dnd_point path[256], at = {};
             i32 cost = 0;
             const u32 n = dnd_find_path(s, who, to, 0, mode, path, countof(path), &cost);
-            const dnd_status st = dnd_submit(s, &(dnd_command){.type = DND_CMD_MOVE, .actor = who, .point = to, .a = (i32)mode});
+            const dnd_status st = dnd_submit(s,
+                                             &(dnd_command){.type = DND_CMD_MOVE, .actor = who, .point = to,
+                                                            .a = (i32)mode});
             bool fell = false;
             const i32 spent = movement_spent(s, who, &at, &fell);
             if (st == DND_OK && !fell) {
@@ -745,7 +760,8 @@ int main(int argc, char **argv)
         void (*run)(void);
     } tests[] = {{"arithmetic", test_arithmetic}, {"random_numbers", test_random_numbers}, {"dice", test_dice},
                  {"json", test_json}, {"containers", test_containers}, {"scripts", test_scripts},
-                 {"diagnostics", test_diagnostics}, {"patches", test_patches}, {"memory", test_memory}, {"much_memory", test_much_memory},
+                 {"diagnostics", test_diagnostics}, {"patches", test_patches}, {"memory",
+                  test_memory}, {"much_memory", test_much_memory},
                  {"schema", test_schema}, {"api", test_api}, {"lists", test_lists}, {"paths", test_paths}};
     for (u32 i = 0; i < countof(tests); i++) {
         bool wanted = argc < 2;

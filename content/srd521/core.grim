@@ -3,7 +3,7 @@
 
 pack srd521 "System Reference Document 5.2.1" { license "CC-BY-4.0" }
 
-// --- abilities and skills (order fixes the registry index) -------------------------------------
+// --- abilities and skills (order fixes the registry index) -----------------------------------------------------------
 ability str "Strength"
 ability dex "Dexterity"
 ability con "Constitution"
@@ -95,7 +95,7 @@ language sylvan "Sylvan"
 language thieves_cant "Thieves' Cant"
 language undercommon "Undercommon"
 
-// --- rules options: `option` command, or rule(name) in scripts -----------------------------------
+// --- rules options: `option` command, or rule(name) in scripts -------------------------------------------------------
 option manual_dice = 0          // 1: players enter their own dice, 2: everyone does
 option initiative_scores = 0    // 1: use Initiative scores instead of rolling
 option group_initiative = 1     // identical monsters share one roll
@@ -114,7 +114,7 @@ option survival = 0             // 1: track food and water
 option sell_percent = 50        // resale value of equipment
 option long_rest_hours = 8
 
-// --- conditions ------------------------------------------------------------------------------------
+// --- conditions ------------------------------------------------------------------------------------------------------
 condition blinded "Blinded" {
   flag cant_see
   auto_fail check when relies_on_sight
@@ -213,7 +213,7 @@ condition unconscious "Unconscious" {
   on end when !self.dead { apply(self, prone, free: true) }
 }
 
-// --- states the kernel manages -----------------------------------------------------------------------
+// --- states the kernel manages ---------------------------------------------------------------------------------------
 effect hidden "Hidden" { conditions [invisible] }          // dc = Stealth total to beat
 effect dying "Dying" { conditions [unconscious] }          // 0 Hit Points
 effect knocked_out "Knocked Out" { conditions [unconscious] }
@@ -244,7 +244,7 @@ effect casting "Casting a Long Spell" (spell, held_slot, left, ritual) {
   }
 }
 
-// --- hazards -------------------------------------------------------------------------------------------
+// --- hazards ---------------------------------------------------------------------------------------------------------
 hazard burning "Burning" {
   tags [open_flame]
   on turn_start { damage(self, 1d4 fire) }
@@ -271,11 +271,11 @@ effect seasoned "Immune" (key) { multi; secret }
 hazard dehydration "Dehydration" { }
 hazard malnutrition "Malnutrition" { }
 
-// --- attitudes: apply these to nonplayer characters ------------------------------------------------------
+// --- attitudes: apply these to nonplayer characters ------------------------------------------------------------------
 effect friendly "Friendly" { advantage check as opponent when social }
 effect hostile "Hostile" { disadvantage check as opponent when social }
 
-// --- actions every creature can take -----------------------------------------------------------------------
+// --- actions every creature can take ---------------------------------------------------------------------------------
 fn travel_speed() -> int =
   self.flying ? speed_by(fly) : self.in_water && speed_by(swim) > 0 ? speed_by(swim) : self.speed
 fn special_speed() -> int = max(max(speed_by(fly), speed_by(swim)), max(speed_by(climb), speed_by(burrow)))
@@ -475,7 +475,7 @@ action stanch_wound "Stanch a Wound" {
   }
 }
 
-// --- weapon mastery properties -----------------------------------------------------------------------------
+// --- weapon mastery properties ---------------------------------------------------------------------------------------
 mastery cleave "Cleave" {
   on attack_done ask "cleave" when hit && melee && !acted(self, 3) && count(cleave_targets(self, target, weapon)) > 0 {
     mark_cleave(self)
@@ -522,7 +522,7 @@ effect vexing "Vex" (prey) {
   on attack_roll when target == prey { advantage(); end }
 }
 
-// --- terrain -------------------------------------------------------------------------------------------------
+// --- terrain ---------------------------------------------------------------------------------------------------------
 terrain floor "Floor"
 terrain wall "Wall" { blocks_move; blocks_sight; cover total; breaks masonry rubble }
 terrain rock "Solid Earth or Rock" { blocks_move; blocks_sight; cover total; earth }
@@ -547,7 +547,7 @@ terrain slippery_ice "Slippery Ice" { ice; difficult }
 terrain furniture "Furniture" { difficult; cover half; breaks piece_of_furniture floor }
 terrain door_locked "Locked Door" { blocks_move; blocks_sight; cover total; breaks wooden_door floor }
 
-// --- things that can be broken ---------------------------------------------------------------------------------
+// --- things that can be broken ---------------------------------------------------------------------------------------
 // What stands in a cell of breakable terrain is struck as one of these. For anything else in the scene there are objects of
 // four sizes, resilient or fragile; `set` gives them another Armor Class: cloth, paper, rope 11; crystal, glass, ice 13;
 // wood, bone 15; stone 17; iron, steel 19; mithral 21; adamantine 23. Poison and Psychic damage do nothing to them.

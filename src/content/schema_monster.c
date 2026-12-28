@@ -161,7 +161,8 @@ static bool monster_numbers(cc *c, sv key, monster_def *m)
     return true;
 }
 
-// The part of an id that a stat block and the one it extends may have in common: "slam" of "animated_object_large.slam".
+// The part of an id that a stat block and the one it extends may have in common: "slam" of
+// "animated_object_large.slam".
 static sv own_name(const dnd_content *db, def_id id)
 {
     sv v = sv_from(db_id(db, id));

@@ -27,7 +27,7 @@ static bool bools(const void *row, const u16 *at, u32 n)
 }
 #define BOOLS(row, list) bools((row), (list), countof(list))
 
-// --- tables ------------------------------------------------------------------------------------------------
+// --- tables ----------------------------------------------------------------------------------------------------------
 static bool rows_sound(const checker *c, enum table_id t)
 {
     const table_state *s = &c->w->hdr->t[t];
@@ -53,12 +53,14 @@ static bool rows_sound(const checker *c, enum table_id t)
 
 static bool header_sound(const checker *c)
 {
-    static const u16 map_bools[] = {offsetof(map_rec, lair), offsetof(map_rec, strong_wind), offsetof(map_rec, heavy_rain),
+    static const u16 map_bools[] = {offsetof(map_rec, lair), offsetof(map_rec, strong_wind),
+                                    offsetof(map_rec, heavy_rain),
                                     offsetof(map_rec, underwater), offsetof(map_rec, sunlit)};
     static const u16 fight_bools[] = {offsetof(combat_state, active), offsetof(combat_state, acted_legendary)};
     const world_hdr *h = c->w->hdr;
     if (!BOOLS(&h->combat, fight_bools) || h->forced_n > MAX_FORCED || h->combat.n > MAX_ORDER ||
-        (h->combat.active && h->combat.n > 0 && h->combat.current >= h->combat.n) || h->time < 0 || h->time > ANY_TIME ||
+        (h->combat.active && h->combat.n > 0 && h->combat.current >= h->combat.n) || h->time < 0 ||
+        h->time > ANY_TIME ||
         length(c, TB_CELL) > h->t[TB_CELL].cap)
         return false;
     for (u32 i = 0; i < MAX_MAPS; i++) {
@@ -75,7 +77,7 @@ static bool header_sound(const checker *c)
     return true;
 }
 
-// --- lists of an owner ------------------------------------------------------------------------------------------
+// --- lists of an owner -----------------------------------------------------------------------------------------------
 static bool outdone(const checker *c, const ent *e, const effect *f)
 {
     for (const effect *x = eff_get(c->w, e->eff_first); x != nullptr; x = eff_get(c->w, x->next))
@@ -162,8 +164,10 @@ static bool creature_sound(const checker *c, const ent *e)
 {
 #define T(m) offsetof(ent, turn) + offsetof(turn_state, m)
     static const u16 flags[] = {
-        offsetof(ent, pc), offsetof(ent, dead), offsetof(ent, stable), offsetof(ent, inspired), offsetof(ent, in_combat),
-        offsetof(ent, surprised), offsetof(ent, flying), offsetof(ent, climbing), offsetof(ent, no_body), offsetof(ent, extra_turn),
+        offsetof(ent, pc), offsetof(ent, dead), offsetof(ent, stable), offsetof(ent, inspired),
+            offsetof(ent, in_combat),
+        offsetof(ent, surprised), offsetof(ent, flying), offsetof(ent, climbing), offsetof(ent, no_body),
+        offsetof(ent, extra_turn),
         offsetof(ent, independent), T(action_used), T(bonus_used), T(reaction_used), T(object_used), T(attack_open),
         T(extra_haste), T(haste_attack), T(loaded_shot), T(light_done), T(nick_done), T(cleave_done)};
 #undef T
@@ -173,8 +177,10 @@ static bool creature_sound(const checker *c, const ent *e)
         e->xp < 0 || e->money < 0 || e->money > ANY_TIME || !place_sound(c, e->pos) || e->summon_level > 9 ||
         !of_kind(c, e->monster, K_MONSTER) || !of_kind(c, e->form, K_MONSTER) ||
         !of_kind(c, e->species, K_SPECIES) || !of_kind(c, e->background, K_BACKGROUND) ||
-        !of_kind(c, e->turn.multi, K_ACTION) || !when(e->stable_until) || !when(e->last_long_rest) || !when(e->last_short_rest) ||
-        !when(e->created) || !when(e->ice_stamp) || !when(e->rest_broken) || !amount(e->rest_left) || !when(e->died_at) || !when(e->preserved_at))
+        !of_kind(c, e->turn.multi, K_ACTION) || !when(e->stable_until) || !when(e->last_long_rest) ||
+        !when(e->last_short_rest) ||
+        !when(e->created) || !when(e->ice_stamp) || !when(e->rest_broken) || !amount(e->rest_left) ||
+        !when(e->died_at) || !when(e->preserved_at))
         return false;
     for (u32 i = 0; i < e->n_cls; i++)
         if (e->cls[i].cls == 0 || !of_kind(c, e->cls[i].cls, K_CLASS) || !of_kind(c, e->cls[i].sub, K_SUBCLASS) ||
@@ -191,7 +197,8 @@ static bool creature_sound(const checker *c, const ent *e)
 
 static bool effect_sound(const checker *c, const effect *f)
 {
-    return f->def != 0 && of_kind(c, f->def, K_EFFECT) && f->origin < c->db->defs.len && when(f->expires) && when(f->since) &&
+    return f->def != 0 && of_kind(c, f->def, K_EFFECT) && f->origin < c->db->defs.len && when(f->expires) &&
+        when(f->since) &&
            f->until <= UNTIL_DAWN && !(f->state & EFS_ENDING);
 }
 
@@ -209,7 +216,8 @@ static bool item_sound(const checker *c, const item *i)
 
 static bool cast_sound(const checker *c, const cast_rec *k)
 {
-    static const u16 flags[] = {offsetof(cast_rec, concentration), offsetof(cast_rec, ritual), offsetof(cast_rec, ended)};
+    static const u16 flags[] = {offsetof(cast_rec, concentration), offsetof(cast_rec, ritual),
+                                offsetof(cast_rec, ended)};
     u32 refs = 0;
     FOR_ROWS(c->w, TB_EFFECT, effect, f)
         refs += f->cast == k->h.id;

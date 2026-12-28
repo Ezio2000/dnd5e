@@ -99,7 +99,7 @@ static bool expand(runner *r, const char *in, char *out, usize cap)
     return true;
 }
 
-// --- matching --------------------------------------------------------------------------------------------
+// --- matching --------------------------------------------------------------------------------------------------------
 static bool number_fits(const char *want, u32 n, i64 v)
 {
     char buf[64];
@@ -186,7 +186,7 @@ static const json *find_event(const runner *r, const char *type, const json *wan
     return nullptr;
 }
 
-// --- requests ----------------------------------------------------------------------------------------------
+// --- requests --------------------------------------------------------------------------------------------------------
 static void settle_last(runner *r)
 {
     if (r->unchecked)

@@ -1,7 +1,7 @@
 // Characters: creation, levels, multiclassing and every choice a feature can offer.
 #include "engine/session.h"
 
-// --- recorded choices --------------------------------------------------------------------------------------------
+// --- recorded choices ------------------------------------------------------------------------------------------------
 status record_choice(session *s, ent_id who, def_id eff, str_id key, u8 kind, u32 value)
 {
     ent *e = E(s, who);
@@ -49,7 +49,7 @@ bool has_tagged_effect(session *s, ent *e, const char *tag)
     return false;
 }
 
-// --- options for a choice -------------------------------------------------------------------------------------------
+// --- options for a choice --------------------------------------------------------------------------------------------
 constexpr u32 MAX_CHOICE_OPTIONS = 420;
 
 static bool meets(session *s, ent *e, def_id def)
@@ -449,7 +449,7 @@ status run_choices(session *s, ent_id who, def_id feature, eff_id eff, bool rene
     return DND_OK;
 }
 
-// --- features -------------------------------------------------------------------------------------------------------
+// --- features --------------------------------------------------------------------------------------------------------
 status gain_feature(session *s, ent_id who, def_id feature, def_id origin)
 {
     eff_id id = 0;
@@ -474,7 +474,7 @@ status review_choices(session *s, ent_id who, bool renewing, enum choice_renew w
     return DND_OK;
 }
 
-// --- spells gained with levels -------------------------------------------------------------------------------------------
+// --- spells gained with levels ---------------------------------------------------------------------------------------
 static i32 count_known(session *s, const ent *e, def_id cls, u8 flag)
 {
     i32 n = 0;
@@ -571,7 +571,7 @@ static status class_spells(session *s, ent_id who, def_id cls)
                        prepared_limit(s, e, cls) - count_known(s, e, cls, KN_PREPARED), "class_spells");
 }
 
-// --- levels -----------------------------------------------------------------------------------------------------------------
+// --- levels ----------------------------------------------------------------------------------------------------------
 static bool primary_ok(session *s, const ent *e, def_id cls)
 {
     const class_def *k = DB_GET(s->db, class, cls);
@@ -768,7 +768,7 @@ status award_xp(session *s, const dnd_command *c)
     return DND_OK;
 }
 
-// --- creation ------------------------------------------------------------------------------------------------------------------
+// --- creation --------------------------------------------------------------------------------------------------------
 static status choose_def(session *s, ent_id who, def_kind kind, const char *prompt, def_id given, def_id *out)
 {
     if (given != 0) {
@@ -1012,7 +1012,8 @@ status create_character(session *s, const dnd_command *c)
     e = E(s, who);
     e->pos = (point){};
     if (c->has_point || c->point.map != 0) {
-        const point p = {.x = c->point.x, .y = c->point.y, .z = c->point.z, .map = c->point.map != 0 ? c->point.map : 1};
+        const point p = {.x = c->point.x, .y = c->point.y, .z = c->point.z, .map = c->point.map != 0 ? c->point.map
+                         : 1};
         if (!map_exists(s, p.map))
             return refuse(s, DND_E_NOT_FOUND, "no_such_map", 0, 0, p.map);
         e->pos = nearest_free(s, e, p);

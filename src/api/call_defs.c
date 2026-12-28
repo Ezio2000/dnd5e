@@ -21,7 +21,7 @@ static const char *const ITEM_CATS[] = {"gear", "weapon", "armor", "shield", "to
 static const char *const RENEWALS[] = {"never", "level", "long_rest", "rest"};
 static const char *const ABILITIES[] = {"str", "dex", "con", "int", "wis", "cha"};
 
-// --- pieces ----------------------------------------------------------------------------------------------------
+// --- pieces ----------------------------------------------------------------------------------------------------------
 static void when_true(jw *w, const char *key, bool v)
 {
     if (v)
@@ -171,7 +171,7 @@ void write_target_spec(jw *w, const action_def *a)
     }
 }
 
-// --- actions -----------------------------------------------------------------------------------------------------
+// --- actions ---------------------------------------------------------------------------------------------------------
 static void write_triggers(jw *w, const action_def *a)
 {
     if (a->triggers.n == 0)
@@ -295,7 +295,7 @@ static void write_spell_def(jw *w, session *s, const spell_def *d)
     write_action_def(w, s, &d->act);
 }
 
-// --- monsters ------------------------------------------------------------------------------------------------------
+// --- monsters --------------------------------------------------------------------------------------------------------
 static void write_named(jw *w, const session *s, const char *key, const def_id *p, u32 n, u32 stride)
 {
     if (n == 0)
@@ -529,7 +529,7 @@ static void write_item_def(jw *w, session *s, const item_def *d)
     }
 }
 
-// --- characters -------------------------------------------------------------------------------------------------------
+// --- characters ------------------------------------------------------------------------------------------------------
 static void write_features(jw *w, const session *s, const level_features *f)
 {
     jw_key(w, "features");
@@ -808,7 +808,7 @@ static void write_effect_def(jw *w, session *s, const effect_def *d)
     write_named(w, s, "actions", d->actions.p, d->actions.n, sizeof(def_id));
 }
 
-// --- the world ----------------------------------------------------------------------------------------------------------
+// --- the world -------------------------------------------------------------------------------------------------------
 static void write_zone_def(jw *w, session *s, const zone_def *d)
 {
     static const char *const shapes[] = {AREA_NAMES};
@@ -954,7 +954,7 @@ static void write_details(jw *w, session *s, def_id id)
     }
 }
 
-// --- requests -------------------------------------------------------------------------------------------------------------
+// --- requests --------------------------------------------------------------------------------------------------------
 static def_kind kind_param(const json *req)
 {
     const sv k = json_str(req, "kind");

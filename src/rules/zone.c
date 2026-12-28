@@ -29,7 +29,7 @@ bool zone_covers(session *s, const zone *z, ent *e)
     return area_has_entity(s, &a, e);
 }
 
-// --- barriers ----------------------------------------------------------------------------------------------------
+// --- barriers --------------------------------------------------------------------------------------------------------
 // The creature that has swallowed this one, 0 if it is out in the open.
 static ent_id inside_of(session *s, ent *e)
 {
@@ -43,7 +43,8 @@ bool shielded_from(session *s, ent_id source, bool magic, i32 spell_level, ent *
         const ent_id around_t = inside_of(s, t), around_src = inside_of(s, src);
         if (around_t != around_src && around_t != source && around_src != t->h.id)
             return true;
-        if (has_flag(s, t, FL_SEALED) || (src != nullptr && has_flag(s, src, FL_SEALED)) || has_flag(s, t, FL_UNTARGETABLE))
+        if (has_flag(s, t, FL_SEALED) || (src != nullptr && has_flag(s, src, FL_SEALED)) ||
+            has_flag(s, t, FL_UNTARGETABLE))
             return true;
     }
     if (magic && t->null_magic > 0)
@@ -179,7 +180,7 @@ bool zone_affects(session *s, zone *z, ent *e)
     return vm_test(&c, d->filter);
 }
 
-// --- reactions of the zone to one creature ------------------------------------------------------------------
+// --- reactions of the zone to one creature ---------------------------------------------------------------------------
 static status trigger(session *s, zone_id id, event_id ev, ent_id who)
 {
     zone *z = zone_get(&s->w, id);
@@ -229,7 +230,8 @@ static status sync_inside(session *s, zone_id id, ent_id who, bool inside)
     if (d->inside == 0)
         return DND_OK;
     eff_id have = 0;
-    const effect *other = nullptr; // from another zone of the same kind: only the most potent one applies, unless they say otherwise
+    // from another zone of the same kind: only the most potent one applies, unless they say otherwise
+    const effect *other = nullptr;
     for (eff_id f = e->eff_first; f != 0 && have == 0;) {
         const effect *x = eff_get(&s->w, f);
         if (x->def == d->inside && !(x->state & EFS_ENDING)) {
@@ -266,7 +268,7 @@ static status settle_pair(session *s, zone_id id, ent_id who, bool was, bool now
     return DND_OK;
 }
 
-// --- movement of creatures and zones ----------------------------------------------------------------------------
+// --- movement of creatures and zones ---------------------------------------------------------------------------------
 status zones_after_move(session *s, ent_id who, point from)
 {
     FOR_ROWS(&s->w, TB_ZONE, zone, z) {
@@ -374,7 +376,8 @@ static opening section_around(session *s, const zone *z, point p)
 {
     const i32 n = db_zone(s->db, z->def)->section_cells;
     const i32 x = z->pos.x - (z->dir_x < 0 ? n - 1 : 0), y = z->pos.y - (z->dir_y < 0 ? n - 1 : 0);
-    return (opening){.x = (i16)(x + floor_div(p.x - x, n) * n), .y = (i16)(y + floor_div(p.y - y, n) * n), .cells = (u8)n};
+    return (opening){.x = (i16)(x + floor_div(p.x - x, n) * n), .y = (i16)(y + floor_div(p.y - y, n) * n),
+                     .cells = (u8)n};
 }
 
 status wall_section(session *s, point at, ent_id *out)
@@ -388,7 +391,8 @@ status wall_section(session *s, point at, ent_id *out)
             continue;
         const opening g = section_around(s, z, at);
         FOR_ROWS(&s->w, TB_ENT, ent, e) {
-            if (e->section_of != id || e->pos.x < g.x || e->pos.x >= g.x + g.cells || e->pos.y < g.y || e->pos.y >= g.y + g.cells)
+            if (e->section_of != id || e->pos.x < g.x || e->pos.x >= g.x + g.cells || e->pos.y < g.y ||
+                e->pos.y >= g.y + g.cells)
                 continue;
             *out = e->h.id;
             const point was = e->pos;
@@ -409,7 +413,8 @@ status wall_section(session *s, point at, ent_id *out)
         if (e->section_of == OF_THE_GROUND && e->pos.x == at.x && e->pos.y == at.y && e->pos.map == at.map)
             *out = e->h.id;
     return *out != 0 ? DND_OK
-                     : spawn(s, &(spawn_args){.monster = t->breaks, .at = at, .exact = true, .section_of = OF_THE_GROUND}, out);
+                     : spawn(s, &(spawn_args){.monster = t->breaks, .at = at, .exact = true,
+                                              .section_of = OF_THE_GROUND}, out);
 }
 
 status change_ground(session *s, point p, i32 n, i32 terrain, i32 depth)
@@ -459,7 +464,8 @@ status open_gap(session *s, zone_id id, point at, i32 cells, bool *done)
     ent_id inside[128];
     const area_inst area = zone_area(s, z);
     const u32 n = area_entities(s, &area, inside, countof(inside));
-    const opening g = cells > 0 ? (opening){.x = at.x, .y = at.y, .cells = (u8)imin(cells, UINT8_MAX)} : section_around(s, z, at);
+    const opening g = cells > 0 ? (opening){.x = at.x, .y = at.y, .cells = (u8)imin(cells, UINT8_MAX)}
+        : section_around(s, z, at);
     z->gaps[z->n_gaps++] = g;
     EMIT(s, ZONE_BREACHED, zone_breached, z->def, .zone = (i32)id, .at = {g.x, g.y, z->pos.z, z->pos.map, 0},
          .size = g.cells * 5);
@@ -484,7 +490,7 @@ status section_falls(session *s, ent_id who)
     return open_gap(s, wall, at, 0, &done);
 }
 
-// --- lifecycle ------------------------------------------------------------------------------------------------------
+// --- lifecycle -------------------------------------------------------------------------------------------------------
 static u32 cells_inside(session *s, const area_inst *a, ent *e, point at)
 {
     const i32 n = space_of(s, e);
@@ -494,8 +500,8 @@ static u32 cells_inside(session *s, const area_inst *a, ent *e, point at)
     return k;
 }
 
-// "Creatures only partially inside the area, or those too large to fit inside it, are pushed away from the center of the
-// area until they are completely outside."
+// "Creatures only partially inside the area, or those too large to fit inside it, are pushed away from the center of
+// the area until they are completely outside."
 static status expel(session *s, zone_id id)
 {
     zone *z = zone_get(&s->w, id);
@@ -511,7 +517,8 @@ static status expel(session *s, zone_id id)
         point best = from;
         i32 way = INT32_MAX;
         for (i32 i = 0; i < 25 * 25; i++) {
-            point to = {.x = (i16)(from.x - 12 + i % 25), .y = (i16)(from.y - 12 + i / 25), .z = from.z, .map = from.map};
+            point to = {.x = (i16)(from.x - 12 + i % 25), .y = (i16)(from.y - 12 + i / 25), .z = from.z,
+                        .map = from.map};
             const i32 dx = to.x - from.x, dy = to.y - from.y, d = dx * dx + dy * dy;
             if (d >= way || map_cell(&s->w, to.map, to.x, to.y) == nullptr)
                 continue;

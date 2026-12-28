@@ -5,7 +5,7 @@ constexpr u32 MAX_LISTENERS = 64;
 
 static bool mask_has(const u64 *mask, u32 bit) { return (mask[bit / 64] & bit64(bit % 64)) != 0; }
 
-// --- once per turn / round / rest -------------------------------------------------------------------
+// --- once per turn / round / rest ------------------------------------------------------------------------------------
 static bool once_spent(session *s, effect *f, const hook *h, u32 index)
 {
     const u32 bit = 1u << (index & 31);
@@ -61,7 +61,7 @@ static status run_body(session *s, rctx *c, code_ref body, def_id def)
     return DND_OK;
 }
 
-// --- hooks of one effect ----------------------------------------------------------------------------------
+// --- hooks of one effect ---------------------------------------------------------------------------------------------
 // A hook isn't set off again by what it does to the creature it reacts to: oil that burns when its bearer takes Fire
 // damage deals Fire damage itself.
 static bool already_running(const session *s, const running_hook *h)
@@ -165,7 +165,7 @@ static status run_hooks_for(session *s, ent_id who, u32 hid, const rctx *ctx)
     return DND_OK;
 }
 
-// --- hooks of zones --------------------------------------------------------------------------------------------
+// --- hooks of zones --------------------------------------------------------------------------------------------------
 status run_zone_hooks(session *s, zone_id id, u32 hid, const rctx *tmpl)
 {
     const zone *over = zone_get(&s->w, id);
@@ -220,7 +220,7 @@ status run_def_hooks(session *s, def_id def, u32 hid, const rctx *ctx)
     return DND_OK;
 }
 
-// --- dispatch ------------------------------------------------------------------------------------------------------
+// --- dispatch --------------------------------------------------------------------------------------------------------
 status fire(session *s, event_id ev, fire_args *a)
 {
     static const struct {
@@ -264,7 +264,7 @@ status fire_simple(session *s, event_id ev, ent_id self)
     return fire(s, ev, &a);
 }
 
-// --- triggered actions -------------------------------------------------------------------------------------------------
+// --- triggered actions -----------------------------------------------------------------------------------------------
 static void mark_trigger(ent *e, const action_def *a)
 {
     for (u32 i = 0; i < a->triggers.n; i++)

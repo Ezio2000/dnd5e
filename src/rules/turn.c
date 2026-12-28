@@ -28,7 +28,7 @@ void reset_turn(session *s, ent *e)
     }
 }
 
-// --- action economy ----------------------------------------------------------------------------------------
+// --- action economy --------------------------------------------------------------------------------------------------
 static bool haste_allows(session *s, u32 flags, def_id action)
 {
     const well_known *k = &s->db->wk;
@@ -163,7 +163,7 @@ status pay_cost(session *s, ent *e, enum cost_kind k, i32 n, bool magic, u32 fla
     return cost_step(s, e, k, n, magic, flags, action, true);
 }
 
-// --- Initiative --------------------------------------------------------------------------------------------------
+// --- Initiative ------------------------------------------------------------------------------------------------------
 test_ctx initiative_test(session *s, ent *e)
 {
     test_ctx t = {.kind = TEST_INIT, .roller = e->h.id, .ability = 1, .skill = NO_INDEX, .quiet = true};
@@ -325,7 +325,7 @@ status leave_combat(session *s, ent_id who)
     return DND_OK;
 }
 
-// --- turns ---------------------------------------------------------------------------------------------------------------
+// --- turns -----------------------------------------------------------------------------------------------------------
 static status source_hooks(session *s, event_id ev, ent_id who)
 {
     // "At the start of each of the caster's turns..." for effects sitting on somebody else.
@@ -518,7 +518,7 @@ status end_turn(session *s)
     return next_turn(s);
 }
 
-// --- starting and ending -----------------------------------------------------------------------------------------------------
+// --- starting and ending ---------------------------------------------------------------------------------------------
 // Thief's Reflexes: another turn during the first round, at Initiative minus 10.
 static void second_turns(session *s)
 {

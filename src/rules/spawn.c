@@ -209,13 +209,15 @@ status clone_entity(session *s, ent_id of, ent_id maker, ent_id *out)
     reset_turn(s, e);
     // What the original learned or chose, oldest first so that the lists keep their order.
     u32 rows[256], n = 0;
-    for (u32 row = o->choice_first; row != 0 && n < countof(rows); row = ((choice_rec *)row_at(&s->w, TB_CHOICE, row))->next)
+    for (u32 row = o->choice_first; row != 0 &&
+         n < countof(rows); row = ((choice_rec *)row_at(&s->w, TB_CHOICE, row))->next)
         rows[n++] = row;
     while (n > 0) {
         const choice_rec *k = row_at(&s->w, TB_CHOICE, rows[--n]);
         TRY(record_choice(s, who, k->effect, k->key, k->kind, k->value));
     }
-    for (u32 row = o->spell_first; row != 0 && n < countof(rows); row = ((known_spell *)row_at(&s->w, TB_KNOWN, row))->next)
+    for (u32 row = o->spell_first; row != 0 &&
+         n < countof(rows); row = ((known_spell *)row_at(&s->w, TB_KNOWN, row))->next)
         rows[n++] = row;
     while (n > 0) {
         const known_spell *k = row_at(&s->w, TB_KNOWN, rows[--n]);

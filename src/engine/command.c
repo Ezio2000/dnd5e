@@ -66,7 +66,7 @@ static status need_turn(session *s, const ent *e)
     return e->dead ? refuse(s, DND_E_DEAD, "dead", 0, e->h.id, 0) : DND_OK;
 }
 
-// --- scene -----------------------------------------------------------------------------------------------------
+// --- scene -----------------------------------------------------------------------------------------------------------
 static status make_map(session *s, const dnd_command *c)
 {
     const u8 id = c->point.map != 0 ? c->point.map : 1;
@@ -178,7 +178,8 @@ static status set_property(session *s, const dnd_command *c)
 
 static status spawn_command(session *s, const dnd_command *c)
 {
-    spawn_args a = {.monster = c->def, .name = sv_from(c->text), .team = (u16)c->a, .controller = (u16)c->b, .level = c->c};
+    spawn_args a = {.monster = c->def, .name = sv_from(c->text), .team = (u16)c->a, .controller = (u16)c->b,
+                    .level = c->c};
     if (c->has_point || c->point.map != 0) {
         a.at = to_point(s, c->point, 0);
         TRY(need_map(s, a.at));
@@ -204,13 +205,15 @@ static status zone_command(session *s, const dnd_command *c)
 }
 
 // --- movement --------------------------------------------------------------------------------------------------------
-// Long Jump: up to the Strength score in feet. High Jump: 3 + the Strength modifier. Half of that without a run-up of 10 feet.
+// Long Jump: up to the Strength score in feet. High Jump: 3 + the Strength modifier. Half of that without a run-up of
+// 10 feet.
 static status jump(session *s, ent *e, point dest)
 {
     dest.z = (i16)height_at(s, dest);
     const i32 up = (dest.z - e->pos.z) * 5;
     const i32 feet = imax(iabs(dest.x - e->pos.x), iabs(dest.y - e->pos.y)) * 5;
-    const bool nimble = has_tagged_effect(s, e, "jumps_with_dexterity") && ability_score(s, e, 1) > ability_score(s, e, 0);
+    const bool nimble = has_tagged_effect(s, e, "jumps_with_dexterity") &&
+        ability_score(s, e, 1) > ability_score(s, e, 0);
     const u32 ability = nimble ? 1 : 0;
     const i32 run_up = e->turn.straight >= 10 ? 1 : 2;
     const i32 far = stat_value(s, e, ST_JUMP, 0, ability_score(s, e, ability) / run_up, nullptr, nullptr);
@@ -340,7 +343,7 @@ static status land(session *s, ent_id who)
     return n == 0 ? DND_OK : move_along(s, who, path, n, MM_FLY, false);
 }
 
-// --- adjudication ---------------------------------------------------------------------------------------------------------
+// --- adjudication ----------------------------------------------------------------------------------------------------
 static status check_command(session *s, const dnd_command *c)
 {
     ent *e;
@@ -511,7 +514,7 @@ static status release_grapple(session *s, const dnd_command *c)
     return id != 0 ? eff_remove(s, id) : refuse(s, DND_E_NOT_FOUND, "not_grappling", 0, c->target, 0);
 }
 
-// --- dispatch ------------------------------------------------------------------------------------------------------------------
+// --- dispatch --------------------------------------------------------------------------------------------------------
 static status dispatch(session *s, const dnd_command *c)
 {
     ent *e = nullptr;

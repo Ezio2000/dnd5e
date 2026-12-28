@@ -27,10 +27,41 @@ const nameOf = (id) => names.get(id) ?? `#${id}`;
 const current = () => state.entities.find((e) => e.id === state.combat.turn);
 const isHero = (e) => e?.team === 1;
 
-// --- drawing -------------------------------------------------------------------------------------------------------
+// --- drawing ---------------------------------------------------------------------------------------------------------
 const canvas = $('map'), pen = canvas.getContext('2d');
 const SPACE = { tiny: 1, small: 1, medium: 1, large: 2, huge: 3, gargantuan: 4 };
+const GROUND = {
+  wall: '#141210', undergrowth: '#36422e', rubble: '#4a443c', door_closed: '#6b4a2a', door_locked: '#5a3a22', door_open: '#46382a',
+};
 let terrain;
+
+// An area as a path: cubes surround their point, walls and lines start from it, everything else is round.
+function outline(z) {
+  const [x, y] = z.position, size = (z.size / 5) * CELL, [dx, dy] = z.direction ?? [1, 0];
+  pen.beginPath();
+  if (z.shape === 'cube') {
+    const half = Math.floor((z.size / 5 - 1) / 2);
+    pen.rect((x - half) * CELL, (y - half) * CELL, size, size);
+    return;
+  }
+  const cx = (x + .5) * CELL, cy = (y + .5) * CELL, angle = Math.atan2(dy, dx);
+  if (z.shape === 'cone') {
+    pen.moveTo(cx, cy);
+    pen.arc(cx, cy, size, angle - .46, angle + .46);
+    pen.closePath();
+  } else if (z.shape === 'wall' || z.shape === 'line') {
+    const [ux, uy] = [Math.cos(angle), Math.sin(angle)], [sx, sy] = [-uy * CELL / 2, ux * CELL / 2];
+    const [ax, ay] = [cx - ux * CELL / 2, cy - uy * CELL / 2], [bx, by] = [ax + ux * size, ay + uy * size];
+    pen.moveTo(ax + sx, ay + sy);
+    pen.lineTo(bx + sx, by + sy);
+    pen.lineTo(bx - sx, by - sy);
+    pen.lineTo(ax - sx, ay - sy);
+    pen.closePath();
+  } else {
+    pen.arc(cx, cy, size, 0, 7);
+    if (z.shape === 'ring') pen.arc(cx, cy, Math.max(size - CELL, 0), 0, 7, true);
+  }
+}
 
 function draw() {
   const scale = window.devicePixelRatio || 1;
@@ -40,18 +71,14 @@ function draw() {
   for (let y = 0; y < ROWS; y++)
     for (let x = 0; x < COLUMNS; x++) {
       const kind = terrain.terrain_names[terrain.terrain[y * COLUMNS + x]];
-      pen.fillStyle = kind === 'wall' ? '#141210' : kind === 'undergrowth' ? '#36422e' : (x + y) % 2 ? '#38332d' : '#3c3730';
+      pen.fillStyle = GROUND[kind] ?? ((x + y) % 2 ? '#38332d' : '#3c3730');
       pen.fillRect(x * CELL, y * CELL, CELL, CELL);
     }
   pen.fillStyle = 'rgb(216 178 92 / .16)';
   for (const [x, y] of reachable) pen.fillRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2);
+  pen.fillStyle = 'rgb(140 120 210 / .22)';
   for (const z of state.zones) {
-    const [x, y] = z.position, r = (z.size / 5) * CELL;
-    pen.fillStyle = 'rgb(140 120 210 / .22)';
-    pen.beginPath();
-    const half = Math.floor((z.size / 5 - 1) / 2); // a cube surrounds its point
-    if (z.shape === 'cube') pen.rect((x - half) * CELL, (y - half) * CELL, r, r);
-    else pen.arc((x + .5) * CELL, (y + .5) * CELL, r, 0, 7);
+    outline(z);
     pen.fill();
   }
   for (const e of [...state.entities].sort((a, b) => Number(b.dead ?? 0) - Number(a.dead ?? 0))) token(e);
@@ -102,6 +129,7 @@ function element(tag, text, properties = {}) {
 
 function tell(events) {
   for (const e of events) if (e.type === 'entity_added') names.set(e.who, e.name);
+  if (events.some((e) => e.type === 'terrain_changed')) terrain = undefined; // to be asked for again
   for (const { tone, text } of narrate(events, nameOf)) $('log').append(element('li', text, { className: tone }));
   $('log').parentElement.scrollTop = 1e9;
 }

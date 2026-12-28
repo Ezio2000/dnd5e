@@ -17,7 +17,7 @@ i32 space_of(session *s, ent *e)
     return z <= SZ_MEDIUM ? 1 : z - SZ_MEDIUM + 1;
 }
 
-// --- distance: count cells by the shortest route, diagonals included -----------------------------------------
+// --- distance: count cells by the shortest route, diagonals included -------------------------------------------------
 static i32 gap(i32 a, i32 an, i32 b, i32 bn)
 {
     if (a + an <= b)
@@ -60,14 +60,14 @@ i32 point_distance(point a, point b)
     return imax(imax(iabs(a.x - b.x), iabs(a.y - b.y)), iabs(a.z - b.z)) * FT;
 }
 
-// --- allegiance -------------------------------------------------------------------------------------------------
+// --- allegiance ------------------------------------------------------------------------------------------------------
 bool is_ally(session *, const ent *a, const ent *b) { return a->team == b->team && a->kind != ENT_OBJECT; }
 bool is_enemy(session *, const ent *a, const ent *b)
 {
     return a->team != b->team && a->kind != ENT_OBJECT && b->kind != ENT_OBJECT;
 }
 
-// --- terrain ------------------------------------------------------------------------------------------------------
+// --- terrain ---------------------------------------------------------------------------------------------------------
 const terrain_def *terrain_at(session *s, point p)
 {
     const cell *c = map_cell(&s->w, p.map, p.x, p.y);
@@ -312,7 +312,7 @@ u8 cover_between(session *s, point from, ent_id from_ent, ent *target)
     return best == 3 ? 3 : (u8)iclamp(stat_value(s, target, ST_COVER, 0, best, nullptr, nullptr), best, 2);
 }
 
-// --- areas of effect --------------------------------------------------------------------------------------------------------
+// --- areas of effect -------------------------------------------------------------------------------------------------
 bool area_has_cell(session *s, const area_inst *a, point p)
 {
     if (a->shape == AREA_MAP)
@@ -418,7 +418,7 @@ u32 area_entities(session *s, const area_inst *a, ent_id *out, u32 cap)
     return n;
 }
 
-// --- light ---------------------------------------------------------------------------------------------------------------------
+// --- light -----------------------------------------------------------------------------------------------------------
 i32 effect_glow(session *s, const effect *f, i32 *bright, i32 *dim)
 {
     const effect_def *d = db_effect(s->db, f->def);
@@ -554,7 +554,7 @@ u8 obscurement_at(session *s, point p)
     return o;
 }
 
-// --- sight -----------------------------------------------------------------------------------------------------------------------
+// --- sight -----------------------------------------------------------------------------------------------------------
 bool in_sight_line(session *s, ent *a, ent *b)
 {
     if (!same_map(a, b))
@@ -641,7 +641,7 @@ bool can_hear(session *s, ent *a, ent *b)
            !has_flag(s, a, FL_SILENCED) && !has_flag(s, b, FL_SILENCED);
 }
 
-// --- occupancy -------------------------------------------------------------------------------------------------------------------------
+// --- occupancy -------------------------------------------------------------------------------------------------------
 static bool overlaps(session *s, ent *o, i32 x, i32 y, i32 z, i32 n)
 {
     const i32 on = space_of(s, o);
@@ -696,7 +696,8 @@ bool in_water(session *s, ent *e)
     if (map_info(&s->w, e->pos.map)->underwater)
         return true;
     const terrain_def *t = terrain_at(s, e->pos);
-    return t != nullptr && t->liquid && !e->flying && e->pos.z <= height_at(s, e->pos) && !has_flag(s, e, FL_WATER_WALK);
+    return t != nullptr && t->liquid && !e->flying && e->pos.z <= height_at(s, e->pos) &&
+        !has_flag(s, e, FL_WATER_WALK);
 }
 
 bool map_exists(const session *s, u8 map) { return map != 0 && map < MAX_MAPS && s->w.hdr->maps[map].used; }

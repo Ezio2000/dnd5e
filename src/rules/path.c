@@ -4,7 +4,7 @@
 
 constexpr i32 STEP = 5;
 
-// --- costs ------------------------------------------------------------------------------------------------
+// --- costs -----------------------------------------------------------------------------------------------------------
 // What a creature brings to every step it takes and whatever could be in its way, looked up once.
 typedef struct obstacle {
     point pos;
@@ -195,7 +195,8 @@ status step_price(session *s, ent *e, point from, point to, enum move_mode mode,
     return DND_OK;
 }
 
-// Under water everybody swims, in the air everybody flies. Left to itself, a creature takes off if the goal is in the air.
+// Under water everybody swims, in the air everybody flies. Left to itself, a creature takes off if the goal is in the
+// air.
 enum move_mode way_to(session *s, ent *e, point to, enum move_mode wish)
 {
     if (map_info(&s->w, e->pos.map)->underwater)
@@ -207,7 +208,7 @@ enum move_mode way_to(session *s, ent *e, point to, enum move_mode wish)
     return to.z > height_at(s, to) && speed_of(s, e, MM_FLY) > 0 ? MM_FLY : MM_WALK;
 }
 
-// --- searching: A* over cells, with the cost function of real movement ------------------------------------------------
+// --- searching: A* over cells, with the cost function of real movement -----------------------------------------------
 // Costs are kept in fractions of a foot so that of two equally long ways the straighter one wins.
 constexpr i32 PATH_SCALE = 1'024;
 constexpr i32 HEADROOM = 4;   // how much higher than everything else a flight may lead: over the heads of giants
@@ -307,7 +308,8 @@ static status survey_open(session *s, ent *e, const point *dest, enum move_mode 
             top = imax(top, dest->z);
         }
         for (u32 i = 0; i < v->cells; i++) {
-            const point p = {.x = (i16)(v->x0 + (i32)i % v->wide), .y = (i16)(v->y0 + (i32)i / v->wide), .map = e->pos.map};
+            const point p = {.x = (i16)(v->x0 + (i32)i % v->wide), .y = (i16)(v->y0 + (i32)i / v->wide),
+                             .map = e->pos.map};
             const i32 h = height_at(s, p);
             top = imax(top, h);
             if (mode == MM_CLIMB)
@@ -454,7 +456,8 @@ static status search(session *s, ent *e, point dest, i32 within, enum move_mode 
 
 // The cheapest way to a place, or to within some feet of it. Left to itself (MM_ANY), a creature takes to the air where
 // its legs won't get it there; `mode` then says so.
-status find_path(session *s, ent *e, point dest, i32 within, enum move_mode *mode, i32 feet, point *out, u32 cap, u32 *n,
+status find_path(session *s, ent *e, point dest, i32 within, enum move_mode *mode, i32 feet, point *out, u32 cap,
+                 u32 *n,
                  i32 *cost)
 {
     *n = 0;
@@ -476,7 +479,8 @@ status find_path(session *s, ent *e, point dest, i32 within, enum move_mode *mod
     return search(s, e, dest, within, MM_FLY, feet, out, cap, n, cost);
 }
 
-// The movement it takes to end up in each cell around the creature, at its own height or on the ground; -1 = out of reach.
+// The movement it takes to end up in each cell around the creature, at its own height or on the ground; -1 = out of
+// reach.
 status survey_reach(session *s, ent *e, enum move_mode mode, i32 feet, reach_map *out)
 {
     *out = (reach_map){};

@@ -7,7 +7,7 @@ constexpr i64 DAWN = 6 * HOUR;
 constexpr i64 DUSK = 18 * HOUR;
 constexpr i64 TEN_MINUTES = 600;
 
-// --- daily needs ---------------------------------------------------------------------------------------------
+// --- daily needs -----------------------------------------------------------------------------------------------------
 i32 food_needed(session *s, ent *e) // as many tenths of a gallon of water
 {
     static const i16 need[] = {3, 10, 10, 40, 160, 640};
@@ -43,7 +43,7 @@ static status end_of_day(session *s, ent_id who)
     return eff_saves(s, who, SAVE_DAY);
 }
 
-// --- breathing ---------------------------------------------------------------------------------------------------
+// --- breathing -------------------------------------------------------------------------------------------------------
 static bool can_breathe(session *s, ent *e)
 {
     if (has_flag(s, e, FL_NO_BREATH) || e->pos.map == 0 || e->pos.map >= MAX_MAPS)
@@ -90,7 +90,7 @@ status breathe(session *s, ent_id who, i64 seconds)
     return DND_OK;
 }
 
-// --- the clock --------------------------------------------------------------------------------------------------
+// --- the clock -------------------------------------------------------------------------------------------------------
 static bool somebody_counts_minutes(session *s)
 {
     const u32 hook = hook_id(EV_TEN_MINUTES, 0);
@@ -208,7 +208,7 @@ status pass_time(session *s, i64 seconds)
     return DND_OK;
 }
 
-// --- rests ----------------------------------------------------------------------------------------------------------
+// --- rests -----------------------------------------------------------------------------------------------------------
 static status rest_party(session *s, const dnd_command *c, ent_id *list, u32 *n)
 {
     *n = 0;
@@ -332,8 +332,8 @@ static i32 night(session *s, ent *e)
     return (i32)HOUR * (has_tagged_effect(s, e, "trance") ? imin(hours, 4) : hours);
 }
 
-// Something interrupts a Long Rest: it is worth a Short Rest if it lasted an hour, and can be resumed at once; finishing it
-// takes an hour longer for every interruption.
+// Something interrupts a Long Rest: it is worth a Short Rest if it lasted an hour, and can be resumed at once;
+// finishing it takes an hour longer for every interruption.
 static status break_rest(session *s, ent *e, i32 slept)
 {
     e->rest_left += (i32)HOUR - slept;
@@ -423,7 +423,7 @@ status long_rest(session *s, const dnd_command *c)
     return DND_OK;
 }
 
-// --- travel -----------------------------------------------------------------------------------------------------------
+// --- travel ----------------------------------------------------------------------------------------------------------
 status travel(session *s, const dnd_command *c)
 {
     static const char *const names[] = {"slow", "normal", "fast"};
@@ -502,7 +502,7 @@ status consume(session *s, const dnd_command *c)
     return DND_OK;
 }
 
-// --- crafting ------------------------------------------------------------------------------------------------------------
+// --- crafting --------------------------------------------------------------------------------------------------------
 static bool tool_makes(session *s, def_id tool, def_id product)
 {
     const item_def *t = db_item(s->db, tool);
@@ -626,7 +626,8 @@ status craft(session *s, const dnd_command *c)
         return make_item(s, c, 2'500, 1, nullptr);
     }
     const def_id alchemy = db_find(s->db, K_ITEM, "alchemists_supplies");
-    if (d->cat == ITEM_POTION && alchemy != 0 && find_item(s, maker, alchemy) != 0 && item_proficient(s, maker, alchemy))
+    if (d->cat == ITEM_POTION && alchemy != 0 && find_item(s, maker, alchemy) != 0 &&
+        item_proficient(s, maker, alchemy))
         tool = alchemy; // potions may be brewed either way
     TRY(has_the_tool(s, maker, tool));
     const bool is_magic = d->rarity != RARITY_NONE;
@@ -646,7 +647,7 @@ status craft(session *s, const dnd_command *c)
     return make_item(s, c, d->cost_cp / 2, imax(ceil_div(d->cost_cp, 1'000), 1), nullptr);
 }
 
-// --- tables ------------------------------------------------------------------------------------------------------------------
+// --- tables ----------------------------------------------------------------------------------------------------------
 status roll_table(session *s, ent_id who, def_id table, rctx *ctx, i32 *result, const table_row **row)
 {
     const table_def *t = DB_GET(s->db, table, table);

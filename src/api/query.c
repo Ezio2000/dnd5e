@@ -64,7 +64,7 @@ bool dnd_can_see(dnd_session *s, dnd_id a, dnd_id b)
     return x != nullptr && y != nullptr && can_see(s, x, y);
 }
 
-// --- what a creature can do ------------------------------------------------------------------------------------
+// --- what a creature can do ------------------------------------------------------------------------------------------
 uint32_t dnd_list_actions(dnd_session *s, dnd_id creature, dnd_action_info *out, uint32_t capacity)
 {
     refuel(s);
@@ -124,7 +124,8 @@ uint32_t dnd_find_path(dnd_session *s, dnd_id creature, dnd_point to, int32_t wi
     i32 feet = 0;
     enum move_mode m = mode > 0 ? (enum move_mode)(mode - 1) : MM_ANY;
     if (e == nullptr || mode > MM_COUNT ||
-        find_path(s, e, (point){.x = to.x, .y = to.y, .z = to.z, .map = e->pos.map}, within, &m, -1, path, countof(path),
+        find_path(s, e, (point){.x = to.x, .y = to.y, .z = to.z, .map = e->pos.map}, within, &m, -1, path,
+                  countof(path),
                   &n, &feet) != DND_OK)
         n = 0;
     if (cost != nullptr)
@@ -134,7 +135,7 @@ uint32_t dnd_find_path(dnd_session *s, dnd_id creature, dnd_point to, int32_t wi
     return n;
 }
 
-// --- hashing and saving --------------------------------------------------------------------------------------
+// --- hashing and saving ----------------------------------------------------------------------------------------------
 // Cached facts are derived data: they must not make equal states look different.
 static u64 hash_world(const world *w)
 {

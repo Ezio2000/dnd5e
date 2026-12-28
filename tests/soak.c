@@ -60,7 +60,7 @@ static void count(const char *kind, const char *key)
     }
 }
 
-// --- answers ---------------------------------------------------------------------------------------
+// --- answers ---------------------------------------------------------------------------------------------------------
 static u32 answer(player *p, const dnd_decision *d, i64 *v, u32 cap)
 {
     u32 n = 0;
@@ -132,7 +132,7 @@ static dnd_status decide(void *user, const dnd_decision *d, i64 *values, u32 cap
     return DND_OK;
 }
 
-// --- invariants --------------------------------------------------------------------------------------
+// --- invariants ------------------------------------------------------------------------------------------------------
 static void check_world(session *s, const char *after)
 {
     const world *w = &s->w;
@@ -172,7 +172,8 @@ static void check_world(session *s, const char *after)
             broken("concentrating on nothing", after);
         if (e->pos.map != 0 && e->pos.map != MAP_ELSEWHERE && map_cell(w, e->pos.map, e->pos.x, e->pos.y) == nullptr)
             broken("off the map", after);
-        if ((e->carrier != 0 && ent_get(w, e->carrier) == nullptr) || (e->rider != 0 && ent_get(w, e->rider) == nullptr) ||
+        if ((e->carrier != 0 && ent_get(w, e->carrier) == nullptr) ||
+            (e->rider != 0 && ent_get(w, e->rider) == nullptr) ||
             (e->mount != 0 && ent_get(w, e->mount) == nullptr))
             broken("stale companion", after);
     }
@@ -205,7 +206,7 @@ static void check_world(session *s, const char *after)
                 broken("two places in the turn order", after);
 }
 
-// --- commands -----------------------------------------------------------------------------------------
+// --- commands --------------------------------------------------------------------------------------------------------
 static void say(const session *s, const dnd_command *c, const char *result)
 {
     if (!opt.log)
@@ -251,7 +252,8 @@ static dnd_status run(player *p, const dnd_command *c)
         broken("a refused command changed something", what);
     if (st == DND_E_SCRIPT) {
         const dnd_error e = dnd_last_error(s);
-        fprintf(stderr, "SCRIPT %s: %s (%s:%u) after %s\n", dnd_status_name(st), e.reason, e.file != nullptr ? e.file : "?",
+        fprintf(stderr, "SCRIPT %s: %s (%s:%u) after %s\n", dnd_status_name(st), e.reason, e.file != nullptr ? e.file
+                : "?",
                 e.line, what);
         exit(3);
     }
@@ -319,7 +321,8 @@ static dnd_command random_command(player *p, ent *e)
         u32 n = 0;
         i32 cost = 0;
         enum move_mode mode = chance(p, 50) ? MM_ANY : MM_WALK;
-        if (find_path(s, e, foe->pos, 5, &mode, movement_left(s, e, MM_WALK), path, countof(path), &n, &cost) == DND_OK && n > 0)
+        if (find_path(s, e, foe->pos, 5, &mode, movement_left(s, e, MM_WALK), path, countof(path), &n,
+                      &cost) == DND_OK && n > 0)
             c.point = pub(path[n - 1]);
         c.has_point = true;
     } else if (k < 30) {
@@ -383,7 +386,8 @@ static dnd_command random_command(player *p, ent *e)
         c.target = chance(p, 50) ? random_ent(p, true) : 0;
         c.item = random_item(p, e, false);
         c.a = (i32)rnd(p, 6);
-        c.text = c.type == DND_CMD_SAVE ? "con" : c.type == DND_CMD_CHECK ? "athletics" : c.type == DND_CMD_ROLL ? "2d6+1" : "";
+        c.text = c.type == DND_CMD_SAVE ? "con" : c.type == DND_CMD_CHECK ? "athletics" : c.type == DND_CMD_ROLL
+            ? "2d6+1" : "";
         if (c.type == DND_CMD_DISMISS) {
             u32 n = 0;
             c.item = 0;
@@ -405,7 +409,7 @@ static dnd_command random_command(player *p, ent *e)
     return c;
 }
 
-// --- a game ---------------------------------------------------------------------------------------------
+// --- a game ----------------------------------------------------------------------------------------------------------
 static def_id random_def(player *p, def_kind k, const char *wanted)
 {
     const dnd_content *db = p->s->db;
@@ -482,7 +486,8 @@ static void between_fights(player *p)
         if (q->pc && !q->dead && n < countof(all))
             all[n++] = q->h.id;
     c.actor = n > 0 ? all[rnd(p, n)] : e->h.id;
-    if (c.type == DND_CMD_SHORT_REST || c.type == DND_CMD_LONG_REST || c.type == DND_CMD_TRAVEL || c.type == DND_CMD_AWARD_XP) {
+    if (c.type == DND_CMD_SHORT_REST || c.type == DND_CMD_LONG_REST || c.type == DND_CMD_TRAVEL ||
+        c.type == DND_CMD_AWARD_XP) {
         c.targets = all;
         c.target_count = n;
     }
@@ -520,7 +525,8 @@ static void adversity(player *p)
         if (db_def(db, trap)->parent != 0)
             return; // belongs to a spell or an item
         c = (dnd_command){.type = DND_CMD_ZONE, .def = trap, .c = 1 + (i32)rnd(p, 20), .has_point = true,
-                          .a = chance(p, 50) ? 60 : 0, .b = 13, .dir_x = (i32)rnd(p, 3) - 1, .dir_y = (i32)rnd(p, 3) - 1,
+                          .a = chance(p, 50) ? 60 : 0, .b = 13, .dir_x = (i32)rnd(p, 3) - 1,
+                          .dir_y = (i32)rnd(p, 3) - 1,
                           .point = {(i16)rnd(p, 24), (i16)rnd(p, 20), 0, 1, 0}};
     } else {
         c = (dnd_command){.type = DND_CMD_SET, .text = weather[rnd(p, countof(weather))], .a = (i32)rnd(p, 2),
@@ -557,8 +563,10 @@ static void play(const dnd_content *db, u64 seed, u64 *hash, u64 *commands)
         add_character(&p, 1, level);
     const u32 foes = 1 + rnd(&p, 4);
     for (u32 i = 0; i < foes; i++) {
-        c = (dnd_command){.type = DND_CMD_SPAWN, .def = random_def(&p, K_MONSTER, i == 0 ? opt.monster : nullptr), .a = 2,
-                          .point = {(i16)(12 + rnd(&p, 10)), (i16)(2 + rnd(&p, 16)), 0, 1, 0}, .has_point = true, .c = 3};
+        c = (dnd_command){.type = DND_CMD_SPAWN, .def = random_def(&p, K_MONSTER, i == 0 ? opt.monster : nullptr),
+                          .a = 2,
+                          .point = {(i16)(12 + rnd(&p, 10)), (i16)(2 + rnd(&p, 16)), 0, 1, 0}, .has_point = true,
+                          .c = 3};
         (void)run(&p, &c);
     }
     round_trip(&p);
@@ -624,7 +632,8 @@ int main(int argc, char **argv)
         i++;
     }
     dnd_content *db = nullptr;
-    if (dnd_content_create(nullptr, &db) != DND_OK || dnd_content_add_srd(db) != DND_OK || dnd_content_link(db) != DND_OK)
+    if (dnd_content_create(nullptr, &db) != DND_OK || dnd_content_add_srd(db) != DND_OK ||
+        dnd_content_link(db) != DND_OK)
         broken("content", "doesn't link");
     u64 commands = 0;
     for (int i = 0; i < opt.games; i++) {

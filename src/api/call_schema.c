@@ -34,7 +34,8 @@ static const op_doc COMMANDS[] = {
      "initiative (first among equals) or treat_as_character of a creature; lair, underwater, strong_wind, heavy_rain, "
      "sunlight or light of a map; or the time."},
     {"option", "option:@option! value:int!", "Changes a house rule."},
-    {"force_dice", "dice_results:ints!", "Fixes the results of the next dice, after those fixed before; an empty list forgets them."},
+    {"force_dice", "dice_results:ints!",
+     "Fixes the results of the next dice, after those fixed before; an empty list forgets them."},
     {"start_combat", "targets:creatures", "Rolls Initiative for everybody, or for these."},
     {"end_combat", "", "Ends the fight."},
     {"join_combat", "target:creature!", "Rolls Initiative for a newcomer."},
@@ -184,7 +185,7 @@ static bool next_param(const char **text, param *out)
     return true;
 }
 
-// --- requests are what the description says ---------------------------------------------------------------------------------
+// --- requests are what the description says --------------------------------------------------------------------------
 static const op_doc *find_op(sv op, bool *command)
 {
     *command = true;
@@ -279,7 +280,7 @@ status check_request(session *s, const json *req, sv op)
     return DND_OK;
 }
 
-// --- the description itself ------------------------------------------------------------------------------------------------------
+// --- the description itself ------------------------------------------------------------------------------------------
 static void write_param(jw *w, param p)
 {
     jw_open(w, '{');

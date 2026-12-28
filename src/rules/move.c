@@ -3,7 +3,7 @@
 
 constexpr i32 STEP = 5;
 
-// --- movement left ------------------------------------------------------------------------------------------
+// --- movement left ---------------------------------------------------------------------------------------------------
 i32 movement_left(session *s, ent *e, enum move_mode m)
 {
     const i32 speed = speed_of(s, e, m);
@@ -18,7 +18,7 @@ static bool can_afford(session *s, ent *e, enum move_mode m, i32 cost)
     return counts_movement(s, e) ? movement_left(s, e, m) >= cost : speed_of(s, e, m) > 0;
 }
 
-// --- grapples ---------------------------------------------------------------------------------------------------
+// --- grapples --------------------------------------------------------------------------------------------------------
 status check_grapples(session *s, ent_id who)
 {
     FOR_ROWS(&s->w, TB_EFFECT, effect, f) {
@@ -147,7 +147,7 @@ status relocate(session *s, ent_id who, point to, bool forced)
     return DND_OK;
 }
 
-// --- opportunity attacks ----------------------------------------------------------------------------------------------------
+// --- opportunity attacks ---------------------------------------------------------------------------------------------
 static status provoke(session *s, ent_id mover, point to)
 {
     ent *m = E(s, mover);
@@ -251,7 +251,8 @@ status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mo
         const i32 cost = jump ? STEP : st.cost;
         if (!can_afford(s, e, pay, cost)) {
             if (i == 0)
-                return refuse(s, DND_E_NO_MOVEMENT, speed_of(s, e, pay) == 0 ? "speed_is_zero" : "not_enough_movement", 0,
+                return refuse(s, DND_E_NO_MOVEMENT, speed_of(s, e, pay) == 0 ? "speed_is_zero"
+                              : "not_enough_movement", 0,
                               who, cost);
             break;
         }
@@ -315,7 +316,7 @@ status move_to(session *s, ent_id who, point dest, enum move_mode mode)
     return move_along(s, who, path, n, mode, false);
 }
 
-// --- forced movement -----------------------------------------------------------------------------------------------------------
+// --- forced movement -------------------------------------------------------------------------------------------------
 status teleport(session *s, ent_id who, point to)
 {
     bool ok = false;
@@ -403,7 +404,7 @@ status push_entity(session *s, ent_id who, point from, i32 feet, bool toward)
     return settle(s, who);
 }
 
-// --- falling ----------------------------------------------------------------------------------------------------------------------------
+// --- falling ---------------------------------------------------------------------------------------------------------
 status settle(session *s, ent_id who)
 {
     ent *e = E(s, who);
@@ -475,7 +476,7 @@ status fall(session *s, ent_id who, i32 feet)
     return DND_OK;
 }
 
-// --- mounts --------------------------------------------------------------------------------------------------------
+// --- mounts ----------------------------------------------------------------------------------------------------------
 ent *steered_mount(session *s, const ent *rider)
 {
     ent *m = rider != nullptr && rider->mount != 0 && !rider->dead ? E(s, rider->mount) : nullptr;

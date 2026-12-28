@@ -1,7 +1,7 @@
 // Command execution: snapshot, run, replay after decisions, commit or roll back.
 #include "engine/session.h"
 
-// --- refusals and output ------------------------------------------------------------------------------------
+// --- refusals and output ---------------------------------------------------------------------------------------------
 status refuse(session *s, status code, const char *key, def_id def, ent_id who, i32 value)
 {
     if (s->broken)
@@ -65,7 +65,7 @@ i32 option(session *s, const char *id)
     return d != 0 ? s->w.hdr->options[db_index(s->db, d)] : 0;
 }
 
-// --- command storage: a pending command must survive its caller ---------------------------------------------------
+// --- command storage: a pending command must survive its caller ------------------------------------------------------
 static usize aligned(usize n) { return (n + 7) & ~(usize)7; }
 
 static status store_command(session *s, const dnd_command *c)
@@ -116,7 +116,7 @@ static status store_command(session *s, const dnd_command *c)
     return DND_OK;
 }
 
-// --- the replay loop ----------------------------------------------------------------------------------------------------
+// --- the replay loop -------------------------------------------------------------------------------------------------
 // Before every command, every repetition of it and every question.
 void refuel(session *s)
 {
@@ -329,7 +329,7 @@ dnd_error dnd_last_error(const dnd_session *s)
                        .line = s->err_line};
 }
 
-// --- decisions ------------------------------------------------------------------------------------------------------------------
+// --- decisions -------------------------------------------------------------------------------------------------------
 // "sorcerer.metamagic.quickened_spell" also goes by "quickened_spell".
 static const char *last_part(const char *id)
 {
@@ -344,7 +344,8 @@ static i32 match_label(const dnd_decision *d, sv word, const dnd_content *db)
 {
     for (u32 pass = 0; pass < 2; pass++)
         for (u32 i = 0; i < d->option_count; i++) {
-            const char *label = d->options[i].label, *id = d->options[i].def != 0 ? db_id(db, d->options[i].def) : label;
+            const char *label = d->options[i].label, *id = d->options[i].def != 0 ? db_id(db, d->options[i].def)
+                : label;
             if (sv_is(word, pass == 0 ? label : last_part(label)) || sv_is(word, pass == 0 ? id : last_part(id)))
                 return (i32)i;
         }
@@ -586,7 +587,7 @@ status ask_entities(session *s, ent_id who, const char *prompt, def_id def, cons
     return DND_OK;
 }
 
-// --- creation -----------------------------------------------------------------------------------------------------------------------
+// --- creation --------------------------------------------------------------------------------------------------------
 dnd_status dnd_session_create(const dnd_content *content, const dnd_config *cfg, dnd_session **out)
 {
     *out = nullptr;

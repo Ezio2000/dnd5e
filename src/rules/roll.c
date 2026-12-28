@@ -1,7 +1,7 @@
 // Dice and D20 Tests: ability checks, saving throws, attack rolls, Initiative and Death Saves.
 #include "engine/session.h"
 
-// --- dice ------------------------------------------------------------------------------------------------
+// --- dice ------------------------------------------------------------------------------------------------------------
 static bool rolls_by_hand(session *s, ent_id who)
 {
     // Option manual_dice: 0 = the engine rolls, 1 = players roll physical dice, 2 = everyone does.
@@ -10,8 +10,8 @@ static bool rolls_by_hand(session *s, ent_id who)
     return mode == 2 || (mode == 1 && e != nullptr && controller_of(s, e) != 0);
 }
 
-// "You can expend Heroic Inspiration to reroll any die immediately after rolling it." D20 Tests that failed have an offer
-// of their own (run_test); this is about all other dice, if the table wants to be asked.
+// "You can expend Heroic Inspiration to reroll any die immediately after rolling it." D20 Tests that failed have an
+// offer of their own (run_test); this is about all other dice, if the table wants to be asked.
 static status offer_reroll(session *s, ent_id who, const char *purpose, i32 n, i32 sides, u8 *rolled)
 {
     constexpr i32 MAX_FACES = 20;
@@ -86,7 +86,7 @@ status roll_dice(session *s, ent_id who, const char *purpose, dice_t d, i32 *tot
     return DND_OK;
 }
 
-// --- modifiers of a test -------------------------------------------------------------------------------------
+// --- modifiers of a test ---------------------------------------------------------------------------------------------
 void test_term(test_ctx *t, def_id def, const char *label, i32 value, i32 dice, i32 sides)
 {
     t->bonus += value;
@@ -390,9 +390,9 @@ status run_test(session *s, test_ctx *t, atk_ctx *atk, use_ctx *use)
     return DND_OK;
 }
 
-// --- saving throws and checks ---------------------------------------------------------------------------------------
-// "If something gives you Heroic Inspiration and you already have it, you can give it to a player character in your group
-// who lacks it."
+// --- saving throws and checks ----------------------------------------------------------------------------------------
+// "If something gives you Heroic Inspiration and you already have it, you can give it to a player character in your
+// group who lacks it."
 status give_inspiration(session *s, ent_id who, def_id cause, bool *gained)
 {
     constexpr u32 MAX_FRIENDS = 32;
@@ -421,8 +421,8 @@ status give_inspiration(session *s, ent_id who, def_id cause, bool *gained)
     return DND_OK;
 }
 
-// "If you don't want to resist the effect, you can choose to fail the save without rolling." Nobody wants to be asked that
-// about every fireball: the option decides how often.
+// "If you don't want to resist the effect, you can choose to fail the save without rolling." Nobody wants to be asked
+// that about every fireball: the option decides how often.
 static status gives_in(session *s, const save_req *r, bool *yes)
 {
     const i32 when = option(s, "ask_to_fail_saves"); // 0 never, 1 harmless effects of allies, 2 always

@@ -1,7 +1,7 @@
 // Script functions: arithmetic and questions about the world.
 #include "rules/api/api.h"
 
-// --- arithmetic ------------------------------------------------------------------------------------------------
+// --- arithmetic ------------------------------------------------------------------------------------------------------
 FN(roll)
 {
     const dice_t d = a[0];
@@ -63,7 +63,7 @@ FN(exploding) // rolls n dice; each maximum adds another die, up to `extra` of t
     return DND_OK;
 }
 
-// --- questions about creatures ----------------------------------------------------------------------------------
+// --- questions about creatures ---------------------------------------------------------------------------------------
 FN(mod)
 {
     ent *e = who(c, a[1] != 0 ? a[1] : c->self);
@@ -768,7 +768,7 @@ FN(light_level)
 }
 FN(hour) { *ret = c->s->w.hdr->time / 3'600 % 24; return DND_OK; }
 
-// --- table -------------------------------------------------------------------------------------
+// --- table -----------------------------------------------------------------------------------------------------------
 static const builtin TABLE[] = {
     // arithmetic
     {"roll", 0, "d:dice -> int", roll, "Rolls dice and announces the result."},
@@ -794,7 +794,8 @@ static const builtin TABLE[] = {
     {"immune_to", 0, "t:ent, d:damage -> bool", immune_to, "Has Immunity to a type of damage."},
     {"resists", 0, "t:ent, d:damage -> bool", resists, "Has Resistance or Immunity to a type of damage."},
     {"is_species", 0, "t:ent, s:species -> bool", is_species, "Belongs to a species of player characters."},
-    {"base_score", 0, "a:ability, of:ent=0 -> int", base_score, "Ability score before items, spells and other effects."},
+    {"base_score", 0, "a:ability, of:ent=0 -> int", base_score,
+     "Ability score before items, spells and other effects."},
     {"wears", 0, "t:ent, d:itemdef -> bool", wears, "Has such an item equipped (and attuned, where needed)."},
     {"has", 0, "t:ent, what:effect, from:ent=0 -> bool", has, "Has a condition or effect, optionally from one source."},
     {"effect_on", 0, "t:ent, what:effect, from:ent=0 -> eff", effect_on, "The effect instance, or none."},
@@ -822,7 +823,8 @@ static const builtin TABLE[] = {
     {"stored_dice", 0, "v:var -> dmg", stored_dice, "Reads dice kept in a variable."},
     {"never_sleeps", 0, "t:ent -> bool", never_sleeps, "Doesn't sleep, or is immune to Exhaustion."},
     {"imposes", 0, "e:eff, what:effect -> bool", imposes, "The effect confers this condition."},
-    {"marked", 0, "e:eff, tag:str -> bool", marked, "The effect has this tag, given or by what it is: curse, poison..."},
+    {"marked", 0, "e:eff, tag:str -> bool", marked,
+     "The effect has this tag, given or by what it is: curse, poison..."},
     {"in_same_zone", 0, "a:ent, b:ent, z:zone -> bool", in_same_zone, "Both creatures are inside the zone."},
     {"flagged", 0, "t:ent, flag:str -> bool", flagged, "A behaviour flag is set for the creature."},
     {"can_see", 0, "a:ent, b:ent -> bool", sees, "Whether the first creature can see the second."},
@@ -831,7 +833,8 @@ static const builtin TABLE[] = {
     {"is_ally", 0, "a:ent, b:ent -> bool", ally, "Same side (a creature is its own ally)."},
     {"is_enemy", 0, "a:ent, b:ent -> bool", enemy, "Opposing sides."},
     {"sources_of", 0, "t:ent, e:effect -> ents", sources_of, "Those from whom a creature has an effect."},
-    {"older", 0, "a:ent, b:ent -> bool", older, "The first creature came into the game before the second: settles ties."},
+    {"older", 0, "a:ent, b:ent -> bool", older,
+     "The first creature came into the game before the second: settles ties."},
     {"creatures_with", 0, "e:effect, from:ent=0 -> ents", creatures_with,
      "Everybody under an effect (of one source), even on other maps and planes."},
     {"objects_near", 0, "t:ent, feet:int -> ents", objects_near, "Objects within some distance."},
@@ -854,17 +857,21 @@ static const builtin TABLE[] = {
     {"speaks", 0, "t:ent, l:language -> bool", speaks, "Knows a language."},
     {"understands", 0, "t:ent, speaker:ent -> bool", understands,
      "Shares a language with somebody, or is reached by that creature's telepathy."},
-    {"on_list", 0, "s:spell, k:class -> bool", on_list, "The spell is on the class list or was learned through the class."},
+    {"on_list", 0, "s:spell, k:class -> bool", on_list,
+     "The spell is on the class list or was learned through the class."},
     {"speed_by", 0, "m:mode, of:ent=0 -> int", speed_by, "Speed for a movement mode."},
     {"base_speed", 0, "-> int", base_speed, "Own walking Speed before bonuses."},
     {"chosen", CX_EFF, "of:effect=0 -> var", chosen, "Value picked for this feature's latest choice."},
     {"is_chosen", CX_EFF, "x:var -> bool", is_chosen, "Whether this was picked for the feature, at any time."},
     {"knows_mastery", 0, "w:item -> bool", knows_mastery, "May use the weapon's mastery property."},
-    {"check_with", CX_TEST, "what:itemdef -> bool", check_with, "The check at hand is made with the help of this item."},
+    {"check_with", CX_TEST, "what:itemdef -> bool", check_with,
+     "The check at hand is made with the help of this item."},
     {"carries_flame", 0, "t:ent -> bool", carries_flame, "Carries something that burns with an open flame."},
     {"snuff", 0, "t:ent, all:bool=0", snuff, "Puts out the open flames a creature carries; all = lanterns too."},
-    {"toggle_hood", 0, "i:item -> bool", toggle_hood, "Lowers or raises the hood of a lantern; true if it is down now."},
-    {"metal_gear", 0, "t:ent, worn:bool=0 -> bool", metal_gear, "Holds a metal weapon or, if worn is true, wears metal armor."},
+    {"toggle_hood", 0, "i:item -> bool", toggle_hood,
+     "Lowers or raises the hood of a lantern; true if it is down now."},
+    {"metal_gear", 0, "t:ent, worn:bool=0 -> bool", metal_gear,
+     "Holds a metal weapon or, if worn is true, wears metal armor."},
     {"weapon_is", 0, "w:item, prop:str -> bool", weapon_is, "Weapon property test."},
     {"item_is", 0, "i:item, d:itemdef -> bool", item_is, "Item is of this type."},
     {"held", 0, "t:ent=0, off:bool=0 -> item", held, "Weapon in the main hand, or the one in the other hand."},

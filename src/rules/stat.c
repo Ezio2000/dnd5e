@@ -1,7 +1,7 @@
 // Derived statistics: everything on a character sheet or stat block that is computed, not stored.
 #include "engine/session.h"
 
-// --- effect iteration -------------------------------------------------------------------------------
+// --- effect iteration ------------------------------------------------------------------------------------------------
 // What an area confers under a condition that may change.
 bool zone_still_affects(session *s, effect *f)
 {
@@ -84,7 +84,7 @@ const monster_def *stat_block(session *s, ent *e)
     return id != 0 ? db_monster(s->db, id) : nullptr;
 }
 
-// --- derived facts ------------------------------------------------------------------------------------
+// --- derived facts ---------------------------------------------------------------------------------------------------
 void mark_dirty(session *s, ent *e)
 {
     e->d.valid = false;
@@ -204,7 +204,7 @@ bool has_cond(session *s, ent *e, def_id condition)
     return (e->d.conditions & bit64(db_index(s->db, condition))) != 0;
 }
 
-// --- generic numeric statistics ---------------------------------------------------------------------------
+// --- generic numeric statistics --------------------------------------------------------------------------------------
 static i32 mod_value(session *s, const effect *f, const modifier *m)
 {
     if (m->value.at == 0)
@@ -271,7 +271,7 @@ i32 stat_value(session *s, ent *e, stat_id st, u32 sel_bit, i32 base, dnd_term *
     return imin(imax(v, floor), cap);
 }
 
-// --- abilities ------------------------------------------------------------------------------------------------
+// --- abilities -------------------------------------------------------------------------------------------------------
 i32 ability_score(session *s, ent *e, u32 a)
 {
     if (a >= MAX_ABILITIES)
@@ -317,7 +317,7 @@ i32 xp_for_level(i32 level)
     return level <= 1 ? 0 : level > 20 ? 355'000 + (level - 20) * 30'000 : table[level];
 }
 
-// --- body ---------------------------------------------------------------------------------------------------------
+// --- body ------------------------------------------------------------------------------------------------------------
 i32 size_of(session *s, ent *e)
 {
     const i32 base = e->form != 0 ? db_monster(s->db, e->form)->size : e->size;
@@ -469,7 +469,8 @@ i32 speed_of(session *s, ent *e, enum move_mode mode)
     for (eff_iter it = eff_begin_stat(s, e, ST_SPEED); (d = eff_next(&it, &f, &def)) != nullptr;)
         for (u32 i = 0; i < d->mods.n; i++) {
             const modifier *q = &d->mods.p[i];
-            if (q->stat != ST_SPEED || !(q->sel & bit64(mode)) || (q->op != MOP_GRANT && q->op != MOP_SET && q->op != MOP_FLOOR) ||
+            if (q->stat != ST_SPEED || !(q->sel & bit64(mode)) ||
+                (q->op != MOP_GRANT && q->op != MOP_SET && q->op != MOP_FLOOR) ||
                 !mod_applies(s, f, q, nullptr))
                 continue;
             if (q->op == MOP_GRANT)
@@ -543,7 +544,7 @@ i32 carried_weight(session *s, ent *e)
     return sat_i32(sum);
 }
 
-// --- proficiency ----------------------------------------------------------------------------------------------------
+// --- proficiency -----------------------------------------------------------------------------------------------------
 bool has_choice(session *s, ent_id who, u8 kind, u32 value)
 {
     const ent *e = E(s, who);
@@ -622,7 +623,7 @@ bool weapon_proficient(session *s, ent *e, def_id weapon, u32 wprops)
     return item_proficient(s, e, weapon);
 }
 
-// --- rolls: static part of saves and checks ------------------------------------------------------------------------------
+// --- rolls: static part of saves and checks --------------------------------------------------------------------------
 static void term(test_ctx *t, i32 *sum, def_id def, const char *label, i32 v)
 {
     if (t != nullptr)
@@ -769,7 +770,7 @@ u64 damage_mask(session *s, ent *e, stat_id which, const rctx *how)
     return mask;
 }
 
-// --- spellcasting numbers -------------------------------------------------------------------------------------------------
+// --- spellcasting numbers --------------------------------------------------------------------------------------------
 static const caster_spec *caster_of(session *s, def_id cls, def_id sub)
 {
     if (sub != 0) {

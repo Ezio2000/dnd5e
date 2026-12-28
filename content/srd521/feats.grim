@@ -1,6 +1,6 @@
 // SRD 5.2.1 feats.
 
-// --- origin feats ------------------------------------------------------------------------------------
+// --- origin feats ----------------------------------------------------------------------------------------------------
 feat alert "Alert" {
   category origin
   bonus init pb
@@ -41,7 +41,7 @@ feat skilled "Skilled" {
   choose proficiency 3
 }
 
-// --- general feats ------------------------------------------------------------------------------------
+// --- general feats ---------------------------------------------------------------------------------------------------
 feat ability_score_improvement "Ability Score Improvement" {
   category general
   level 4
@@ -62,7 +62,7 @@ feat grappler "Grappler" {
   advantage attack when has(target, grappled, self)
 }
 
-// --- fighting style feats -------------------------------------------------------------------------------
+// --- fighting style feats --------------------------------------------------------------------------------------------
 feat archery "Archery" {
   category fighting_style
   requires tagged(self, "fighting_style") "the Fighting Style feature"
@@ -85,7 +85,7 @@ feat two_weapon_fighting "Two-Weapon Fighting" {
   flag two_weapon_fighting
 }
 
-// --- epic boons -------------------------------------------------------------------------------------------
+// --- epic boons ------------------------------------------------------------------------------------------------------
 feat boon_of_combat_prowess "Boon of Combat Prowess" {
   category epic_boon
   level 19

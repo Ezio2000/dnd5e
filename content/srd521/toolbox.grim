@@ -6,7 +6,7 @@
 //   {"op": "zone", "zone": "extreme_cold", "at": [0, 0, 0, MAP]}
 //   {"op": "zone", "zone": "hidden_pit", "at": [12, 7], "level": 5}
 
-// --- custom backgrounds ------------------------------------------------------------------------------------------
+// --- custom backgrounds ----------------------------------------------------------------------------------------------
 background custom "Custom Background" {
   text "Any three abilities, an Origin feat, two skills, a tool, and 50 GP to spend."
   abilities [str dex con int wis cha]
@@ -16,7 +16,7 @@ background custom "Custom Background" {
   equipment a { gp 50 }
 }
 
-// --- curses ------------------------------------------------------------------------------------------------------------
+// --- curses ----------------------------------------------------------------------------------------------------------
 curse demonic_possession "Demonic Possession" {
   text "Whenever the creature rolls a 1 on a D20 Test, the demonic entity takes control of it."
   duration dispelled
@@ -32,7 +32,7 @@ effect demon_in_control "Controlled by a Demon" {
   on turn_end when now > began { if save(self, cha, 15) { end } }
 }
 
-// --- magical contagions ---------------------------------------------------------------------------------------------
+// --- magical contagions ----------------------------------------------------------------------------------------------
 action recuperate "Rest and Recuperation" {
   universal
   requires tagged(self, "contagious") "not_infected"
@@ -128,7 +128,7 @@ action brew_ointment "Make Eye Ointment" {
   use { give(self, eye_ointment) }
 }
 
-// --- sentient magic items ----------------------------------------------------------------------------------------------
+// --- sentient magic items --------------------------------------------------------------------------------------------
 // Give the item's Charisma into the DC: {"op": "expose", "effect": "sentient_item_conflict", "dc": 12 + modifier}.
 table sentient_item_alignment "Sentient Item's Alignment" {
   dice 1d100
@@ -189,7 +189,7 @@ hazard sentient_item_control "Controlled by a Sentient Item" {
   }
 }
 
-// --- environmental effects --------------------------------------------------------------------------------------------
+// --- environmental effects -------------------------------------------------------------------------------------------
 zone extreme_cold "Extreme Cold" {
   text "0 degrees Fahrenheit or lower."
   area map; affects any
@@ -310,7 +310,7 @@ hazard indefinite_stress "Indefinite Mental Effect" {
   disadvantage check
 }
 
-// --- mixing potions ------------------------------------------------------------------------------------------------------
+// --- mixing potions --------------------------------------------------------------------------------------------------
 table potion_miscibility "Potion Miscibility" {
   dice 1d100
   row 1 "Both potions lose their effects, and the mixture creates a magical explosion."
@@ -360,7 +360,7 @@ bonus_action mix_potions "Mix and Drink Two Potions" {
   }
 }
 
-// --- poisons -----------------------------------------------------------------------------------------------------------
+// --- poisons ---------------------------------------------------------------------------------------------------------
 // Contact poisons work through `expose`; ingested, inhaled and injury poisons have actions of their own.
 effect coated_weapon "Poisoned Weapon" (blade) {
   text "Lasts until it is delivered through a wound or washed off."
@@ -550,7 +550,7 @@ action milk_venom "Harvest Poison from a Helpless Creature" {
   use { harvest(target) }
 }
 
-// --- traps -----------------------------------------------------------------------------------------------------------------
+// --- traps -----------------------------------------------------------------------------------------------------------
 // A trap is a hidden zone. A Search or Study action within 10 feet may discover it; then anybody next to it can
 // disarm it. The zone's level (the party's) scales it: 1-4, 5-10, 11-16, 17-20.
 fn tier_of(level: int) -> int = level >= 17 ? 4 : level >= 11 ? 3 : level >= 5 ? 2 : 1

@@ -1,7 +1,7 @@
 // Attacks: weapons, unarmed strikes, stat block attacks and spell attacks.
 #include "engine/session.h"
 
-// --- which ability and dice ---------------------------------------------------------------------------------
+// --- which ability and dice ------------------------------------------------------------------------------------------
 static void choose_ability(session *s, ent *e, atk_ctx *a, u64 allowed)
 {
     u64 more = 0, instead = 0; // abilities that may, or must, be used in place of the usual ones
@@ -96,7 +96,7 @@ i32 reach_of(session *s, ent *e)
     return stat_value(s, e, ST_REACH, 0, best, nullptr, nullptr);
 }
 
-// --- preparation: legality and circumstances ---------------------------------------------------------------------------
+// --- preparation: legality and circumstances -------------------------------------------------------------------------
 static bool must_not_harm(session *s, ent *e, ent_id target)
 {
     effect *f;
@@ -417,7 +417,7 @@ status attack_prepare(session *s, const attack_req *r, atk_ctx *a)
     return DND_OK;
 }
 
-// --- to hit ---------------------------------------------------------------------------------------------------------------------
+// --- to hit ----------------------------------------------------------------------------------------------------------
 static i32 target_number(session *s, atk_ctx *a)
 {
     static const i32 bonus[] = {0, 2, 5, 0};
@@ -492,7 +492,7 @@ status attack_roll(session *s, atk_ctx *a)
     return DND_OK;
 }
 
-// --- consequences ----------------------------------------------------------------------------------------------------------------------
+// --- consequences ----------------------------------------------------------------------------------------------------
 status attack_finish(session *s, atk_ctx *a)
 {
     if (a->mastery != NO_INDEX) {
@@ -586,7 +586,7 @@ status attack_resolve(session *s, atk_ctx *a)
     return attack_finish(s, a);
 }
 
-// --- the Attack action --------------------------------------------------------------------------------------------------------------------
+// --- the Attack action -----------------------------------------------------------------------------------------------
 static status open_attack_action(session *s, ent *e)
 {
     turn_state *t = &e->turn;

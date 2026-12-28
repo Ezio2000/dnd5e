@@ -1,7 +1,7 @@
 // Script functions: resources, the action economy and spellcasting.
 #include "rules/api/api.h"
 
-// --- resources and the action economy ----------------------------------------------------------------------------------------------------------
+// --- resources and the action economy --------------------------------------------------------------------------------
 FN(left)
 {
     ent *e = who(c, c->self);
@@ -219,7 +219,7 @@ FN(inspire)
     return DND_OK;
 }
 
-// --- spells ------------------------------------------------------------------------------------------------------------------------------------------
+// --- spells ----------------------------------------------------------------------------------------------------------
 FN(cast)
 {
     ent_id t = (ent_id)a[2];
@@ -417,7 +417,7 @@ FN(keep_slot)
 }
 FN(release_readied) { return release_ready(c->s, c->self, nullptr, c); }
 
-// --- table -------------------------------------------------------------------------------------
+// --- table -----------------------------------------------------------------------------------------------------------
 FN(concentrate)
 {
     use_ctx *u = own_use(c);
@@ -437,7 +437,8 @@ static const builtin TABLE[] = {
     {"regain", 0, "r:resource, n:int=1", regain, "Restores a resource."},
     {"regain_uses", 0, "a:action, n:int=1", regain_uses, "Restores uses of an action."},
     {"uses_left", 0, "a:action -> int", uses_left, "Uses of an action remaining."},
-    {"cool_down", 0, "a:action, seconds:int=0", cool_down_, "The action can't be used again for a while: as long as after using it, unless told otherwise."},
+    {"cool_down", 0, "a:action, seconds:int=0", cool_down_,
+     "The action can't be used again for a while: as long as after using it, unless told otherwise."},
     {"store_spell", 0, "i:item, by:ent, most:int -> bool", store_spell_,
      "A creature casts a spell of at most this level into an item; it is then cast from the `stored_spell` inside."},
     {"stored_levels", 0, "i:item -> int", stored_levels_, "Levels of the spells stored in an item."},
@@ -452,9 +453,11 @@ static const builtin TABLE[] = {
      "Chooses an available (or expended) slot; the level is the result modulo 16, 0 = none."},
     {"extra_action", 0, "t:ent, kind:int=0", action_surge, "Additional action: 0 any, 1 not Magic, 2 limited (Haste)."},
     {"lose_action", 0, "t:ent", lose_action, "The creature's action this turn is spent."},
-    {"take_extra_turns", 0, "t:ent, n:int", take_extra_turns, "The creature takes this many turns in a row after the current one."},
+    {"take_extra_turns", 0, "t:ent, n:int", take_extra_turns,
+     "The creature takes this many turns in a row after the current one."},
     {"taking_extra_turn", 0, "t:ent -> bool", taking_extra_turn, "The current turn is such an extra turn."},
-    {"spare_reactions", 0, "t:ent, n:int", spare_reactions, "Extra Reactions until its next turn, for Opportunity Attacks only."},
+    {"spare_reactions", 0, "t:ent, n:int", spare_reactions,
+     "Extra Reactions until its next turn, for Opportunity Attacks only."},
     {"lose_reaction", 0, "t:ent", lose_reaction, "The creature can't take Reactions until its next turn."},
     {"refresh_reaction", 0, "t:ent", refresh_reaction, "The creature regains its Reaction."},
     {"refresh_bonus_action", 0, "t:ent", refresh_bonus, "The creature regains its Bonus Action."},
@@ -477,20 +480,24 @@ static const builtin TABLE[] = {
     {"as_bonus_action", CX_USE, "", as_bonus_action, "The spell is cast with a Bonus Action."},
     {"may_quicken", CX_USE, "-> bool", may_quicken,
      "The spell takes an action, and no spell of level 1+ was cast before it on this turn."},
-    {"quicken", CX_USE, "", quicken, "The spell is cast with a Bonus Action, and none of level 1+ after it on this turn."},
+    {"quicken", CX_USE, "", quicken,
+     "The spell is cast with a Bonus Action, and none of level 1+ after it on this turn."},
     {"as_action", CX_USE, "", as_action, "The spell is cast with a Magic action."},
     {"without_components", CX_USE, "only_material:bool=0", without_components,
      "The spell needs no components other than costly ones, or just no material."},
     {"without_concentration", CX_USE, "", without_concentration, "The spell needs no Concentration."},
-    {"more_targets", CX_USE, "n:int, within:int=0", more_targets, "The spell may target more creatures, all within some feet of the first."},
+    {"more_targets", CX_USE, "n:int, within:int=0", more_targets,
+     "The spell may target more creatures, all within some feet of the first."},
     {"raise_slot", CX_USE, "n:int", raise_slot, "The spell counts as a higher level."},
-    {"swap_damage", CX_USE, "from:ints, to:damage", swap_damage, "Turns the listed damage types of the spell into another."},
+    {"swap_damage", CX_USE, "from:ints, to:damage", swap_damage,
+     "Turns the listed damage types of the spell into another."},
     {"raise_dc", CX_USE, "n:int", raise_dc, "Raises the save DC of this spell or action."},
     {"set_duration", CX_USE, "seconds:int", set_duration, "Changes the spell's duration."},
     {"reroll_dice", CX_DMG, "n:int", reroll_dice, "Rerolls up to this many of the lowest damage dice."},
     {"damage_types", CX_DMG, "-> ints", damage_types, "The types in the damage at hand."},
     {"bounce", 0, "t:ent", bounce, "The spell one is responding to affects somebody else as well, usually its caster."},
-    {"protect", 0, "t:ents", protect, "These targets succeed on their saves against the current spell and take no damage from it."},
+    {"protect", 0, "t:ents", protect,
+     "These targets succeed on their saves against the current spell and take no damage from it."},
     {"heighten", CX_USE, "t:ent", heighten, "This target has Disadvantage on its saves against the spell."},
     {"keep_slot", CX_USE, "", keep_slot, "The slot isn't expended."},
     {"release_readied", 0, "", release_readied, "Carries out the readied action."},

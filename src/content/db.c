@@ -129,7 +129,7 @@ i32 db_column(const dnd_content *db, def_id cls, str_id name, i32 level)
     return 0;
 }
 
-// --- first pass: find every definition, including nested ones, without compiling anything ---------
+// --- first pass: find every definition, including nested ones, without compiling anything ----------------------------
 static const struct {
     const char *word;
     def_kind kind;
@@ -363,7 +363,7 @@ status db_scan(dnd_content *db, u32 file)
     return st == DND_E_PARSE ? DND_OK : st; // diagnostics are reported at link time
 }
 
-// --- linking -----------------------------------------------------------------------------------
+// --- linking ---------------------------------------------------------------------------------------------------------
 static status link_error(dnd_content *db, const char *what, const char *id)
 {
     char buf[200];

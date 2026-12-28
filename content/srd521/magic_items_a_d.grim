@@ -537,7 +537,7 @@ effect swift_heels "Boots of Speed" {
   mult speed 2
   disadvantage attack as target when opportunity
   on turn_start { if !spend(boots_of_speed.heels) { end } }
-  }
+}
 
 wondrous boots_of_striding_and_springing "Boots of Striding and Springing" {
   rarity uncommon; attunement; slot feet

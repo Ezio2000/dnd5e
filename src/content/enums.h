@@ -7,7 +7,7 @@
 
 #include "base/base.h"
 
-// --- definition kinds -------------------------------------------------------------------------
+// --- definition kinds ------------------------------------------------------------------------------------------------
 // X(name, "keyword", is_enum): enum kinds have at most 64 entries and are referred to by their
 // small registry index so that sets of them fit into one 64-bit mask.
 #define DEF_KIND_LIST(X)                                                                           \
@@ -47,7 +47,7 @@ enum def_kind : u8 {
 };
 typedef enum def_kind def_kind;
 
-// --- effect categories: every one of these is a K_EFFECT definition ----------------------------
+// --- effect categories: every one of these is a K_EFFECT definition --------------------------------------------------
 #define EFFECT_CAT_LIST(X)                                                                         \
     X(EFFECT, "effect")                                                                            \
     X(CONDITION, "condition")                                                                      \
@@ -67,10 +67,10 @@ enum effect_cat : u8 {
 };
 typedef enum effect_cat effect_cat;
 
-// --- creature sizes ---------------------------------------------------------------------------
+// --- creature sizes --------------------------------------------------------------------------------------------------
 enum size_cat : i8 { SZ_TINY, SZ_SMALL, SZ_MEDIUM, SZ_LARGE, SZ_HUGE, SZ_GARGANTUAN };
 
-// --- movement modes ---------------------------------------------------------------------------
+// --- movement modes --------------------------------------------------------------------------------------------------
 #define MOVE_MODE_LIST(X)                                                                          \
     X(WALK, "walk")                                                                                \
     X(CLIMB, "climb")                                                                              \
@@ -86,7 +86,7 @@ enum move_mode : u8 {
     MM_ANY = MM_COUNT // as the creature likes
 };
 
-// --- numeric / roll statistics that modifiers can target ----------------------------------------
+// --- numeric / roll statistics that modifiers can target -------------------------------------------------------------
 // X(name, "script_name", selector kind). The selector narrows a modifier: `bonus save.dex 1`.
 enum sel_kind : u8 { SEL_NONE, SEL_ABILITY, SEL_CHECK, SEL_DAMAGE, SEL_CONDITION, SEL_MODE, SEL_LANG,
                      SEL_WEAPON, SEL_ARMOR, SEL_ITEM, SEL_ATTACK };
@@ -168,7 +168,7 @@ enum mod_op : u8 {
 };
 typedef enum mod_op mod_op;
 
-// --- behaviour flags --------------------------------------------------------------------------
+// --- behaviour flags -------------------------------------------------------------------------------------------------
 // Boolean facts about a creature that the kernel consults directly.
 #define FLAG_LIST(X)                                                                               \
     X(CANT_ACT, "cant_act")               /* no actions, Bonus Actions or Reactions */             \
@@ -263,7 +263,7 @@ static inline void flags_merge(flagset *s, flagset more)
     s->w[1] |= more.w[1];
 }
 
-// --- targeting --------------------------------------------------------------------------------
+// --- targeting -------------------------------------------------------------------------------------------------------
 enum target_kind : u8 {
     TGT_NONE,
     TGT_SELF,
@@ -293,7 +293,7 @@ enum area_shape : u8 {
 };
 #define AREA_NAMES "none", "sphere", "cube", "cone", "line", "cylinder", "emanation", "wall", "ring", "map"
 
-// --- action economy ---------------------------------------------------------------------------
+// --- action economy --------------------------------------------------------------------------------------------------
 enum cost_kind : u8 {
     COST_ACTION,
     COST_BONUS,
@@ -310,10 +310,10 @@ enum cost_kind : u8 {
 enum usage_per : u8 { PER_NONE, PER_TURN, PER_ROUND, PER_SHORT, PER_LONG, PER_DAWN, PER_RECHARGE,
                       PER_COMBAT, PER_EVER, PER_DUSK, PER_COOLDOWN };
 
-// --- casting progressions ----------------------------------------------------------------------
+// --- casting progressions --------------------------------------------------------------------------------------------
 enum caster_kind : u8 { CASTER_NONE, CASTER_FULL, CASTER_HALF, CASTER_PACT, CASTER_THIRD };
 
-// --- item vocabulary ---------------------------------------------------------------------------
+// --- item vocabulary -------------------------------------------------------------------------------------------------
 enum item_cat : u8 {
     ITEM_GEAR,
     ITEM_WEAPON,

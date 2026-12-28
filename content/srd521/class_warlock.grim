@@ -60,7 +60,7 @@ class warlock "Warlock" {
 fn pact_weapon() -> item = effect_on(self, pact_of_the_blade.bonded_blade) != none
   ? get_var(effect_on(self, pact_of_the_blade.bonded_blade), 0) : none
 
-// --- invocations ------------------------------------------------------------------------------------------
+// --- invocations -----------------------------------------------------------------------------------------------------
 feature agonizing_blast "Agonizing Blast" {
   requires level_in(warlock) >= 2 "Warlock level 2+"
   repeatable
@@ -309,7 +309,7 @@ feature witch_sight "Witch Sight" {
   sense truesight 30
 }
 
-// --- Fiend Patron --------------------------------------------------------------------------------------------
+// --- Fiend Patron ----------------------------------------------------------------------------------------------------
 subclass fiend_patron "Fiend Patron" of warlock {
   level 3 [dark_ones_blessing fiend_spells]
   level 6 [dark_ones_own_luck]

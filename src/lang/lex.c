@@ -27,7 +27,7 @@ str_id cc_intern(cc *c, sv s)
     return id;
 }
 
-// --- diagnostics -----------------------------------------------------------------------------
+// --- diagnostics -----------------------------------------------------------------------------------------------------
 typedef struct msgbuf {
     char text[320];
     u32 n;
@@ -112,7 +112,7 @@ void cc_warn(cc *c, const char *fmt, ...)
     va_end(ap);
 }
 
-// --- character classes -----------------------------------------------------------------------
+// --- character classes -----------------------------------------------------------------------------------------------
 static bool is_digit(char ch) { return ch >= '0' && ch <= '9'; }
 static bool is_ident0(char ch)
 {
@@ -277,7 +277,7 @@ void cc_next(cc *c)
     c->tok = t;
 }
 
-// --- parsing helpers -------------------------------------------------------------------------
+// --- parsing helpers -------------------------------------------------------------------------------------------------
 bool cc_is(const cc *c, u16 op) { return c->tok.kind == TK_OP && c->tok.op == op; }
 bool cc_is_id(const cc *c, const char *word)
 {
@@ -435,7 +435,7 @@ void cc_skip_block(cc *c)
     cc_next(c);
 }
 
-// --- names -----------------------------------------------------------------------------------
+// --- names -----------------------------------------------------------------------------------------------------------
 // Looks `name` up in the scope chain: within "a.b" the name "x" means a.b.x, then a.x, then x.
 def_id cc_resolve(cc *c, def_kind kind, sv name)
 {

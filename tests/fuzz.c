@@ -44,7 +44,7 @@ static dnd_session *new_game(u64 seed)
     return s;
 }
 
-// --- targets -----------------------------------------------------------------------------------------------------
+// --- targets ---------------------------------------------------------------------------------------------------------
 static void requests(const u8 *data, usize size)
 {
     dnd_session *s = new_game(1);
@@ -57,7 +57,8 @@ static void requests(const u8 *data, usize size)
         if (response == nullptr || response[0] != '{')
             fatal("no response");
         const bool fine = strncmp(response, "{\"status\":\"ok\"", 14) == 0 ||
-                          strncmp(response, "{\"status\":\"pending\"", 19) == 0 || strstr(response, "\"status\":\"ok\"") != nullptr;
+                          strncmp(response, "{\"status\":\"pending\"", 19) == 0 ||
+                          strstr(response, "\"status\":\"ok\"") != nullptr;
         if (!fine && !waiting && dnd_pending(s) == nullptr && dnd_state_hash(s) != before)
             fatal("a refused request changed the game");
         if (dnd_pending(s) == nullptr && world_fault(&s->w, s->db) != nullptr)
@@ -141,7 +142,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 }
 #else
 
-// --- mutations -----------------------------------------------------------------------------------------------------
+// --- mutations -------------------------------------------------------------------------------------------------------
 static u64 rng_state;
 static u32 rnd(u32 n)
 {
@@ -192,8 +193,10 @@ static const char SAMPLE[] =
 // Swaps, copies, drops and distorts pieces of a text.
 static usize distort_text(u8 *text, usize n, usize cap)
 {
-    static const char *const words[] = {"{", "}", "[", "]", "(", ")", "\"", ":", ",", "-", "99999999999999999999", "0", "null",
-                                        "true", "\\u0000", "\\ud800", "when", "end", "=", "..", "@", "1d0", "fn", "/*", "\n"};
+    static const char *const words[] = {"{", "}", "[", "]", "(", ")", "\"", ":", ",", "-", "99999999999999999999",
+                                        "0", "null",
+                                        "true", "\\u0000", "\\ud800", "when", "end", "=", "..", "@", "1d0", "fn",
+                                        "/*", "\n"};
     for (u32 k = 1 + rnd(6); k > 0 && n > 0; k--) {
         const usize at = rnd((u32)n), len = umin(1 + rnd(12), (u32)(n - at));
         switch (rnd(5)) {

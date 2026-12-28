@@ -3,7 +3,7 @@
 
 #include "lang/arith.h"
 
-// --- type names ------------------------------------------------------------------------------
+// --- type names ------------------------------------------------------------------------------------------------------
 static const struct {
     const char *name;
     vtype type;
@@ -14,7 +14,8 @@ static const struct {
     {"size", VT_SIZE}, {"mode", VT_MODE}, {"def", VT_ANYDEF}, {"var", VT_VAR},
     {"ability", VT_DEF + K_ABILITY}, {"skill", VT_DEF + K_SKILL}, {"damage", VT_DEF + K_DAMAGE},
     {"school", VT_DEF + K_SCHOOL}, {"ctype", VT_DEF + K_CTYPE}, {"language", VT_DEF + K_LANGUAGE},
-    {"terrain", VT_DEF + K_TERRAIN}, {"mastery", VT_DEF + K_MASTERY}, {"tag", VT_DEF + K_TAG}, {"resource", VT_DEF + K_RESOURCE},
+    {"terrain", VT_DEF + K_TERRAIN}, {"mastery", VT_DEF + K_MASTERY}, {"tag", VT_DEF + K_TAG}, {"resource",
+     VT_DEF + K_RESOURCE},
     {"effect", VT_DEF + K_EFFECT}, {"action", VT_DEF + K_ACTION}, {"zonedef", VT_DEF + K_ZONE},
     {"spell", VT_DEF + K_SPELL}, {"itemdef", VT_DEF + K_ITEM}, {"monster", VT_DEF + K_MONSTER},
     {"class", VT_DEF + K_CLASS}, {"species", VT_DEF + K_SPECIES}, {"table", VT_DEF + K_TABLE},
@@ -37,7 +38,7 @@ const char *vt_name(vtype t)
     return "?";
 }
 
-// --- signatures ------------------------------------------------------------------------------
+// --- signatures ------------------------------------------------------------------------------------------------------
 static sv sig_word(const char **p)
 {
     while (**p == ' ' || **p == ',')
@@ -85,7 +86,7 @@ bool sig_parse(const char *text, signature *out)
     }
 }
 
-// --- emission --------------------------------------------------------------------------------
+// --- emission --------------------------------------------------------------------------------------------------------
 static u32 emit_word(cc *c, u32 word)
 {
     const dnd_allocator *a = &c->db->alloc;
@@ -198,7 +199,7 @@ static bool const_eval(const cc *c, u32 from, i64 *out)
     return true;
 }
 
-// --- conversions -----------------------------------------------------------------------------
+// --- conversions -----------------------------------------------------------------------------------------------------
 static bool is_ref(vtype t)
 {
     return t == VT_ENT || t == VT_ITEM || t == VT_EFF || t == VT_ZONEI || vt_is_def(t);
@@ -285,7 +286,7 @@ static void coerce(cc *c, vtype from, vtype want)
     cc_error(c, "expected %s but this is %s", vt_name(want), vt_name(from));
 }
 
-// --- expressions -----------------------------------------------------------------------------
+// --- expressions -----------------------------------------------------------------------------------------------------
 static vtype parse_expr(cc *c, vtype want);
 
 static void note_applied(cc *c, def_id effect)
@@ -996,7 +997,7 @@ static vtype parse_expr(cc *c, vtype want)
     return result;
 }
 
-// --- statements ------------------------------------------------------------------------------
+// --- statements ------------------------------------------------------------------------------------------------------
 static void parse_block(cc *c);
 
 constexpr u32 MAX_BREAKS = 16;
@@ -1305,7 +1306,7 @@ static void parse_block(cc *c)
     c->n_locals = saved;
 }
 
-// --- entry points ----------------------------------------------------------------------------
+// --- entry points ----------------------------------------------------------------------------------------------------
 static void begin_code(cc *c, u32 cx)
 {
     c->cx = cx;

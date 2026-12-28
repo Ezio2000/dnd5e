@@ -15,7 +15,7 @@ tag cleric "Cleric"
 tag dinosaur "Dinosaur"
 tag lycanthrope "Lycanthrope"
 
-// --- consequences of attacks and abilities --------------------------------------------------------------
+// --- consequences of attacks and abilities ---------------------------------------------------------------------------
 effect slowed_by "Slowed" (feet) { bonus speed -feet }
 effect half_speed "Slowed" { mult speed 1/2 }
 effect rooted "Rooted to the Spot" { flag speed_zero }
@@ -143,7 +143,7 @@ fn strike_bond(t: ent) {
   }
 }
 
-// --- oozes that corrode and split ---------------------------------------------------------------------------------------
+// --- oozes that corrode and split ------------------------------------------------------------------------------------
 effect shrunk "Split" { duration dispelled; max_stacks 5; bonus size -effect.stacks }
 fn corrode_what_hit() {
   if melee || thrown { corrode_weapon(weapon) } else if weapon != none { destroy_ammunition() }
@@ -163,7 +163,7 @@ fn split_in_two(t: ent) {
   }
 }
 
-// --- other shapes with the same statistics --------------------------------------------------------------------
+// --- other shapes with the same statistics ---------------------------------------------------------------------------
 effect other_size "Shape-Shifted" (s) { duration dispelled; set size s }
 fn humanoid_guise(t: ent) {
   if has(t, other_size) { remove(t, other_size) }
@@ -187,7 +187,7 @@ fn take_guise(walk_feet: int, climb_feet: int, swim_feet: int, fly_feet: int) {
   set_var(g, 3, fly_feet)
 }
 
-// --- swallowed ------------------------------------------------------------------------------------------------
+// --- swallowed -------------------------------------------------------------------------------------------------------
 // limit: damage from inside in one turn that may make the swallower regurgitate (0 = never), dc: its save, way: feet
 // of movement to crawl out of its carcass, first and second: damage at the start of each of its turns.
 effect inside_a_beast "Swallowed" (limit, dc, way, first, second) {
@@ -242,7 +242,7 @@ fn regurgitate(host: ent) {
 }
 fn swallowed_by(host: ent) -> int = count(carried_by(host) where tagged(it, "swallowed"))
 
-// --- traits ------------------------------------------------------------------------------------------------------
+// --- traits ----------------------------------------------------------------------------------------------------------
 trait amphibious "Amphibious" { flag breathe_water }
 trait water_breathing "Water Breathing" { flags [breathe_water cant_breathe_air] }
 trait hold_breath "Hold Breath" (minutes) { set breath minutes * 60 }
@@ -388,7 +388,7 @@ trait chosen_fire_aura "Fire Aura" (feet, count, sides) {
   on turn_end when !has(self, incapacitated) { damage_all(enemies_near(self, feet), typed(dice(count, sides), fire)) }
 }
 
-// --- frequent actions ---------------------------------------------------------------------------------------------
+// --- frequent actions ------------------------------------------------------------------------------------------------
 bonus_action nimble_escape "Nimble Escape" {
   use { choose "nimble_escape" { "disengage" { perform(disengage) } "hide" when can_hide(self) { perform(hide) } } }
 }
@@ -421,7 +421,7 @@ action humble_shape "Shapechange (Beast or Humanoid)" {
   }
 }
 
-// --- lycanthropy ----------------------------------------------------------------------------------------------------
+// --- lycanthropy -----------------------------------------------------------------------------------------------------
 curse lycanthropy "Lycanthropy" (kind) {
   duration dispelled
   on zero_hp { survive(10); note("becomes_a_lycanthrope", 0, self); apply(self, turned, var: kind, free: true) }

@@ -1,7 +1,7 @@
 // Script functions: asking players.
 #include "rules/api/api.h"
 
-// --- choices ----------------------------------------------------------------------------------------------------
+// --- choices ---------------------------------------------------------------------------------------------------------
 // `choose` statements assemble their options in the scratch area; labels are string ids.
 constexpr u32 CHOICE_MAX = 24;
 FN(choice_begin)
@@ -376,7 +376,7 @@ FN(carried)
     return DND_OK;
 }
 
-// --- table -------------------------------------------------------------------------------------
+// --- table -----------------------------------------------------------------------------------------------------------
 static const builtin TABLE[] = {
     // choices
     {"choice_begin", 0, "key:str", choice_begin, "internal: starts a `choose` statement"},
@@ -391,7 +391,8 @@ static const builtin TABLE[] = {
     {"pick_ability", 0, "from:ints=0 -> ability", pick_ability, "Chooses an ability."},
     {"pick_skill", 0, "from:ints=0 -> skill", pick_skill, "Chooses a skill."},
     {"has_proficiencies", 0, "t:ent -> bool", has_proficiencies, "Is proficient with some skill or tool."},
-    {"pick_proficiency", 0, "-> int", pick_proficiency, "Chooses one of its own skill or tool proficiencies; -1 if it has none."},
+    {"pick_proficiency", 0, "-> int", pick_proficiency,
+     "Chooses one of its own skill or tool proficiencies; -1 if it has none."},
     {"check_uses", CX_TEST, "proficiency:int -> bool", check_uses,
      "The check at hand uses this skill or tool, as chosen by pick_proficiency()."},
     {"pick_creature_type", 0, "from:ints=0 -> ctype", pick_ctype, "Chooses a creature type."},

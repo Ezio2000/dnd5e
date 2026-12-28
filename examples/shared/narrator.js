@@ -40,6 +40,12 @@ export function narrate(events, name) {
         break;
       case 'spell_cast': say('info', `${name(e.who)} 施放 ${pretty(e.spell)}`); break;
       case 'action': if (e.cost !== 'attack') say('info', `${name(e.who)} 使用 ${pretty(e.action)}`); break;
+      case 'pushed': if (e.from.join() !== e.to.join()) say('info', `${name(e.who)} 被迫移到 (${e.to[0]}, ${e.to[1]})`); break;
+      case 'teleported': say('info', `${name(e.who)} 瞬间移到别处`); break;
+      case 'fell': say('bad', `${name(e.who)} 坠落 ${e.feet} 尺`); break;
+      case 'temp_hp': if (e.amount) say('good', `${name(e.target)} 有 ${e.amount} 点临时生命`); break;
+      case 'terrain_changed': if (e.terrain) say('info', `(${e.at[0]}, ${e.at[1]}) 变为 ${pretty(e.terrain)}`); break;
+      case 'zone_breached': say('info', `(${e.at[0]}, ${e.at[1]}) 处的墙被打穿`); break;
       case 'died': say('bad', `${name(e.who)} 倒下了`); break;
       case 'combat_ended': say('turn', '战斗结束'); break;
       default: break;

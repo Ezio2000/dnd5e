@@ -15,7 +15,7 @@ void ids_of_mask(jw *w, const session *s, const char *key, const def_id *table, 
     jw_close(w, ']');
 }
 
-// --- summaries ------------------------------------------------------------------------------------------------
+// --- summaries -------------------------------------------------------------------------------------------------------
 static void entity_summary(jw *w, session *s, ent *e)
 {
     derive(s, e);
@@ -159,7 +159,7 @@ static status query_state(session *s, jw *w)
     return DND_OK;
 }
 
-// --- the character sheet -----------------------------------------------------------------------------------------
+// --- the character sheet ---------------------------------------------------------------------------------------------
 static void write_items(jw *w, session *s, const ent *e)
 {
     jw_key(w, "items");
@@ -517,7 +517,8 @@ static void write_missing_target(jw *w, session *s, ent *e, const action_src *sr
 {
     const action_def *a = spell != 0 ? &db_spell(s->db, spell)->act : aimed_as(s, db_action(s->db, src->action));
     ent_id one;
-    if (a->triggers.n == 0 && aims_at_creatures(a) && !a->tgt.optional && possible_targets(s, e, src, spell, &one, 1) == 0)
+    if (a->triggers.n == 0 && aims_at_creatures(a) && !a->tgt.optional &&
+        possible_targets(s, e, src, spell, &one, 1) == 0)
         JW_BOOL(w, "no_target", true); // nobody around it could be aimed at
 }
 
@@ -694,7 +695,7 @@ static status query_attacks(session *s, ent *e, jw *w)
     return DND_OK;
 }
 
-// --- movement previews ---------------------------------------------------------------------------------------------------
+// --- movement previews -----------------------------------------------------------------------------------------------
 static enum move_mode mode_param(const json *req)
 {
     const sv m = json_str(req, "mode");
@@ -752,7 +753,8 @@ static status query_reachable(session *s, ent *e, const json *req, jw *w)
         const enum move_mode m = i == 0 ? first : MM_FLY;
         const enum move_mode pays = m == MM_SWIM && speed_of(s, e, m) == 0 ? MM_WALK : m;
         if (i == 0 || (wish == MM_ANY && first == MM_WALK && speed_of(s, e, MM_FLY) > 0))
-            st = survey_reach(s, e, m, (i32)json_int(req, "budget", counts ? movement_left(s, e, pays) : speed_of(s, e, pays)),
+            st = survey_reach(s, e, m,
+                              (i32)json_int(req, "budget", counts ? movement_left(s, e, pays) : speed_of(s, e, pays)),
                               &by[i]);
     }
     jw_key(w, "cells");
@@ -806,7 +808,7 @@ static status query_map(session *s, const json *req, jw *w)
     return DND_OK;
 }
 
-// --- encounters -----------------------------------------------------------------------------------------------------------------
+// --- encounters ------------------------------------------------------------------------------------------------------
 static status query_encounter(session *s, const json *req, jw *w)
 {
     // XP Budget per Character: low, moderate, high by level.
@@ -840,7 +842,7 @@ static status query_encounter(session *s, const json *req, jw *w)
     return DND_OK;
 }
 
-// --- saved games as text --------------------------------------------------------------------------------------------------------------
+// --- saved games as text ---------------------------------------------------------------------------------------------
 static const char B64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 static status query_save(session *s, jw *w)
@@ -890,10 +892,11 @@ static status query_load(session *s, const json *req)
     }
     const status st = dnd_load(s, buf, n);
     mem_free(&s->alloc, buf, t.n);
-    return st == DND_OK ? st : refuse(s, st, st == DND_E_VERSION ? "saved_with_other_content" : "not_a_saved_game", 0, 0, 0);
+    return st == DND_OK ? st
+        : refuse(s, st, st == DND_E_VERSION ? "saved_with_other_content" : "not_a_saved_game", 0, 0, 0);
 }
 
-// --- dispatch -----------------------------------------------------------------------------------------------------------------------------
+// --- dispatch --------------------------------------------------------------------------------------------------------
 static status answer_query(session *s, const json *req, sv op, jw *w)
 {
     if (sv_is(op, "state"))

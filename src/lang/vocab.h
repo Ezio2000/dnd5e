@@ -7,7 +7,7 @@
 
 #include "content/enums.h"
 
-// --- value types ------------------------------------------------------------------------------
+// --- value types -----------------------------------------------------------------------------------------------------
 // Every script value is one i64; types exist only at compile time.
 enum vtype : u8 {
     VT_VOID,
@@ -35,7 +35,7 @@ typedef u8 vtype;
 [[nodiscard]] static inline bool vt_is_def(vtype t) PURE_FN { return t >= VT_DEF; }
 [[nodiscard]] static inline def_kind vt_kind(vtype t) PURE_FN { return (def_kind)(t - VT_DEF); }
 
-// --- context capabilities: what a script may touch, depending on the event it handles ------------
+// --- context capabilities: what a script may touch, depending on the event it handles --------------------------------
 enum : u32 {
     CX_USE = 1u << 0,  // an action or spell is being performed
     CX_TEST = 1u << 1, // a D20 Test is in flight
@@ -52,7 +52,7 @@ enum : u32 {
     CX_ANSWER = 1u << 12, // not a context: the event can trigger actions such as Reactions
 };
 
-// --- rule events ------------------------------------------------------------------------------
+// --- rule events -----------------------------------------------------------------------------------------------------
 // X(ENUM, "script_name", context, role0, role1, role2). `on <event>` binds to role0; other roles
 // are selected with `as <role>`. Role "observer" means any other creature in the scene. The engine goes by this very
 // table: who isn't named here never hears of an event, and what isn't marked CX_ANSWER can't be answered.
@@ -129,7 +129,7 @@ constexpr u32 HOOK_COUNT = EV_COUNT * EV_ROLES;
 constexpr u32 HOOK_WORDS = (HOOK_COUNT + 63) / 64;
 [[nodiscard]] static inline u32 hook_id(event_id ev, u32 role) PURE_FN { return ev * EV_ROLES + role; }
 
-// --- context fields ---------------------------------------------------------------------------
+// --- context fields --------------------------------------------------------------------------------------------------
 // X(ENUM, "name", type, required context, writable)
 #define FIELD_LIST(X)                                                                              \
     X(SELF, "self", VT_ENT, 0, 0)                                                                  \
@@ -243,7 +243,7 @@ enum field_id : u8 {
         F_COUNT
 };
 
-// --- entity / item / definition properties: `target.hp`, `weapon.def`, `spell.level` --------------
+// --- entity / item / definition properties: `target.hp`, `weapon.def`, `spell.level` ---------------------------------
 // X(ENUM, "name", receiver type, result type)
 #define PROP_LIST(X)                                                                               \
     X(E_HP, "hp", VT_ENT, VT_INT)                                                                  \

@@ -165,7 +165,7 @@ def_id parse_def_or_ref(cc *c, def_kind kind, i32 args[4])
     return id;
 }
 
-// --- small kinds -----------------------------------------------------------------------------
+// --- small kinds -----------------------------------------------------------------------------------------------------
 bool resource_prop(cc *c, sv key, void *data)
 {
     resource_def *r = data;
@@ -328,7 +328,7 @@ static bool mastery_prop(cc *c, sv key, void *data)
 
 static bool no_props(cc *, sv, void *) { return false; }
 
-// --- driver ----------------------------------------------------------------------------------
+// --- driver ----------------------------------------------------------------------------------------------------------
 static void parse_scoped(cc *c, def_id id, prop_fn prop, void *data)
 {
     // Scripts see the variables of the nearest enclosing effect or zone.

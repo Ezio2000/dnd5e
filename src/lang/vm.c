@@ -3,7 +3,7 @@
 #include "lang/arith.h"
 #include "lang/compile.h"
 
-// --- scratch lists --------------------------------------------------------------------------------
+// --- scratch lists ---------------------------------------------------------------------------------------------------
 status list_new(session *s, const i64 *items, u32 n, i64 *handle)
 {
     if (s->scratch_top + n + 1 > SCRATCH_SIZE)
@@ -29,7 +29,7 @@ u32 list_get(const session *s, i64 handle, const i64 **items)
     return (u32)s->scratch[handle];
 }
 
-// --- packed points --------------------------------------------------------------------------------
+// --- packed points ---------------------------------------------------------------------------------------------------
 i64 point_pack(point p)
 {
     return (i64)((u64)(u16)p.x | (u64)(u16)p.y << 16 | (u64)(u16)p.z << 32 |
@@ -43,7 +43,7 @@ point point_unpack(i64 v)
                    .map = (u8)(u >> 48), .corner = (u8)(u >> 56 & 1)};
 }
 
-// --- contexts -------------------------------------------------------------------------------------
+// --- contexts --------------------------------------------------------------------------------------------------------
 rctx ctx_for_entity(session *s, ent_id self) { return (rctx){.s = s, .self = self, .source = self}; }
 
 rctx ctx_for_effect(session *s, const effect *f)
@@ -268,7 +268,8 @@ static status field_get(rctx *c, enum field_id f, i64 *out)
     case F_SLOT_EXPENDED: v = c->use != nullptr ? c->use->slot_spent : 0; break;
     case F_WITH_ACTION: v = c->use != nullptr && c->use->cost == COST_ACTION; break;
     case F_WITH_MAGIC:
-        v = c->use != nullptr && c->use->cost == COST_ACTION && (c->use->spell != 0 || (c->use->act->flags & AF_MAGIC) != 0);
+        v = c->use != nullptr && c->use->cost == COST_ACTION &&
+        (c->use->spell != 0 || (c->use->act->flags & AF_MAGIC) != 0);
         break;
     case F_WITH_BONUS: v = c->use != nullptr && c->use->cost == COST_BONUS; break;
     case F_USE_RANGE: v = c->use != nullptr ? c->use->range : 0; break;
@@ -513,7 +514,7 @@ static i64 prop_get(session *s, enum prop_id p, i64 ref)
     }
 }
 
-// --- interpreter ----------------------------------------------------------------------------------
+// --- interpreter -----------------------------------------------------------------------------------------------------
 static status script_error(session *s, u32 ip, const char *key)
 {
     if (s->broken)

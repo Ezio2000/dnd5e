@@ -27,7 +27,7 @@ static const struct {
 #undef X
 };
 
-// --- selectors -------------------------------------------------------------------------------
+// --- selectors -------------------------------------------------------------------------------------------------------
 static u64 condition_bit(cc *c)
 {
     const def_id id = cc_ref(c, K_EFFECT);
@@ -307,7 +307,7 @@ static bool modifier_prop(cc *c, sv key, effect_def *e)
     return false;
 }
 
-// --- hooks -----------------------------------------------------------------------------------
+// --- hooks -----------------------------------------------------------------------------------------------------------
 enum usage_per parse_per(cc *c)
 {
     static const struct {
@@ -404,7 +404,7 @@ void parse_vars(cc *c, var_decl *vars, code_ref *init, u8 *n) // vars hits = 0, 
     } while (cc_accept(c, ','));
 }
 
-// --- durations ---------------------------------------------------------------------------------
+// --- durations -------------------------------------------------------------------------------------------------------
 void parse_duration(cc *c, duration *d)
 {
     if (cc_accept_id(c, "concentration"))
@@ -421,7 +421,7 @@ void parse_duration(cc *c, duration *d)
     }
 }
 
-// --- choices -----------------------------------------------------------------------------------
+// --- choices ---------------------------------------------------------------------------------------------------------
 static i32 feat_category(cc *c)
 {
     static const char *const cats[] = {"origin", "general", "fighting_style", "epic_boon"};

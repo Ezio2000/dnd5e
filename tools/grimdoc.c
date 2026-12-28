@@ -79,7 +79,8 @@ static void functions(void)
         u32 end = n;
         while (end > 0 && b->sig[end - 1] == ' ')
             end--;
-        printf("| `%s(%.*s)%s%s` | ", b->name, (int)end, b->sig, arrow != nullptr ? " " : "", arrow != nullptr ? arrow : "");
+        printf("| `%s(%.*s)%s%s` | ", b->name, (int)end, b->sig, arrow != nullptr ? " " : "", arrow != nullptr ? arrow
+               : "");
         for (const char *p = b->doc; *p != '\0'; p++)
             printf(*p == '|' ? "\\|" : "%c", *p);
         printf(b->cx != 0 ? "（需要上下文：%s） |\n" : "%s |\n", context_name(b->cx));

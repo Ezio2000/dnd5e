@@ -1,7 +1,7 @@
 // The JSON interface: one function that covers commands, decisions, events and queries.
 #include "api/call.h"
 
-// --- requests to commands -------------------------------------------------------------------------------
+// --- requests to commands --------------------------------------------------------------------------------------------
 enum field : u8 { FA, FB, FC, FD, FTEXT, FACTOR, FTARGET, FITEM, FDIR_X, FDIR_Y, FC_BIT0, FC_BIT1 };
 
 // Where the parameters described in call_schema.c go. cmd 0 applies to every command.
@@ -17,25 +17,30 @@ static const struct {
     {DND_CMD_SPAWN, "level", FC}, {DND_CMD_CREATE_CHARACTER, "level", FC}, {DND_CMD_CREATE_CHARACTER, "wealth", FDIR_X},
     {DND_CMD_SET, "property", FTEXT}, {DND_CMD_SET, "value", FA},
     {DND_CMD_OPTION, "option", FTEXT}, {DND_CMD_OPTION, "value", FA},
-    {DND_CMD_ATTACK, "ammunition", FB}, {DND_CMD_MOVE, "jump", FB}, {DND_CMD_CAST, "level", FA}, {DND_CMD_CAST, "ritual", FB},
+    {DND_CMD_ATTACK, "ammunition", FB}, {DND_CMD_MOVE, "jump", FB}, {DND_CMD_CAST, "level", FA},
+    {DND_CMD_CAST, "ritual", FB},
     {DND_CMD_CAST, "force", FC}, {DND_CMD_USE, "force", FC},
     {DND_CMD_READY, "level", FA}, {DND_CMD_READY, "when", FB}, {DND_CMD_READY, "range", FC},
     {DND_CMD_READY, "trigger", FTEXT}, {DND_CMD_MOUNT, "independent", FA},
     {DND_CMD_DISMISS, "effect_id", FITEM}, {DND_CMD_DISMISS, "zone_id", FA},
     {DND_CMD_GIVE_ITEM, "quantity", FA}, {DND_CMD_GIVE_ITEM, "unidentified", FC},
-    {DND_CMD_TRANSFER, "quantity", FA}, {DND_CMD_STOW, "container", FA}, {DND_CMD_STOW, "quantity", FB}, {DND_CMD_ATTUNE, "now", FA}, {DND_CMD_IDENTIFY, "now", FA},
+    {DND_CMD_TRANSFER, "quantity", FA}, {DND_CMD_STOW, "container", FA}, {DND_CMD_STOW, "quantity", FB},
+    {DND_CMD_ATTUNE, "now", FA}, {DND_CMD_IDENTIFY, "now", FA},
     {DND_CMD_LIGHT_ITEM, "on", FA}, {DND_CMD_BUY, "quantity", FA}, {DND_CMD_SELL, "quantity", FA},
     {DND_CMD_CRAFT, "keep_time", FC}, {DND_CMD_SCRIBE, "keep_time", FC},
-    {DND_CMD_LONG_REST, "review", FB}, {DND_CMD_LONG_REST, "hours", FA}, {DND_CMD_LONG_REST, "resume", FC}, {DND_CMD_ADVANCE_TIME, "seconds", FA},
+    {DND_CMD_LONG_REST, "review", FB}, {DND_CMD_LONG_REST, "hours", FA}, {DND_CMD_LONG_REST, "resume", FC},
+    {DND_CMD_ADVANCE_TIME, "seconds", FA},
     {DND_CMD_TRAVEL, "hours", FB}, {DND_CMD_TRAVEL, "road", FC}, {DND_CMD_TRAVEL, "forage", FD},
     {DND_CMD_TRAVEL, "speed", FDIR_X}, {DND_CMD_TRAVEL, "gallop", FDIR_Y},
     {DND_CMD_CONSUME, "food", FA}, {DND_CMD_CONSUME, "water", FB},
     {DND_CMD_AWARD_XP, "amount", FA}, {DND_CMD_LEVEL_UP, "force", FA},
     {DND_CMD_CHECK, "skill", FTEXT}, {DND_CMD_CHECK, "dc", FA}, {DND_CMD_CHECK, "advantage", FB},
-    {DND_CMD_CHECK, "sight", FC_BIT0}, {DND_CMD_CHECK, "hearing", FC_BIT1}, {DND_CMD_SAVE, "ability", FTEXT}, {DND_CMD_SAVE, "dc", FA},
+    {DND_CMD_CHECK, "sight", FC_BIT0}, {DND_CMD_CHECK, "hearing", FC_BIT1}, {DND_CMD_SAVE, "ability", FTEXT},
+    {DND_CMD_SAVE, "dc", FA},
     {DND_CMD_SAVE, "advantage", FB}, {DND_CMD_DAMAGE, "dice", FTEXT}, {DND_CMD_HEAL, "dice", FTEXT},
     {DND_CMD_ROLL, "dice", FTEXT}, {DND_CMD_APPLY, "seconds", FA}, {DND_CMD_APPLY, "dc", FB},
-    {DND_CMD_APPLY, "stacks", FC}, {DND_CMD_EXPOSE, "level", FA}, {DND_CMD_EXPOSE, "dc", FB}, {DND_CMD_REVIVE, "hp", FA}, {DND_CMD_PUSH, "feet", FA},
+    {DND_CMD_APPLY, "stacks", FC}, {DND_CMD_EXPOSE, "level", FA}, {DND_CMD_EXPOSE, "dc", FB},
+    {DND_CMD_REVIVE, "hp", FA}, {DND_CMD_PUSH, "feet", FA},
 };
 
 // Words accepted for numeric parameters.
@@ -339,7 +344,7 @@ static status build_command(session *s, const json *req, u32 cmd, dnd_command *c
     return DND_OK;
 }
 
-// --- responses -----------------------------------------------------------------------------------------------
+// --- responses -------------------------------------------------------------------------------------------------------
 void write_def(jw *w, const session *s, const char *key, def_id d)
 {
     if (d != 0)
@@ -570,7 +575,7 @@ static void write_error(jw *w, const session *s)
     jw_close(w, '}');
 }
 
-// --- entry point ----------------------------------------------------------------------------------------------
+// --- entry point -----------------------------------------------------------------------------------------------------
 const char *dnd_call(dnd_session *s, const char *request, size_t len)
 {
     jw w = {.alloc = &s->alloc, .out = s->json.data, .cap = s->json.cap};

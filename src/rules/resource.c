@@ -200,7 +200,7 @@ status recharge_uses(session *s, ent *e, enum usage_per rest)
     return DND_OK;
 }
 
-// --- spell slots ------------------------------------------------------------------------------------------
+// --- spell slots -----------------------------------------------------------------------------------------------------
 static const caster_spec *spec_of(session *s, const class_level *k)
 {
     if (k->sub != 0 && DB_GET(s->db, subclass, k->sub)->caster.kind != CASTER_NONE)

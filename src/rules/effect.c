@@ -1,7 +1,7 @@
 // Effect instances: applying, stacking, expiring and ending; concentration and spell instances.
 #include "engine/session.h"
 
-// --- expiry -----------------------------------------------------------------------------------------
+// --- expiry ----------------------------------------------------------------------------------------------------------
 i64 until_pack(enum until_kind k, ent_id who) { return (i64)((u64)k << 56 | who); }
 
 static void set_expiry(session *s, i64 until, i64 seconds, ent_id source, u8 *kind, u8 *skip,
@@ -16,7 +16,7 @@ static void set_expiry(session *s, i64 until, i64 seconds, ent_id source, u8 *ki
     *anchor = turn != 0 ? turn : source;
 }
 
-// --- spell instances -------------------------------------------------------------------------------------
+// --- spell instances -------------------------------------------------------------------------------------------------
 status cast_open(session *s, use_ctx *u, cast_id *out)
 {
     const cast_rec *open = u->cast != 0 ? cast_get(&s->w, u->cast) : nullptr;
@@ -131,7 +131,7 @@ status cast_release(session *s, cast_id id)
     return DND_OK;
 }
 
-// --- lookup ------------------------------------------------------------------------------------------------
+// --- lookup ----------------------------------------------------------------------------------------------------------
 eff_id eff_find(session *s, const ent *e, def_id def, ent_id source)
 {
     for (eff_id id = e->eff_first; id != 0;) {
@@ -143,7 +143,7 @@ eff_id eff_find(session *s, const ent *e, def_id def, ent_id source)
     return 0;
 }
 
-// --- several castings of one spell --------------------------------------------------------------------------
+// --- several castings of one spell -----------------------------------------------------------------------------------
 // "The effects of the same spell cast multiple times don't combine. Instead, the most potent effect applies while their
 // durations overlap", or the most recent one. The others wait. Effects that do something when they begin or that end
 // themselves can't: a later one replaces them. Two copies of one magic item get along in the same way.
@@ -201,7 +201,7 @@ static void next_in_line(session *s, ent *e, def_id def)
     note(s, e->h.id, "applies_again", def, 0);
 }
 
-// --- consequences of changing conditions -----------------------------------------------------------------------
+// --- consequences of changing conditions -----------------------------------------------------------------------------
 static void report_conditions(session *s, ent *e)
 {
     derive(s, e);
@@ -263,7 +263,7 @@ status watch_conditions(session *s)
     return DND_OK;
 }
 
-// --- applying ------------------------------------------------------------------------------------------------------
+// --- applying --------------------------------------------------------------------------------------------------------
 // A creature that has just grown needs a larger space: one that includes where it stood, if possible.
 static status make_room(session *s, ent_id who, def_id cause)
 {
@@ -550,7 +550,7 @@ status grant_effect(session *s, ent_id who, def_id def, def_id origin, const i32
     return eff_apply(s, who, &a, out);
 }
 
-// --- ending --------------------------------------------------------------------------------------------------------------
+// --- ending ----------------------------------------------------------------------------------------------------------
 // Back from the Ethereal Plane: out of an occupied space into the nearest free one, which some magic makes painful.
 static status back_in_the_world(session *s, ent_id who, def_id from)
 {
@@ -751,7 +751,7 @@ status add_exhaustion(session *s, ent_id who, i32 levels, def_id cause)
     return e->d.exhaustion >= db_effect(s->db, def)->max_stacks ? kill_entity(s, who, 0, def) : DND_OK;
 }
 
-// --- the passage of turns and time -------------------------------------------------------------------------------------------
+// --- the passage of turns and time -----------------------------------------------------------------------------------
 static bool turn_expired(session *s, u8 until, u8 *skip, ent_id until_ent, ent_id anchor, i64 expires,
                          ent_id who, bool start)
 {

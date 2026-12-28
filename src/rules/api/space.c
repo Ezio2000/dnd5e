@@ -1,7 +1,7 @@
 // Script functions: movement, zones, summons and shapes.
 #include "rules/api/api.h"
 
-// --- movement ---------------------------------------------------------------------------------------------------------------------------
+// --- movement --------------------------------------------------------------------------------------------------------
 static point origin_of(rctx *c, i64 id)
 {
     const ent *e = who(c, id != 0 ? id : dealer_of(c));
@@ -396,7 +396,7 @@ FN(charged) // feet moved straight ahead right before this moment
     return DND_OK;
 }
 
-// --- zones, summons, shapes ----------------------------------------------------------------------------------------------------------------
+// --- zones, summons, shapes ------------------------------------------------------------------------------------------
 FN(create_zone)
 {
     session *s = c->s;
@@ -872,7 +872,7 @@ FN(restore_team)
     return DND_OK;
 }
 
-// --- table -------------------------------------------------------------------------------------
+// --- table -----------------------------------------------------------------------------------------------------------
 static const builtin TABLE[] = {
     // movement
     {"push", 0, "t:ent, feet:int, from:ent=0", push, "Pushes straight away."},
@@ -906,7 +906,8 @@ static const builtin TABLE[] = {
     {"charged", 0, "t:ent -> int", charged, "Feet moved in a straight line just now."},
     // zones, summons, shapes
     {"create_zone", 0,
-     "z:zonedef, at:point=0, dur:int=0, until:until=0, on:ent=0, size:int=0, facing:zone=0, var:var=0 -> zone", create_zone,
+     "z:zonedef, at:point=0, dur:int=0, until:until=0, on:ent=0, size:int=0, facing:zone=0, var:var=0 -> zone",
+     create_zone,
      "Creates a zone at the chosen point or attached to a creature, pointing where another one points; var = its first variable."},
     {"discover", 0, "s:skill, total:int, feet:int=10 -> int", discover,
      "A Search or Study with this result reveals hidden traps close to the actor."},
@@ -915,7 +916,8 @@ static const builtin TABLE[] = {
     {"step", 0, "t:ent, dir:int -> bool", step_,
      "Moves 5 feet in a compass direction, through other creatures' spaces; false if something solid is in the way."},
     {"beside", 0, "p:point, feet:int, dir:int -> point", beside, "The point some feet away in a compass direction."},
-    {"set_terrain", 0, "at:point, feet:int, what:terrain", set_terrain, "Changes the ground in a square around a point."},
+    {"set_terrain", 0, "at:point, feet:int, what:terrain", set_terrain,
+     "Changes the ground in a square around a point."},
     {"terrain_at", 0, "p:point -> terrain", terrain_at_, "The terrain of a cell."},
     {"dig", 0, "at:point, feet:int, depth:int", dig, "Lowers the ground in a square; whoever stands there falls."},
     {"end_zone", 0, "z:zone", end_zone, "Removes a zone."},
@@ -937,9 +939,11 @@ static const builtin TABLE[] = {
     {"breach", 0, "z:zone, at:point, feet:int=0 -> bool", breach,
      "Takes a square out of a zone: a hole burned into a web, or a section of a wall (feet = 0)."},
     {"zone_at", 0, "p:point, tag:str -> zone", zone_at, "A zone with this tag that covers the point."},
-    {"end_zones", 0, "p:point, feet:int, tag:str -> bool", end_zones, "Ends zones with a tag that reach into a sphere."},
+    {"end_zones", 0, "p:point, feet:int, tag:str -> bool", end_zones,
+     "Ends zones with a tag that reach into a sphere."},
     {"dispel_light", 0, "z:zone, level:int", dispel_light, "Ends spells of light up to a level that touch the zone."},
-    {"dispel_darkness", 0, "z:zone, level:int", dispel_darkness, "Ends magical darkness up to a level that touches the zone."},
+    {"dispel_darkness", 0, "z:zone, level:int", dispel_darkness,
+     "Ends magical darkness up to a level that touches the zone."},
     {"summon", 0, "m:monster, at:point=0, level:int=0 -> ent", summon, "Brings in an allied creature."},
     {"dismiss", 0, "t:ent", dismiss_, "Removes a summoned creature."},
     {"transform", CX_EFF,

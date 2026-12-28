@@ -9,7 +9,7 @@
 constexpr usize PAGE = 65'536;
 constexpr usize ALIGN = 16;
 
-// --- memory functions ------------------------------------------------------------------------------------
+// --- memory functions ------------------------------------------------------------------------------------------------
 // With bulk memory enabled the builtins become single instructions, not calls to these very functions.
 void *memcpy(void *restrict dst, const void *restrict src, size_t n)
 {
@@ -38,7 +38,7 @@ int memcmp(const void *a, const void *b, size_t n)
     return 0;
 }
 
-// --- heap ------------------------------------------------------------------------------------------------
+// --- heap ------------------------------------------------------------------------------------------------------------
 // Size classes in steps of a quarter power of two, one free list each. Callers know the size of what they
 // free, so blocks carry no headers. The block at the very top grows and shrinks in place.
 extern u8 __heap_base; // set by the linker: end of the stack and of static data
@@ -137,7 +137,7 @@ const dnd_allocator *dnd_platform_allocator(void)
     return &a;
 }
 
-// --- entry points for JavaScript --------------------------------------------------------------------------
+// --- entry points for JavaScript -------------------------------------------------------------------------------------
 #define EXPORT(name) __attribute__((export_name(name)))
 
 // Calls the JavaScript function registered under `id`; arguments and result are 64-bit integers.

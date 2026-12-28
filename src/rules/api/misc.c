@@ -1,7 +1,7 @@
 // Script functions: items and everything else.
 #include "rules/api/api.h"
 
-// --- items ---------------------------------------------------------------------------------------------------------------------------------------------
+// --- items -----------------------------------------------------------------------------------------------------------
 FN(give)
 {
     item_id id = 0;
@@ -195,7 +195,7 @@ FN(refuse_)
     return refuse(c->s, DND_E_REQUIREMENT, db_str(c->s->db, (str_id)a[0]), cause_of(c), actor_of(c), 0);
 }
 
-// --- miscellaneous -----------------------------------------------------------------------------------------------------------------------------------------
+// --- miscellaneous ---------------------------------------------------------------------------------------------------
 FN(narrate)
 {
     EMIT(c->s, NARRATIVE, narrative, cause_of(c), .who = actor_of(c), .rule = cause_of(c),
@@ -279,7 +279,7 @@ FN(swap_initiative)
     return DND_OK;
 }
 
-// --- table -------------------------------------------------------------------------------------
+// --- table -----------------------------------------------------------------------------------------------------------
 static const builtin TABLE[] = {
     // items
     {"give", 0, "t:ent, d:itemdef, n:int=1 -> item", give, "Puts items into a creature's possession."},
@@ -293,9 +293,11 @@ static const builtin TABLE[] = {
     {"gain_charges", 0, "i:item, n:int", gain_charges, "Restores charges."},
     {"use_charges", 0, "i:item, n:int=1 -> bool", use_charges, "Expends charges; false if too few."},
     {"corrode_armor", 0, "t:ent", corrode_armor, "Worn nonmagical armor loses 1 AC; at AC 10 it is destroyed."},
-    {"corrode_weapon", 0, "i:item", corrode_weapon, "A nonmagical weapon takes -1 to attack rolls; at -5 it is destroyed."},
+    {"corrode_weapon", 0, "i:item", corrode_weapon,
+     "A nonmagical weapon takes -1 to attack rolls; at -5 it is destroyed."},
     {"retrieve", 0, "i:item", retrieve, "An item lying anywhere comes to the actor."},
-    {"spent_ammunition", 0, "t:ent -> int", spent_ammunition_, "Pieces of ammunition it has shot and not searched for."},
+    {"spent_ammunition", 0, "t:ent -> int", spent_ammunition_,
+     "Pieces of ammunition it has shot and not searched for."},
     {"gather_ammunition", 0, "t:ent", gather_ammunition_, "Recovers half of them; the rest is lost."},
     {"put_down", 0, "i:item, at:point", put_down, "The item leaves its owner and lies there."},
     {"lose_belongings", 0, "t:ent, magic:bool", lose_belongings,
@@ -310,7 +312,8 @@ static const builtin TABLE[] = {
     {"narrate", 0, "text:str", narrate, "Tells the game master about an effect to adjudicate."},
     {"note", 0, "key:str, value:int=0, of:ent=0", note_, "Informs the frontend."},
     {"refuse", 0, "why:str", refuse_, "It can't be done after all: the command leaves no trace."},
-    {"roll_on", 0, "t:table, result:int=0 -> int", roll_on, "Rolls on a random table, or looks up a result rolled before."},
+    {"roll_on", 0, "t:table, result:int=0 -> int", roll_on,
+     "Rolls on a random table, or looks up a result rolled before."},
     {"spend_hit_die", 0, "t:ent -> int", spend_hit_die, "Expends a Hit Die and returns the roll."},
     {"regain_hit_dice", 0, "t:ent, n:int", regain_hit_dice, "Restores expended Hit Dice."},
     {"raise_ability", 0, "t:ent, a:ability, n:int, cap:int=20", raise_ability, "Permanently changes an ability score."},

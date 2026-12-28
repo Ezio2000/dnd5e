@@ -419,7 +419,7 @@ typedef struct world {
     u8 *rows[TB_COUNT];
 } world;
 
-// --- table access ------------------------------------------------------------------------------
+// --- table access ----------------------------------------------------------------------------------------------------
 [[nodiscard]] status world_create(world *w, const dnd_allocator *a, const u32 caps[TB_COUNT]);
 void world_free(world *w, const dnd_allocator *a);
 // Copies the used part of `src` over `dst`; both must have the same capacities.
@@ -457,7 +457,7 @@ void row_free(world *w, enum table_id t, u32 id);
         for (T *var = row_at((w), (table), i_##var); var != nullptr && var->h.id != 0;             \
              var = nullptr)
 
-// --- maps ----------------------------------------------------------------------------------------
+// --- maps ------------------------------------------------------------------------------------------------------------
 [[nodiscard]] status map_create(world *w, u8 map, u16 width, u16 height, u8 terrain, u8 light);
 [[nodiscard]] const cell *map_cell(const world *w, u8 map, i32 x, i32 y); // nullptr outside
 [[nodiscard]] cell *edit_cell(world *w, u8 map, i32 x, i32 y);            // the only way to change one

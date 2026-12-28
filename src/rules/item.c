@@ -1,7 +1,7 @@
 // Inventory: possession, equipment slots, attunement, charges, light sources, trade.
 #include "engine/session.h"
 
-// --- facts about items ---------------------------------------------------------------------------------------
+// --- facts about items -----------------------------------------------------------------------------------------------
 const item_def *weapon_of(session *s, const item *i, def_id *def)
 {
     *def = i->base != 0 ? i->base : i->def;
@@ -110,7 +110,7 @@ i32 item_value(session *s, def_id def, def_id base)
     return v * 100 + (base != 0 ? imax(db_item(s->db, base)->cost_cp, 0) : 0);
 }
 
-// --- the effect an item has on its user --------------------------------------------------------------------------
+// --- the effect an item has on its user ------------------------------------------------------------------------------
 static status keep_effect(session *s, item_id id, def_id def, ent_id owner, bool want)
 {
     bool have = false;
@@ -144,7 +144,7 @@ static status sync_effect(session *s, item_id id)
     return d->burden != 0 ? keep_effect(s, id, d->burden, owner, owner != 0) : DND_OK;
 }
 
-// --- lists ----------------------------------------------------------------------------------------------------------
+// --- lists -----------------------------------------------------------------------------------------------------------
 static void unlink_item(session *s, item *i)
 {
     ent *e = E(s, i->owner);
@@ -370,7 +370,7 @@ status drop_item(session *s, item_id id, point at, i32 qty)
     return move_contents(s, id, 0, at, 0);
 }
 
-// --- spent ammunition ---------------------------------------------------------------------------------------------------
+// --- spent ammunition ------------------------------------------------------------------------------------------------
 status leave_ammunition(session *s, ent_id who, def_id def, def_id base)
 {
     FOR_ROWS(&s->w, TB_ITEM, item, i)
@@ -439,8 +439,8 @@ static const char *const SLOT_WORDS[] = {
 #undef X
 };
 
-// A stat block's attack named after a piece of the creature's gear takes that very thing: whoever makes a guard drop its
-// spear has taken away its Spear attack.
+// A stat block's attack named after a piece of the creature's gear takes that very thing: whoever makes a guard drop
+// its spear has taken away its Spear attack.
 def_id gear_for(session *s, const ent *e, def_id action)
 {
     if (e->monster == 0 || e->form != 0)
@@ -492,7 +492,7 @@ void wear_armor(session *s, ent *e, item_id id)
     EMIT(s, ITEM_EQUIPPED, item_equipped, 0, .who = e->h.id, .equipped = id, .slot = SLOT_WORDS[i->slot]);
 }
 
-// --- equipment -----------------------------------------------------------------------------------------------------------
+// --- equipment -------------------------------------------------------------------------------------------------------
 static status swap_cost(session *s, ent *e, const item_def *d, bool on)
 {
     turn_state *t = &e->turn;
@@ -622,7 +622,7 @@ status unequip_item(session *s, ent_id who, item_id id)
     return put_away(s, id); // not just any item in that slot: there may be several rings
 }
 
-// --- attunement and identification -------------------------------------------------------------------------------------------
+// --- attunement and identification -----------------------------------------------------------------------------------
 static i32 attuned_count(session *s, const ent *e)
 {
     i32 n = 0;
@@ -718,7 +718,7 @@ status identify_now(session *s, ent_id who, item_id id)
     return DND_OK;
 }
 
-// --- charges, light, money ------------------------------------------------------------------------------------------------------
+// --- charges, light, money -------------------------------------------------------------------------------------------
 status spend_charges(session *s, item_id id, i32 n)
 {
     item *i = item_get(&s->w, id);
@@ -891,7 +891,7 @@ static status sell(session *s, const dnd_command *c)
     return change_money(s, c->actor, total);
 }
 
-// --- commands ------------------------------------------------------------------------------------------------------------------------
+// --- commands --------------------------------------------------------------------------------------------------------
 static status transfer(session *s, const dnd_command *c)
 {
     item *i = item_get(&s->w, c->item);
@@ -926,7 +926,7 @@ static status transfer(session *s, const dnd_command *c)
     return move_contents(s, moved, c->target, from->pos, 0);
 }
 
-// --- containers -------------------------------------------------------------------------------------------------------
+// --- containers ------------------------------------------------------------------------------------------------------
 static i32 weight_of(session *s, const item *i, u32 depth)
 {
     const item_def *d = db_item(s->db, i->def);
@@ -957,7 +957,8 @@ static status stow_item(session *s, const dnd_command *c)
 {
     ent *e = E(s, c->actor);
     item *i = item_get(&s->w, c->item), *box = item_get(&s->w, (item_id)c->a);
-    if (e == nullptr || i == nullptr || i->owner != c->actor || (c->a != 0 && (box == nullptr || box->owner != c->actor)))
+    if (e == nullptr || i == nullptr || i->owner != c->actor ||
+        (c->a != 0 && (box == nullptr || box->owner != c->actor)))
         return refuse(s, DND_E_NOT_FOUND, "no_such_item", 0, c->actor, 0);
     if (i->container == (item_id)c->a)
         return DND_OK;
@@ -986,7 +987,8 @@ static status stow_item(session *s, const dnd_command *c)
         TRY(unequip_item(s, c->actor, c->item));
     const str_id folded = str_find(&s->db->strings, SV("extradimensional"));
     i = item_get(&s->w, c->item);
-    if (folded != 0 && db_has_tag(s->db, i->def, folded) && db_has_tag(s->db, item_get(&s->w, (item_id)c->a)->def, folded))
+    if (folded != 0 && db_has_tag(s->db, i->def, folded) &&
+        db_has_tag(s->db, item_get(&s->w, (item_id)c->a)->def, folded))
         return astral_rift(s, c->item, (item_id)c->a, E(s, c->actor)->pos);
     item_id part = c->item;
     if (qty < i->qty) {

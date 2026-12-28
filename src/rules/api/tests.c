@@ -1,7 +1,7 @@
 // Script functions: D20 Tests, attacks, damage and healing.
 #include "rules/api/api.h"
 
-// --- saving throws and checks -------------------------------------------------------------------------------------
+// --- saving throws and checks ----------------------------------------------------------------------------------------
 static status save_one(rctx *c, i64 id, i64 ability, i64 dc, i64 adv, bool *ok, i32 *margin)
 {
     if (kept_out(c, id)) { // the magic doesn't get through
@@ -224,7 +224,7 @@ FN(perform_action)
     return DND_OK;
 }
 
-// --- damage and healing -------------------------------------------------------------------------------------------------
+// --- damage and healing ----------------------------------------------------------------------------------------------
 static bool shows_doubles(const dmg_ctx *d)
 {
     u32 seen[256] = {};
@@ -434,7 +434,8 @@ FN(revive)
     if (e->no_body) { // a new body appears next to the caster
         const ent *by = who(c, dealer_of(c));
         e->no_body = false;
-        TRY(relocate(s, (ent_id)a[0], by != nullptr ? nearest_free(s, e, by->pos) : (point){.map = MAP_ELSEWHERE}, true));
+        TRY(relocate(s, (ent_id)a[0], by != nullptr ? nearest_free(s, e, by->pos) : (point){.map = MAP_ELSEWHERE},
+                     true));
     }
     TRY(revive_entity(s, (ent_id)a[0], (i32)a[1]));
     e = who(c, a[0]);
@@ -471,7 +472,7 @@ FN(drop_held_) { return who(c, a[0]) != nullptr ? drop_held(c->s, (ent_id)a[0]) 
 FN(stabilize_) { return stabilize(c->s, (ent_id)a[0]); }
 FN(exhaust) { return add_exhaustion(c->s, (ent_id)a[0], (i32)a[1], cause_of(c)); }
 
-// --- changing the roll or damage in flight ------------------------------------------------------------------------------------
+// --- changing the roll or damage in flight ---------------------------------------------------------------------------
 FN(advantage) { c->test->adv++; return DND_OK; }
 FN(disadvantage) { c->test->dis++; return DND_OK; }
 FN(cancel_disadvantage) { c->test->no_dis = true; return DND_OK; }
@@ -673,7 +674,7 @@ FN(cancel)
 }
 FN(set_healing) { c->heal->amount = (i32)a[0]; return DND_OK; }
 
-// --- table -------------------------------------------------------------------------------------
+// --- table -----------------------------------------------------------------------------------------------------------
 static const builtin TABLE[] = {
     // tests
     {"save", 0, "t:ent, a:ability, dc:int=-1, adv:int=0 -> bool", save,
@@ -689,14 +690,16 @@ static const builtin TABLE[] = {
     {"best_skill", 0, "t:ent, a:skill, b:skill -> skill", best_skill, "The better of two skills."},
     {"best_save", 0, "t:ent, a:ability, b:ability -> ability", best_save, "The better of two saves."},
     // attacks
-    {"spell_attack", CX_USE, "t:ent, melee:bool=0, adv:int=0 -> bool", spell_attack, "Spell attack roll; damage() on the target then belongs to it."},
+    {"spell_attack", CX_USE, "t:ent, melee:bool=0, adv:int=0 -> bool", spell_attack,
+     "Spell attack roll; damage() on the target then belongs to it."},
     {"was_crit", CX_USE, "-> bool", was_crit, "The latest spell attack was a Critical Hit."},
     {"rolled_doubles", CX_USE, "-> bool", rolled_doubles, "The latest damage roll showed a number more than once."},
     {"strike", 0, "who:ent, t:ent, with:item=0, adv:int=0, no_mod:bool=0, flying:bool=0, hurled:bool=0 -> bool",
      strike,
      "A full weapon attack outside the Attack action; a flying weapon strikes on its own at any distance, a "
      "hurled one is thrown even if it isn't made for that."},
-    {"can_strike", 0, "who:ent, t:ent, with:item=0 -> bool", can_strike, "Whether strike() could be made: in range, not behind Total Cover..."},
+    {"can_strike", 0, "who:ent, t:ent, with:item=0 -> bool", can_strike,
+     "Whether strike() could be made: in range, not behind Total Cover..."},
     {"unarmed_strike", 0, "who:ent, t:ent -> bool", unarmed_strike, "A full Unarmed Strike."},
     {"drink", 0, "potion:item, potency:int=0 -> bool", drink,
      "The actor drinks a potion they carry; potency in halves (1 = half, 4 = twice the effect), 255 = for good."},
@@ -718,7 +721,8 @@ static const builtin TABLE[] = {
     {"lose_hp", 0, "t:ent, n:int", lose_hp_, "Hit Points lost without being damaged."},
     {"kill", 0, "t:ent", kill, "Kills outright."},
     {"destroy", 0, "t:ent", destroy, "Destroys an object, or kills a creature without leaving a body."},
-    {"revive", 0, "t:ent, hp:int=1, needs_body:bool=1 -> bool", revive, "Returns a dead creature to life; false if it can't be."},
+    {"revive", 0, "t:ent, hp:int=1, needs_body:bool=1 -> bool", revive,
+     "Returns a dead creature to life; false if it can't be."},
     {"preserve", 0, "t:ent, on:bool", preserve, "Halts or resumes the decay that limits raising the dead."},
     {"nourish", 0, "t:ent, drink:bool=0", nourish, "Provides a day's food (and water)."},
     {"short_rest_for", 0, "t:ent", short_rest_for, "The benefits of a Short Rest at once."},
@@ -750,12 +754,14 @@ static const builtin TABLE[] = {
     {"use_mastery", CX_ATK, "m:mastery", use_mastery, "Replaces the weapon's mastery property for this attack."},
     {"min_die", CX_DMG, "n:int, weapon:bool=1", min_die, "Treats lower damage dice as this number."},
     {"maximize", CX_DMG, "", maximize, "All damage dice show their maximum."},
-    {"reroll_damage", CX_DMG, "weapon:bool=0, must_use:bool=0", reroll_damage, "Rolls damage again, keeping the better roll."},
+    {"reroll_damage", CX_DMG, "weapon:bool=0, must_use:bool=0", reroll_damage,
+     "Rolls damage again, keeping the better roll."},
     {"reduce", CX_DMG, "n:int", reduce, "Reduces this damage by a number."},
     {"scale_damage", CX_DMG, "num:int, den:int=1", scale_damage, "Multiplies this damage by a fraction."},
     {"negate", CX_DMG, "", negate, "This damage is not taken."},
     {"dealt_type", CX_DMG, "t:damage -> int", dealt_type, "Amount of one damage type."},
-    {"taken_type", CX_DMG, "t:damage -> int", taken_type, "Amount of one damage type after Resistance and other reductions."},
+    {"taken_type", CX_DMG, "t:damage -> int", taken_type,
+     "Amount of one damage type after Resistance and other reductions."},
     {"has_type", CX_DMG, "t:damage -> bool", has_type, "Includes a damage type."},
     {"survive", CX_DMG, "hp:int=1", survive, "Instead of dropping to 0, the creature has this many Hit Points."},
     {"cancel", 0, "wasted:bool=0", cancel,
