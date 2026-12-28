@@ -1,0 +1,156 @@
+# What each condition does (Rules Glossary).
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@a {"op":"spawn","monster":"berserker","at":[5,5,0,1],"team":1}
+@b {"op":"spawn","monster":"berserker","at":[6,5,0,1],"team":2}
+
+# Blinded: attacks against have advantage, its own disadvantage; fails sight-based checks.
+{"op":"apply","target":"$a","effect":"blinded"}
+{"op":"use","actor":"$a","action":"berserker.greataxe","target":"$b"}
++ d20_test {"kind":"attack","advantage":-1}
+{"op":"use","actor":"$b","action":"berserker.greataxe","target":"$a"}
++ d20_test {"kind":"attack","advantage":1}
+{"op":"check","actor":"$a","skill":"perception","dc":5,"sight":1}
++ d20_test {"success":null}
+{"op":"unapply","target":"$a","effect":"blinded"}
+{"op":"heal","target":"$a","dice":"99"}
+{"op":"heal","target":"$b","dice":"99"}
+
+# Charmed: can't attack the charmer, who has advantage on social checks.
+{"op":"apply","target":"$a","effect":"charmed","actor":"$b"}
+{"op":"use","actor":"$a","action":"berserker.greataxe","target":"$b"}
+= {"error":{"reason":"charmed_by_target"}}
+{"op":"check","actor":"$b","skill":"persuasion","dc":10,"target":"$a"}
++ d20_test {"advantage":1}
+{"op":"unapply","target":"$a","effect":"charmed"}
+
+# Frightened: disadvantage while the source is in sight; can't come closer.
+{"op":"place","actor":"$a","at":[10,5,0,1]}
+{"op":"apply","target":"$a","effect":"frightened","actor":"$b"}
+{"op":"check","actor":"$a","skill":"athletics","dc":10}
++ d20_test {"advantage":-1}
+{"op":"move","actor":"$a","to":[9,5,0,1]}
+= {"error":{"reason":"frightened_of_going_closer"}}
+{"op":"move","actor":"$a","to":[11,5,0,1]}
+{"op":"terrain","terrain":"wall","cells":[[8,3,0,1],[8,4,0,1],[8,5,0,1],[8,6,0,1],[8,7,0,1],[8,8,0,1],[8,2,0,1],[8,1,0,1],[8,0,0,1]]}
+{"op":"check","actor":"$a","skill":"athletics","dc":10}
++ d20_test {"advantage":0}
+{"op":"unapply","target":"$a","effect":"frightened"}
+{"op":"terrain","terrain":"floor","cells":[[8,3,0,1],[8,4,0,1],[8,5,0,1],[8,6,0,1],[8,7,0,1],[8,8,0,1],[8,2,0,1],[8,1,0,1],[8,0,0,1]]}
+
+# Paralyzed: automatic failure on Strength and Dexterity saves; hits from within 5 feet are critical.
+{"op":"place","actor":"$a","at":[5,5,0,1]}
+{"op":"apply","target":"$a","effect":"paralyzed"}
++ condition {"condition":"incapacitated","active":true}
+{"op":"save","actor":"$a","ability":"dex","dc":1}
++ d20_test {"success":null}
+{"op":"save","actor":"$a","ability":"wis","dc":1}
++ d20_test {"success":true}
+dice 15 15 1 1
+{"op":"use","actor":"$b","action":"berserker.greataxe","target":"$a"}
++ attack {"critical":true}
+{"op":"use","actor":"$a","action":"berserker.greataxe","target":"$b"}
+= {"status":"incapacitated"}
+{"op":"unapply","target":"$a","effect":"paralyzed"}
++ condition {"condition":"incapacitated","active":null}
+
+# Poisoned: disadvantage on attacks and ability checks, not on saves.
+{"op":"apply","target":"$a","effect":"poisoned"}
+{"op":"check","actor":"$a","skill":"stealth","dc":10}
++ d20_test {"advantage":-1}
+{"op":"save","actor":"$a","ability":"dex","dc":10}
++ d20_test {"advantage":0}
+{"op":"unapply","target":"$a","effect":"poisoned"}
+
+# Restrained: Speed 0, disadvantage on Dexterity saves.
+{"op":"apply","target":"$a","effect":"restrained"}
+{"op":"sheet","actor":"$a"}
+= {"sheet":{"speeds":{"walk":0}}}
+{"op":"save","actor":"$a","ability":"dex","dc":10}
++ d20_test {"advantage":-1}
+{"op":"unapply","target":"$a","effect":"restrained"}
+
+# Petrified: resistance to all damage, immune to being poisoned.
+{"op":"heal","target":"$a","dice":"99"}
+{"op":"apply","target":"$a","effect":"petrified"}
+{"op":"damage","target":"$a","dice":"10","type":"force"}
++ damage {"amount":5,"resisted":true}
+{"op":"apply","target":"$a","effect":"poisoned"}
+- condition
++ note {"key":"immune_to_condition"}
+{"op":"unapply","target":"$a","effect":"petrified"}
+
+# Invisible: advantage on attacks, disadvantage against; Unconscious: prone and drops what it holds.
+{"op":"apply","target":"$a","effect":"invisible"}
+{"op":"use","actor":"$a","action":"berserker.greataxe","target":"$b"}
++ d20_test {"kind":"attack","advantage":1}
+{"op":"use","actor":"$b","action":"berserker.greataxe","target":"$a"}
++ d20_test {"kind":"attack","advantage":-1}
+{"op":"unapply","target":"$a","effect":"invisible"}
+{"op":"apply","target":"$a","effect":"unconscious"}
++ condition {"condition":"prone","active":true}
++ condition {"condition":"incapacitated","active":true}
+{"op":"unapply","target":"$a","effect":"unconscious"}
+
+# Exhaustion: -2 to D20 Tests and -5 feet per level; level 6 kills.
+seed 1
+@a {"op":"spawn","monster":"berserker","team":1}
+{"op":"apply","target":"$a","effect":"exhaustion","stacks":2}
+{"op":"sheet","actor":"$a"}
+= {"sheet":{"speeds":{"walk":20},"exhaustion":2}}
+dice 10
+{"op":"save","actor":"$a","ability":"cha","dc":5}
++ d20_test {"total":5}
+{"op":"apply","target":"$a","effect":"exhaustion","stacks":4}
++ died {"who":"$a"}
+
+# Stunned
+seed 1
+@a {"op":"spawn","monster":"berserker","team":1}
+{"op":"apply","target":"$a","effect":"stunned"}
+{"op":"save","actor":"$a","ability":"str","dc":1}
++ d20_test {"success":null}
+
+# --- the Incapacitated condition takes actions away, not legs: a harpy's victim walks into its arms, turned Undead flee
+seed 12
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+{"op":"option","option":"ask_to_fail_saves","value":0}
+@harpy {"op":"spawn","monster":"harpy","at":[5,5],"team":2,"name":"Harpy"}
+@man {"op":"spawn","monster":"commoner","at":[15,5],"team":1,"name":"Man"}
+dice 20 1
+{"op":"start_combat"}
+dice 1
+{"op":"use","actor":"$harpy","action":"harpy.luring_song"}
++ condition {"who":"$man","condition":"incapacitated","active":true}
+dice 1
+{"op":"end_turn"}
++ moved {"who":"$man","to":[9,5,0,1],"mode":"walk"}
+{"op":"use","actor":"$man","action":"dash"}
+= {"error":{"reason":"incapacitated"}}
+{"op":"end_combat"}
+{"op":"apply","target":"$man","effect":"stunned"}
+{"op":"move","actor":"$man","to":[12,9]}
++ moved {"who":"$man","to":[12,9,0,1]}
+# --- nobody goes anywhere with a Speed of 0, in combat or out of it
+{"op":"apply","target":"$man","effect":"restrained"}
+{"op":"move","actor":"$man","to":[13,9]}
+= {"status":"no_movement","error":{"reason":"speed_is_zero"}}
+seed 13
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+{"op":"option","option":"ask_to_fail_saves","value":0}
+@cleric auto {"op":"create_character","class":"cleric","level":3,"name":"Cleric","at":[10,10],"team":1}
+@zombie {"op":"spawn","monster":"zombie","at":[14,10],"team":2,"name":"Zombie"}
+dice 20 1
+{"op":"start_combat"}
+dice 1
+{"op":"use","actor":"$cleric","action":"cleric.channel_divinity.turn_undead","choices":{"choose_affected":"$zombie"}}
++ condition {"who":"$zombie","condition":"frightened","active":true}
+{"op":"end_turn"}
++ moved {"who":"$zombie","mode":"walk"}
+{"op":"distance","actor":"$cleric","target":"$zombie"}
+= {"feet":40}
+# --- who is kept down can't stand up
+{"op":"end_combat"}
+@bard {"op":"spawn","monster":"ogre","at":[30,10],"team":1,"name":"Ogre"}
+{"op":"apply","target":"$bard","effect":"hideous_laughter.laughing"}
+{"op":"stand","actor":"$bard"}
+= {"error":{"reason":"cannot_stand_up"}}

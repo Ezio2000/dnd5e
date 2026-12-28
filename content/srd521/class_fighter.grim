@@ -1,0 +1,120 @@
+// SRD 5.2.1 Fighter and Champion.
+
+class fighter "Fighter" {
+  hit_die 10
+  primary [str dex]
+  saves [str con]
+  choose skill 2 from [acrobatics animal_handling athletics history insight intimidation persuasion perception survival]
+  weapons [simple]
+  weapons [martial]
+  armor [light medium heavy shield]
+  standard_array 15 14 13 8 10 12
+  subclass_level 3
+  multiclass { weapons [martial]; armor [light medium shield] }
+  equipment a { gp 4; items [chain_mail greatsword flail javelin*8 dungeoneers_pack] }
+  equipment b {
+    gp 11
+    items [studded_leather_armor scimitar shortsword longbow arrow*20 quiver dungeoneers_pack]
+  }
+  equipment c { gp 155 }
+
+  column second_wind [2 2 2 3 3 3 3 3 3 4]
+  column weapon_mastery [3 3 3 4 4 4 4 4 4 5 5 5 5 5 5 6]
+
+  level 1 [fighting_style second_wind weapon_mastery]
+  level 2 [action_surge tactical_mind]
+  level 4 [asi]
+  level 5 [extra_attack tactical_shift]
+  level 9 [indomitable tactical_master]
+  level 11 [two_extra_attacks]
+  level 13 [studied_attacks]
+  level 19 [epic_boon]
+  level 20 [three_extra_attacks]
+
+  feature fighting_style "Fighting Style" {
+    tags [fighting_style]
+    choose feat 1 category fighting_style renew level
+  }
+  feature second_wind "Second Wind" {
+    resource uses "Second Wind" { max col("second_wind"); short 1; long all }
+    bonus_action breathe "Second Wind" {
+      spend second_wind.uses
+      use {
+        heal(self, 1d10 + class_level)
+        if has(self, tactical_shift) { free_stride(self.speed / 2) }
+      }
+    }
+  }
+  feature weapon_mastery "Weapon Mastery" { choose mastery col("weapon_mastery") renew long_rest }
+  feature action_surge "Action Surge" {
+    free_action surge "Action Surge" {
+      turn_only
+      uses class_level >= 17 ? 2 : 1 per short
+      requires !has(self, surged) "once_per_turn"
+      use { extra_action(self, 1); apply(self, surged, until: this_turn()) }
+    }
+    effect surged "Surged" { secret }
+  }
+  feature tactical_mind "Tactical Mind" {
+    on check_rolled ask "tactical_mind" when !success && left(second_wind.uses) > 0 {
+      bonus(roll(1d10))
+      if success { spend(second_wind.uses) }
+    }
+  }
+  feature asi "Ability Score Improvement" {
+    choose feat (class_level >= 4) + (class_level >= 6) + (class_level >= 8) + (class_level >= 12)
+                + (class_level >= 14) + (class_level >= 16) category general
+  }
+  feature tactical_shift "Tactical Shift" { }
+  feature indomitable "Indomitable" {
+    resource uses "Indomitable" { max class_level >= 17 ? 3 : class_level >= 13 ? 2 : 1; long all }
+    on save_rolled ask "indomitable" when !success && left(indomitable.uses) > 0 {
+      if spend(indomitable.uses) { bonus(class_level); reroll() }
+    }
+  }
+  feature tactical_master "Tactical Master" {
+    on attack_hit when with_weapon && knows_mastery(weapon) {
+      choose "tactical_master" {
+        "keep" { }
+        "push" { use_mastery(push) }
+        "sap" { use_mastery(sap) }
+        "slow" { use_mastery(slow) }
+      }
+    }
+  }
+  feature two_extra_attacks "Two Extra Attacks" { set attacks 3 }
+  feature studied_attacks "Studied Attacks" {
+    on attack_miss when !target.is_object { apply(self, studying, until: end_of(self), var: target) }
+    effect studying "Studied Attacks" (prey) {
+      multi
+      on attack_roll when target == prey { advantage(); end }
+    }
+  }
+  feature epic_boon "Epic Boon" { choose feat 1 category epic_boon }
+  feature three_extra_attacks "Three Extra Attacks" { set attacks 4 }
+}
+
+subclass champion "Champion" of fighter {
+  level 3 [improved_critical remarkable_athlete]
+  level 7 [additional_fighting_style]
+  level 10 [heroic_warrior]
+  level 15 [superior_critical]
+  level 18 [survivor]
+
+  feature improved_critical "Improved Critical" { set crit_range 19 when with_weapon || unarmed }
+  feature remarkable_athlete "Remarkable Athlete" {
+    advantage init
+    advantage check.athletics
+    on attack_done when crit { stride_at_once(self.speed / 2) }
+  }
+  feature additional_fighting_style "Additional Fighting Style" { choose feat 1 category fighting_style }
+  feature heroic_warrior "Heroic Warrior" {
+    on turn_start when in_combat && !self.inspired { inspire(self) }
+  }
+  feature superior_critical "Superior Critical" { set crit_range 18 when with_weapon || unarmed }
+  feature survivor "Survivor" {
+    advantage death_save
+    on death_rolled when d20 >= 18 { set_d20(20) }
+    on turn_start when self.bloodied && self.hp > 0 { heal(self, 5 + mod(con)) }
+  }
+}

@@ -1,0 +1,117 @@
+# Walls that can be breached: sections with Armor Class and Hit Points, gaps to pass through, webs that burn, magical force.
+| monster caster "Caster" {
+|   size medium; type humanoid; alignment "Neutral"
+|   ac 12; init +2; hp 200 16d8+128
+|   speed 30
+|   abilities 10 14 18 20 12 10
+|   senses passive 11
+|   languages [common]
+|   cr 12 xp 8400 pb 4
+|   action everything "Everything" {
+|     casting int dc 17 attack 9
+|     spells at_will [wall_of_ice wall_of_stone wall_of_force forcecage resilient_sphere web disintegrate fire_bolt fireball]
+|   }
+| }
+seed 4
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+{"op":"option","option":"strict_hands","value":0}
+{"op":"option","option":"strict_materials","value":0}
+@c {"op":"spawn","monster":"caster","at":[10,10],"team":1,"name":"Caster"}
+@ogre {"op":"spawn","monster":"ogre","at":[20,10],"team":2,"name":"Ogre"}
+@guard {"op":"spawn","monster":"guard","at":[9,10],"team":1,"name":"Guard"}
+mark
+
+# --- Wall of Ice: each 10 feet have AC 12 and 30 Hit Points; whoever goes through the gap meets frigid air
+back
+@wall {"op":"cast","actor":"$c","spell":"wall_of_ice","at":[15,0],"direction":[0,1],"choices":{"wall_shape":"panels"}}
+{"op":"path","actor":"$guard","to":[17,10]}
+= {"cost":100}
+{"op":"attack","actor":"$guard","at":[15,10]}
+= {"status":"out_of_range"}
+{"op":"place","actor":"$guard","at":[14,10]}
+dice 12
+@section {"op":"attack","actor":"$guard","at":[15,10]}
++ entity_added {"name":"Wall of Ice (10-Foot Section)","at":[15,10,0,1]}
++ attack {"attacker":"$guard","ac":12,"hit":true}
+# fire does twice as much, cold does nothing
+{"op":"damage","at":[15,11],"dice":"10","type":"cold"}
++ damage {"target":"$section","amount":0,"immune":true}
+{"op":"damage","at":[15,11],"dice":"10","type":"fire"}
++ damage {"target":"$section","amount":20,"vulnerable":true}
+{"op":"damage","at":[15,12],"dice":"10","type":"fire"}
+- damage {"target":"$section"}
+dice 15 10
+{"op":"cast","actor":"$c","spell":"fire_bolt","at":[15,11]}
++ damage {"target":"$section","damage_type":"fire"}
++ zone_breached {"zone":"$wall","at":[15,10,0,1],"size":10}
++ entity_removed {"who":"$section"}
+{"op":"state"}
+= {"zones":[{"zone":"wall_of_ice.barrier","gaps":[{"position":[15,10,0,1],"size":10}]}]}
+dice 1 1 1 1 1 20
+{"op":"move","actor":"$guard","path":[[15,10],[16,10]]}
++ d20_test {"kind":"save","who":"$guard","ability":"con","target_number":17}
++ damage {"target":"$guard","damage_type":"cold","amount":2}
+{"op":"place","actor":"$guard","at":[10,30]}
+{"op":"path","actor":"$ogre","to":[13,10]}
+= {"cost":35}
+{"op":"place","actor":"$guard","at":[16,10]}
+{"op":"attack","actor":"$guard","at":[15,10]}
+= {"status":"!ok"}
+
+# --- Wall of Stone: 180 Hit Points for a thick panel; if Concentration lasts, the wall stays, gaps and all
+back
+{"op":"cast","actor":"$c","spell":"wall_of_stone","at":[15,0],"direction":[0,1],"choices":{"wall_panels":"thick"}}
+{"op":"damage","at":[15,3],"dice":"179","type":"force"}
+- zone_breached {}
+{"op":"damage","at":[15,3],"dice":"1","type":"force"}
++ zone_breached {"at":[15,2,0,1],"size":10}
+{"op":"advance_time","seconds":600}
++ concentration {"who":"$c","active":false}
+- zone_removed {}
+{"op":"advance_time","seconds":86400}
+- zone_removed {}
+{"op":"state"}
+= {"zones":[{"zone":"wall_of_stone.barrier","gaps":[{"position":[15,2,0,1],"size":10}]}]}
+back
+{"op":"cast","actor":"$c","spell":"wall_of_stone","at":[15,0],"direction":[0,1],"choices":{"wall_panels":"thin_and_long"}}
+{"op":"end_concentration","actor":"$c"}
++ zone_removed {}
+
+# --- Web: fire eats a 5-foot Cube of it within a round and frees whoever was stuck there
+back
+dice 1
+{"op":"cast","actor":"$c","spell":"web","at":[20,10]}
+{"op":"start_combat","targets":["$c","$ogre"]}
+{"op":"apply","target":"$ogre","effect":"web.stuck","actor":"$c","dc":17}
+{"op":"damage","target":"$ogre","dice":"1","type":"fire"}
++ zone_added {"zone_type":"web.burning","at":[20,10,0,1]}
+{"op":"end_turn"}
+{"op":"end_turn"}
++ zone_removed {"cause":"web.burning"}
++ zone_breached {"at":[20,10,0,1],"size":10}
++ effect_lost {"who":"$ogre","effect":"web.stuck"}
+
+# --- Disintegrate undoes a Wall of Force, a Forcecage and a Resilient Sphere, and takes a section out of a wall of stone
+back
+{"op":"cast","actor":"$c","spell":"wall_of_force","at":[15,0],"direction":[0,1],"choices":{"wall_shape":"panels"}}
+{"op":"attack","actor":"$c","at":[15,10]}
+= {"status":"!ok"}
+{"op":"cast","actor":"$c","spell":"disintegrate","at":[15,10]}
++ zone_removed {"cause":"wall_of_force.barrier"}
++ concentration {"who":"$c","active":false}
+{"op":"cast","actor":"$c","spell":"disintegrate","at":[15,10]}
+= {"status":"!ok"}
+{"op":"cast","actor":"$c","spell":"forcecage","at":[20,10],"choices":{"forcecage":"cage"}}
+{"op":"move","actor":"$ogre","to":[26,10]}
+= {"status":"!ok"}
+{"op":"cast","actor":"$c","spell":"disintegrate","at":[19,10]}
++ zone_removed {"cause":"forcecage.cage"}
+dice 1
+{"op":"cast","actor":"$c","spell":"resilient_sphere","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"resilient_sphere.enclosed"}
+{"op":"cast","actor":"$c","spell":"disintegrate","at":[9,10]}
++ effect_lost {"who":"$guard","effect":"resilient_sphere.enclosed"}
+- damage {"target":"$guard"}
+{"op":"cast","actor":"$c","spell":"wall_of_stone","at":[15,0],"direction":[0,1],"choices":{"wall_panels":"thin_and_high"}}
+{"op":"cast","actor":"$c","spell":"disintegrate","at":[15,5]}
++ zone_breached {"at":[15,4,0,1],"size":10}

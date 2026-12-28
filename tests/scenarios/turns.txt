@@ -1,0 +1,137 @@
+# The action economy, initiative and opportunity attacks.
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@ogre {"op":"spawn","monster":"ogre","at":[5,5,0,1],"team":1}
+@guard {"op":"spawn","monster":"guard","at":[7,5,0,1],"team":2}
+dice 15 5
+{"op":"start_combat"}
++ initiative {"who":"$ogre","total":14}
++ initiative {"who":"$guard","total":6}
++ turn_started {"who":"$ogre","round":1}
+# Not this creature's turn
+{"op":"use","actor":"$guard","action":"dodge"}
+= {"status":"not_your_turn"}
+{"op":"move","actor":"$guard","to":[8,5,0,1]}
+= {"status":"not_your_turn"}
+# One action per turn
+{"op":"use","actor":"$ogre","action":"dash"}
+{"op":"use","actor":"$ogre","action":"dodge"}
+= {"status":"no_action","error":{"reason":"action_already_used"}}
+# 40 feet twice; leaving the guard's reach provokes
+{"op":"move","actor":"$ogre","to":[5,12,0,1],"choices":{"opportunity_attack":"decline"}}
+{"op":"sheet","actor":"$ogre"}
+= {"sheet":{"position":[5,12,0,1]}}
+{"op":"end_turn"}
++ turn_ended {"who":"$ogre"}
++ turn_started {"who":"$guard"}
+{"op":"end_turn"}
++ round_started {"round":2}
++ turn_started {"who":"$ogre","round":2}
+
+# An Opportunity Attack uses the Reaction; Disengage avoids it.
+seed 1
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@ogre {"op":"spawn","monster":"ogre","at":[5,5,0,1],"team":1}
+@guard {"op":"spawn","monster":"guard","at":[7,5,0,1],"team":2}
+dice 15 5
+{"op":"start_combat"}
+dice 19 4
+{"op":"move","actor":"$ogre","to":[5,8,0,1],"choices":{"opportunity_attack":"guard.spear"}}
++ attack {"attacker":"$guard","target":"$ogre","hit":true}
++ damage {"target":"$ogre","amount":5}
+{"op":"place","actor":"$ogre","at":[5,5,0,1]}
+{"op":"move","actor":"$ogre","to":[5,8,0,1]}
+- attack
+{"op":"end_turn"}
+{"op":"end_turn"}
+{"op":"place","actor":"$ogre","at":[5,5,0,1]}
+{"op":"use","actor":"$ogre","action":"disengage"}
+{"op":"move","actor":"$ogre","to":[5,8,0,1]}
+- attack
+
+# Dodge: attacks against the dodger have disadvantage, its Dexterity saves advantage.
+seed 1
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@ogre {"op":"spawn","monster":"ogre","at":[5,5,0,1],"team":1}
+@guard {"op":"spawn","monster":"guard","at":[7,5,0,1],"team":2}
+dice 5 15
+{"op":"start_combat"}
+{"op":"use","actor":"$guard","action":"dodge"}
+{"op":"save","actor":"$guard","ability":"dex","dc":10}
++ d20_test {"kind":"save","advantage":1}
+{"op":"end_turn"}
+dice 19 1
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$guard"}
++ d20_test {"kind":"attack","advantage":-1,"d20":1}
+{"op":"end_turn"}
+{"op":"save","actor":"$guard","ability":"dex","dc":10}
++ d20_test {"kind":"save","advantage":0}
+
+# Standing up costs half the Speed; crawling costs extra.
+seed 1
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@guard {"op":"spawn","monster":"guard","at":[5,5,0,1],"team":1}
+{"op":"start_combat"}
+{"op":"drop_prone","actor":"$guard"}
+{"op":"move","actor":"$guard","to":[6,5,0,1]}
++ moved {"cost":10}
+{"op":"stand","actor":"$guard"}
+{"op":"sheet","actor":"$guard"}
+{"op":"move","actor":"$guard","to":[8,5,0,1]}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"position":[7,5,0,1]}}
+
+# Surprise: disadvantage on Initiative.
+seed 1
+@ogre {"op":"spawn","monster":"ogre","team":1}
+{"op":"set","target":"$ogre","property":"surprised","value":1}
+dice 15 3
+{"op":"start_combat"}
++ initiative {"who":"$ogre","total":2,"surprised":true}
+
+# The Ready action
+seed 1
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@guard {"op":"spawn","monster":"guard","at":[5,5,0,1],"team":1}
+@ogre {"op":"spawn","monster":"ogre","at":[12,5,0,1],"team":2}
+dice 20 2
+{"op":"start_combat"}
+{"op":"ready","actor":"$guard","action":"guard.spear","when":"approach","range":5}
++ readied {"who":"$guard","action":"guard.spear"}
+{"op":"end_turn"}
+{"op":"move","actor":"$ogre","to":[6,5,0,1],"choices":{"react":0,"release_readied":"yes","targets":"$guard"}}
++ attack {"attacker":"$guard","target":"$ogre"}
+
+# --- readied movement goes wherever the player says when the moment has come
+seed 5
+{"op":"map","map":1,"width":30,"height":20,"terrain":"floor","light":"bright"}
+@mage {"op":"spawn","monster":"mage","at":[5,5,0,1],"team":1,"name":"Mage"}
+@guard {"op":"spawn","monster":"guard","at":[15,5,0,1],"team":2,"name":"Guard"}
+dice 20 1
+{"op":"start_combat"}
+{"op":"ready","actor":"$mage"}
+{"op":"end_turn"}
+{"op":"trigger_ready","actor":"$mage","at":[8,5]}
++ moved {"who":"$mage","to":[8,5,0,1]}
+{"op":"trigger_ready","actor":"$mage","at":[9,5]}
+= {"error":{"reason":"nothing_readied"}}
+
+# --- the fight goes on without whoever dies or vanishes on its own turn
+seed 1
+{"op":"spawn","monster":"guard","at":[5,5,0,1]}
+= {"status":"not_found","error":{"reason":"no_such_map","value":1}}
+{"op":"map","map":1,"width":30,"height":10,"terrain":"floor","light":"bright"}
+@ann {"op":"spawn","monster":"guard","at":[5,5,0,1],"team":1,"name":"Ann"}
+@bob {"op":"spawn","monster":"bandit","at":[8,5,0,1],"team":2,"name":"Bob"}
+@cat {"op":"spawn","monster":"ogre","at":[12,5,0,1],"team":2,"name":"Cat"}
+dice 20 10 1
+{"op":"start_combat"}
+{"op":"remove","target":"$ann"}
++ entity_removed {"who":"$ann"}
++ turn_ended {"who":"$ann"}
++ turn_started {"who":"$bob"}
+{"op":"kill","target":"$bob"}
++ died {"who":"$bob"}
++ turn_ended {"who":"$bob"}
++ turn_started {"who":"$cat"}
+{"op":"remove","target":"$cat"}
+- turn_started {}

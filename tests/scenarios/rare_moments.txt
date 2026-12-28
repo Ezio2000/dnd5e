@@ -1,0 +1,173 @@
+# Lines of the rules that come up rarely: gear, attitudes, helping, and small print of features, feats and spells.
+| monster dummy "Dummy" {
+|   size medium; type humanoid; alignment "Neutral"; ac 1; hp 2000; speed 30
+|   abilities 10 10 10 10 10 10
+|   senses passive 10
+|   languages [common]; cr 1/2 xp 100 pb 2
+|   attack poke "Poke" { melee +20 reach 5; hit 5 slashing }
+|   attack shot "Shot" { ranged +20 range 100; hit 5 piercing }
+|   action everything "Everything" {
+|     casting int dc 15 attack 20
+|     spells at_will [blur protection_from_poison protection_from_evil_and_good sanctuary regenerate hex
+|       heat_metal hallow bestow_curse magic_missile charm_person fire_bolt]
+|   }
+| }
+seed 21
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+{"op":"option","option":"strict_hands","value":0}
+{"op":"option","option":"strict_materials","value":0}
+@a {"op":"spawn","monster":"dummy","at":[10,10],"team":1,"name":"Ann"}
+@b {"op":"spawn","monster":"dummy","at":[11,10],"team":2,"name":"Bob"}
+@c {"op":"spawn","monster":"dummy","at":[12,10],"team":1,"name":"Cat"}
+mark
+
+# --- Attitudes and helping hands
+back
+{"op":"apply","target":"$b","effect":"friendly"}
+{"op":"use","actor":"$a","action":"influence","target":"$b","choices":{"influence":"persuade"}}
++ d20_test {"kind":"check","skill":"persuasion","advantage":1}
+{"op":"unapply","target":"$b","effect":"friendly"}
+{"op":"apply","target":"$b","effect":"hostile"}
+{"op":"use","actor":"$a","action":"influence","target":"$b","choices":{"influence":"intimidate"}}
++ d20_test {"kind":"check","skill":"intimidation","advantage":-1}
+back
+{"op":"use","actor":"$a","action":"help","target":"$b","choices":{"help":"distract_enemy"}}
++ effect_gained {"who":"$b","effect":"help.distracted"}
+{"op":"use","actor":"$c","action":"dummy.poke","target":"$b"}
++ d20_test {"kind":"attack","advantage":1}
+{"op":"use","actor":"$c","action":"dummy.poke","target":"$b"}
++ d20_test {"kind":"attack","advantage":0}
+
+# --- Fire is put out by rolling on the ground; a wound is stanched; exhaustion of the drowned passes
+back
+{"op":"apply","target":"$a","effect":"burning"}
+{"op":"use","actor":"$a","action":"burning.extinguish"}
++ effect_gained {"who":"$a","effect":"prone"}
++ effect_lost {"who":"$a","effect":"burning"}
+{"op":"apply","target":"$a","effect":"infernal_wound","dc":12,"seconds":60}
+dice 20
+{"op":"use","actor":"$c","action":"stanch_wound","target":"$a"}
+= {"status":"!ok"}
+{"op":"place","actor":"$c","at":[9,10]}
+dice 20
+{"op":"use","actor":"$c","action":"stanch_wound","target":"$a"}
++ effect_lost {"who":"$a","effect":"infernal_wound"}
+
+# --- Nets, manacles, chains, oil, ball bearings, antitoxin, perfume
+back
+{"op":"apply","target":"$b","effect":"netted","dc":10}
+dice 15
+{"op":"use","actor":"$b","action":"netted.escape"}
++ effect_lost {"who":"$b","effect":"netted"}
+{"op":"apply","target":"$b","effect":"manacled","actor":"$a"}
+dice 20
+{"op":"use","actor":"$b","action":"manacled.burst"}
+- effect_lost {"who":"$b","effect":"manacled"}
+{"op":"apply","target":"$c","effect":"chained","actor":"$a"}
+dice 20
+{"op":"use","actor":"$c","action":"chained.burst"}
++ effect_lost {"who":"$c","effect":"chained"}
+back
+{"op":"give_item","target":"$a","item":"oil","quantity":2}
+{"op":"give_item","target":"$a","item":"tinderbox"}
+{"op":"use","actor":"$a","action":"oil.pour","at":[10,11]}
+{"op":"use","actor":"$a","action":"oil_slick.ignite"}
++ zone_added {"zone_type":"burning_oil"}
+{"op":"move","actor":"$b","path":[[10,11]]}
++ damage {"target":"$b","damage_type":"fire","amount":5}
+{"op":"give_item","target":"$a","item":"ball_bearings"}
+{"op":"use","actor":"$a","action":"ball_bearings.spill","at":[12,11]}
+dice 1
+{"op":"move","actor":"$c","path":[[13,11]]}
++ effect_gained {"who":"$c","effect":"prone"}
+{"op":"give_item","target":"$a","item":"antitoxin"}
+{"op":"use","actor":"$a","action":"antitoxin.drink"}
+{"op":"save","actor":"$a","ability":"con","dc":10,"effect":"poisoned"}
++ d20_test {"advantage":1}
+{"op":"give_item","target":"$a","item":"perfume"}
+{"op":"use","actor":"$a","action":"perfume.apply_scent"}
++ effect_gained {"who":"$a","effect":"perfumed","seconds":3600}
+
+# --- Protections that only matter against the right thing
+back
+{"op":"cast","actor":"$a","spell":"blur"}
+{"op":"use","actor":"$b","action":"dummy.poke","target":"$a"}
++ d20_test {"kind":"attack","advantage":-1}
+{"op":"cast","actor":"$a","spell":"protection_from_poison","target":"$a"}
+{"op":"save","actor":"$a","ability":"con","dc":10,"effect":"poisoned"}
++ d20_test {"advantage":1}
+@imp {"op":"spawn","monster":"imp","at":[10,9],"team":2,"name":"Imp"}
+{"op":"end_concentration","actor":"$a"}
+{"op":"place","actor":"$c","at":[9,10]}
+{"op":"cast","actor":"$a","spell":"protection_from_evil_and_good","target":"$c"}
+{"op":"use","actor":"$imp","action":"imp.sting","target":"$c"}
++ d20_test {"kind":"attack","advantage":-1}
+back
+{"op":"cast","actor":"$a","spell":"sanctuary","target":"$a"}
+dice 1
+{"op":"cast","actor":"$b","spell":"magic_missile","target":"$a"}
+- damage {"target":"$a"}
+
+# --- Hex moves on when its victim has fallen; heat metal burns again
+back
+{"op":"cast","actor":"$a","spell":"hex","target":"$b","choices":{"ability":"wis"}}
+{"op":"check","actor":"$b","skill":"perception"}
++ d20_test {"advantage":-1}
+{"op":"use","actor":"$a","action":"hex.hexing.move_hex","target":"$c"}
+= {"status":"!ok"}
+{"op":"kill","target":"$b"}
+@e {"op":"spawn","monster":"dummy","at":[13,10],"team":2,"name":"Eve"}
+{"op":"use","actor":"$a","action":"hex.hexing.move_hex","target":"$e"}
++ effect_gained {"who":"$e","effect":"hex.hexed"}
+
+# --- A rogue knocks somebody's senses out; a ranger catches their breath and vanishes
+back
+@r auto {"op":"create_character","class":"ranger","level":14,"name":"Ranger","at":[10,11],"team":1,"choices":{"species":"dwarf","ability_method":"manual","abilities.str":10,"abilities.dex":18,"abilities.con":14,"abilities.int":8,"abilities.wis":16,"abilities.cha":8}}
+dice 5
+{"op":"use","actor":"$r","action":"ranger.tireless.catch_breath"}
++ temp_hp {"target":"$r","amount":8}
+{"op":"use","actor":"$r","action":"ranger.natures_veil.vanish_from_sight"}
++ condition {"who":"$r","condition":"invisible","active":true}
+
+# --- Innate sorcery: one more to the DC, Advantage with spell attacks
+back
+@s auto {"op":"create_character","class":"sorcerer","level":2,"name":"Sorcerer","at":[16,16],"team":1,"choices":{"species":"dwarf","ability_method":"manual","abilities.str":10,"abilities.dex":14,"abilities.con":14,"abilities.int":10,"abilities.wis":10,"abilities.cha":18,"class_cantrips":[["fire_bolt","light","prestidigitation","mage_hand"]],"replace_cantrip":"keep","class_equipment":"b"}}
+{"op":"use","actor":"$s","action":"sorcerer.innate_sorcery.unleash"}
++ effect_gained {"who":"$s","effect":"sorcerer.innate_sorcery.unleashed","seconds":60}
+{"op":"cast","actor":"$s","spell":"fire_bolt","target":"$b","choices":{"metamagic":"none"}}
++ d20_test {"kind":"attack","advantage":1}
+
+# --- A goliath of the frost giants; a bard who counters a charm on somebody else
+back
+@g auto {"op":"create_character","class":"fighter","level":1,"name":"Goliath","at":[11,11],"team":1,"choices":{"species":"goliath","giant_ancestry.option":"frosts_chill","class_equipment":"c"}}
+dice 15 4
+{"op":"attack","actor":"$g","target":"$b","choices":{"frosts_chill":"yes"}}
++ damage {"target":"$b","damage_type":"cold"}
++ effect_gained {"who":"$b","effect":"giant_ancestry.frosts_chill.chilled"}
+back
+@l auto {"op":"create_character","class":"bard","level":7,"name":"Bard","at":[10,11],"team":1,"choices":{"species":"dwarf"}}
+dice 2 18 18
+{"op":"cast","actor":"$b","spell":"charm_person","target":"$a","choices":{"react":"bard.countercharm.counter"}}
++ d20_test {"kind":"save","who":"$a","success":true}
+- effect_gained {"who":"$a","effect":"charmed_until_harmed"}
+
+# --- A warlock of the fiend feeds on fallen enemies; invisible at will in the dark
+back
+@w auto {"op":"create_character","class":"warlock","level":5,"name":"Warlock","at":[10,11],"team":1,"choices":{"species":"dwarf","subclass":"fiend_patron","ability_method":"manual","abilities.str":10,"abilities.dex":14,"abilities.con":14,"abilities.int":10,"abilities.wis":10,"abilities.cha":18,"class_equipment":"b","warlock.eldritch_invocations.option":[["armor_of_shadows"],["agonizing_blast","devils_sight"],["one_with_shadows","fiendish_vigor"]]}}
+{"op":"set","target":"$b","property":"hp","value":3}
+{"op":"use","actor":"$c","action":"dummy.poke","target":"$b"}
++ temp_hp {"target":"$w","amount":9}
+{"op":"cast","actor":"$w","spell":"invisibility","target":"$w"}
+= {"status":"!ok"}
+{"op":"set","map":1,"property":"light","value":1}
+{"op":"cast","actor":"$w","spell":"invisibility","target":"$w"}
++ condition {"who":"$w","condition":"invisible","active":true}
+- spell_slot {}
+
+# --- Regenerate: a point of life every turn
+back
+{"op":"damage","target":"$a","dice":"100","type":"fire"}
+{"op":"cast","actor":"$a","spell":"regenerate","target":"$a"}
+dice 20 1
+{"op":"start_combat","targets":["$a","$b"]}
++ healing {"target":"$a","amount":1}

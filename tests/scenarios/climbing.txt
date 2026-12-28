@@ -1,0 +1,73 @@
+# Cliffs, walls and pits; ice underfoot.
+{"op":"map","map":1,"width":30,"height":20,"terrain":"floor","light":"bright"}
+{"op":"terrain","terrain":"floor","height":4,"cells":[[10,4,0,1],[10,5,0,1],[10,6,0,1],[11,4,0,1],[11,5,0,1],[11,6,0,1],[12,4,0,1],[12,5,0,1],[12,6,0,1]]}
+@guard {"op":"spawn","monster":"guard","at":[8,5,0,1],"team":1,"name":"Guard"}
+# --- walking doesn't lead up a 20-foot cliff; climbing does, at an extra foot per foot
+{"op":"path","actor":"$guard","to":[10,5]}
+= {"found":false}
+{"op":"path","actor":"$guard","to":[10,5],"mode":"climb"}
+= {"found":true,"cost":50,"path":[[9,5,0],[9,5,1],[9,5,2],[9,5,3],[9,5,4],[10,5,4]]}
+{"op":"start_combat"}
+{"op":"move","actor":"$guard","to":[10,5],"mode":"climb"}
++ moved {"to":[9,5,2,1],"cost":10,"mode":"walk"}
+- moved {"to":[9,5,3,1]}
+- fell {}
+# --- it holds on at 10 feet until something makes it let go
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"position":[9,5,2,1]}}
+{"op":"end_turn"}
+{"op":"apply","target":"$guard","effect":"stunned"}
++ fell {"who":"$guard","feet":10}
+{"op":"unapply","target":"$guard","effect":"stunned"}
+{"op":"unapply","target":"$guard","effect":"prone"}
+{"op":"end_combat"}
+{"op":"set","target":"$guard","property":"hp","value":11}
+{"op":"move","actor":"$guard","to":[11,5],"mode":"climb"}
++ moved {"to":[11,5,4,1]}
+{"op":"path","actor":"$guard","to":[8,5],"mode":"climb"}
+= {"found":true,"cost":60}
+{"op":"move","actor":"$guard","to":[8,5],"mode":"climb"}
+- fell {}
++ moved {"to":[8,5,0,1]}
+# --- spiders cling to bare walls; a guard finds no hold there
+{"op":"terrain","terrain":"wall","cells":[[20,2,0,1],[20,3,0,1],[20,4,0,1],[20,5,0,1]]}
+@spider {"op":"spawn","monster":"giant_spider","at":[17,3,0,1],"team":2,"name":"Spider"}
+{"op":"move","actor":"$spider","path":[[18,3,1,1],[18,3,2,1],[18,3,3,1]],"mode":"climb"}
++ moved {"to":[18,3,3,1],"mode":"climb"}
+- fell {}
+{"op":"move","actor":"$guard","to":[19,5]}
+{"op":"move","actor":"$guard","path":[[19,5,1,1]],"mode":"climb"}
+= {"status":"blocked","error":{"reason":"nothing_to_climb"}}
+{"op":"push","target":"$spider","at":[25,3,3,1],"feet":5}
++ fell {"who":"$spider","feet":15}
+{"op":"remove","target":"$spider"}
+# --- the smooth walls of a pit: climbing gear gets one out
+{"op":"place","actor":"$guard","at":[5,12,0,1]}
+{"op":"zone","zone":"hidden_pit","at":[6,12,0,1]}
+{"op":"move","actor":"$guard","to":[6,12]}
++ fell {"who":"$guard","feet":10}
+{"op":"set","target":"$guard","property":"hp","value":11}
+{"op":"stand","actor":"$guard"}
+{"op":"move","actor":"$guard","to":[5,12],"mode":"climb"}
+= {"status":"blocked"}
+{"op":"give_item","target":"$guard","item":"climbers_kit"}
+{"op":"move","actor":"$guard","to":[5,12],"mode":"climb"}
++ moved {"to":[5,12,0,1]}
+# --- slippery ice: DC 10 Dexterity, once a turn, and again at the start of a turn there
+{"op":"terrain","terrain":"slippery_ice","cells":[[7,16,0,1],[8,16,0,1],[9,16,0,1]]}
+{"op":"place","actor":"$guard","at":[6,16,0,1]}
+{"op":"start_combat"}
+dice 15
+{"op":"move","actor":"$guard","to":[8,16]}
++ d20_test {"kind":"save","ability":"dex","target_number":10,"success":true,"cause":"slippery_ice"}
+dice 3
+{"op":"end_turn"}
++ d20_test {"kind":"save","ability":"dex","success":false}
++ condition {"who":"$guard","condition":"prone","active":true}
+{"op":"end_combat"}
+# --- a dominated creature answers to whoever dominates it
+{"op":"set","target":"$guard","property":"controller","value":3}
+@mage {"op":"spawn","monster":"mage","at":[20,12,0,1],"team":2,"controller":7,"name":"Mage"}
+{"op":"apply","target":"$guard","effect":"dominated","actor":"$mage"}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"controller":7}}

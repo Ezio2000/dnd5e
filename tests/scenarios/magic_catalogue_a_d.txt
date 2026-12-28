@@ -1,0 +1,2668 @@
+# Every magic item of this part of the SRD in use: equipped and attuned to, each of its actions, struck with against creatures
+# of every type it cares about. Written by a script from output that was compared with the text of the items; the finer points
+# are in the other files.
+| monster dummy "Dummy" {
+|   size medium; type humanoid; alignment "Neutral"; ac 1; hp 2000; speed 30
+|   abilities 10 10 10 10 10 10
+|   senses passive 10
+|   languages [common]; cr 1/2 xp 100 pb 2
+|   trait clumsy "Helpless" { on save_roll as roller { fail() } }
+|   attack poke "Poke" { melee +20 reach 5; hit 5 slashing }
+|   attack shot "Shot" { ranged +20 range 100; hit 5 piercing }
+|   action bolt "Bolt" { casting int dc 15 attack 20; casts magic_missile }
+| }
+| monster big_dummy "Big Dummy" extends dummy { size large }
+| monster dummy_aberration "Dummy (aberration)" extends dummy { type aberration }
+| monster dummy_beast "Dummy (beast)" extends dummy { type beast }
+| monster dummy_celestial "Dummy (celestial)" extends dummy { type celestial }
+| monster dummy_construct "Dummy (construct)" extends dummy { type construct }
+| monster dummy_dragon "Dummy (dragon)" extends dummy { type dragon }
+| monster dummy_elemental "Dummy (elemental)" extends dummy { type elemental }
+| monster dummy_fey "Dummy (fey)" extends dummy { type fey }
+| monster dummy_fiend "Dummy (fiend)" extends dummy { type fiend }
+| monster dummy_giant "Dummy (giant)" extends dummy { type giant }
+| monster dummy_monstrosity "Dummy (monstrosity)" extends dummy { type monstrosity }
+| monster dummy_ooze "Dummy (ooze)" extends dummy { type ooze }
+| monster dummy_plant "Dummy (plant)" extends dummy { type plant }
+| monster dummy_undead "Dummy (undead)" extends dummy { type undead }
+# Adamantine Armor
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"adamantine_armor","base":"breastplate"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":16}}
+mark
+# +1 Ammunition
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_1","base":"arrow","quantity":5}
+mark
+back
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+dice 15
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$a","damage_type":"piercing","amount":9}
++ item_lost {"who":"$u","item_type":"ammunition_1"}
+back
+dice 1
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ item_lost {"who":"$u","item_type":"ammunition_1"}
+# +2 Ammunition
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_2","base":"arrow","quantity":5}
+mark
+back
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+dice 15
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$a","damage_type":"piercing","amount":10}
++ item_lost {"who":"$u","item_type":"ammunition_2"}
+back
+dice 1
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ item_lost {"who":"$u","item_type":"ammunition_2"}
+# +3 Ammunition
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_3","base":"arrow","quantity":5}
+mark
+back
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+dice 15
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$a","damage_type":"piercing","amount":11}
++ item_lost {"who":"$u","item_type":"ammunition_3"}
+back
+dice 1
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ item_lost {"who":"$u","item_type":"ammunition_3"}
+# Ammunition of Slaying (Aberration)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_aberration","base":"arrow","quantity":5}
+mark
+back
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+dice 15
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$a","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_aberration"}
+back
+dice 1
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_aberration"}
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+@aberr {"op":"spawn","monster":"dummy_aberration","at":[30,30],"team":2,"name":"aberration"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_aberration","base":"arrow","quantity":5}
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+{"op":"place","actor":"$aberr","at":[20,19]}
+dice 15
+eager {"op":"attack","actor":"$u","target":"$aberr","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$aberr","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_aberration"}
++ d20_test {"kind":"save","who":"$aberr","ability":"con","target_number":17}
++ damage {"target":"$aberr","damage_type":"force","amount":37}
+# Ammunition of Slaying (Beast)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_beast","base":"arrow","quantity":5}
+mark
+back
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+dice 15
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$a","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_beast"}
+back
+dice 1
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_beast"}
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+@beast {"op":"spawn","monster":"dummy_beast","at":[30,30],"team":2,"name":"beast"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_beast","base":"arrow","quantity":5}
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+{"op":"place","actor":"$beast","at":[20,19]}
+dice 15
+eager {"op":"attack","actor":"$u","target":"$beast","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$beast","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_beast"}
++ d20_test {"kind":"save","who":"$beast","ability":"con","target_number":17}
++ damage {"target":"$beast","damage_type":"force","amount":37}
+# Ammunition of Slaying (Celestial)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_celestial","base":"arrow","quantity":5}
+mark
+back
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+dice 15
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$a","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_celestial"}
+back
+dice 1
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_celestial"}
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+@celes {"op":"spawn","monster":"dummy_celestial","at":[30,30],"team":2,"name":"celestial"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_celestial","base":"arrow","quantity":5}
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+{"op":"place","actor":"$celes","at":[20,19]}
+dice 15
+eager {"op":"attack","actor":"$u","target":"$celes","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$celes","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_celestial"}
++ d20_test {"kind":"save","who":"$celes","ability":"con","target_number":17}
++ damage {"target":"$celes","damage_type":"force","amount":37}
+# Ammunition of Slaying (Construct)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_construct","base":"arrow","quantity":5}
+mark
+back
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+dice 15
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$a","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_construct"}
+back
+dice 1
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_construct"}
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+@const {"op":"spawn","monster":"dummy_construct","at":[30,30],"team":2,"name":"construct"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_construct","base":"arrow","quantity":5}
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+{"op":"place","actor":"$const","at":[20,19]}
+dice 15
+eager {"op":"attack","actor":"$u","target":"$const","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$const","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_construct"}
++ d20_test {"kind":"save","who":"$const","ability":"con","target_number":17}
++ damage {"target":"$const","damage_type":"force","amount":37}
+# Ammunition of Slaying (Dragon)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_dragon","base":"arrow","quantity":5}
+mark
+back
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+dice 15
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$a","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_dragon"}
+back
+dice 1
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_dragon"}
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+@drago {"op":"spawn","monster":"dummy_dragon","at":[30,30],"team":2,"name":"dragon"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_dragon","base":"arrow","quantity":5}
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+{"op":"place","actor":"$drago","at":[20,19]}
+dice 15
+eager {"op":"attack","actor":"$u","target":"$drago","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$drago","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_dragon"}
++ d20_test {"kind":"save","who":"$drago","ability":"con","target_number":17}
++ damage {"target":"$drago","damage_type":"force","amount":37}
+# Ammunition of Slaying (Elemental)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_elemental","base":"arrow","quantity":5}
+mark
+back
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+dice 15
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$a","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_elemental"}
+back
+dice 1
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_elemental"}
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+@eleme {"op":"spawn","monster":"dummy_elemental","at":[30,30],"team":2,"name":"elemental"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_elemental","base":"arrow","quantity":5}
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+{"op":"place","actor":"$eleme","at":[20,19]}
+dice 15
+eager {"op":"attack","actor":"$u","target":"$eleme","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$eleme","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_elemental"}
++ d20_test {"kind":"save","who":"$eleme","ability":"con","target_number":17}
++ damage {"target":"$eleme","damage_type":"force","amount":37}
+# Ammunition of Slaying (Fey)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_fey","base":"arrow","quantity":5}
+mark
+back
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+dice 15
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$a","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_fey"}
+back
+dice 1
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_fey"}
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+@fey {"op":"spawn","monster":"dummy_fey","at":[30,30],"team":2,"name":"fey"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_fey","base":"arrow","quantity":5}
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+{"op":"place","actor":"$fey","at":[20,19]}
+dice 15
+eager {"op":"attack","actor":"$u","target":"$fey","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$fey","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_fey"}
++ d20_test {"kind":"save","who":"$fey","ability":"con","target_number":17}
++ damage {"target":"$fey","damage_type":"force","amount":37}
+# Ammunition of Slaying (Fiend)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_fiend","base":"arrow","quantity":5}
+mark
+back
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+dice 15
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$a","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_fiend"}
+back
+dice 1
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_fiend"}
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+@fiend {"op":"spawn","monster":"dummy_fiend","at":[30,30],"team":2,"name":"fiend"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_fiend","base":"arrow","quantity":5}
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+{"op":"place","actor":"$fiend","at":[20,19]}
+dice 15
+eager {"op":"attack","actor":"$u","target":"$fiend","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$fiend","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_fiend"}
++ d20_test {"kind":"save","who":"$fiend","ability":"con","target_number":17}
++ damage {"target":"$fiend","damage_type":"force","amount":37}
+# Ammunition of Slaying (Giant)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_giant","base":"arrow","quantity":5}
+mark
+back
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+dice 15
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$a","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_giant"}
+back
+dice 1
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_giant"}
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+@giant {"op":"spawn","monster":"dummy_giant","at":[30,30],"team":2,"name":"giant"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_giant","base":"arrow","quantity":5}
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+{"op":"place","actor":"$giant","at":[20,19]}
+dice 15
+eager {"op":"attack","actor":"$u","target":"$giant","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$giant","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_giant"}
++ d20_test {"kind":"save","who":"$giant","ability":"con","target_number":17}
++ damage {"target":"$giant","damage_type":"force","amount":37}
+# Ammunition of Slaying (Humanoid)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_humanoid","base":"arrow","quantity":5}
+mark
+back
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+dice 15
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$a","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_humanoid"}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":17}
++ damage {"target":"$a","damage_type":"force","amount":37}
+back
+dice 1
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_humanoid"}
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+@aberr {"op":"spawn","monster":"dummy_aberration","at":[30,30],"team":2,"name":"aberration"}
+@beast {"op":"spawn","monster":"dummy_beast","at":[32,30],"team":2,"name":"beast"}
+@celes {"op":"spawn","monster":"dummy_celestial","at":[34,30],"team":2,"name":"celestial"}
+@const {"op":"spawn","monster":"dummy_construct","at":[36,30],"team":2,"name":"construct"}
+@drago {"op":"spawn","monster":"dummy_dragon","at":[38,30],"team":2,"name":"dragon"}
+@eleme {"op":"spawn","monster":"dummy_elemental","at":[40,30],"team":2,"name":"elemental"}
+@fey {"op":"spawn","monster":"dummy_fey","at":[42,30],"team":2,"name":"fey"}
+@fiend {"op":"spawn","monster":"dummy_fiend","at":[44,30],"team":2,"name":"fiend"}
+@giant {"op":"spawn","monster":"dummy_giant","at":[46,30],"team":2,"name":"giant"}
+@monst {"op":"spawn","monster":"dummy_monstrosity","at":[48,30],"team":2,"name":"monstrosity"}
+@ooze {"op":"spawn","monster":"dummy_ooze","at":[50,30],"team":2,"name":"ooze"}
+@plant {"op":"spawn","monster":"dummy_plant","at":[52,30],"team":2,"name":"plant"}
+@undea {"op":"spawn","monster":"dummy_undead","at":[54,30],"team":2,"name":"undead"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_humanoid","base":"arrow","quantity":5}
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+{"op":"place","actor":"$aberr","at":[20,19]}
+dice 15
+eager {"op":"attack","actor":"$u","target":"$aberr","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$aberr","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_humanoid"}
+back
+{"op":"place","actor":"$beast","at":[20,19]}
+dice 15
+eager {"op":"attack","actor":"$u","target":"$beast","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$beast","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_humanoid"}
+back
+{"op":"place","actor":"$celes","at":[20,19]}
+dice 15
+eager {"op":"attack","actor":"$u","target":"$celes","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$celes","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_humanoid"}
+back
+{"op":"place","actor":"$const","at":[20,19]}
+dice 15
+eager {"op":"attack","actor":"$u","target":"$const","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$const","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_humanoid"}
+back
+{"op":"place","actor":"$drago","at":[20,19]}
+dice 15
+eager {"op":"attack","actor":"$u","target":"$drago","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$drago","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_humanoid"}
+back
+{"op":"place","actor":"$eleme","at":[20,19]}
+dice 15
+eager {"op":"attack","actor":"$u","target":"$eleme","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$eleme","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_humanoid"}
+back
+{"op":"place","actor":"$fey","at":[20,19]}
+dice 15
+eager {"op":"attack","actor":"$u","target":"$fey","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$fey","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_humanoid"}
+back
+{"op":"place","actor":"$fiend","at":[20,19]}
+dice 15
+eager {"op":"attack","actor":"$u","target":"$fiend","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$fiend","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_humanoid"}
+back
+{"op":"place","actor":"$giant","at":[20,19]}
+dice 15
+eager {"op":"attack","actor":"$u","target":"$giant","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$giant","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_humanoid"}
+back
+{"op":"place","actor":"$monst","at":[20,19]}
+dice 15
+eager {"op":"attack","actor":"$u","target":"$monst","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$monst","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_humanoid"}
+back
+{"op":"place","actor":"$ooze","at":[20,19]}
+dice 15
+eager {"op":"attack","actor":"$u","target":"$ooze","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$ooze","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_humanoid"}
+back
+{"op":"place","actor":"$plant","at":[20,19]}
+dice 15
+eager {"op":"attack","actor":"$u","target":"$plant","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$plant","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_humanoid"}
+back
+{"op":"place","actor":"$undea","at":[20,19]}
+dice 15
+eager {"op":"attack","actor":"$u","target":"$undea","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$undea","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_humanoid"}
+# Ammunition of Slaying (Monstrosity)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_monstrosity","base":"arrow","quantity":5}
+mark
+back
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+dice 15
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$a","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_monstrosity"}
+back
+dice 1
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_monstrosity"}
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+@monst {"op":"spawn","monster":"dummy_monstrosity","at":[30,30],"team":2,"name":"monstrosity"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_monstrosity","base":"arrow","quantity":5}
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+{"op":"place","actor":"$monst","at":[20,19]}
+dice 15
+eager {"op":"attack","actor":"$u","target":"$monst","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$monst","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_monstrosity"}
++ d20_test {"kind":"save","who":"$monst","ability":"con","target_number":17}
++ damage {"target":"$monst","damage_type":"force","amount":37}
+# Ammunition of Slaying (Ooze)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_ooze","base":"arrow","quantity":5}
+mark
+back
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+dice 15
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$a","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_ooze"}
+back
+dice 1
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_ooze"}
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+@ooze {"op":"spawn","monster":"dummy_ooze","at":[30,30],"team":2,"name":"ooze"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_ooze","base":"arrow","quantity":5}
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+{"op":"place","actor":"$ooze","at":[20,19]}
+dice 15
+eager {"op":"attack","actor":"$u","target":"$ooze","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$ooze","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_ooze"}
++ d20_test {"kind":"save","who":"$ooze","ability":"con","target_number":17}
++ damage {"target":"$ooze","damage_type":"force","amount":37}
+# Ammunition of Slaying (Plant)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_plant","base":"arrow","quantity":5}
+mark
+back
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+dice 15
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$a","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_plant"}
+back
+dice 1
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_plant"}
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+@plant {"op":"spawn","monster":"dummy_plant","at":[30,30],"team":2,"name":"plant"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_plant","base":"arrow","quantity":5}
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+{"op":"place","actor":"$plant","at":[20,19]}
+dice 15
+eager {"op":"attack","actor":"$u","target":"$plant","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$plant","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_plant"}
++ d20_test {"kind":"save","who":"$plant","ability":"con","target_number":17}
++ damage {"target":"$plant","damage_type":"force","amount":37}
+# Ammunition of Slaying (Undead)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_undead","base":"arrow","quantity":5}
+mark
+back
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+dice 15
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$a","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_undead"}
+back
+dice 1
+eager {"op":"attack","actor":"$u","target":"$a","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_undead"}
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+@undea {"op":"spawn","monster":"dummy_undead","at":[30,30],"team":2,"name":"undead"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"ammunition_of_slaying_undead","base":"arrow","quantity":5}
+@bow {"op":"give_item","target":"$u","item":"longbow"}
+mark
+back
+{"op":"place","actor":"$undea","at":[20,19]}
+dice 15
+eager {"op":"attack","actor":"$u","target":"$undea","item":"$bow","ammunition":"$item"}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$undea","damage_type":"piercing","amount":8}
++ item_lost {"who":"$u","item_type":"ammunition_of_slaying_undead"}
++ d20_test {"kind":"save","who":"$undea","ability":"con","target_number":17}
++ damage {"target":"$undea","damage_type":"force","amount":37}
+# Amulet of Health
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"amulet_of_health"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"max_hp":14,"abilities":{"con":{"score":19,"modifier":4,"save":6}}}}
+mark
+# Amulet of Proof against Detection and Location
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"amulet_of_proof_against_detection_and_location"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+mark
+# Amulet of the Planes
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"amulet_of_the_planes"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+mark
+back
+eager {"op":"use","actor":"$u","action":"amulet_of_the_planes.planar_travel","item":"$item","target":"$a"}
++ d20_test {"kind":"check","who":"$u","ability":"int","skill":"arcana","target_number":15}
++ table_rolled {"table":"planar_mishap"}
++ table_rolled {"table":"inner_planes"}
++ note {"key":"leaves_the_scene"}
++ teleported {"who":"$u"}
++ teleported {"who":"$a"}
++ teleported {"who":"$b"}
++ teleported {"who":"$f"}
+# Animated Shield
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"animated_shield"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":14}}
+mark
+back
+eager {"op":"use","actor":"$u","action":"animated_shield.animate","item":"$item","target":"$a"}
++ effect_gained {"who":"$u","effect":"hovering_shield","seconds":60}
+back
+eager {"op":"use","actor":"$u","action":"animated_shield.animate","item":"$item","target":"$a"}
++ effect_gained {"who":"$u","effect":"hovering_shield","seconds":60}
+eager {"op":"use","actor":"$u","action":"hovering_shield.still","item":"$item","target":"$a"}
++ effect_lost {"who":"$u","effect":"hovering_shield"}
+# Apparatus of the Crab
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"apparatus_of_the_crab"}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"speeds":{"walk":0}}}
+mark
+back
+eager {"op":"use","actor":"$u","action":"apparatus_of_the_crab.deploy","item":"$item","target":"$a"}
++ entity_added {"name":"Apparatus of the Crab"}
++ item_lost {"who":"$u","item_type":"apparatus_of_the_crab"}
+back
+eager {"op":"use","actor":"$u","action":"apparatus_of_the_crab.deploy","item":"$item","target":"$a"}
++ entity_added {"name":"Apparatus of the Crab"}
++ item_lost {"who":"$u","item_type":"apparatus_of_the_crab"}
+eager {"op":"use","actor":"$u","action":"crab_apparatus.claw","target":"$a"}
++ d20_test {"kind":"attack","who":"$u"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
+back
+eager {"op":"use","actor":"$u","action":"apparatus_of_the_crab.deploy","item":"$item","target":"$a"}
++ entity_added {"name":"Apparatus of the Crab"}
++ item_lost {"who":"$u","item_type":"apparatus_of_the_crab"}
+eager {"op":"use","actor":"$u","action":"crab_apparatus.grab","target":"$a"}
++ d20_test {"kind":"attack","who":"$u"}
++ effect_gained {"who":"$a","effect":"grappled"}
+back
+eager {"op":"use","actor":"$u","action":"apparatus_of_the_crab.deploy","item":"$item","target":"$a"}
++ entity_added {"name":"Apparatus of the Crab"}
++ item_lost {"who":"$u","item_type":"apparatus_of_the_crab"}
+eager {"op":"use","actor":"$u","action":"crab_apparatus.eyes","target":"$a"}
++ effect_gained {"who":"$u","effect":"crab_lights"}
+# +1 Armor
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"armor_1"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":14,"skills":{"stealth":{"bonus":2,"advantage":-1}}}}
+mark
+# +2 Armor
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"armor_2"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":15,"skills":{"stealth":{"bonus":2,"advantage":-1}}}}
+mark
+# +3 Armor
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"armor_3"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":16,"skills":{"stealth":{"bonus":2,"advantage":-1}}}}
+mark
+# Armor of Invulnerability
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"armor_of_invulnerability"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":18,"resistances":["bludgeoning","piercing","slashing"],"skills":{"stealth":{"bonus":2,"advantage":-1}}}}
+mark
+back
+eager {"op":"use","actor":"$u","action":"armor_of_invulnerability.metal_shell","item":"$item","target":"$a"}
++ effect_gained {"who":"$u","effect":"metal_shell_","seconds":600}
+back
+eager {"op":"use","actor":"$a","action":"dummy.poke","target":"$u"}
++ d20_test {"kind":"attack","who":"$a"}
++ damage {"target":"$u","damage_type":"slashing","amount":2,"resisted":true}
+back
+eager {"op":"use","actor":"$a","action":"dummy.shot","target":"$u"}
++ d20_test {"kind":"attack","who":"$a","advantage":-1}
++ damage {"target":"$u","damage_type":"piercing","amount":2,"resisted":true}
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"bludgeoning"}
++ damage {"target":"$u","damage_type":"bludgeoning","amount":2,"resisted":true}
+# Armor of Acid Resistance
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"armor_of_resistance_acid"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":13,"resistances":["acid"],"skills":{"stealth":{"bonus":2,"advantage":-1}}}}
+mark
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"acid"}
++ damage {"target":"$u","damage_type":"acid","amount":2,"resisted":true}
+# Armor of Cold Resistance
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"armor_of_resistance_cold"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":13,"resistances":["cold"],"skills":{"stealth":{"bonus":2,"advantage":-1}}}}
+mark
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"cold"}
++ damage {"target":"$u","damage_type":"cold","amount":2,"resisted":true}
+# Armor of Fire Resistance
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"armor_of_resistance_fire"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":13,"resistances":["fire"],"skills":{"stealth":{"bonus":2,"advantage":-1}}}}
+mark
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"fire"}
++ damage {"target":"$u","damage_type":"fire","amount":2,"resisted":true}
+# Armor of Force Resistance
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"armor_of_resistance_force"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":13,"resistances":["force"],"skills":{"stealth":{"bonus":2,"advantage":-1}}}}
+mark
+back
+eager {"op":"use","actor":"$a","action":"dummy.bolt","target":"$u"}
++ spell_cast {"who":"$a","spell":"magic_missile","level":1}
++ damage {"target":"$u","damage_type":"force","amount":4,"resisted":true}
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"force"}
++ damage {"target":"$u","damage_type":"force","amount":2,"resisted":true}
+# Armor of Lightning Resistance
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"armor_of_resistance_lightning"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":13,"resistances":["lightning"],"skills":{"stealth":{"bonus":2,"advantage":-1}}}}
+mark
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"lightning"}
++ damage {"target":"$u","damage_type":"lightning","amount":2,"resisted":true}
+# Armor of Necrotic Resistance
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"armor_of_resistance_necrotic"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":13,"resistances":["necrotic"],"skills":{"stealth":{"bonus":2,"advantage":-1}}}}
+mark
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"necrotic"}
++ damage {"target":"$u","damage_type":"necrotic","amount":2,"resisted":true}
+# Armor of Poison Resistance
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"armor_of_resistance_poison"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":13,"resistances":["poison"],"skills":{"stealth":{"bonus":2,"advantage":-1}}}}
+mark
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"poison"}
++ damage {"target":"$u","damage_type":"poison","amount":2,"resisted":true}
+# Armor of Psychic Resistance
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"armor_of_resistance_psychic"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":13,"resistances":["psychic"],"skills":{"stealth":{"bonus":2,"advantage":-1}}}}
+mark
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"psychic"}
++ damage {"target":"$u","damage_type":"psychic","amount":2,"resisted":true}
+# Armor of Radiant Resistance
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"armor_of_resistance_radiant"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":13,"resistances":["radiant"],"skills":{"stealth":{"bonus":2,"advantage":-1}}}}
+mark
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"radiant"}
++ damage {"target":"$u","damage_type":"radiant","amount":2,"resisted":true}
+# Armor of Thunder Resistance
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"armor_of_resistance_thunder"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":13,"resistances":["thunder"],"skills":{"stealth":{"bonus":2,"advantage":-1}}}}
+mark
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"thunder"}
++ damage {"target":"$u","damage_type":"thunder","amount":2,"resisted":true}
+# Armor of Vulnerability (Bludgeoning)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"armor_of_vulnerability_bludgeoning"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
++ effect_gained {"who":"$u","effect":"armor_curse"}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":13,"resistances":["bludgeoning"],"vulnerabilities":["piercing","slashing"],"skills":{"stealth":{"bonus":2,"advantage":-1}}}}
+mark
+back
+eager {"op":"use","actor":"$a","action":"dummy.poke","target":"$u"}
++ d20_test {"kind":"attack","who":"$a"}
++ damage {"target":"$u","damage_type":"slashing","amount":10,"vulnerable":true}
+back
+eager {"op":"use","actor":"$a","action":"dummy.shot","target":"$u"}
++ d20_test {"kind":"attack","who":"$a","advantage":-1}
++ damage {"target":"$u","damage_type":"piercing","amount":10,"vulnerable":true}
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"bludgeoning"}
++ damage {"target":"$u","damage_type":"bludgeoning","amount":2,"resisted":true}
+# Armor of Vulnerability (Piercing)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"armor_of_vulnerability_piercing"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
++ effect_gained {"who":"$u","effect":"armor_curse"}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":13,"resistances":["piercing"],"vulnerabilities":["bludgeoning","slashing"],"skills":{"stealth":{"bonus":2,"advantage":-1}}}}
+mark
+back
+eager {"op":"use","actor":"$a","action":"dummy.poke","target":"$u"}
++ d20_test {"kind":"attack","who":"$a"}
++ damage {"target":"$u","damage_type":"slashing","amount":10,"vulnerable":true}
+back
+eager {"op":"use","actor":"$a","action":"dummy.shot","target":"$u"}
++ d20_test {"kind":"attack","who":"$a","advantage":-1}
++ damage {"target":"$u","damage_type":"piercing","amount":2,"resisted":true}
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"bludgeoning"}
++ damage {"target":"$u","damage_type":"bludgeoning","amount":8,"vulnerable":true}
+# Armor of Vulnerability (Slashing)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"armor_of_vulnerability_slashing"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
++ effect_gained {"who":"$u","effect":"armor_curse"}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":13,"resistances":["slashing"],"vulnerabilities":["bludgeoning","piercing"],"skills":{"stealth":{"bonus":2,"advantage":-1}}}}
+mark
+back
+eager {"op":"use","actor":"$a","action":"dummy.poke","target":"$u"}
++ d20_test {"kind":"attack","who":"$a"}
++ damage {"target":"$u","damage_type":"slashing","amount":2,"resisted":true}
+back
+eager {"op":"use","actor":"$a","action":"dummy.shot","target":"$u"}
++ d20_test {"kind":"attack","who":"$a","advantage":-1}
++ damage {"target":"$u","damage_type":"piercing","amount":10,"vulnerable":true}
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"bludgeoning"}
++ damage {"target":"$u","damage_type":"bludgeoning","amount":8,"vulnerable":true}
+# Arrow-Catching Shield
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"arrow_catching_shield"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":14}}
+mark
+# Bag of Beans
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"bag_of_beans"}
+mark
+back
+eager {"op":"use","actor":"$u","action":"bag_of_beans.dump","item":"$item","target":"$a"}
++ item_charges {"who":"$u"}
++ note {"key":"item_destroyed"}
++ item_lost {"who":"$u","item_type":"bag_of_beans"}
++ d20_test {"kind":"save","who":"$u","ability":"dex","target_number":15}
++ damage {"target":"$u","damage_type":"force"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":15}
++ damage {"target":"$a","damage_type":"force"}
++ d20_test {"kind":"save","who":"$b","ability":"dex","target_number":15}
+back
+eager {"op":"use","actor":"$u","action":"bag_of_beans.plant","item":"$item","target":"$a"}
++ item_charges {"who":"$u"}
++ table_rolled {"table":"bean_effects"}
+back
+eager {"op":"use","actor":"$a","action":"dummy.bolt","target":"$u"}
++ spell_cast {"who":"$a","spell":"magic_missile","level":1}
++ damage {"target":"$u","damage_type":"force","amount":14}
+# Bag of Devouring
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"bag_of_devouring"}
+mark
+back
+eager {"op":"use","actor":"$u","action":"bag_of_devouring.reach_in","item":"$item","target":"$a"}
++ effect_gained {"who":"$u","effect":"in_the_maw"}
+back
+eager {"op":"use","actor":"$u","action":"bag_of_devouring.reach_in","item":"$item","target":"$a"}
++ effect_gained {"who":"$u","effect":"in_the_maw"}
+eager {"op":"use","actor":"$u","action":"in_the_maw.climb_out","item":"$item","target":"$a"}
++ d20_test {"kind":"check","who":"$u","ability":"str","skill":"athletics","target_number":15}
++ effect_lost {"who":"$u","effect":"in_the_maw"}
+# Bag of Holding
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"bag_of_holding"}
+mark
+# Gray Bag of Tricks
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"bag_of_tricks_gray"}
+mark
+back
+eager {"op":"use","actor":"$u","action":"bag_of_tricks_gray.pull","item":"$item","target":"$a"}
++ item_charges {"who":"$u"}
++ entity_added {"name":"Weasel"}
++ effect_gained {"who":5,"effect":"called_servant"}
+# Rust Bag of Tricks
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"bag_of_tricks_rust"}
+mark
+back
+eager {"op":"use","actor":"$u","action":"bag_of_tricks_rust.pull","item":"$item","target":"$a"}
++ item_charges {"who":"$u"}
++ entity_added {"name":"Rat"}
++ effect_gained {"who":5,"effect":"called_servant"}
+# Tan Bag of Tricks
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"bag_of_tricks_tan"}
+mark
+back
+eager {"op":"use","actor":"$u","action":"bag_of_tricks_tan.pull","item":"$item","target":"$a"}
++ item_charges {"who":"$u"}
++ entity_added {"name":"Jackal"}
++ effect_gained {"who":5,"effect":"called_servant"}
+# Bead of Force
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"bead_of_force"}
+mark
+back
+eager {"op":"use","actor":"$u","action":"bead_of_force.throw","item":"$item","target":"$a"}
++ d20_test {"kind":"save","who":"$u","ability":"dex","target_number":15}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":15}
++ damage {"target":"$a","damage_type":"force"}
++ d20_test {"kind":"save","who":"$b","ability":"dex","target_number":15}
++ damage {"target":"$b","damage_type":"force"}
++ d20_test {"kind":"save","who":"$f","ability":"dex","target_number":15}
++ damage {"target":"$f","damage_type":"force"}
++ zone_added {"zone_type":"force_bubble","shape":"sphere","size":10}
+# Bead of Nourishment
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"bead_of_nourishment"}
+mark
+back
+eager {"op":"use","actor":"$u","action":"bead_of_nourishment.eat","item":"$item","target":"$a"}
++ item_lost {"who":"$u","item_type":"bead_of_nourishment"}
+# Toadstool from a Magic Bean
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"bean_toadstool"}
+mark
+back
+eager {"op":"use","actor":"$u","action":"bean_toadstool.eat","item":"$item","target":"$a"}
++ d20_test {"kind":"save","who":"$u","ability":"con","target_number":15}
++ item_lost {"who":"$u","item_type":"bean_toadstool"}
+# Belt of Giant Strength (Cloud)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"belt_of_cloud_giant_strength"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"abilities":{"str":{"score":27,"modifier":8,"save":10}}}}
+mark
+# Belt of Dwarvenkind
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"belt_of_dwarvenkind"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"resistances":["poison"],"senses":{"darkvision":60},"max_hp":12,"abilities":{"con":{"score":15,"modifier":2,"save":4}}}}
+mark
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"poison"}
++ damage {"target":"$u","damage_type":"poison","amount":2,"resisted":true}
+# Belt of Giant Strength (Fire)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"belt_of_fire_giant_strength"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"abilities":{"str":{"score":25,"modifier":7,"save":9}}}}
+mark
+# Belt of Giant Strength (Frost)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"belt_of_frost_giant_strength"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"abilities":{"str":{"score":23,"modifier":6,"save":8}}}}
+mark
+# Belt of Giant Strength (Hill)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"belt_of_hill_giant_strength"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"abilities":{"str":{"score":21,"modifier":5,"save":7}}}}
+mark
+# Belt of Giant Strength (Stone)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"belt_of_stone_giant_strength"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"abilities":{"str":{"score":23,"modifier":6,"save":8}}}}
+mark
+# Belt of Giant Strength (Storm)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"belt_of_storm_giant_strength"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"abilities":{"str":{"score":29,"modifier":9,"save":11}}}}
+mark
+# Berserker Axe
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"berserker_axe","base":"battleaxe"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"max_hp":12}}
+mark
+back
+dice 15
+eager {"op":"attack","actor":"$u","target":"$a","item":"$item"}
++ d20_test {"kind":"attack","who":"$u"}
++ damage {"target":"$a","damage_type":"slashing","amount":4}
+back
+dice 20
+eager {"op":"attack","actor":"$u","target":"$a","item":"$item"}
++ d20_test {"kind":"attack","who":"$u"}
++ damage {"target":"$a","damage_type":"slashing","amount":10}
+back
+eager {"op":"use","actor":"$a","action":"dummy.poke","target":"$u"}
++ d20_test {"kind":"attack","who":"$a"}
++ damage {"target":"$u","damage_type":"slashing","amount":5}
++ d20_test {"kind":"save","who":"$u","ability":"wis","target_number":15}
++ effect_gained {"who":"$u","effect":"axe_frenzy"}
+back
+eager {"op":"use","actor":"$a","action":"dummy.shot","target":"$u"}
++ d20_test {"kind":"attack","who":"$a","advantage":-1}
++ damage {"target":"$u","damage_type":"piercing","amount":5}
++ d20_test {"kind":"save","who":"$u","ability":"wis","target_number":15}
++ effect_gained {"who":"$u","effect":"axe_frenzy"}
+back
+eager {"op":"use","actor":"$a","action":"dummy.bolt","target":"$u"}
++ spell_cast {"who":"$a","spell":"magic_missile","level":1}
++ damage {"target":"$u","damage_type":"force","amount":8}
++ d20_test {"kind":"save","who":"$u","ability":"wis","target_number":15}
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"fire"}
++ damage {"target":"$u","damage_type":"fire","amount":4}
++ d20_test {"kind":"save","who":"$u","ability":"wis","target_number":15}
++ effect_gained {"who":"$u","effect":"axe_frenzy"}
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"cold"}
++ damage {"target":"$u","damage_type":"cold","amount":4}
++ d20_test {"kind":"save","who":"$u","ability":"wis","target_number":15}
++ effect_gained {"who":"$u","effect":"axe_frenzy"}
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"lightning"}
++ damage {"target":"$u","damage_type":"lightning","amount":4}
++ d20_test {"kind":"save","who":"$u","ability":"wis","target_number":15}
++ effect_gained {"who":"$u","effect":"axe_frenzy"}
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"acid"}
++ damage {"target":"$u","damage_type":"acid","amount":4}
++ d20_test {"kind":"save","who":"$u","ability":"wis","target_number":15}
++ effect_gained {"who":"$u","effect":"axe_frenzy"}
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"poison"}
++ damage {"target":"$u","damage_type":"poison","amount":4}
++ d20_test {"kind":"save","who":"$u","ability":"wis","target_number":15}
++ effect_gained {"who":"$u","effect":"axe_frenzy"}
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"psychic"}
++ damage {"target":"$u","damage_type":"psychic","amount":4}
++ d20_test {"kind":"save","who":"$u","ability":"wis","target_number":15}
++ effect_gained {"who":"$u","effect":"axe_frenzy"}
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"necrotic"}
++ damage {"target":"$u","damage_type":"necrotic","amount":4}
++ d20_test {"kind":"save","who":"$u","ability":"wis","target_number":15}
++ effect_gained {"who":"$u","effect":"axe_frenzy"}
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"radiant"}
++ damage {"target":"$u","damage_type":"radiant","amount":4}
++ d20_test {"kind":"save","who":"$u","ability":"wis","target_number":15}
++ effect_gained {"who":"$u","effect":"axe_frenzy"}
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"thunder"}
++ damage {"target":"$u","damage_type":"thunder","amount":4}
++ d20_test {"kind":"save","who":"$u","ability":"wis","target_number":15}
++ effect_gained {"who":"$u","effect":"axe_frenzy"}
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"force"}
++ damage {"target":"$u","damage_type":"force","amount":4}
++ d20_test {"kind":"save","who":"$u","ability":"wis","target_number":15}
++ effect_gained {"who":"$u","effect":"axe_frenzy"}
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"bludgeoning"}
++ damage {"target":"$u","damage_type":"bludgeoning","amount":4}
++ d20_test {"kind":"save","who":"$u","ability":"wis","target_number":15}
++ effect_gained {"who":"$u","effect":"axe_frenzy"}
+# Black Dragon Scale Mail
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"black_dragon_scale_mail"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":17,"resistances":["acid"],"skills":{"stealth":{"bonus":2,"advantage":-1}}}}
+mark
+back
+eager {"op":"use","actor":"$u","action":"black_dragon_scale_mail.sense_dragon","item":"$item","target":"$a"}
++ narrative {"rule":"black_dragon_scale_mail.sense_dragon","cause":"black_dragon_scale_mail.sense_dragon"}
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"acid"}
++ damage {"target":"$u","damage_type":"acid","amount":2,"resisted":true}
+# Blue Dragon Scale Mail
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"blue_dragon_scale_mail"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":17,"resistances":["lightning"],"skills":{"stealth":{"bonus":2,"advantage":-1}}}}
+mark
+back
+eager {"op":"use","actor":"$u","action":"blue_dragon_scale_mail.sense_dragon","item":"$item","target":"$a"}
++ narrative {"rule":"blue_dragon_scale_mail.sense_dragon","cause":"blue_dragon_scale_mail.sense_dragon"}
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"lightning"}
++ damage {"target":"$u","damage_type":"lightning","amount":2,"resisted":true}
+# Boots of Elvenkind
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"boots_of_elvenkind"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"skills":{"stealth":{"bonus":2,"advantage":1}}}}
+mark
+# Boots of Levitation
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"boots_of_levitation"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+mark
+back
+eager {"op":"cast","actor":"$u","spell":"levitate","item":"$item","target":"$a"}
++ spell_cast {"who":"$u","spell":"levitate","level":2}
++ effect_gained {"who":"$u","effect":"levitate.floating","seconds":600}
++ effect_gained {"who":"$u","effect":"levitate.steering","seconds":600}
++ pushed {"who":"$u"}
+# Boots of Speed
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"boots_of_speed"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+mark
+back
+eager {"op":"use","actor":"$u","action":"boots_of_speed.click","item":"$item","target":"$a"}
++ effect_gained {"who":"$u","effect":"swift_heels"}
+# Boots of Striding and Springing
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"boots_of_striding_and_springing"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+mark
+back
+eager {"op":"use","actor":"$u","action":"boots_of_striding_and_springing.spring","item":"$item","target":"$a"}
+# Boots of the Winterlands
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"boots_of_the_winterlands"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"resistances":["cold"]}}
+mark
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"cold"}
++ damage {"target":"$u","damage_type":"cold","amount":2,"resisted":true}
+# Bowl of Commanding Water Elementals
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"bowl_of_commanding_water_elementals"}
+mark
+back
+eager {"op":"use","actor":"$u","action":"bowl_of_commanding_water_elementals.summon_elemental","item":"$item","target":"$a"}
++ entity_added {"name":"Water Elemental"}
++ effect_gained {"who":5,"effect":"called_servant","seconds":3600}
+# Bracers of Archery
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"bracers_of_archery"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+mark
+# Bracers of Defense
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"bracers_of_defense"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":14}}
+mark
+# Brass Dragon Scale Mail
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"brass_dragon_scale_mail"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":17,"resistances":["fire"],"skills":{"stealth":{"bonus":2,"advantage":-1}}}}
+mark
+back
+eager {"op":"use","actor":"$u","action":"brass_dragon_scale_mail.sense_dragon","item":"$item","target":"$a"}
++ narrative {"rule":"brass_dragon_scale_mail.sense_dragon","cause":"brass_dragon_scale_mail.sense_dragon"}
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"fire"}
++ damage {"target":"$u","damage_type":"fire","amount":2,"resisted":true}
+# Brazier of Commanding Fire Elementals
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"brazier_of_commanding_fire_elementals"}
+mark
+back
+eager {"op":"use","actor":"$u","action":"brazier_of_commanding_fire_elementals.summon_elemental","item":"$item","target":"$a"}
++ entity_added {"name":"Fire Elemental"}
++ effect_gained {"who":5,"effect":"called_servant","seconds":3600}
+# Bronze Dragon Scale Mail
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"bronze_dragon_scale_mail"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":17,"resistances":["lightning"],"skills":{"stealth":{"bonus":2,"advantage":-1}}}}
+mark
+back
+eager {"op":"use","actor":"$u","action":"bronze_dragon_scale_mail.sense_dragon","item":"$item","target":"$a"}
++ narrative {"rule":"bronze_dragon_scale_mail.sense_dragon","cause":"bronze_dragon_scale_mail.sense_dragon"}
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"lightning"}
++ damage {"target":"$u","damage_type":"lightning","amount":2,"resisted":true}
+# Brooch of Shielding
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"brooch_of_shielding"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"resistances":["force"]}}
+mark
+back
+eager {"op":"use","actor":"$a","action":"dummy.bolt","target":"$u"}
++ spell_cast {"who":"$a","spell":"magic_missile","level":1}
+- damage {"target":"$u","damage_type":"force","amount":"1..9999"}
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"force"}
++ damage {"target":"$u","damage_type":"force","amount":2,"resisted":true}
+# Broom of Flying
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"broom_of_flying"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+mark
+back
+eager {"op":"use","actor":"$u","action":"broom_of_flying.ride","item":"$item","target":"$a"}
++ effect_gained {"who":"$u","effect":"astride_broom"}
++ pushed {"who":"$u"}
+back
+eager {"op":"use","actor":"$u","action":"broom_of_flying.ride","item":"$item","target":"$a"}
++ effect_gained {"who":"$u","effect":"astride_broom"}
++ pushed {"who":"$u"}
+eager {"op":"use","actor":"$u","action":"astride_broom.dismount","item":"$item","target":"$a"}
++ effect_lost {"who":"$u","effect":"astride_broom"}
+# Candle of Invocation
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"candle_of_invocation"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+mark
+back
+eager {"op":"use","actor":"$u","action":"candle_of_invocation.open_gate","item":"$item","target":"$a"}
++ table_rolled {"table":"outer_planes"}
++ spell_cast {"who":"$u","spell":"gate","level":9}
++ zone_added {"zone_type":"gate.portal","shape":"cube","size":5}
++ item_lost {"who":"$u","item_type":"candle_of_invocation"}
+# Cape of the Mountebank
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"cape_of_the_mountebank"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+mark
+back
+eager {"op":"use","actor":"$u","action":"cape_of_the_mountebank.brimstone_step","item":"$item","target":"$a"}
++ zone_added {"zone_type":"brimstone_smoke","shape":"cube","size":5}
++ spell_cast {"who":"$u","spell":"dimension_door","level":4}
++ damage {"target":"$u","damage_type":"force"}
++ damage {"target":"$f","damage_type":"force"}
+# Carpet of Flying (6 ft. × 9 ft.)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"carpet_of_flying_huge"}
+mark
+back
+eager {"op":"use","actor":"$u","action":"carpet_of_flying_huge.hover","item":"$item","target":"$a"}
++ effect_gained {"who":"$u","effect":"on_a_carpet"}
++ pushed {"who":"$u"}
+back
+eager {"op":"use","actor":"$u","action":"carpet_of_flying_huge.hover","item":"$item","target":"$a"}
++ effect_gained {"who":"$u","effect":"on_a_carpet"}
++ pushed {"who":"$u"}
+eager {"op":"use","actor":"$u","action":"on_a_carpet.roll_up","item":"$item","target":"$a"}
++ effect_lost {"who":"$u","effect":"on_a_carpet"}
+# Carpet of Flying (5 ft. × 7 ft.)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"carpet_of_flying_large"}
+mark
+back
+eager {"op":"use","actor":"$u","action":"carpet_of_flying_large.hover","item":"$item","target":"$a"}
++ effect_gained {"who":"$u","effect":"on_a_carpet"}
++ pushed {"who":"$u"}
+back
+eager {"op":"use","actor":"$u","action":"carpet_of_flying_large.hover","item":"$item","target":"$a"}
++ effect_gained {"who":"$u","effect":"on_a_carpet"}
++ pushed {"who":"$u"}
+eager {"op":"use","actor":"$u","action":"on_a_carpet.roll_up","item":"$item","target":"$a"}
++ effect_lost {"who":"$u","effect":"on_a_carpet"}
+# Carpet of Flying (4 ft. × 6 ft.)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"carpet_of_flying_medium"}
+mark
+back
+eager {"op":"use","actor":"$u","action":"carpet_of_flying_medium.hover","item":"$item","target":"$a"}
++ effect_gained {"who":"$u","effect":"on_a_carpet"}
++ pushed {"who":"$u"}
+back
+eager {"op":"use","actor":"$u","action":"carpet_of_flying_medium.hover","item":"$item","target":"$a"}
++ effect_gained {"who":"$u","effect":"on_a_carpet"}
++ pushed {"who":"$u"}
+eager {"op":"use","actor":"$u","action":"on_a_carpet.roll_up","item":"$item","target":"$a"}
++ effect_lost {"who":"$u","effect":"on_a_carpet"}
+# Carpet of Flying (3 ft. × 5 ft.)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"carpet_of_flying_small"}
+mark
+back
+eager {"op":"use","actor":"$u","action":"carpet_of_flying_small.hover","item":"$item","target":"$a"}
++ effect_gained {"who":"$u","effect":"on_a_carpet"}
++ pushed {"who":"$u"}
+back
+eager {"op":"use","actor":"$u","action":"carpet_of_flying_small.hover","item":"$item","target":"$a"}
++ effect_gained {"who":"$u","effect":"on_a_carpet"}
++ pushed {"who":"$u"}
+eager {"op":"use","actor":"$u","action":"on_a_carpet.roll_up","item":"$item","target":"$a"}
++ effect_lost {"who":"$u","effect":"on_a_carpet"}
+# Censer of Controlling Air Elementals
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"censer_of_controlling_air_elementals"}
+mark
+back
+eager {"op":"use","actor":"$u","action":"censer_of_controlling_air_elementals.summon_elemental","item":"$item","target":"$a"}
++ entity_added {"name":"Air Elemental"}
++ effect_gained {"who":5,"effect":"called_servant","seconds":3600}
+# Chime of Opening
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"chime_of_opening"}
+mark
+back
+eager {"op":"use","actor":"$u","action":"chime_of_opening.strike_chime","item":"$item","target":"$a"}
++ item_charges {"who":"$u"}
++ spell_cast {"who":"$u","spell":"knock","level":2}
++ narrative {"rule":"knock","cause":"knock"}
+# Circlet of Blasting
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"circlet_of_blasting"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+mark
+back
+eager {"op":"cast","actor":"$u","spell":"scorching_ray","item":"$item","target":"$a"}
++ spell_cast {"who":"$u","spell":"scorching_ray","level":2}
++ d20_test {"kind":"attack","who":"$u","advantage":-1}
++ damage {"target":"$a","damage_type":"fire"}
+# Cloak of Arachnida
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"cloak_of_arachnida"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"speeds":{"walk":30,"climb":30},"resistances":["poison"]}}
+mark
+back
+eager {"op":"cast","actor":"$u","spell":"web","item":"$item","target":"$a"}
++ spell_cast {"who":"$u","spell":"web","level":2}
++ zone_added {"zone_type":"web.webs","shape":"cube","size":20}
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"poison"}
++ damage {"target":"$u","damage_type":"poison","amount":2,"resisted":true}
+# Cloak of Displacement
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"cloak_of_displacement"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+mark
+back
+eager {"op":"use","actor":"$a","action":"dummy.poke","target":"$u"}
++ d20_test {"kind":"attack","who":"$a","advantage":-1}
++ damage {"target":"$u","damage_type":"slashing","amount":5}
+# Cloak of Elvenkind
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"cloak_of_elvenkind"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"skills":{"stealth":{"bonus":2,"advantage":1}}}}
+mark
+# Cloak of Invisibility
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"cloak_of_invisibility"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+mark
+back
+eager {"op":"use","actor":"$u","action":"cloak_of_invisibility.raise_hood","item":"$item","target":"$a"}
++ item_charges {"who":"$u"}
++ effect_gained {"who":"$u","effect":"hooded","seconds":3600}
+back
+eager {"op":"use","actor":"$u","action":"cloak_of_invisibility.raise_hood","item":"$item","target":"$a"}
++ item_charges {"who":"$u"}
++ effect_gained {"who":"$u","effect":"hooded","seconds":3600}
+eager {"op":"use","actor":"$u","action":"hooded.lower_hood","item":"$item","target":"$a"}
++ effect_lost {"who":"$u","effect":"hooded"}
+# Cloak of Protection
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"cloak_of_protection"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":13,"abilities":{"str":{"score":15,"modifier":2,"save":5},"dex":{"score":14,"modifier":2,"save":3},"con":{"score":13,"modifier":1,"save":4},"int":{"score":14,"modifier":2,"save":3},"wis":{"score":11,"modifier":0,"save":1},"cha":{"score":8,"modifier":-1,"save":0}}}}
+mark
+# Cloak of the Bat
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"cloak_of_the_bat"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"skills":{"stealth":{"bonus":2,"advantage":1}}}}
+mark
+back
+eager {"op":"set","map":1,"property":"light","value":1}
+eager {"op":"use","actor":"$u","action":"cloak_of_the_bat.bat_form","item":"$item","target":"$a"}
++ effect_gained {"who":"$u","effect":"cloak_bat","seconds":3600}
++ form_changed {"who":"$u","form":"bat"}
+# Cloak of the Manta Ray
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"cloak_of_the_manta_ray"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"speeds":{"walk":30,"swim":60}}}
+mark
+# Copper Dragon Scale Mail
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"copper_dragon_scale_mail"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":17,"resistances":["acid"],"skills":{"stealth":{"bonus":2,"advantage":-1}}}}
+mark
+back
+eager {"op":"use","actor":"$u","action":"copper_dragon_scale_mail.sense_dragon","item":"$item","target":"$a"}
++ narrative {"rule":"copper_dragon_scale_mail.sense_dragon","cause":"copper_dragon_scale_mail.sense_dragon"}
+back
+eager {"op":"damage","target":"$u","actor":"$a","dice":"4","type":"acid"}
++ damage {"target":"$u","damage_type":"acid","amount":2,"resisted":true}
+# Crystal Ball
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"crystal_ball"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+mark
+back
+eager {"op":"cast","actor":"$u","spell":"scrying","item":"$item","target":"$a"}
++ spell_cast {"who":"$u","spell":"scrying","level":5}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":12}
++ effect_gained {"who":"$a","effect":"scrying.watched","seconds":600}
+# Crystal Ball of Mind Reading
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"crystal_ball_of_mind_reading"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+mark
+back
+eager {"op":"cast","actor":"$u","spell":"scrying","item":"$item","target":"$a"}
++ spell_cast {"who":"$u","spell":"scrying","level":5}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":12}
+eager {"op":"use","actor":"$u","action":"crystal_ball_of_mind_reading.read_minds","item":"$item","target":"$a"}
++ effect_gained {"who":"$u","effect":"minds_near_the_sensor","seconds":60}
+back
+eager {"op":"cast","actor":"$u","spell":"scrying","item":"$item","target":"$a"}
++ spell_cast {"who":"$u","spell":"scrying","level":5}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":12}
++ effect_gained {"who":"$a","effect":"scrying.watched","seconds":600}
+# Crystal Ball of Telepathy
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"crystal_ball_of_telepathy"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+mark
+back
+eager {"op":"cast","actor":"$u","spell":"scrying","item":"$item","target":"$a"}
++ spell_cast {"who":"$u","spell":"scrying","level":5}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":12}
+eager {"op":"use","actor":"$u","action":"crystal_ball_of_telepathy.suggest","item":"$item","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":17}
++ effect_gained {"who":"$a","effect":"suggested","seconds":28800}
+back
+eager {"op":"cast","actor":"$u","spell":"scrying","item":"$item","target":"$a"}
++ spell_cast {"who":"$u","spell":"scrying","level":5}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":12}
++ effect_gained {"who":"$a","effect":"scrying.watched","seconds":600}
+# Crystal Ball of True Seeing
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"crystal_ball_of_true_seeing"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+mark
+back
+eager {"op":"cast","actor":"$u","spell":"scrying","item":"$item","target":"$a"}
++ spell_cast {"who":"$u","spell":"scrying","level":5}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":12}
++ effect_gained {"who":"$a","effect":"scrying.watched","seconds":600}
+# Cube of Force
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"cube_of_force"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+mark
+back
+eager {"op":"cast","actor":"$u","spell":"mage_armor","item":"$item","target":"$u"}
++ item_charges {"who":"$u"}
++ spell_cast {"who":"$u","spell":"mage_armor","level":1}
++ effect_gained {"who":"$u","effect":"mage_armor.protected","seconds":28800}
+back
+eager {"op":"cast","actor":"$u","spell":"tiny_hut","item":"$item","target":"$a"}
++ item_charges {"who":"$u"}
++ spell_cast {"who":"$u","spell":"tiny_hut","level":3}
++ zone_added {"zone_type":"tiny_hut.hut","shape":"sphere","size":10}
+back
+eager {"op":"cast","actor":"$u","spell":"private_sanctum","item":"$item","target":"$a"}
++ item_charges {"who":"$u"}
++ spell_cast {"who":"$u","spell":"private_sanctum","level":4}
++ zone_added {"zone_type":"private_sanctum.sanctum","shape":"cube","size":100}
+back
+eager {"op":"cast","actor":"$u","spell":"resilient_sphere","item":"$item","target":"$a"}
++ item_charges {"who":"$u"}
++ spell_cast {"who":"$u","spell":"resilient_sphere","level":4}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":17}
++ effect_gained {"who":"$a","effect":"resilient_sphere.enclosed","seconds":60}
+back
+eager {"op":"cast","actor":"$u","spell":"wall_of_force","item":"$item","target":"$a"}
++ item_charges {"who":"$u"}
++ spell_cast {"who":"$u","spell":"wall_of_force","level":5}
++ zone_added {"zone_type":"wall_of_force.barrier","shape":"wall","size":100}
++ pushed {"who":"$a"}
+back
+eager {"op":"use","actor":"$a","action":"dummy.poke","target":"$u"}
++ d20_test {"kind":"attack","who":"$a"}
++ item_charges {"who":"$u"}
++ effect_gained {"who":"$u","effect":"shield.shielded"}
++ damage {"target":"$u","damage_type":"slashing","amount":5}
+back
+eager {"op":"use","actor":"$a","action":"dummy.shot","target":"$u"}
++ d20_test {"kind":"attack","who":"$a","advantage":-1}
++ item_charges {"who":"$u"}
++ effect_gained {"who":"$u","effect":"shield.shielded"}
++ damage {"target":"$u","damage_type":"piercing","amount":5}
+back
+eager {"op":"use","actor":"$a","action":"dummy.bolt","target":"$u"}
++ spell_cast {"who":"$a","spell":"magic_missile","level":1}
++ item_charges {"who":"$u"}
++ effect_gained {"who":"$u","effect":"shield.shielded"}
+# Cubic Gate
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"cubic_gate"}
+mark
+back
+eager {"op":"cast","actor":"$u","spell":"gate","item":"$item","target":"$a"}
++ item_charges {"who":"$u"}
++ spell_cast {"who":"$u","spell":"gate","level":9}
++ zone_added {"zone_type":"gate.portal","shape":"cube","size":5}
+back
+eager {"op":"cast","actor":"$u","spell":"plane_shift","item":"$item","target":"$a"}
++ item_charges {"who":"$u"}
++ spell_cast {"who":"$u","spell":"plane_shift","level":7}
++ note {"key":"leaves_the_scene"}
++ teleported {"who":"$u"}
++ teleported {"who":"$f"}
+# Dagger of Venom
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"dagger_of_venom"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+mark
+back
+eager {"op":"use","actor":"$u","action":"dagger_of_venom.coat","item":"$item","target":"$a"}
++ effect_gained {"who":"$u","effect":"venomous_blade","seconds":60}
+back
+dice 15
+eager {"op":"attack","actor":"$u","target":"$a","item":"$item"}
++ d20_test {"kind":"attack","who":"$u"}
++ damage {"target":"$a","damage_type":"piercing","amount":4}
+back
+dice 20
+eager {"op":"attack","actor":"$u","target":"$a","item":"$item"}
++ d20_test {"kind":"attack","who":"$u"}
++ damage {"target":"$a","damage_type":"piercing","amount":7}
+# Dancing Sword
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"dancing_sword","base":"greatsword"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+mark
+back
+eager {"op":"use","actor":"$u","action":"dancing_sword.toss","item":"$item","target":"$a"}
++ effect_gained {"who":"$u","effect":"dancing_blade"}
++ d20_test {"kind":"attack","who":"$u"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$u","action":"dancing_sword.toss","item":"$item","target":"$a"}
++ effect_gained {"who":"$u","effect":"dancing_blade"}
++ d20_test {"kind":"attack","who":"$u"}
+eager {"op":"use","actor":"$u","action":"dancing_blade.direct","item":"$item","target":"$a"}
++ d20_test {"kind":"attack","who":"$u"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$u","action":"dancing_sword.toss","item":"$item","target":"$a"}
++ effect_gained {"who":"$u","effect":"dancing_blade"}
++ d20_test {"kind":"attack","who":"$u"}
+eager {"op":"use","actor":"$u","action":"dancing_blade.catch_blade","item":"$item","target":"$a"}
++ effect_lost {"who":"$u","effect":"dancing_blade"}
+back
+dice 15
+eager {"op":"attack","actor":"$u","target":"$a","item":"$item"}
++ d20_test {"kind":"attack","who":"$u"}
++ damage {"target":"$a","damage_type":"slashing","amount":7}
+back
+dice 20
+eager {"op":"attack","actor":"$u","target":"$a","item":"$item"}
++ d20_test {"kind":"attack","who":"$u"}
++ damage {"target":"$a","damage_type":"slashing","amount":14}
+# Decanter of Endless Water
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"decanter_of_endless_water"}
+mark
+back
+eager {"op":"use","actor":"$u","action":"decanter_of_endless_water.geyser","item":"$item","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"str","target_number":13}
++ damage {"target":"$a","damage_type":"bludgeoning"}
++ effect_gained {"who":"$a","effect":"prone"}
+# Deck of Illusions
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"deck_of_illusions"}
+mark
+back
+eager {"op":"use","actor":"$u","action":"deck_of_illusions.draw","item":"$item","target":"$a"}
++ item_charges {"who":"$u"}
++ zone_added {"zone_type":"card_illusion","shape":"cube","size":5}
++ table_rolled {"table":"deck_of_illusions_card"}
+back
+eager {"op":"use","actor":"$u","action":"deck_of_illusions.draw","item":"$item","target":"$a"}
++ item_charges {"who":"$u"}
++ zone_added {"zone_type":"card_illusion","shape":"cube","size":5}
+eager {"op":"use","actor":"$u","action":"card_illusion.move_illusion","target":"$a"}
+# Defender
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"defender","base":"longsword"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+mark
+back
+dice 15
+eager {"op":"attack","actor":"$u","target":"$a","item":"$item"}
++ d20_test {"kind":"attack","who":"$u"}
++ damage {"target":"$a","damage_type":"slashing","amount":3}
+back
+dice 20
+eager {"op":"attack","actor":"$u","target":"$a","item":"$item"}
++ d20_test {"kind":"attack","who":"$u"}
++ damage {"target":"$a","damage_type":"slashing","amount":9}
+# Demon Armor
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"demon_armor"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":14,"skills":{"stealth":{"bonus":2,"advantage":-1}}}}
+mark
+# Dimensional Shackles
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"dimensional_shackles"}
+mark
+# Dragon Orb
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"dragon_orb"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+mark
+back
+eager {"op":"use","actor":"$u","action":"dragon_orb.peer","item":"$item","target":"$a"}
++ d20_test {"kind":"save","who":"$u","ability":"cha","target_number":15}
++ effect_gained {"who":"$u","effect":"orb_thrall"}
+# Dragon Slayer
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"dragon_slayer","base":"longsword"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+mark
+back
+dice 15
+eager {"op":"attack","actor":"$u","target":"$a","item":"$item"}
++ d20_test {"kind":"attack","who":"$u"}
++ damage {"target":"$a","damage_type":"slashing","amount":4}
+back
+dice 20
+eager {"op":"attack","actor":"$u","target":"$a","item":"$item"}
++ d20_test {"kind":"attack","who":"$u"}
++ damage {"target":"$a","damage_type":"slashing","amount":10}
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+@drago {"op":"spawn","monster":"dummy_dragon","at":[30,30],"team":2,"name":"dragon"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"dragon_slayer","base":"longsword"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+mark
+back
+{"op":"place","actor":"$drago","at":[20,19]}
+dice 15
+eager {"op":"attack","actor":"$u","target":"$drago","item":"$item"}
++ d20_test {"kind":"attack","who":"$u"}
++ damage {"target":"$drago","damage_type":"slashing","amount":15}
+# Dust of Disappearance
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"dust_of_disappearance"}
+mark
+back
+eager {"op":"use","actor":"$u","action":"dust_of_disappearance.throw_dust","item":"$item","target":"$a"}
++ effect_gained {"who":"$u","effect":"dusted","seconds":240}
++ effect_gained {"who":"$a","effect":"dusted","seconds":240}
++ effect_gained {"who":"$b","effect":"dusted","seconds":240}
++ effect_gained {"who":"$f","effect":"dusted","seconds":240}
++ item_lost {"who":"$u","item_type":"dust_of_disappearance"}
+# Dust of Dryness
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"dust_of_dryness"}
+mark
+back
+eager {"op":"use","actor":"$u","action":"dust_of_dryness.dry_water","item":"$item","target":"$a"}
++ item_charges {"who":"$u"}
++ narrative {"rule":"dust_of_dryness.dry_water","cause":"dust_of_dryness.dry_water"}
+back
+eager {"op":"use","actor":"$a","action":"dummy.bolt","target":"$u"}
++ spell_cast {"who":"$a","spell":"magic_missile","level":1}
++ damage {"target":"$u","damage_type":"force","amount":11}
+# Dust of Sneezing and Choking
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"dust_of_sneezing_and_choking"}
+mark
+back
+eager {"op":"use","actor":"$u","action":"dust_of_sneezing_and_choking.throw_dust","item":"$item","target":"$a"}
++ d20_test {"kind":"save","who":"$u","ability":"con","target_number":15}
++ effect_gained {"who":"$u","effect":"sneezing"}
++ effect_gained {"who":"$u","effect":"suffocating"}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":15}
++ effect_gained {"who":"$a","effect":"sneezing"}
++ effect_gained {"who":"$a","effect":"suffocating"}
++ d20_test {"kind":"save","who":"$b","ability":"con","target_number":15}
++ effect_gained {"who":"$b","effect":"sneezing"}
+# Dwarven Plate
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"human","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"dwarven_plate","base":"half_plate_armor"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+{"op":"sheet","actor":"$u"}
+= {"sheet":{"ac":19,"skills":{"stealth":{"bonus":2,"advantage":-1}}}}
+mark
+# Dwarven Thrower
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@u auto {"op":"create_character","class":"fighter","level":1,"name":"U","at":[20,20],"team":1,"choices":{"species":"dwarf","class_equipment":"c","background_equipment":"b"}}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":2,"name":"B"}
+@f {"op":"spawn","monster":"dummy","at":[19,20],"team":1,"name":"F"}
+{"op":"set","target":"$u","property":"temp_hp","value":900}
+@item eager {"op":"give_item","target":"$u","item":"dwarven_thrower"}
+eager {"op":"equip","actor":"$u","item":"$item"}
+eager {"op":"attune","actor":"$u","item":"$item","now":true}
++ item_attuned {"who":"$u","active":true}
+mark
+back
+dice 15
+eager {"op":"attack","actor":"$u","target":"$a","item":"$item"}
++ d20_test {"kind":"attack","who":"$u"}
++ damage {"target":"$a","damage_type":"bludgeoning","amount":6}
+back
+dice 20
+eager {"op":"attack","actor":"$u","target":"$a","item":"$item"}
++ d20_test {"kind":"attack","who":"$u"}
++ damage {"target":"$a","damage_type":"bludgeoning","amount":12}

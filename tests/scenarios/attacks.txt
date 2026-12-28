@@ -1,0 +1,97 @@
+# Attack rolls: advantage, cover, range, critical hits, damage types, temporary hit points.
+{"op":"map","map":1,"width":30,"height":20,"terrain":"floor","light":"bright"}
+@ogre {"op":"spawn","monster":"ogre","at":[5,5,0,1],"team":1}
+@goblin {"op":"spawn","monster":"goblin_warrior","at":[7,5,0,1],"team":2}
+
+# 15 + 6 against AC 15; 2d8 + 4
+dice 15 3 4
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$goblin"}
++ attack {"total":21,"ac":15,"hit":true,"critical":null}
++ damage {"target":"$goblin","amount":11,"damage_type":"bludgeoning","hp":0}
++ died {"who":"$goblin","killer":"$ogre"}
+
+# A natural 20 always hits and doubles the dice, not the modifier.
+@knight {"op":"spawn","monster":"berserker","at":[7,5,0,1],"team":2}
+dice 20 1 2 3 4
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$knight"}
++ attack {"hit":true,"critical":true}
++ damage {"amount":14}
+
+# A natural 1 always misses.
+@fungus {"op":"spawn","monster":"shrieker_fungus","at":[4,5,0,1],"team":2}
+dice 1
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$fungus"}
++ attack {"total":7,"ac":5,"hit":null}
+- damage
+
+# Prone: advantage within 5 feet, disadvantage beyond.
+{"op":"apply","target":"$knight","effect":"prone"}
+dice 3 18 1 1
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$knight"}
++ d20_test {"kind":"attack","advantage":1,"d20":18,"other":3}
+@archer {"op":"spawn","monster":"scout","at":[15,5,0,1],"team":1}
+dice 3 18
+{"op":"use","actor":"$archer","action":"scout.longbow","target":"$knight"}
++ d20_test {"kind":"attack","advantage":-1,"d20":3,"other":18}
+# Advantage and disadvantage cancel out, however many there are of each.
+{"op":"apply","target":"$knight","effect":"restrained"}
+{"op":"apply","target":"$knight","effect":"blinded"}
+dice 10
+{"op":"use","actor":"$archer","action":"scout.longbow","target":"$knight"}
++ d20_test {"kind":"attack","advantage":0,"d20":10}
+
+# Long range and enemies nearby
+seed 1
+{"op":"map","map":1,"width":60,"height":20,"terrain":"floor","light":"bright"}
+@archer {"op":"spawn","monster":"scout","at":[5,5,0,1],"team":1}
+@far {"op":"spawn","monster":"ogre","at":[45,5,0,1],"team":2}
+{"op":"use","actor":"$archer","action":"scout.longbow","target":"$far"}
++ d20_test {"kind":"attack","advantage":-1}
+{"op":"place","actor":"$far","at":[30,5,0,1]}
+{"op":"use","actor":"$archer","action":"scout.longbow","target":"$far"}
++ d20_test {"kind":"attack","advantage":0}
+@rat {"op":"spawn","monster":"rat","at":[5,6,0,1],"team":2}
+{"op":"use","actor":"$archer","action":"scout.longbow","target":"$far"}
++ d20_test {"kind":"attack","advantage":-1}
+{"op":"apply","target":"$rat","effect":"incapacitated"}
+{"op":"use","actor":"$archer","action":"scout.longbow","target":"$far"}
++ d20_test {"kind":"attack","advantage":0}
+
+# Cover: another creature in the way gives half cover, a wall total cover.
+seed 1
+{"op":"map","map":1,"width":30,"height":20,"terrain":"floor","light":"bright"}
+@archer {"op":"spawn","monster":"scout","at":[5,5,0,1],"team":1}
+@goblin {"op":"spawn","monster":"goblin_warrior","at":[15,5,0,1],"team":2}
+@screen {"op":"spawn","monster":"ogre","at":[10,5,0,1],"team":2}
+{"op":"use","actor":"$archer","action":"scout.longbow","target":"$goblin"}
++ attack {"ac":17,"cover":1}
+{"op":"remove","target":"$screen"}
+{"op":"terrain","terrain":"wall","cells":[[10,4,0,1],[10,5,0,1],[10,6,0,1]]}
+{"op":"use","actor":"$archer","action":"scout.longbow","target":"$goblin"}
+= {"status":"blocked","error":{"reason":"total_cover"}}
+
+# Reach
+{"op":"use","actor":"$archer","action":"scout.shortsword","target":"$goblin"}
+= {"error":{"reason":"out_of_range"}}
+
+# Resistance halves (round down), vulnerability doubles, immunity ignores; all by damage type.
+seed 1
+{"op":"map","map":1,"width":30,"height":20,"terrain":"floor","light":"bright"}
+@skeleton {"op":"spawn","monster":"skeleton","at":[5,5,0,1]}
+{"op":"damage","target":"$skeleton","dice":"3","type":"bludgeoning"}
++ damage {"amount":6,"rolled":3,"vulnerable":true}
+{"op":"damage","target":"$skeleton","dice":"9","type":"poison"}
++ damage {"amount":0,"immune":true}
+@treant {"op":"spawn","monster":"treant","at":[10,5,0,1]}
+{"op":"damage","target":"$treant","dice":"7","type":"bludgeoning"}
++ damage {"amount":3,"resisted":true}
+{"op":"damage","target":"$treant","dice":"7","type":"fire"}
++ damage {"amount":14,"vulnerable":true}
+
+# Temporary hit points go first; new ones replace smaller ones but don't add up.
+@bear {"op":"spawn","monster":"brown_bear","at":[15,5,0,1]}
+{"op":"set","target":"$bear","property":"temp_hp","value":5}
+{"op":"damage","target":"$bear","dice":"8","type":"cold"}
++ damage {"amount":8,"temp_absorbed":5}
+{"op":"sheet","actor":"$bear"}
+= {"sheet":{"hp":19}}

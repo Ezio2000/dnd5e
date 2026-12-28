@@ -1,0 +1,106 @@
+# Dropping to 0 Hit Points: monsters die, characters make Death Saving Throws.
+{"op":"map","map":1,"width":30,"height":20,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"fighter","name":"Hero","at":[5,5,0,1],"team":1,"choices":{"species":"human","background":"soldier","ability_method":"manual","abilities.str":16,"abilities.dex":12,"abilities.con":14,"abilities.int":10,"abilities.wis":10,"abilities.cha":10,"background_increase":"one_each"}}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"max_hp":12,"hp":12,"level":1,"proficiency_bonus":2,"abilities":{"str":{"score":17,"modifier":3,"save":5},"con":{"score":15,"modifier":2,"save":4},"dex":{"score":13,"save":1}}}}
+@ogre {"op":"spawn","monster":"ogre","at":[7,5,0,1],"team":2}
+{"op":"start_combat"}
+{"op":"damage","target":"$hero","dice":"15","type":"fire"}
++ damage {"amount":15,"hp":0}
++ downed {"who":"$hero"}
++ condition {"who":"$hero","condition":"unconscious","active":true}
++ condition {"who":"$hero","condition":"prone","active":true}
+- died
+
+# Damage at 0 Hit Points is a failed Death Save.
+{"op":"damage","target":"$hero","dice":"3","type":"fire"}
++ death_saves {"who":"$hero","failures":1,"successes":0}
+
+# 10 or higher succeeds; three successes stabilize.
+seed 1
+{"op":"map","map":1,"width":30,"height":20,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"fighter","name":"Hero","at":[5,5,0,1],"team":1,"choices":{"species":"human","background":"soldier"}}
+{"op":"option","option":"initiative_scores","value":1}
+{"op":"start_combat","targets":["$hero"]}
+{"op":"damage","target":"$hero","dice":"13","type":"fire"}
+dice 10
+{"op":"end_turn"}
++ death_saves {"successes":1,"failures":0}
+dice 9
+{"op":"end_turn"}
++ death_saves {"successes":1,"failures":1}
+dice 15
+{"op":"end_turn"}
++ death_saves {"successes":2,"failures":1}
+dice 12 3
+{"op":"end_turn"}
++ stabilized {"who":"$hero"}
+- died
+# A natural 1 counts twice. Damage ends stability.
+{"op":"damage","target":"$hero","dice":"1","type":"fire"}
++ death_saves {"failures":1}
+dice 1
+{"op":"end_turn"}
++ died {"who":"$hero"}
+# Revived by magic with 1 Hit Point
+{"op":"revive","target":"$hero","hp":1}
++ revived {"who":"$hero","hp":1}
+
+# A natural 20 brings the character back with 1 Hit Point.
+seed 1
+{"op":"map","map":1,"width":30,"height":20,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"fighter","name":"Hero","at":[5,5,0,1],"team":1}
+{"op":"start_combat","targets":["$hero"]}
+{"op":"damage","target":"$hero","dice":"13","type":"fire"}
+dice 20
+{"op":"end_turn"}
++ healing {"target":"$hero","amount":1,"hp":1}
++ condition {"who":"$hero","condition":"unconscious","active":null}
+
+# Damage that leaves as much as the maximum over kills at once.
+seed 1
+@hero auto {"op":"create_character","class":"wizard","name":"Hero","team":1}
+{"op":"damage","target":"$hero","dice":"60","type":"fire"}
++ died {"who":"$hero"}
+
+# Healing wakes the dying up.
+seed 1
+@hero auto {"op":"create_character","class":"wizard","name":"Hero","team":1}
+{"op":"damage","target":"$hero","dice":"8","type":"fire"}
++ downed {"who":"$hero"}
+{"op":"heal","target":"$hero","dice":"3"}
++ healing {"amount":3,"hp":3}
++ condition {"condition":"unconscious","active":null}
+
+# Stable creatures regain 1 Hit Point after 1d4 hours.
+seed 1
+@hero auto {"op":"create_character","class":"wizard","name":"Hero","team":1}
+@medic auto {"op":"create_character","class":"cleric","name":"Medic","team":1,"choices":{"cleric.skill":"medicine,insight"}}
+{"op":"damage","target":"$hero","dice":"8","type":"fire"}
+dice 19 2
+{"op":"use","actor":"$medic","action":"help","target":"$hero","choices":{"help":"stabilize","first_aid":"stabilize"}}
++ stabilized {"who":"$hero"}
+{"op":"advance_time","seconds":7190}
+- healing
+{"op":"advance_time","seconds":20}
++ healing {"target":"$hero","amount":1}
+
+# --- Hit Points that change by other means than damage and healing are announced too
+seed 1
+@ogre {"op":"spawn","monster":"ogre","team":2,"name":"Ogre"}
+{"op":"set","target":"$ogre","property":"hp","value":17}
++ hp_changed {"target":"$ogre","hp":17}
+- damage {}
+- healing {}
+{"op":"set","target":"$ogre","property":"temp_hp","value":4}
++ temp_hp {"target":"$ogre","amount":4}
+{"op":"set","target":"$ogre","property":"temp_hp","value":4}
+- temp_hp {}
+{"op":"damage","target":"$ogre","dice":"6","type":"fire"}
++ damage {"target":"$ogre","temp_absorbed":4,"hp":15}
+{"op":"long_rest","targets":["$ogre"]}
+{"op":"set","target":"$ogre","property":"temp_hp","value":4}
+{"op":"long_rest","targets":["$ogre"]}
+= {"error":{"reason":"rested_too_recently"}}
+{"op":"set","target":"$ogre","property":"money_cp","value":250}
++ money {"who":"$ogre","change_cp":250,"total_cp":250}

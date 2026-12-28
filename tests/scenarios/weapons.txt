@@ -1,0 +1,106 @@
+# Weapon properties and the eight mastery properties.
+{"op":"map","map":1,"width":60,"height":20,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"fighter","name":"Hero","at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","background":"criminal","ability_method":"manual","abilities.str":18,"abilities.dex":14,"abilities.con":14,"abilities.int":10,"abilities.wis":10,"abilities.cha":10,"background_increase":"two_and_one","increase_by_two":"dex","increase_by_one":"con","fighter.fighting_style.feat":"defense","fighter.weapon_mastery.mastery":"greataxe,maul,longsword","class_equipment":"c"}}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"abilities":{"str":{"score":18},"dex":{"score":16},"con":{"score":15}}}}
+@ogre {"op":"spawn","monster":"ogre","at":[6,5,0,1],"team":2}
+@ogre2 {"op":"spawn","monster":"ogre","at":[4,6,0,1],"team":2}
+
+# Cleave (greataxe): a hit lets the wielder strike a second creature without the ability modifier.
+@axe {"op":"give_item","target":"$hero","item":"greataxe"}
+{"op":"start_combat","targets":["$hero"]}
+dice 15 7 15 5
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$axe","choices":{"cleave":"yes"}}
++ damage {"target":"$ogre","amount":11}
++ damage {"target":"$ogre2","amount":5}
+# Only one attack per Attack action at level 1
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$axe"}
+= {"error":{"reason":"action_already_used"}}
+{"op":"end_turn"}
+
+# Graze doesn't apply to weapons without training: a miss does nothing.
+@greatsword {"op":"give_item","target":"$hero","item":"greatsword"}
+dice 2
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$greatsword"}
++ attack {"hit":null}
+- damage
+{"op":"end_turn"}
+
+# Topple (maul)
+@maul {"op":"give_item","target":"$hero","item":"maul"}
+dice 15 3 3 1
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$maul","choices":{"topple":"yes"}}
++ damage {"amount":10}
++ d20_test {"kind":"save","ability":"con","target_number":14,"success":null}
++ condition {"who":"$ogre","condition":"prone","active":true}
+{"op":"end_turn"}
+
+# Sap (longsword): disadvantage on the target's next attack
+@sword {"op":"give_item","target":"$hero","item":"longsword"}
+dice 15 8
+{"op":"attack","actor":"$hero","target":"$ogre2","item":"$sword"}
++ damage {"amount":12}
+dice 2 3
+{"op":"use","actor":"$ogre2","action":"ogre.greatclub","target":"$hero"}
++ d20_test {"kind":"attack","advantage":-1}
+dice 2
+{"op":"use","actor":"$ogre2","action":"ogre.greatclub","target":"$hero"}
++ d20_test {"kind":"attack","advantage":0}
+# Versatile: 1d10 in two hands
+{"op":"end_turn"}
+dice 15 10
+{"op":"attack","actor":"$hero","target":"$ogre2","item":"$sword","mode":"two_handed"}
++ damage {"amount":14}
+
+# Light weapons: a Bonus Action attack with another one, without the modifier.
+seed 1
+{"op":"map","map":1,"width":60,"height":20,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"rogue","name":"Hero","at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","background":"criminal","ability_method":"manual","abilities.str":10,"abilities.dex":16,"abilities.con":14,"abilities.int":10,"abilities.wis":10,"abilities.cha":10,"background_increase":"one_each","rogue.weapon_mastery.mastery":"dagger,shortbow","class_equipment":"b"}}
+@ogre {"op":"spawn","monster":"ogre","at":[6,5,0,1],"team":2}
+@one {"op":"give_item","target":"$hero","item":"shortsword"}
+@two {"op":"give_item","target":"$hero","item":"shortsword"}
+@dagger {"op":"give_item","target":"$hero","item":"dagger"}
+{"op":"equip","actor":"$hero","item":"$one","slot":"main_hand"}
+{"op":"equip","actor":"$hero","item":"$two","slot":"off_hand"}
+{"op":"start_combat","targets":["$hero"]}
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$two","mode":"light"}
+= {"error":{"reason":"needs_another_light_weapon"}}
+dice 15 4
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$one"}
++ damage {"amount":7}
+dice 15 4
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$two","mode":"light"}
++ damage {"amount":4}
+{"op":"actions","actor":"$hero"}
+= {"economy":{"action":false,"bonus_action":false}}
+{"op":"end_turn"}
+# Nick: the extra attack is part of the Attack action
+{"op":"equip","actor":"$hero","item":"$dagger","slot":"off_hand"}
+dice 15 4
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$one"}
+dice 15 3
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$dagger","mode":"light"}
++ damage {"amount":3}
+{"op":"actions","actor":"$hero"}
+= {"economy":{"action":false,"bonus_action":true}}
+{"op":"end_turn"}
+# Thrown: the dagger flies and lands next to the target
+{"op":"place","actor":"$ogre","at":[9,5,0,1]}
+dice 15 4
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$dagger","mode":"thrown"}
++ damage {"amount":7}
+{"op":"state"}
+= {"ground_items":[{"item":"dagger"}]}
+{"op":"end_turn"}
+# Vex (shortbow) and ammunition
+@bow {"op":"give_item","target":"$hero","item":"shortbow"}
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$bow"}
+= {"error":{"reason":"no_ammunition"}}
+@arrows {"op":"give_item","target":"$hero","item":"arrow","quantity":2}
+{"op":"place","actor":"$ogre","at":[15,5,0,1]}
+dice 15 4
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$bow"}
++ item_lost {"item_type":"arrow","quantity":1}
+{"op":"end_turn"}
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$bow"}
++ d20_test {"kind":"attack","advantage":1}

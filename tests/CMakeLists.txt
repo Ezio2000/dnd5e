@@ -1,0 +1,43 @@
+# The tests look inside the engine, so they build against its private headers.
+function(dnd_test_program name)
+  add_executable(${name} ${ARGN})
+  target_link_libraries(${name} PRIVATE dnd5e dnd5e_flags)
+  target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src)
+endfunction()
+
+dnd_test_program(unit unit.c)
+add_test(NAME unit COMMAND unit)
+
+dnd_test_program(soak soak.c)
+add_test(NAME soak COMMAND soak --games 8 --steps 300)
+
+dnd_test_program(scenario scenario.c)
+file(GLOB SCENARIOS CONFIGURE_DEPENDS scenarios/*.txt)
+foreach(file ${SCENARIOS})
+  get_filename_component(name ${file} NAME_WE)
+  add_test(NAME scenario.${name} COMMAND scenario ${file})
+endforeach()
+
+dnd_test_program(fuzz fuzz.c)
+add_test(NAME fuzz.requests COMMAND fuzz requests --runs 400)
+add_test(NAME fuzz.content COMMAND fuzz content --runs 2000)
+add_test(NAME fuzz.saves COMMAND fuzz saves --runs 60)
+
+# Frontends may be written in older C or in C++.
+add_executable(header_c99 header_c99.c)
+target_link_libraries(header_c99 PRIVATE dnd5e)
+target_compile_options(header_c99 PRIVATE -Wall -Wextra -Wpedantic -Werror)
+set_target_properties(header_c99 PROPERTIES C_STANDARD 99)
+add_test(NAME header.c99 COMMAND header_c99)
+include(CheckLanguage)
+check_language(CXX)
+if(CMAKE_CXX_COMPILER)
+  enable_language(CXX)
+  add_executable(header_cxx11 header_cxx11.cpp)
+  target_link_libraries(header_cxx11 PRIVATE dnd5e)
+  target_compile_options(header_cxx11 PRIVATE -Wall -Wextra -Wpedantic -Werror)
+  set_target_properties(header_cxx11 PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+  add_test(NAME header.cxx11 COMMAND header_cxx11)
+endif()
+
+add_test(NAME example.skirmish COMMAND example_skirmish 7)

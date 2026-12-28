@@ -1,0 +1,142 @@
+# Items that answer spells and attacks: absorbing, turning, redirecting; and a few artifacts of chaos.
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"sorcerer","name":"Hero","level":9,"at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","background":"criminal","ability_method":"manual","abilities.str":10,"abilities.dex":14,"abilities.con":14,"abilities.int":16,"abilities.wis":12,"abilities.cha":16,"increase_by_two":"con","increase_by_one":"dex","class_equipment":"b","background_equipment":"b"}}
+@mage auto {"op":"create_character","class":"wizard","name":"Foe","level":9,"at":[10,5,0,1],"team":2,"choices":{"species":"dwarf","background":"criminal","ability_method":"manual","abilities.str":10,"abilities.dex":14,"abilities.con":14,"abilities.int":16,"abilities.wis":12,"abilities.cha":10,"increase_by_two":"int","increase_by_one":"con","class_equipment":"b","background_equipment":"b","spellbook_spells":["ray_of_sickness","charm_person","shield","mage_armor","magic_missile","sleep"],"class_spells":["ray_of_sickness","shield","mage_armor","magic_missile"]}}
+{"op":"prepare","actor":"$mage","class":"wizard","spells":["ray_of_sickness"]}
+@focus {"op":"give_item","target":"$mage","item":"arcane_focus_wand"}
+{"op":"equip","actor":"$mage","item":"$focus"}
+# --- Rod of Absorption: swallows a spell aimed at its bearer alone and turns its level into a spell slot
+dice 4
+@rod {"op":"give_item","target":"$hero","item":"rod_of_absorption"}
+{"op":"attune","actor":"$hero","item":"$rod","now":1}
+{"op":"equip","actor":"$hero","item":"$rod"}
+{"op":"cast","actor":"$mage","spell":"ray_of_sickness","level":3,"target":"$hero"}
+= {"status":"pending","decision":{"prompt":"react","entity":"$hero"}}
+{"op":"answer","value":"rod_of_absorption.absorb"}
++ item_charges {"charges":7}
++ spell_failed {"reason":"countered"}
+- attack {}
+{"op":"use","actor":"$hero","action":"rod_of_absorption.convert","item":"$rod"}
+{"op":"answer","value":5}
++ item_charges {"charges":2}
++ spell_slot {"level":5}
+{"op":"end_attunement","actor":"$hero","item":"$rod"}
+{"op":"unequip","actor":"$hero","item":"$rod"}
+# --- Ring of Evasion: a failed Dexterity save becomes a success, for a charge and the Reaction
+@evasion {"op":"give_item","target":"$hero","item":"ring_of_evasion"}
+{"op":"attune","actor":"$hero","item":"$evasion","now":1}
+{"op":"equip","actor":"$hero","item":"$evasion"}
+dice 2
+{"op":"save","actor":"$hero","ability":"dex","dc":15}
+= {"status":"pending","decision":{"prompt":"react"}}
+{"op":"answer","value":"ring_of_evasion.evade"}
++ item_charges {"charges":2}
++ d20_test {"kind":"save","success":true}
+{"op":"end_attunement","actor":"$hero","item":"$evasion"}
+# --- Ring of Spell Turning: Advantage on saves, and Hold Person comes back to its caster
+@acolyte {"op":"spawn","monster":"mage","at":[8,5,0,1],"team":2,"name":"Acolyte"}
+@turning {"op":"give_item","target":"$hero","item":"ring_of_spell_turning"}
+{"op":"attune","actor":"$hero","item":"$turning","now":1}
+{"op":"equip","actor":"$hero","item":"$turning"}
+@scroll {"op":"give_item","target":"$mage","item":"wand_of_binding"}
+{"op":"attune","actor":"$mage","item":"$scroll","now":1}
+{"op":"equip","actor":"$mage","item":"$scroll"}
+dice 3 19 2
+{"op":"cast","actor":"$mage","spell":"hold_person","item":"$scroll","target":"$hero"}
+= {"status":"pending","decision":{"prompt":"react","entity":"$hero"}}
+{"op":"answer","value":"ring_of_spell_turning.turn_back"}
++ d20_test {"kind":"save","who":"$mage","target_number":17}
++ condition {"who":"$mage","condition":"paralyzed","active":true}
+- condition {"who":"$hero","condition":"paralyzed"}
+{"op":"end_attunement","actor":"$hero","item":"$turning"}
+{"op":"remove","target":"$acolyte"}
+{"op":"remove","target":"$mage"}
+# --- Shield of Missile Attraction: arrows aimed at a companion within 10 feet find its bearer, even without the shield
+@friend {"op":"spawn","monster":"commoner","at":[6,6,0,1],"team":1,"name":"Friend"}
+@archer {"op":"spawn","monster":"scout","at":[20,5,0,1],"team":2,"name":"Archer"}
+@magnet {"op":"give_item","target":"$hero","item":"shield_of_missile_attraction"}
+{"op":"attune","actor":"$hero","item":"$magnet","now":1}
+{"op":"equip","actor":"$hero","item":"$magnet"}
+dice 19 4
+{"op":"use","actor":"$archer","action":"scout.longbow","target":"$friend","force":1}
++ attack {"target":"$hero","hit":true}
++ damage {"target":"$hero","amount":3,"rolled":6,"resisted":true}
+{"op":"unequip","actor":"$hero","item":"$magnet"}
+= {"error":{"reason":"cursed"}}
+{"op":"unapply","target":"$hero","effect":"missile_attraction"}
+{"op":"remove","target":"$archer"}
+# --- Mirror of Life Trapping: seeing the reflection may be the end; breaking the glass frees everybody
+@mirror {"op":"give_item","target":"$hero","item":"mirror_of_life_trapping"}
+{"op":"use","actor":"$hero","action":"mirror_of_life_trapping.hang","item":"$mirror","at":[5,6,0]}
+@bandit {"op":"spawn","monster":"bandit","at":[10,6,0,1],"team":2,"name":"Bandit"}
+{"op":"remove","target":"$friend"}
+dice 2
+{"op":"use","actor":"$hero","action":"life_trapping_mirror.activate"}
++ effect_gained {"who":"$bandit","effect":"mirror_cell"}
++ teleported {"who":"$bandit"}
+{"op":"use","actor":"$hero","action":"life_trapping_mirror.activate"}
+{"op":"use","actor":"$hero","action":"life_trapping_mirror.free_prisoner"}
++ teleported {"who":"$bandit"}
+{"op":"remove","target":"$bandit"}
+{"op":"use","actor":"$hero","action":"life_trapping_mirror.take_down"}
++ item_gained {"item_type":"mirror_of_life_trapping"}
+# --- Energy Bow: needs no arrows; an Arrow of Restraint restrains instead of hurting
+@ogre {"op":"spawn","monster":"ogre","at":[12,5,0,1],"team":2,"name":"Ogre"}
+@bow {"op":"give_item","target":"$hero","item":"energy_bow","base":"shortbow"}
+{"op":"attune","actor":"$hero","item":"$bow","now":1}
+{"op":"equip","actor":"$hero","item":"$bow"}
+dice 15 4
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$bow"}
+= {"status":"pending","decision":{"prompt":"arrow_of_restraint"}}
+{"op":"answer","value":0}
++ damage {"damage_type":"force"}
+dice 15 4 2
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$bow"}
+{"op":"answer","value":1}
++ condition {"who":"$ogre","condition":"restrained","active":true}
++ damage {"amount":0}
+{"op":"end_attunement","actor":"$hero","item":"$bow"}
+{"op":"unequip","actor":"$hero","item":"$bow"}
+# --- Rod of Lordly Might: a mace, then a battleaxe, then a fiery longsword without the +3
+@might {"op":"give_item","target":"$hero","item":"rod_of_lordly_might"}
+{"op":"attune","actor":"$hero","item":"$might","now":1}
+{"op":"equip","actor":"$hero","item":"$might"}
+{"op":"place","actor":"$ogre","at":[6,5,0,1]}
+{"op":"use","actor":"$hero","action":"rod_of_lordly_might.press_button","item":"$might"}
+{"op":"answer","value":"battleaxe"}
+auto {"op":"attack","actor":"$hero","target":"$ogre","item":"$might"}
++ d20_test {"cause":"battleaxe"}
+{"op":"use","actor":"$hero","action":"rod_of_lordly_might.press_button","item":"$might"}
+{"op":"answer","value":"flaming_longsword"}
++ effect_gained {"effect":"fiery_blade"}
+dice 15 15 2 2 2
+auto {"op":"attack","actor":"$hero","target":"$ogre","item":"$might"}
++ damage {"damage_type":"fire","amount":4}
+{"op":"end_attunement","actor":"$hero","item":"$might"}
+{"op":"unequip","actor":"$hero","item":"$might"}
+# --- Wand of Wonder: looked up on its table; 83-87 turns the user Invisible
+@wonder {"op":"give_item","target":"$hero","item":"wand_of_wonder"}
+{"op":"attune","actor":"$hero","item":"$wonder","now":1}
+{"op":"equip","actor":"$hero","item":"$wonder"}
+dice 85
+auto {"op":"use","actor":"$hero","action":"wand_of_wonder.wonder","item":"$wonder","at":[15,15]}
++ condition {"who":"$hero","condition":"invisible","active":true}
+dice 60 4
+auto {"op":"use","actor":"$hero","action":"wand_of_wonder.wonder","item":"$wonder","at":[15,15]}
++ entity_added {"cause":"rat"}
+{"op":"end_attunement","actor":"$hero","item":"$wonder"}
+{"op":"unequip","actor":"$hero","item":"$wonder"}
+# --- Sphere of Annihilation: DC 25 Arcana to control; failing draws it 10 feet closer
+@sphere {"op":"give_item","target":"$hero","item":"sphere_of_annihilation"}
+{"op":"use","actor":"$hero","action":"sphere_of_annihilation.place","item":"$sphere","at":[12,5]}
+{"op":"place","actor":"$ogre","at":[20,20,0,1]}
+dice 5
+{"op":"use","actor":"$hero","action":"control_the_sphere"}
++ zone_moved {"at":[10,5,0,1]}
+dice 20
+{"op":"use","actor":"$hero","action":"control_the_sphere"}
++ effect_gained {"effect":"controls_the_sphere"}
+{"op":"place","actor":"$ogre","at":[8,5,0,1]}
+dice 2 2 8 8 8 8 8 8 8 8 8 8
+{"op":"use","actor":"$hero","action":"control_the_sphere"}
++ damage {"target":"$ogre","amount":64,"damage_type":"force"}

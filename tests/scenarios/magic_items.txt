@@ -1,0 +1,201 @@
+# Magic weapons, armor and wearables: bonuses, attunement, curses, hooks, state that stays with the item.
+{"op":"map","map":1,"width":60,"height":20,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"fighter","name":"Hero","level":5,"at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","background":"criminal","ability_method":"manual","abilities.str":16,"abilities.dex":14,"abilities.con":14,"abilities.int":10,"abilities.wis":10,"abilities.cha":10,"increase_by_two":"dex","increase_by_one":"con","class_equipment":"c","background_equipment":"b"}}
+@dummy {"op":"spawn","monster":"ogre","at":[6,5,0,1],"team":2,"name":"Dummy"}
+{"op":"set","target":"$dummy","property":"hp","value":500}
+# --- +2 Longsword: attack 3 + 3 + 2, damage 1d8 + 3 + 2
+@sword {"op":"give_item","target":"$hero","item":"weapon_2","base":"longsword"}
+{"op":"equip","actor":"$hero","item":"$sword"}
+dice 10 4
+{"op":"attack","actor":"$hero","target":"$dummy","item":"$sword"}
++ attack {"total":18,"hit":true}
++ damage {"amount":9,"damage_type":"slashing"}
+{"op":"unequip","actor":"$hero","item":"$sword"}
+# --- Flame Tongue needs attunement, burns on command and goes out when it is put away
+@flame {"op":"give_item","target":"$hero","item":"flame_tongue","base":"longsword"}
+{"op":"equip","actor":"$hero","item":"$flame"}
+{"op":"use","actor":"$hero","action":"flame_tongue.command","item":"$flame"}
+= {"status":"requirement_not_met"}
+{"op":"attune","actor":"$hero","item":"$flame","now":1}
++ item_attuned {"active":true}
+{"op":"use","actor":"$hero","action":"flame_tongue.command","item":"$flame"}
++ effect_gained {"effect":"blade_aflame"}
+dice 12 4 3 3
+{"op":"attack","actor":"$hero","target":"$dummy","item":"$flame"}
++ damage {"amount":7,"damage_type":"slashing"}
++ damage {"amount":6,"damage_type":"fire"}
+{"op":"unequip","actor":"$hero","item":"$flame"}
++ effect_lost {"effect":"blade_aflame"}
+# --- nobody attunes to more than three items, nor to two copies of one, nor without the prerequisite
+@ring1 {"op":"give_item","target":"$hero","item":"ring_of_protection"}
+@ring2 {"op":"give_item","target":"$hero","item":"ring_of_protection"}
+@cloak {"op":"give_item","target":"$hero","item":"cloak_of_protection"}
+@amulet {"op":"give_item","target":"$hero","item":"amulet_of_health"}
+@avenger {"op":"give_item","target":"$hero","item":"holy_avenger","base":"longsword"}
+{"op":"attune","actor":"$hero","item":"$avenger","now":1}
+= {"status":"attunement"}
+{"op":"attune","actor":"$hero","item":"$ring1","now":1}
+{"op":"attune","actor":"$hero","item":"$ring2","now":1}
+= {"status":"attunement"}
+{"op":"attune","actor":"$hero","item":"$cloak","now":1}
+{"op":"attune","actor":"$hero","item":"$amulet","now":1}
+= {"status":"attunement","error":{"reason":"attuned_to_too_many_items"}}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"ac":13}}
+{"op":"equip","actor":"$hero","item":"$ring1"}
+{"op":"equip","actor":"$hero","item":"$cloak"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"ac":15,"abilities":{"wis":{"save":2},"int":{"save":2}}}}
+{"op":"end_attunement","actor":"$hero","item":"$flame"}
+{"op":"attune","actor":"$hero","item":"$amulet","now":1}
+{"op":"equip","actor":"$hero","item":"$amulet"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"abilities":{"con":{"score":19}}}}
+{"op":"end_attunement","actor":"$hero","item":"$amulet"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"abilities":{"con":{"score":15}}}}
+{"op":"end_attunement","actor":"$hero","item":"$cloak"}
+{"op":"end_attunement","actor":"$hero","item":"$ring1"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"ac":13}}
+# --- a cursed axe can't be put away until the curse is broken
+@axe {"op":"give_item","target":"$hero","item":"berserker_axe"}
+{"op":"attune","actor":"$hero","item":"$axe","now":1}
+{"op":"equip","actor":"$hero","item":"$axe"}
+{"op":"unequip","actor":"$hero","item":"$axe"}
+= {"error":{"reason":"cursed"}}
+{"op":"end_attunement","actor":"$hero","item":"$axe"}
+= {"error":{"reason":"cursed"}}
+# damage may send the bearer into a frenzy: DC 15 Wisdom
+dice 3
+{"op":"damage","target":"$hero","dice":"1","type":"fire","actor":"$dummy"}
++ d20_test {"kind":"save","ability":"wis","target_number":15}
++ effect_gained {"effect":"axe_frenzy"}
+{"op":"unapply","target":"$hero","effect":"axe_frenzy"}
+# --- Remove Curse
+@cleric auto {"op":"create_character","class":"cleric","name":"Cleric","level":5,"at":[4,5,0,1],"team":1,"choices":{"species":"dwarf","background":"criminal","class_spells":["remove_curse"],"class_equipment":"b","background_equipment":"b"}}
+{"op":"prepare","actor":"$cleric","class":"cleric","spells":["remove_curse","bless","cure_wounds"]}
+auto {"op":"cast","actor":"$cleric","spell":"remove_curse","level":3,"target":"$hero"}
+{"op":"unequip","actor":"$hero","item":"$axe"}
+{"op":"end_attunement","actor":"$hero","item":"$axe"}
+# --- Dwarven Thrower: thrown 20/60 with extra Force damage (2d8 against Giants), back in the hand at once
+@hammer {"op":"give_item","target":"$hero","item":"dwarven_thrower"}
+{"op":"attune","actor":"$hero","item":"$hammer","now":1}
+{"op":"equip","actor":"$hero","item":"$hammer"}
+{"op":"place","actor":"$dummy","at":[8,5,0,1]}
+dice 12 5 4 3
+{"op":"attack","actor":"$hero","target":"$dummy","item":"$hammer","mode":"thrown"}
++ attack {"total":21}
++ damage {"amount":11,"damage_type":"bludgeoning"}
++ damage {"amount":7,"damage_type":"force"}
+- item_lost {}
+{"op":"end_attunement","actor":"$hero","item":"$hammer"}
+{"op":"unequip","actor":"$hero","item":"$hammer"}
+# --- a Vorpal Sword takes heads on a 20
+@vorpal {"op":"give_item","target":"$hero","item":"vorpal_sword","base":"longsword"}
+{"op":"attune","actor":"$hero","item":"$vorpal","now":1}
+{"op":"equip","actor":"$hero","item":"$vorpal"}
+@victim {"op":"spawn","monster":"ogre","at":[6,5,0,1],"team":2}
+dice 20
+{"op":"attack","actor":"$hero","target":"$victim","item":"$vorpal"}
++ attack {"critical":true}
++ died {"who":"$victim"}
+{"op":"end_attunement","actor":"$hero","item":"$vorpal"}
+{"op":"unequip","actor":"$hero","item":"$vorpal"}
+# --- Cloak of Displacement: attacks at Disadvantage until it is hurt, again from its next turn on
+@blur {"op":"give_item","target":"$hero","item":"cloak_of_displacement"}
+{"op":"attune","actor":"$hero","item":"$blur","now":1}
+{"op":"equip","actor":"$hero","item":"$blur"}
+{"op":"place","actor":"$dummy","at":[6,5,0,1]}
+{"op":"use","actor":"$dummy","action":"ogre.greatclub","target":"$hero","force":1}
++ d20_test {"kind":"attack","advantage":-1}
+{"op":"damage","target":"$hero","dice":"1","type":"fire"}
+{"op":"use","actor":"$dummy","action":"ogre.greatclub","target":"$hero","force":1}
++ d20_test {"kind":"attack","advantage":0}
+{"op":"end_attunement","actor":"$hero","item":"$blur"}
+# --- Ioun Stones: at most three circle one head
+@stone1 {"op":"give_item","target":"$hero","item":"ioun_stone_protection"}
+@stone2 {"op":"give_item","target":"$hero","item":"ioun_stone_strength"}
+@stone3 {"op":"give_item","target":"$hero","item":"ioun_stone_mastery"}
+{"op":"attune","actor":"$hero","item":"$stone1","now":1}
+{"op":"attune","actor":"$hero","item":"$stone2","now":1}
+{"op":"attune","actor":"$hero","item":"$stone3","now":1}
+{"op":"equip","actor":"$hero","item":"$stone1"}
+{"op":"equip","actor":"$hero","item":"$stone2"}
+{"op":"equip","actor":"$hero","item":"$stone3"}
++ item_equipped {"slot":"orbit"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"ac":14,"proficiency_bonus":4,"abilities":{"str":{"score":18}}}}
+reload
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"ac":14,"proficiency_bonus":4,"abilities":{"str":{"score":18}}}}
+{"op":"end_attunement","actor":"$hero","item":"$stone1"}
+{"op":"end_attunement","actor":"$hero","item":"$stone2"}
+{"op":"end_attunement","actor":"$hero","item":"$stone3"}
+# --- Goggles of Night add 60 feet to a dwarf's Darkvision
+@goggles {"op":"give_item","target":"$hero","item":"goggles_of_night"}
+{"op":"equip","actor":"$hero","item":"$goggles"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"senses":{"darkvision":180}}}
+# --- Gloves of Swimming and Climbing help with climbing, not with wrestling
+@gloves {"op":"give_item","target":"$hero","item":"gloves_of_swimming_and_climbing"}
+{"op":"attune","actor":"$hero","item":"$gloves","now":1}
+{"op":"equip","actor":"$hero","item":"$gloves"}
+dice 10
+{"op":"check","actor":"$hero","skill":"athletics","dc":5,"task":"climb"}
++ d20_test {"total":18}
+dice 10
+{"op":"check","actor":"$hero","skill":"athletics","dc":5}
++ d20_test {"total":13}
+{"op":"end_attunement","actor":"$hero","item":"$gloves"}
+# --- Boots of Speed: 10 minutes in all between two Long Rests, counted in rounds
+@boots {"op":"give_item","target":"$hero","item":"boots_of_speed"}
+{"op":"attune","actor":"$hero","item":"$boots","now":1}
+{"op":"equip","actor":"$hero","item":"$boots"}
+{"op":"use","actor":"$hero","action":"boots_of_speed.click"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"speeds":{"walk":60}}}
+auto {"op":"start_combat"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"resources":[{"resource":"boots_of_speed.heels","left":98}]}}
+{"op":"end_combat"}
+{"op":"unequip","actor":"$hero","item":"$boots"}
++ effect_lost {"effect":"swift_heels"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"speeds":{"walk":30}}}
+{"op":"end_attunement","actor":"$hero","item":"$boots"}
+# --- Luck Blade: one failed d20 a day is rolled again
+@luck {"op":"give_item","target":"$hero","item":"luck_blade","base":"longsword"}
+{"op":"attune","actor":"$hero","item":"$luck","now":1}
+dice 2 18
+{"op":"save","actor":"$hero","ability":"wis","dc":15}
+= {"status":"pending","decision":{"prompt":"luck_blade"}}
+{"op":"answer","value":1}
++ d20_test {"total":19,"success":true}
+dice 2
+{"op":"save","actor":"$hero","ability":"wis","dc":15}
+= {"status":"ok"}
+{"op":"advance_time","seconds":86400}
+dice 2
+{"op":"save","actor":"$hero","ability":"wis","dc":15}
+= {"status":"pending","decision":{"prompt":"luck_blade"}}
+{"op":"answer","value":0}
+{"op":"end_attunement","actor":"$hero","item":"$luck"}
+# --- Manual of Gainful Exercise: two more points for good, up to 30
+@manual {"op":"give_item","target":"$hero","item":"manual_of_gainful_exercise"}
+{"op":"use","actor":"$hero","action":"manual_of_gainful_exercise.study","item":"$manual"}
++ item_lost {}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"abilities":{"str":{"score":18}}}}
+# --- A talisman of evil burns whoever carries it, attuned or not
+@talisman {"op":"give_item","target":"$hero","item":"talisman_of_ultimate_evil"}
++ damage {"damage_type":"necrotic"}
+{"op":"transfer","actor":"$hero","item":"$talisman"}
+# --- Shackles stop teleportation; the armor of the archmagi would need a caster
+@robe {"op":"give_item","target":"$hero","item":"robe_of_the_archmagi"}
+{"op":"attune","actor":"$hero","item":"$robe","now":1}
+= {"status":"attunement"}

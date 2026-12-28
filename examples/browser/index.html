@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>D&amp;D 5e 引擎演示：遭遇战</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>遭遇战</h1>
+    <p id="status" role="status">正在载入规则引擎……</p>
+    <div class="controls">
+      <label>对手
+        <select id="foes"></select>
+      </label>
+      <button id="restart" type="button" disabled>重新开战</button>
+    </div>
+  </header>
+  <main>
+    <section class="board" aria-label="战场">
+      <canvas id="map" width="960" height="560"></canvas>
+      <p id="hint" class="hint"></p>
+    </section>
+    <aside>
+      <ol id="order" class="order" aria-label="先攻顺序"></ol>
+      <section id="creature" class="creature" aria-live="polite"></section>
+      <section id="menu" class="menu" aria-label="可用行动"></section>
+    </aside>
+    <section class="chronicle" aria-label="战斗记录"><ol id="log"></ol></section>
+  </main>
+  <dialog id="question">
+    <form method="dialog">
+      <h2 id="question-title"></h2>
+      <p id="question-text"></p>
+      <div id="question-options" class="options"></div>
+    </form>
+  </dialog>
+  <footer>
+    规则内容取自 SRD 5.2.1（CC-BY-4.0）。本页只负责显示与点击：每一条规则都由 WebAssembly 引擎判定。
+  </footer>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

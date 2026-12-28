@@ -1,0 +1,449 @@
+// Shared pieces of the SRD 5.2.1 stat blocks: tags, common traits and recurring consequences.
+
+tag demon "Demon"
+tag devil "Devil"
+tag chromatic "Chromatic"
+tag metallic "Metallic"
+tag goblinoid "Goblinoid"
+tag swarm "Swarm"
+tag angel "Angel"
+tag genie "Genie"
+tag druid "Druid"
+tag titan "Titan"
+tag wizard "Wizard"
+tag cleric "Cleric"
+tag dinosaur "Dinosaur"
+tag lycanthrope "Lycanthrope"
+
+// --- consequences of attacks and abilities ---------------------------------------------------------------------------
+effect slowed_by "Slowed" (feet) { bonus speed -feet }
+effect half_speed "Slowed" { mult speed 1/2 }
+effect rooted "Rooted to the Spot" { flag speed_zero }
+effect no_healing "Can't Regain Hit Points" { flag no_heal }
+effect no_reactions "No Reactions" { flag no_reaction }
+effect off_balance "Off Balance" { on attack_roll { disadvantage(); end } }
+effect exposed "Exposed" { on attack_roll as target { advantage(); end } }
+effect weakened_guard "Weakened Guard" (n) { bonus ac -n }
+effect sluggish "Sluggish" { mult speed 1/2; flags [no_reaction one_action_or_bonus] }
+effect held_tight "Restrained" { conditions [restrained] }
+
+// "The target repeats the save at the end of each of its turns. After 1 minute, it succeeds automatically."
+effect lasting_fear "Frightened" { conditions [frightened]; save_ends wis; duration 1 minute }
+effect numbing_poison "Paralyzing Poison" { while poisoned; conditions [paralyzed]; save_ends con; duration 1 minute }
+effect trodden_on "Run Over" { multi; secret } // already hit by this charge
+effect lasting_paralysis "Paralyzed" { conditions [paralyzed]; save_ends con; duration 1 minute }
+
+effect turning_to_stone "Turning to Stone" {
+  while restrained
+  on turn_end { if save(self, con) { end } else { apply(self, petrified, free: true); end } }
+}
+effect nodding_off "Nodding Off" (seconds) {
+  conditions [incapacitated]
+  on turn_end { if !save(self, con) { apply(self, fast_asleep, dur: seconds, free: true) }; end }
+}
+effect fast_asleep "Fast Asleep" {
+  tags [shaken_awake magical_sleep]
+  conditions [unconscious]
+  on damaged { end }
+}
+effect stiffening "Stiffening" {
+  conditions [incapacitated]
+  on turn_end { if !save(self, con) { apply(self, lasting_paralysis, free: true) }; end }
+}
+effect sapped_strength "Weakened" (sides) {
+  disadvantage attack when attack_ability == str
+  disadvantage check.str
+  disadvantage save.str
+  bonus damage -dice(1, sides)
+  save_ends str
+  duration 1 minute
+}
+
+// A wound that keeps bleeding: loses count x d(sides) Hit Points per turn.
+effect infernal_wound "Infernal Wound" (count, sides) {
+  tags [stanchable]
+  duration 1 minute
+  on turn_start { lose_hp(self, roll(dice(count, sides))) }
+  on healed when by_spell != none { end }
+}
+fn wound(t: ent, count: int, sides: int, dc: int) {
+  if !has(t, infernal_wound) {
+    let w = apply(t, infernal_wound, dc: dc, var: count)
+    set_var(w, 1, sides)
+  }
+}
+
+// Seized with a further effect that lasts exactly as long as the grapple.
+fn seize_with(t: ent, dc: int, reach: int, what: effect, limbs: int = 0) {
+  let g = grapple(t, dc, reach, limbs: limbs)
+  if g != none { apply(t, what, tied_to: g, free: true) }
+}
+fn restrain_in_grapple(t: ent, dc: int, reach: int, limbs: int = 0) { seize_with(t, dc, reach, held_tight, limbs) }
+
+// "While holding a weapon": Parry and the like.
+fn armed(t: ent) -> bool = held(t) != none
+
+fn hurt_max_hp(t: ent, n: int) { if n > 0 { drain_max_hp(t, n) } }
+
+effect festering_poison "Poisoned" { while poisoned; flag no_heal }
+effect drugged "Drugged" { while poisoned; grants [fast_asleep] }
+effect emboldened "Emboldened" { on attack_roll { advantage(); end } }
+effect parrying "Parrying" (n) { bonus ac n; on attack_done as target { end } }
+effect distracted_by_pain "Distracted" { on save_roll when vs_concentration { disadvantage() } }
+effect giggling "Fit of Giggles" (sides) {
+  on attack_roll { bonus(-dice(1, sides)) }
+  on check_roll { bonus(-dice(1, sides)) }
+}
+effect in_a_demiplane "Banished to a Demiplane" { // whoever banished it decides where it reappears
+  conditions [incapacitated]
+  on begin { vanish(self) }
+  on end {
+    if source.hp > 0 && !away(source) { place(self, pick_point(120, by: source)) } else { come_back(self) }
+  }
+}
+effect mummy_rot "Mummy Rot" {
+  tags [curse maximum_stays_reduced]
+  duration dispelled
+  flag no_heal
+  on day { drain_max_hp(self, roll(3d6)) }
+}
+effect greater_mummy_rot "Mummy Rot" extends mummy_rot { tags [no_long_rest] }
+effect gone_berserk "Berserk" { duration dispelled; on turn_start when !self.bloodied { end } }
+effect in_the_ether "On the Ethereal Plane" { duration dispelled; flags [ethereal incorporeal] }
+
+// A victim that drops to 0 Hit Points is stable but poisoned and paralyzed for an hour.
+effect comatose "Paralyzing Poison" { while poisoned; conditions [paralyzed]; duration 1 hour }
+fn paralyze_the_fallen(t: ent) { if t.hp == 0 && !t.dead { stabilize(t); apply(t, comatose) } }
+
+// The attacker hangs on to its victim and moves with it until torn off (Athletics against dc).
+fn cling_to(t: ent, what: effect, dc: int) { carry(self, t); apply(t, what, dc: dc, free: true) }
+
+effect webbed "Caught in Webbing" (cut, armor, holds) {
+  tags [escapable breakable]
+  duration dispelled
+  text "The web has AC 10 and 5 Hit Points, Vulnerability to Fire damage and Immunity to Poison and Psychic damage."
+  while restrained
+  on damaged when has_type(fire) { end }
+  action hack_free "Attack the Web" { cost attack; use { strike_bond(self) } }
+}
+action cut_loose "Cut a Creature Loose" {
+  universal; cost attack
+  target creature other where tagged(it, "breakable"); range touch
+  use { strike_bond(target) }
+}
+// Webs, magic ropes: the first variables of the effect are the damage taken so far, the AC and the Hit Points of
+// what holds the creature, a web's unless it says otherwise.
+fn strike_bond(t: ent) {
+  let bond = effect_tagged(t, "breakable")
+  let edge = max(mod(str), mod(dex))
+  if roll(1d20) + pb + edge >= max(get_var(bond, 1), 10) {
+    let cut = get_var(bond, 0) + max(roll(1d8) + edge, 0)
+    set_var(bond, 0, cut)
+    if cut >= max(get_var(bond, 2), 5) { end_effect(bond) }
+  }
+}
+
+// --- oozes that corrode and split ------------------------------------------------------------------------------------
+effect shrunk "Split" { duration dispelled; max_stacks 5; bonus size -effect.stacks }
+fn corrode_what_hit() {
+  if melee || thrown { corrode_weapon(weapon) } else if weapon != none { destroy_ammunition() }
+}
+fn can_split(t: ent) -> bool = t.size >= medium && t.hp >= 10
+// A reaction to losing half its Hit Points, or to lightning and blades even where they don't hurt.
+fn torn_apart() -> bool = can_split(self) && (has_type(lightning) || has_type(slashing) || self.bloodied && (self.hp + amount) * 2 > self.max_hp)
+fn split_in_two(t: ent) {
+  let each_hp = t.hp / 2
+  let times = effect_on(t, shrunk).stacks + 1
+  let twin = duplicate(t)
+  each x in both(t, twin) {
+    remove(x, shrunk)
+    apply(x, shrunk, stacks: times, free: true)
+    if x.max_hp > each_hp { drain_max_hp(x, x.max_hp - each_hp) }
+    set_hp(x, each_hp)
+  }
+}
+
+// --- other shapes with the same statistics ---------------------------------------------------------------------------
+effect other_size "Shape-Shifted" (s) { duration dispelled; set size s }
+fn humanoid_guise(t: ent) {
+  if has(t, other_size) { remove(t, other_size) }
+  else { choose "shape" { "medium_humanoid" { apply(t, other_size, var: medium) } "small_humanoid" { apply(t, other_size, var: small) } } }
+}
+effect guise "Shape-Shifted" (walk_feet, climb_feet, swim_feet, fly_feet) {
+  duration dispelled
+  floor speed.walk walk_feet
+  cap speed.walk walk_feet
+  floor speed.climb climb_feet
+  cap speed.climb climb_feet
+  floor speed.swim swim_feet
+  cap speed.swim swim_feet
+  floor speed.fly fly_feet
+  cap speed.fly fly_feet
+}
+fn take_guise(walk_feet: int, climb_feet: int, swim_feet: int, fly_feet: int) {
+  let g = apply(self, guise, var: walk_feet, free: true)
+  set_var(g, 1, climb_feet)
+  set_var(g, 2, swim_feet)
+  set_var(g, 3, fly_feet)
+}
+
+// --- swallowed -------------------------------------------------------------------------------------------------------
+// limit: damage from inside in one turn that may make the swallower regurgitate (0 = never), dc: its save, way: feet
+// of movement to crawl out of its carcass, first and second: damage at the start of each of its turns.
+effect inside_a_beast "Swallowed" (limit, dc, way, first, second) {
+  tags [swallowed]
+  duration dispelled
+  vars hurt = 0
+  conditions [restrained]
+  flag inside_source
+  on begin { carry(self, source) }
+  on end { if !source.dead { set_down(self) } } // or else it lies in the carcass
+  on damaged as dealer when target == source { hurt += amount }
+  on turn_end|turn_end as observer when limit > 0 {
+    let total = hurt
+    hurt = 0
+    if total >= limit && !save(source, con, dc) { regurgitate(source) }
+  }
+  on death as observer when target == source {
+    if has(self, blinded) { apply(self, in_a_dark_carcass, var: way, free: true) }
+    else { apply(self, in_a_carcass, var: way, free: true) }
+    end
+  }
+}
+effect swallowed "Swallowed" extends inside_a_beast {
+  conditions [blinded]
+  on turn_start as source {
+    damage(self, stored_dice(first))
+    if second != 0 && !self.dead { damage(self, stored_dice(second)) }
+  }
+}
+// Whoever swallowed it is dead: no longer Restrained, it crawls out and ends up Prone.
+effect in_a_carcass "Inside a Carcass" (way) {
+  duration dispelled
+  flag inside_source
+  on begin { carry(self, source) }
+  on end { set_down(self); apply(self, prone, free: true) }
+  free_action crawl_out "Crawl out of the Carcass" {
+    requires movement_left(self) >= way "not_enough_movement"
+    use { add_movement(self, -way); end }
+  }
+}
+effect in_a_dark_carcass "Inside a Carcass" extends in_a_carcass { conditions [blinded] }
+fn swallow(t: ent, where_to: effect, limit: int, dc: int, way: int, first: dmg, second: dmg = 0) {
+  remove(t, grappled)
+  let s = apply(t, where_to, var: limit, free: true)
+  set_var(s, 1, dc)
+  set_var(s, 2, way)
+  set_var(s, 3, first)
+  set_var(s, 4, second)
+}
+fn regurgitate(host: ent) {
+  each t in carried_by(host) where tagged(it, "swallowed") { remove_tagged(t, "swallowed"); apply(t, prone, free: true) }
+}
+fn swallowed_by(host: ent) -> int = count(carried_by(host) where tagged(it, "swallowed"))
+
+// --- traits ----------------------------------------------------------------------------------------------------------
+trait amphibious "Amphibious" { flag breathe_water }
+trait water_breathing "Water Breathing" { flags [breathe_water cant_breathe_air] }
+trait hold_breath "Hold Breath" (minutes) { set breath minutes * 60 }
+trait magic_resistance "Magic Resistance" { advantage save when vs_magic }
+trait legendary_resistance "Legendary Resistance" (n, in_lair_n) {
+  resource resistances "Legendary Resistance" { max in_lair && in_lair_n > 0 ? in_lair_n : n }
+  on save_rolled ask "legendary_resistance" when !success && left(resistances) > 0 {
+    if spend(resistances) { succeed() }
+  }
+}
+trait pack_tactics "Pack Tactics" { advantage attack when ally_beside(self, target) }
+fn ally_beside(me: ent, foe: ent) -> bool =
+  count(allies_near(me, 100000) where it != foe && distance(it, foe) <= 5 && !has(it, incapacitated)) > 0
+
+trait spider_climb "Spider Climb" { flag spider_climb }
+trait web_walker "Web Walker" { tags [web_walker]; text "Ignores webs and knows the location of any other creature touching the same web." }
+trait flyby "Flyby" { flag no_opportunity; active self.flying }
+trait agile "Agile" { flag no_opportunity }
+trait siege_monster "Siege Monster" { flag siege }
+trait immutable_form "Immutable Form" { flag no_shapechange }
+trait bloodied_fury "Bloodied Fury" { advantage attack when self.bloodied }
+trait sunlight_sensitivity "Sunlight Sensitivity" {
+  disadvantage attack when in_sunlight(self)
+  disadvantage check when in_sunlight(self)
+}
+trait illumination "Illumination" (bright, dim) { light bright dim }
+trait regeneration "Regeneration" (n) { on turn_start when self.hp > 0 { heal(self, n) } }
+trait troll_regeneration "Regeneration" (n) {
+  vars scorched = false
+  on damaged when has_type(acid) || has_type(fire) { scorched = true }
+  on zero_hp { survive(1); apply(self, down_not_out, free: true) }
+  on turn_start {
+    let works = !scorched
+    scorched = false
+    if works { remove(self, down_not_out); heal(self, n) } else if has(self, down_not_out) { kill(self) }
+  }
+}
+effect down_not_out "At 0 Hit Points" { duration dispelled; conditions [unconscious] }
+trait vampire_weakness "Vampire Weakness" {
+  text "A vampire can't enter a residence uninvited."
+  disadvantage attack when in_sunlight(self)
+  disadvantage check when in_sunlight(self)
+  on turn_start when in_sunlight(self) { damage(self, 20 radiant) }
+  on turn_end when self.in_water && on_terrain(self, running_water) { damage(self, 20 acid) }
+}
+// The slain who rise again in the service of their slayer, unless they are restored to life or destroyed first.
+effect bound_to_rise "Bound to Rise" (as_what: monster, most) {
+  tags [posthumous]
+  on end when self.dead && count(summons_of(source)) < most { raise_corpse(self, as_what) }
+}
+fn rises_later(t: ent, as_what: monster, wait: int, most: int) {
+  if t.hp == 0 && t.type == humanoid { let doom = apply(t, bound_to_rise, dur: wait, var: as_what, free: true); set_var(doom, 1, most) }
+}
+effect drained_by_a_vampire "Drained by a Vampire" { tags [posthumous]; duration dispelled } // rises at sunset if buried
+action bury "Bury a Body" {
+  universal
+  time 1 hour
+  target corpse; range touch
+  use {
+    if has(target, drained_by_a_vampire) {
+      let doom = apply(target, bound_to_rise, by: effect_on(target, drained_by_a_vampire).source, free: true, var: monster@vampire_spawn,
+                       dur: (18 * 3600 - now % 86400 + 86400 - 1) % 86400 + 1)
+      set_var(doom, 1, 1000)
+    }
+  }
+}
+
+// A spawn is destroyed by it, a vampire paralyzed, and only where it rests.
+action drive_a_stake "Drive a Stake through a Vampire's Heart" {
+  universal; utilize
+  requires held(self) != none && held(self).damage_type == piercing "needs_a_piercing_weapon"
+  target creature other where has(it, vampire_weakness) && has(it, incapacitated)
+    && (!has(it, vampire.misty_escape) || tagged(it, "in_its_resting_place"))
+  range touch
+  use { if has(target, vampire.misty_escape) { apply(target, staked, free: true) } else { destroy(target) } }
+}
+effect staked "Staked" { duration dispelled; conditions [paralyzed] }
+action pull_out_the_stake "Pull out the Stake" { universal; utilize; target creature other where has(it, staked); range touch; use { remove(target, staked) } }
+fn helpless_before(t: ent, biter: ent) -> bool =
+  is_ally(t, biter) || has(t, grappled) || has(t, incapacitated) || has(t, restrained)
+fn drain_blood(t: ent, wound_damage: dmg, blood: dmg) {
+  damage(t, wound_damage)
+  let n = damage(t, blood)
+  hurt_max_hp(t, n)
+  heal(self, n)
+}
+trait coven_magic "Coven Magic" (dc) {
+  text "Works while within 30 feet of at least two hag allies."
+  grant_spell augury ability int no_slots uses 1 per long when coven_near(self)
+  grant_spell find_familiar ability int no_slots uses 1 per long when coven_near(self)
+  grant_spell identify ability int no_slots uses 1 per long when coven_near(self)
+  grant_spell locate_object ability int no_slots uses 1 per long when coven_near(self)
+  grant_spell scrying ability int no_slots uses 1 per long when coven_near(self)
+  grant_spell unseen_servant ability int no_slots uses 1 per long when coven_near(self)
+}
+fn coven_near(me: ent) -> bool = count(allies_near(me, 30) where tagged(it, "hag")) >= 2
+trait lasting_disguise "Lasting Disguise" {
+  text "Disguise Self lasts 24 hours."
+  on after_cast when cast_spell == disguise_self { extend(effect_on(self, disguise_self.disguised), 24 hours) }
+}
+// Worn by whoever commands a shield guardian.
+effect amulet_wearer "Wears the Guardian's Amulet" { duration dispelled }
+trait narrow_form "Amorphous" { flag shared_space; text "Moves through spaces as narrow as 1 inch and may stop in another creature's space." }
+trait amorphous "Amorphous" { text "Moves through spaces as narrow as 1 inch without spending extra movement." }
+trait incorporeal_movement "Incorporeal Movement" {
+  active !tagged(self, "embodied")
+  flag incorporeal
+  on turn_end when occupied_by_wall(self) { damage(self, 1d10 force) }
+}
+fn occupied_by_wall(t: ent) -> bool = on_terrain(t, wall) || on_terrain(t, rock) || on_terrain(t, tree) || on_terrain(t, door_closed)
+trait swarm "Swarm" { tags [no_temporary_hit_points]; flags [shared_space no_heal] }
+trait undead_fortitude "Undead Fortitude" {
+  on zero_hp when !crit && !has_type(radiant) { if save(self, con, 5 + amount) { survive(1) } }
+}
+trait tunneler "Tunneler" { text "Burrows through solid rock at half its Burrow Speed and leaves a 10-foot-diameter tunnel." }
+trait earth_glide "Earth Glide" {
+  text "Burrows through nonmagical, unworked earth and stone without disturbing it."
+  tags [earth_glide]
+}
+trait ice_walk "Ice Walk" { flag climb_free; tags [ice_walk] }
+trait standing_leap "Standing Leap" (feet) { floor jump feet }
+trait running_leap "Running Leap" { floor jump 25 when charged(self) >= 10 }
+trait jumper "Jumper" { tags [jumps_with_dexterity] }
+trait beast_of_burden "Beast of Burden" { mult carry 2 }
+trait ethereal_sight "Ethereal Sight" { flag sees_ethereal }
+trait mimicry "Mimicry" { text "Imitates sounds and voices it has heard." }
+trait divine_awareness "Divine Awareness" { text "Knows if it hears a lie." }
+trait invisible_by_nature "Invisibility" { conditions [invisible] }
+trait inscrutable "Inscrutable" {
+  flag no_divination
+  text "Wisdom (Insight) checks made to ascertain its intentions or sincerity have Disadvantage."
+  disadvantage check.insight as opponent
+}
+
+// Immune to one damage type, which heals it instead.
+trait absorbs "Absorption" (kind) { on take_damage when dealt_type(kind) > 0 { heal(self, dealt_type(kind)) } }
+
+// At the end of its turns everything nearby burns, or only what it wants to while it is able to choose.
+trait fire_aura "Fire Aura" (feet, count, sides) {
+  on turn_end { damage_all(creatures_near(self, feet), typed(dice(count, sides), fire)) }
+}
+trait chosen_fire_aura "Fire Aura" (feet, count, sides) {
+  on turn_end when !has(self, incapacitated) { damage_all(enemies_near(self, feet), typed(dice(count, sides), fire)) }
+}
+
+// --- frequent actions ------------------------------------------------------------------------------------------------
+bonus_action nimble_escape "Nimble Escape" {
+  use { choose "nimble_escape" { "disengage" { perform(disengage) } "hide" when can_hide(self) { perform(hide) } } }
+}
+bonus_action cunning_dash "Cunning Action" {
+  use {
+    choose "cunning_action" {
+      "dash" { perform(dash) }
+      "disengage" { perform(disengage) }
+      "hide" when can_hide(self) { perform(hide) }
+    }
+  }
+}
+bonus_action deathless_agility "Deathless Agility" {
+  use { choose "deathless_agility" { "dash" { perform(dash) } "disengage" { perform(disengage) } } }
+}
+bonus_action bounding_leap "Leap" {
+  requires movement_left(self) >= 10 "not_enough_movement"
+  use { let to = pick_point(30); add_movement(self, -10); leap_to(self, to) }
+}
+
+// The Shapechange spell of dragons and celestials: Beast or Humanoid forms only, without Temporary
+// Hit Points or Concentration.
+action humble_shape "Shapechange (Beast or Humanoid)" {
+  magic
+  use { apply(self, in_humble_shape, var: pick_any_monster(self.cr8, only: [creature_type@beast, creature_type@humanoid]), free: true) }
+  effect in_humble_shape "Shapechange" (shape) {
+    duration dispelled
+    on begin { transform(shape, mind: true, skills: true, speech: true, cast: true) }
+    action true_shape "Return to True Form" { magic; use { remove(self, in_humble_shape) } }
+  }
+}
+
+// --- lycanthropy -----------------------------------------------------------------------------------------------------
+curse lycanthropy "Lycanthropy" (kind) {
+  duration dispelled
+  on zero_hp { survive(10); note("becomes_a_lycanthrope", 0, self); apply(self, turned, var: kind, free: true) }
+}
+effect turned "Turned Lycanthrope" (kind) {
+  tags [curse]
+  duration dispelled
+  on begin { transform(kind); set_side(self, source) }
+}
+effect beast_shape "Beast Form" (s) { duration dispelled; set size s; tags [beast_shape]; flag cant_speak }
+effect hybrid_shape "Hybrid Form" (s) { duration dispelled; set size s }
+fn change_lycanthrope_shape(beast_size: size, hybrid_size: size) {
+  remove(self, beast_shape)
+  remove(self, hybrid_shape)
+  choose "shape" {
+    "humanoid" { }
+    "hybrid" { apply(self, hybrid_shape, var: hybrid_size, free: true) }
+    "beast" { apply(self, beast_shape, var: beast_size, free: true) }
+  }
+}
+fn curse_of_lycanthropy(t: ent, dc: int, kind: monster) {
+  if t.type == humanoid && !immunized(t, "lycanthropy") {
+    if save(t, con, dc) { immunize(t, "lycanthropy") } else { apply(t, lycanthropy, var: kind) }
+  }
+}

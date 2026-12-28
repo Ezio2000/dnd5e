@@ -1,0 +1,44 @@
+# Saved games carry everything over, even a question that nobody has answered yet.
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+{"op":"terrain","terrain":"wall","cells":[[20,4,0,1],[20,5,0,1]]}
+@hero auto {"op":"create_character","class":"wizard","level":5,"name":"Hero","at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","background":"sage","class_equipment":"a","class_spells":"shield"}}
+@ogre {"op":"spawn","monster":"ogre","at":[6,5,0,1],"team":2}
+{"op":"prepare","actor":"$hero","class":"wizard","spells":[]}
+{"op":"hash"}
+reload
+dice 1 20
+{"op":"start_combat"}
+reload
+{"op":"apply","target":"$ogre","effect":"poisoned","seconds":60}
+{"op":"use","actor":"$ogre","action":"dash"}
+reload
+# The action is still spent
+{"op":"use","actor":"$ogre","action":"dodge"}
+= {"status":"no_action"}
+{"op":"sheet","actor":"$ogre"}
+= {"sheet":{"effects":[{"effect":"poisoned"}]}}
+{"op":"end_turn"}
+{"op":"end_turn"}
+
+# Pending: the opportunity attack is offered again after loading.
+{"op":"use","actor":"$ogre","action":"disengage"}
+{"op":"end_turn"}
+{"op":"move","actor":"$hero","to":[2,5,0,1]}
+= {"status":"pending","decision":{"prompt":"opportunity_attack","entity":2}}
+reload
+{"op":"answer","value":"decline"}
++ moved {"who":"$hero","to":[2,5,0,1]}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"position":[2,5,0,1]}}
+
+# Cancelling takes the whole command back.
+{"op":"place","actor":"$hero","at":[5,5,0,1]}
+{"op":"end_turn"}
+{"op":"end_turn"}
+{"op":"move","actor":"$hero","to":[2,5,0,1]}
+= {"status":"pending"}
+{"op":"cancel"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"position":[5,5,0,1]}}
+{"op":"load_game","data":"AAAA"}
+= {"status":"bad_format"}

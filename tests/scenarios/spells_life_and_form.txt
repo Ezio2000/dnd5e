@@ -1,0 +1,225 @@
+# Back from the dead, and into other shapes.
+| monster caster "Caster" {
+|   size medium; type humanoid; alignment "Neutral"
+|   ac 12; init +2; hp 200 16d8+128
+|   speed 30
+|   abilities 10 14 18 20 12 10
+|   senses passive 11
+|   languages [common]
+|   cr 12 xp 8400 pb 4
+|   action everything "Everything" {
+|     casting int dc 17 attack 9
+|     spells at_will [raise_dead resurrection true_resurrection reincarnate revivify speak_with_dead gentle_repose animate_dead
+|       polymorph animal_shapes shapechange true_polymorph fire_bolt dispel_magic]
+|   }
+| }
+seed 8
+{"op":"map","map":1,"width":40,"height":30,"terrain":"floor","light":"bright"}
+{"op":"option","option":"strict_hands","value":0}
+{"op":"option","option":"strict_materials","value":0}
+@c {"op":"spawn","monster":"caster","at":[5,5,0,1],"team":1,"name":"Caster"}
+@hero auto {"op":"create_character","class":"fighter","level":5,"name":"Hero","at":[6,5,0,1],"team":1,"choices":{"species":"dwarf","ability_method":"standard_array","class_equipment":"a"}}
+@zombie {"op":"spawn","monster":"zombie","at":[5,6,0,1],"team":2,"name":"Zombie"}
+# --- Revivify: within a minute, 1 Hit Point, no ordeal
+{"op":"kill","target":"$hero"}
+{"op":"advance_time","seconds":54}
+{"op":"cast","actor":"$c","spell":"revivify","target":"$hero"}
++ revived {"who":"$hero","hp":1}
+- effect_gained {"effect":"ordeal"}
+{"op":"kill","target":"$hero"}
+{"op":"advance_time","seconds":66}
+{"op":"cast","actor":"$c","spell":"revivify","target":"$hero"}
+= {"status":"invalid_target"}
+# --- Raise Dead: within 10 days, 1 Hit Point, and four Long Rests until the ordeal is over
+{"op":"apply","target":"$hero","effect":"poisoned"}
+{"op":"advance_time","seconds":850000}
+{"op":"cast","actor":"$c","spell":"raise_dead","target":"$hero"}
++ revived {"who":"$hero","hp":1}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"hp":1,"conditions":null}}
+{"op":"save","actor":"$hero","ability":"wis","dc":10}
++ d20_test {"terms":[{"from":"ordeal","value":-4}]}
+auto {"op":"long_rest","targets":["$hero"]}
+{"op":"save","actor":"$hero","ability":"wis","dc":10}
++ d20_test {"terms":[{"from":"ordeal","value":-3}]}
+{"op":"advance_time","seconds":60000}
+auto {"op":"long_rest","targets":["$hero"]}
+{"op":"advance_time","seconds":60000}
+auto {"op":"long_rest","targets":["$hero"]}
+{"op":"attack","actor":"$hero","target":"$zombie"}
++ d20_test {"kind":"attack","terms":[{"from":"ordeal","value":-1}]}
+{"op":"advance_time","seconds":60000}
+auto {"op":"long_rest","targets":["$hero"]}
++ effect_lost {"who":"$hero","effect":"ordeal"}
+# later than 10 days, and for the undead, it is of no use
+{"op":"kill","target":"$zombie"}
+{"op":"cast","actor":"$c","spell":"raise_dead","target":"$zombie"}
+= {"status":"invalid_target"}
+{"op":"kill","target":"$hero"}
+{"op":"advance_time","seconds":870000}
+{"op":"cast","actor":"$c","spell":"raise_dead","target":"$hero"}
+= {"status":"invalid_target"}
+# --- Resurrection: all Hit Points; after a year in the grave the caster pays for it until a Long Rest
+{"op":"advance_time","seconds":31536000}
+{"op":"cast","actor":"$c","spell":"resurrection","target":"$hero"}
++ revived {"who":"$hero"}
++ effect_gained {"who":"$hero","effect":"ordeal"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"hp":44,"max_hp":44}}
+{"op":"cast","actor":"$c","spell":"fire_bolt","target":"$hero"}
+= {"status":"!ok"}
+{"op":"save","actor":"$c","ability":"wis","dc":10}
++ d20_test {"advantage":-1}
+auto {"op":"long_rest","targets":["$c"]}
+{"op":"save","actor":"$c","ability":"wis","dc":10}
++ d20_test {"advantage":0}
+# --- Reincarnate: a new body, a new species; the traits of the old one are gone
+{"op":"kill","target":"$hero"}
+dice 9
+auto {"op":"cast","actor":"$c","spell":"reincarnate","target":"$hero"}
++ revived {"who":"$hero"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"species":"orc","level":5}}
+# --- True Resurrection: all Hit Points and no ordeal; poison, contagion and curses are gone
+{"op":"unapply","target":"$hero","effect":"ordeal"}
+{"op":"apply","target":"$hero","effect":"sight_rot"}
+{"op":"apply","target":"$hero","effect":"bestow_curse.feeble","seconds":90000}
+{"op":"kill","target":"$hero"}
+{"op":"cast","actor":"$c","spell":"true_resurrection","target":"$hero"}
++ revived {"who":"$hero"}
++ effect_lost {"effect":"sight_rot"}
++ effect_lost {"effect":"bestow_curse.feeble"}
+- effect_gained {"effect":"ordeal"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"hp":39,"max_hp":39}}
+# --- Polymorph: a Beast of the target's level at most; the statistics are the beast's, the Hit Points stay
+seed 9
+{"op":"map","map":1,"width":40,"height":30,"terrain":"floor","light":"bright"}
+{"op":"option","option":"strict_hands","value":0}
+{"op":"option","option":"strict_materials","value":0}
+@c {"op":"spawn","monster":"caster","at":[5,5,0,1],"team":1,"name":"Caster"}
+@hero auto {"op":"create_character","class":"fighter","level":5,"name":"Hero","at":[6,5,0,1],"team":1,"choices":{"species":"dwarf","ability_method":"standard_array","class_equipment":"a"}}
+{"op":"cast","actor":"$c","spell":"polymorph","target":"$hero","choices":{"stat_block":"mammoth"}}
++ preset_ignored {"prompt":"stat_block"}
+{"op":"cancel"}
+{"op":"cast","actor":"$c","spell":"polymorph","target":"$hero","choices":{"stat_block":"triceratops"}}
++ form_changed {"who":"$hero"}
++ concentration {"who":"$c","active":true}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"hp":44,"temp_hp":114,"form":"triceratops","size":"huge","creature_type":"humanoid","abilities":{"str":{"score":22},"int":{"score":2}}}}
+# 113 damage leave the shape on, one more ends it; what is left over goes to the true Hit Points
+{"op":"damage","target":"$hero","dice":"113","type":"force"}
+- effect_lost {}
+{"op":"damage","target":"$hero","dice":"4","type":"force"}
++ form_changed {"who":"$hero"}
++ concentration {"who":"$c","active":false}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"hp":41,"temp_hp":null,"form":null}}
+# an unwilling creature makes a Wisdom save, and temporary Hit Points vanish with the spell
+@ogre {"op":"spawn","monster":"ogre","at":[9,5,0,1],"team":2,"name":"Ogre"}
+dice 1
+{"op":"cast","actor":"$c","spell":"polymorph","target":"$ogre","choices":{"stat_block":"wolf"}}
++ d20_test {"kind":"save","ability":"wis","target_number":17}
++ temp_hp {"target":"$ogre","amount":11}
+{"op":"end_concentration","actor":"$c"}
++ form_changed {"who":"$ogre"}
+{"op":"sheet","actor":"$ogre"}
+= {"sheet":{"hp":68,"temp_hp":null,"form":null}}
+# a beast of a higher Challenge Rating than the ogre's own isn't offered
+dice 1
+{"op":"cast","actor":"$c","spell":"polymorph","target":"$ogre","choices":{"stat_block":"giant_scorpion"}}
++ preset_ignored {"prompt":"stat_block"}
+{"op":"cancel"}
+# --- Animal Shapes: Beasts of Challenge Rating 4 at most, Large at most; the mind stays; ended as a Bonus Action
+{"op":"cast","actor":"$c","spell":"animal_shapes","targets":["$hero"],"choices":{"stat_block":"polar_bear"}}
++ form_changed {"who":"$hero"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"temp_hp":42,"form":"polar_bear","abilities":{"str":{"score":20},"int":{"score":14},"wis":{"score":11}}}}
+{"op":"use","actor":"$c","action":"animal_shapes.shaping.reshape","target":"$hero","choices":{"stat_block":"wolf"}}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"temp_hp":42,"form":"wolf"}}
+{"op":"use","actor":"$hero","action":"animal_shapes.beast_form.revert"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"temp_hp":null,"form":null}}
+# --- Shapechange: any creature but Constructs and Undead, up to one's own level; mind, proficiencies and Spellcasting stay
+@druid auto {"op":"create_character","class":"druid","level":17,"name":"Druid","at":[12,5,0,1],"team":1,"choices":{"species":"dwarf","ability_method":"manual","abilities.wis":18,"abilities.con":14,"abilities.int":13,"class_equipment":"a"}}
+{"op":"prepare","actor":"$druid","class":"druid","spells":["shapechange","cure_wounds","faerie_fire"]}
+{"op":"sheet","actor":"$druid"}
+= {"sheet":{"hp":139}}
+{"op":"set","target":"$druid","property":"money_cp","value":200000}
+{"op":"cast","actor":"$druid","spell":"shapechange","level":9,"choices":{"stat_block":"iron_golem"}}
++ preset_ignored {}
+{"op":"cancel"}
+{"op":"cast","actor":"$druid","spell":"shapechange","level":9,"choices":{"stat_block":"ancient_blue_dragon"}}
++ preset_ignored {}
+{"op":"cancel"}
+{"op":"cast","actor":"$druid","spell":"shapechange","level":9,"choices":{"stat_block":"adult_blue_dragon"}}
++ form_changed {"who":"$druid","form":"adult_blue_dragon"}
+{"op":"sheet","actor":"$druid"}
+= {"sheet":{"hp":139,"max_hp":139,"temp_hp":212,"form":"adult_blue_dragon","size":"huge","creature_type":"humanoid","abilities":{"str":{"score":25},"int":{"score":15},"wis":{"score":19}}}}
+{"op":"cast","actor":"$druid","spell":"cure_wounds","level":1,"target":"$hero"}
+= {"status":"out_of_range"}
+{"op":"cast","actor":"$druid","spell":"faerie_fire","level":1,"at":[20,10,0,1]}
+= {"status":"ok"}
+# --- True Polymorph: losing the temporary Hit Points doesn't end it; kept up for the whole hour it lasts until dispelled
+seed 10
+{"op":"map","map":1,"width":40,"height":30,"terrain":"floor","light":"bright"}
+{"op":"option","option":"strict_hands","value":0}
+{"op":"option","option":"strict_materials","value":0}
+@c {"op":"spawn","monster":"caster","at":[5,5,0,1],"team":1,"name":"Caster"}
+@troll {"op":"spawn","monster":"troll","at":[8,5,0,1],"team":2,"name":"Troll"}
+dice 1
+{"op":"cast","actor":"$c","spell":"true_polymorph","target":"$troll","choices":{"true_polymorph":"creature","stat_block":"unicorn"}}
++ d20_test {"kind":"save","ability":"wis"}
++ temp_hp {"target":"$troll","amount":97}
+{"op":"damage","target":"$troll","dice":"100","type":"force"}
+{"op":"sheet","actor":"$troll"}
+= {"sheet":{"form":"unicorn","hp":91,"temp_hp":null}}
+{"op":"advance_time","seconds":3700}
++ concentration {"who":"$c","active":false}
+- effect_lost {"who":"$troll"}
+{"op":"sheet","actor":"$troll"}
+= {"sheet":{"form":"unicorn"}}
+dice 13
+{"op":"cast","actor":"$c","spell":"dispel_magic","target":"$troll"}
++ d20_test {"total":18,"target_number":19}
+{"op":"sheet","actor":"$troll"}
+= {"sheet":{"form":"unicorn"}}
+dice 14
+{"op":"cast","actor":"$c","spell":"dispel_magic","target":"$troll"}
++ form_changed {"who":"$troll"}
+{"op":"sheet","actor":"$troll"}
+= {"sheet":{"form":null}}
+# ... but broken off earlier it is over at once
+dice 1
+{"op":"cast","actor":"$c","spell":"true_polymorph","target":"$troll","choices":{"true_polymorph":"object"}}
++ condition {"who":"$troll","condition":"incapacitated","active":true}
+{"op":"advance_time","seconds":3000}
+{"op":"end_concentration","actor":"$c"}
++ condition {"who":"$troll","condition":"incapacitated","active":false}
+# --- an object becomes a creature of its size at most and of Challenge Rating 9 at most
+@tree {"op":"spawn","monster":"oak_tree","at":[5,9,0,1],"name":"Tree"}
+{"op":"cast","actor":"$c","spell":"true_polymorph","target":"$tree","choices":{"stat_block":"adult_red_dragon"}}
++ preset_ignored {}
+{"op":"cancel"}
+@medusa {"op":"cast","actor":"$c","spell":"true_polymorph","target":"$tree","choices":{"stat_block":"medusa"}}
++ entity_removed {"who":"$tree"}
+{"op":"advance_time","seconds":3700}
+- entity_removed {}
+{"op":"sheet","actor":"$medusa"}
+= {"sheet":{"monster":"medusa","team":1}}
+# --- Enlarge: the larger space includes the old one and nobody is trodden on
+seed 11
+{"op":"map","map":1,"width":40,"height":30,"terrain":"floor","light":"bright"}
+@mage {"op":"spawn","monster":"mage","at":[11,10,0,1],"team":1,"name":"Mage"}
+@guard {"op":"spawn","monster":"guard","at":[10,10,0,1],"team":1,"name":"Guard"}
+@other {"op":"spawn","monster":"guard","at":[10,11,0,1],"team":1,"name":"Other"}
+@scroll {"op":"give_item","target":"$mage","item":"spell_scroll","spell":"enlarge_reduce"}
+{"op":"option","option":"strict_hands","value":0}
+{"op":"cast","actor":"$mage","spell":"enlarge_reduce","item":"$scroll","target":"$guard","choices":{"enlarge_reduce":"enlarge"}}
++ pushed {"who":"$guard","to":[9,9,0,1]}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"size":"large","position":[9,9,0,1]}}
+{"op":"end_concentration","actor":"$mage"}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"size":"medium"}}

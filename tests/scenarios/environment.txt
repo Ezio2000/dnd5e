@@ -1,0 +1,207 @@
+# Weather, temperature, altitude, water and ice; fear and mental stress; mixing potions; sentient items.
+{"op":"map","map":1,"width":40,"height":40,"terrain":"floor","light":"dark"}
+@hero {"op":"spawn","monster":"knight","at":[5,5,0,1],"team":1,"name":"Hero"}
+# --- strong wind: Disadvantage on ranged weapon attacks, open flames go out, fog disperses, fliers must land
+@torch {"op":"give_item","target":"$hero","item":"torch"}
+@lantern {"op":"give_item","target":"$hero","item":"hooded_lantern"}
+{"op":"give_item","target":"$hero","item":"oil","quantity":2}
+{"op":"light_item","actor":"$hero","item":"$torch","on":1}
+{"op":"light_item","actor":"$hero","item":"$lantern","on":1}
+@fog {"op":"zone","zone":"fog_cloud.fog","at":[20,20,0,1]}
+@griffon {"op":"spawn","monster":"griffon","at":[10,10,4,1],"team":2,"name":"Griffon"}
+@scout {"op":"spawn","monster":"scout","at":[30,5,0,1],"team":2,"name":"Scout"}
+{"op":"set","map":1,"property":"strong_wind","value":1}
++ note {"key":"light_put_out","rule":"torch"}
+- note {"key":"light_put_out","rule":"hooded_lantern"}
++ zone_removed {"zone":"$fog"}
+{"op":"light_item","actor":"$hero","item":"$torch","on":1}
+= {"status":"requirement_not_met","error":{"reason":"wind_or_rain_puts_it_out"}}
+{"op":"set","map":1,"property":"light","value":3}
+dice 15 3
+{"op":"use","actor":"$scout","action":"scout.longbow","target":"$hero"}
++ d20_test {"kind":"attack","who":"$scout","advantage":-1}
+{"op":"start_combat"}
+{"op":"end_turn"}
+{"op":"end_turn"}
+{"op":"end_turn"}
+{"op":"sheet","actor":"$griffon"}
+= {"sheet":{"position":[10,10,0,1]}}
+{"op":"end_combat"}
+{"op":"set","map":1,"property":"strong_wind","value":0}
+# --- heavy rain: Disadvantage on Perception, and -5 to the passive score
+{"op":"sheet","actor":"$scout"}
+= {"sheet":{"passive_perception":15}}
+{"op":"set","map":1,"property":"heavy_rain","value":1}
+{"op":"sheet","actor":"$scout"}
+= {"sheet":{"passive_perception":10,"skills":{"perception":{"bonus":5,"advantage":-1}}}}
+{"op":"check","actor":"$scout","skill":"perception","dc":10}
++ d20_test {"kind":"check","advantage":-1}
+{"op":"set","map":1,"property":"heavy_rain","value":0}
+{"op":"remove","target":"$griffon"}
+{"op":"remove","target":"$scout"}
+# --- extreme cold: DC 10 Constitution every hour, for those without Resistance or Immunity to Cold damage
+{"op":"map","map":2,"width":20,"height":20,"terrain":"floor","light":"bright"}
+{"op":"place","actor":"$hero","at":[5,5,0,2]}
+@giant {"op":"spawn","monster":"frost_giant","at":[10,10,0,2],"team":2,"name":"Giant"}
+@cold {"op":"zone","zone":"extreme_cold","at":[0,0,0,2]}
+dice 2 15
+{"op":"advance_time","seconds":7200}
++ d20_test {"who":"$hero","kind":"save","ability":"con","target_number":10,"success":false}
++ effect_gained {"who":"$hero","effect":"exhaustion"}
+- d20_test {"who":"$giant"}
+{"op":"unapply","target":"$hero","effect":"exhaustion"}
+{"op":"dismiss","zone_id":"$cold"}
+# --- extreme heat: the DC rises every hour, Medium and Heavy armor hinder, a Waterskin keeps one safe
+@heat {"op":"zone","zone":"extreme_heat","at":[0,0,0,2]}
+dice 12 14 12 14
+{"op":"advance_time","seconds":7200}
++ d20_test {"who":"$hero","target_number":5,"advantage":-1}
++ d20_test {"who":"$hero","target_number":6}
+{"op":"give_item","target":"$hero","item":"waterskin"}
+{"op":"advance_time","seconds":3600}
+- d20_test {"who":"$hero"}
+{"op":"dismiss","zone_id":"$heat"}
+# --- high altitude: each hour of travel counts as two
+{"op":"zone","zone":"high_altitude","at":[0,0,0,2]}
+@altitude {"op":"zone","zone":"high_altitude","at":[0,0,0,2]}
+{"op":"dismiss","zone_id":"$altitude"}
+{"op":"travel","targets":["$hero"],"biome":"mountain","pace":"slow","hours":4}
+- d20_test {}
+dice 3
+{"op":"travel","targets":["$hero"],"biome":"mountain","pace":"slow","hours":1}
++ d20_test {"who":"$hero","kind":"save","ability":"con","target_number":12,"success":false}
++ effect_gained {"effect":"exhaustion"}
+{"op":"unapply","target":"$hero","effect":"exhaustion"}
+# --- frigid water: Constitution score in minutes, then a DC 10 save every minute
+{"op":"map","map":3,"width":20,"height":20,"terrain":"deep_water","light":"bright"}
+{"op":"zone","zone":"frigid_water","at":[0,0,0,3]}
+{"op":"place","actor":"$hero","at":[5,5,0,3]}
+{"op":"advance_time","seconds":600}
+- d20_test {"kind":"save","ability":"con","target_number":10}
+dice 3 10 10 10 10 10
+{"op":"advance_time","seconds":600}
++ d20_test {"who":"$hero","kind":"save","ability":"con","target_number":10,"success":false}
++ effect_gained {"effect":"exhaustion"}
+# --- thin ice: 3d10 x 10 pounds per 10-foot square; whoever stands on it when it breaks is in the water
+{"op":"unapply","target":"$hero","effect":"exhaustion"}
+{"op":"map","map":4,"width":20,"height":20,"terrain":"floor","light":"bright"}
+dice 1 2 3
+@ice {"op":"zone","zone":"thin_ice","at":[10,10,0,4]}
+{"op":"place","actor":"$hero","at":[8,10,0,4]}
+{"op":"move","actor":"$hero","to":[10,10,0,4]}
++ note {"key":"ice_breaks"}
++ zone_added {"zone_type":"broken_ice"}
++ zone_removed {"zone":"$ice"}
++ terrain_changed {"at":[10,10,0,4],"size":10,"terrain":"deep_water"}
+{"op":"place","actor":"$hero","at":[2,2,0,4]}
+# --- supernatural fear and mental stress, by severity or with a DC of the game master's own
+@squire {"op":"spawn","monster":"bandit_captain","at":[4,2,0,4],"team":1,"name":"Squire"}
+dice 5
+{"op":"expose","target":"$squire","effect":"supernatural_fear","level":2}
++ d20_test {"kind":"save","ability":"wis","target_number":15,"success":false}
++ condition {"who":"$squire","condition":"frightened","active":true}
+{"op":"unapply","target":"$squire","effect":"supernatural_fear"}
+dice 9
+{"op":"expose","target":"$squire","effect":"supernatural_fear","dc":13}
++ d20_test {"target_number":13}
+{"op":"unapply","target":"$squire","effect":"supernatural_fear"}
+dice 2 6 5 4
+{"op":"expose","target":"$squire","effect":"mental_stress","level":2}
++ d20_test {"target_number":15,"success":false}
++ damage {"damage_type":"psychic","amount":15}
+dice 3 3
+{"op":"expose","target":"$squire","effect":"short_term_stress"}
++ effect_gained {"effect":"short_term_stress","seconds":180}
++ condition {"condition":"stunned","active":true}
+{"op":"advance_time","seconds":180}
++ condition {"condition":"stunned","active":false}
+dice 4
+{"op":"expose","target":"$squire","effect":"long_term_stress"}
++ effect_gained {"seconds":144000}
+{"op":"check","actor":"$squire","skill":"athletics","dc":10}
++ d20_test {"advantage":-1}
+{"op":"expose","target":"$squire","effect":"indefinite_stress"}
+@priest {"op":"spawn","monster":"priest","at":[3,2,0,4],"team":1,"name":"Priest"}
+{"op":"use","actor":"$priest","action":"priest.divine_aid","choices":{"divine_aid":"lesser_restoration"}}
+{"op":"answer","value":"$squire"}
+{"op":"answer","value":"ailment"}
++ effect_lost {"effect":"long_term_stress"}
+- effect_lost {"effect":"indefinite_stress"}
+# --- mixing potions: an explosion, a poison, half, twice, and lasting effects
+{"op":"give_item","target":"$squire","item":"healing_potion","quantity":2}
+{"op":"give_item","target":"$squire","item":"potion_of_climbing","quantity":2}
+dice 1 1 2 3 4
+auto {"op":"use","actor":"$squire","action":"mix_potions","choices":{"item":"healing_potion"}}
++ table_rolled {"table":"potion_miscibility","result":1}
++ damage {"target":"$squire","amount":10,"damage_type":"force"}
++ damage {"target":"$priest","amount":10,"damage_type":"force"}
++ item_lost {"item_type":"healing_potion"}
+{"op":"give_item","target":"$squire","item":"healing_potion","quantity":4}
+dice 5
+{"op":"use","actor":"$squire","action":"mix_potions","choices":{"item":"healing_potion"}}
+{"op":"answer","value":"pale_tincture"}
++ item_gained {"item_type":"pale_tincture"}
+dice 30 1 4 3 3
+{"op":"use","actor":"$squire","action":"mix_potions","choices":{"item":"healing_potion"}}
++ healing {"target":"$squire","amount":3}
++ healing {"target":"$squire","amount":4}
+{"op":"give_item","target":"$squire","item":"healing_potion","quantity":4}
+{"op":"set","target":"$squire","property":"hp","value":5}
+dice 95 1 4 3 3
+{"op":"use","actor":"$squire","action":"mix_potions","choices":{"item":"healing_potion","enhanced_potion":"second"}}
++ healing {"target":"$squire","amount":14}
++ healing {"target":"$squire","amount":8}
+dice 100 1 4
+{"op":"use","actor":"$squire","action":"mix_potions","choices":{"item":"healing_potion","enhanced_potion":"first"}}
++ effect_gained {"effect":"lasting_vigor"}
+{"op":"sheet","actor":"$squire"}
+= {"sheet":{"max_hp":59}}
+{"op":"give_item","target":"$squire","item":"healing_potion"}
+@climbing {"op":"give_item","target":"$squire","item":"potion_of_climbing"}
+dice 30
+auto {"op":"use","actor":"$squire","action":"mix_potions","choices":{"item":"potion_of_climbing"}}
++ effect_gained {"effect":"climbing_potion","seconds":1800}
+# --- a sentient item: a demand on a failed save, or control over its bearer until damage breaks it
+dice 2 3
+{"op":"expose","target":"$squire","effect":"sentient_item_conflict","dc":15}
++ d20_test {"kind":"save","ability":"cha","target_number":15}
++ table_rolled {"table":"sentient_item_demand","result":3}
+dice 2 4
+{"op":"expose","target":"$squire","effect":"sentient_item_control","dc":15}
++ effect_gained {"effect":"sentient_item_control","seconds":14400}
++ condition {"condition":"charmed","active":true}
+dice 19
+{"op":"damage","target":"$squire","dice":"2","type":"cold"}
++ condition {"condition":"charmed","active":false}
+dice 100
+{"op":"roll_table","table":"sentient_item_alignment"}
++ table_rolled {"text":"Chaotic Evil"}
+# --- a rolling stone: +8 to Initiative, 60 feet a turn, straight through everybody until a wall stops it
+{"op":"map","map":5,"width":40,"height":10,"terrain":"floor","light":"bright"}
+{"op":"terrain","terrain":"wall","cells":[[30,3,0,5],[30,4,0,5],[30,5,0,5],[30,6,0,5]]}
+{"op":"place","actor":"$squire","at":[8,4,0,5]}
+{"op":"place","actor":"$priest","at":[20,8,0,5]}
+{"op":"remove","target":"$giant"}
+{"op":"remove","target":"$hero"}
+{"op":"start_combat"}
+{"op":"zone","zone":"rolling_stone_trap","at":[5,4,0,5],"direction":[1,0]}
+{"op":"place","actor":"$priest","at":[4,4,0,5]}
+{"op":"set","target":"$squire","property":"hp","value":59}
+{"op":"set","target":"$priest","property":"hp","value":38}
+{"op":"move","actor":"$priest","to":[5,4,0,5]}
++ entity_added {"name":"Rolling Stone"}
++ initiative {"total":"9..28"}
+{"op":"end_combat"}
+dice 20 2 1 3 9 9 9 9 9 9 9 9 9 9 9
+{"op":"start_combat"}
++ d20_test {"who":"$squire","kind":"save","ability":"dex","target_number":15,"success":false}
++ damage {"target":"$squire","amount":90,"damage_type":"bludgeoning"}
+- d20_test {"who":"$priest"}
++ moved {"to":[18,3,0,5]}
+- moved {"to":[19,3,0,5]}
+{"op":"end_turn"}
+{"op":"end_turn"}
++ moved {"to":[28,3,0,5]}
+- moved {"to":[29,3,0,5]}
++ note {"key":"stone_stops"}
++ zone_removed {}

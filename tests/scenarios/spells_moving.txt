@@ -1,0 +1,180 @@
+# Spells that move the caster and others about.
+| monster caster "Caster" {
+|   size medium; type humanoid; alignment "Neutral"
+|   ac 12; init +2; hp 200 16d8+128
+|   speed 30
+|   abilities 10 14 18 20 12 10
+|   senses passive 11
+|   languages [common]
+|   cr 12 xp 8400 pb 4
+|   action everything "Everything" {
+|     casting int dc 17 attack 9
+|     spells at_will [dimension_door misty_step tree_stride blink maze telekinesis levitate reverse_gravity gust_of_wind thunderwave
+|       teleport teleportation_circle etherealness plane_shift gate word_of_recall fog_cloud]
+|   }
+| }
+seed 13
+{"op":"map","map":1,"width":120,"height":40,"terrain":"floor","light":"bright"}
+{"op":"option","option":"strict_hands","value":0}
+{"op":"option","option":"strict_materials","value":0}
+@c {"op":"spawn","monster":"caster","at":[5,5,0,1],"team":1,"name":"Caster"}
+@f {"op":"spawn","monster":"guard","at":[6,5,0,1],"team":1,"name":"Friend"}
+@o {"op":"spawn","monster":"ogre","at":[20,5,0,1],"team":2,"name":"Ogre"}
+# --- Dimension Door: 500 feet, with a friend next to the caster; into something solid it fails and hurts both
+{"op":"cast","actor":"$c","spell":"dimension_door","at":[100,5],"choices":{"bring_along":["$f"]}}
++ teleported {"who":"$c","to":[100,5,0,1]}
++ teleported {"who":"$f"}
+{"op":"distance","actor":"$c","target":"$f"}
+= {"feet":5}
+{"op":"cast","actor":"$c","spell":"dimension_door","at":[10,5],"choices":{"bring_along":[]}}
+- teleported {"who":"$f"}
+{"op":"place","actor":"$f","at":[9,5,0,1]}
+dice 1 1 1 1 2 2 1 1
+{"op":"cast","actor":"$c","spell":"dimension_door","at":[20,5],"choices":{"bring_along":["$f"]}}
+- teleported {}
++ damage {"target":"$c","amount":4,"damage_type":"force"}
++ damage {"target":"$f","amount":6,"damage_type":"force"}
+# --- Misty Step: 30 feet to a place one can see
+{"op":"cast","actor":"$c","spell":"misty_step","at":[17,5]}
+= {"error":{"reason":"out_of_range"}}
+{"op":"terrain","terrain":"wall","cells":[[13,4],[13,5],[13,6]]}
+{"op":"cast","actor":"$c","spell":"misty_step","at":[14,5]}
+= {"status":"!ok"}
+{"op":"cast","actor":"$c","spell":"misty_step","at":[10,9]}
++ teleported {"who":"$c","to":[10,9,0,1]}
+# --- Levitate: up to 20 feet, a Magic action to change it; the target comes down gently
+dice 1
+{"op":"cast","actor":"$c","spell":"levitate","target":"$o","choices":{"steps_of_5_feet":3}}
++ d20_test {"who":"$o","ability":"con","target_number":17}
+{"op":"sheet","actor":"$o"}
+= {"sheet":{"position":[20,5,3,1],"speeds":{"walk":0}}}
+{"op":"move","actor":"$o","to":[22,5]}
+= {"status":"!ok"}
+{"op":"use","actor":"$c","action":"levitate.steering.raise_or_lower","choices":{"steps_of_5_feet":-1}}
+{"op":"sheet","actor":"$o"}
+= {"sheet":{"position":[20,5,2,1]}}
+{"op":"end_concentration","actor":"$c"}
+- damage {}
+{"op":"sheet","actor":"$o"}
+= {"sheet":{"position":[20,5,0,1],"speeds":{"walk":40}}}
+# --- Telekinesis: 30 feet in any direction, Restrained and suspended until the end of the caster's next turn; then it falls
+dice 20 1
+{"op":"start_combat","targets":["$c","$o"]}
+dice 1
+{"op":"cast","actor":"$c","spell":"telekinesis","target":"$o","choices":{"point":[20,5,6]}}
++ condition {"who":"$o","condition":"restrained","active":true}
+{"op":"sheet","actor":"$o"}
+= {"sheet":{"position":[20,5,6,1]}}
+{"op":"end_turn"}
+{"op":"end_turn"}
+{"op":"sheet","actor":"$o"}
+= {"sheet":{"position":[20,5,6,1]}}
+dice 1 1 1
+{"op":"end_turn"}
++ fell {"who":"$o","feet":30}
++ damage {"target":"$o","amount":3,"damage_type":"bludgeoning"}
+{"op":"end_turn"}
+{"op":"end_concentration","actor":"$c"}
+{"op":"end_combat"}
+{"op":"unapply","target":"$o","effect":"prone"}
+# --- Reverse Gravity: up to the top, 100 feet, unless one holds on to something; down again when it ends
+{"op":"place","actor":"$c","at":[40,20,0,1]}
+dice 1
+{"op":"cast","actor":"$c","spell":"reverse_gravity","at":[24,5,0,1]}
++ d20_test {"who":"$o","ability":"dex","target_number":17}
+{"op":"sheet","actor":"$o"}
+= {"sheet":{"position":[20,5,20,1]}}
+dice 1 1 1 1 1 1 1 1 1 1
+{"op":"end_concentration","actor":"$c"}
++ damage {"target":"$o","amount":10,"damage_type":"bludgeoning"}
+{"op":"sheet","actor":"$o"}
+= {"sheet":{"position":[20,5,0,1]}}
+{"op":"unapply","target":"$o","effect":"prone"}
+# --- Gust of Wind: pushes 15 feet along the Line, blows out torches, disperses fog; turned as a Bonus Action
+{"op":"place","actor":"$c","at":[30,20,0,1]}
+{"op":"place","actor":"$o","at":[33,20,0,1]}
+{"op":"place","actor":"$f","at":[30,24,0,1]}
+@torch {"op":"give_item","target":"$o","item":"torch"}
+{"op":"light_item","actor":"$o","item":"$torch","on":true}
+{"op":"cast","actor":"$c","spell":"fog_cloud","at":[40,20,0,1]}
+dice 1 1
+{"op":"cast","actor":"$c","spell":"gust_of_wind","direction":[1,0]}
++ zone_removed {}
++ note {"key":"light_put_out","who":"$o"}
++ d20_test {"who":"$o","ability":"str","target_number":17}
++ pushed {"who":"$o","to":[36,20,0,1]}
+{"op":"use","actor":"$c","action":"gust_of_wind.gust.turn_wind","choices":{"compass_direction":"south"}}
++ zone_moved {}
+{"op":"end_concentration","actor":"$c"}
+# --- Thunderwave: a 15-foot Cube from the caster, 10 feet back on a failure, half damage and no push on a success
+{"op":"place","actor":"$o","at":[31,20,0,1]}
+dice 4 4 1
+{"op":"cast","actor":"$c","spell":"thunderwave","direction":[1,0]}
++ damage {"target":"$o","amount":8,"damage_type":"thunder"}
++ pushed {"who":"$o","to":[33,20,0,1]}
+{"op":"place","actor":"$o","at":[31,20,0,1]}
+dice 4 4 20
+{"op":"cast","actor":"$c","spell":"thunderwave","direction":[1,0]}
++ damage {"target":"$o","amount":4}
+- pushed {}
+# --- Blink: gone on 4-6 at the end of a turn, back at the start of the next one within 10 feet
+{"op":"place","actor":"$o","at":[33,20,0,1]}
+dice 20 1
+{"op":"start_combat","targets":["$c","$o"]}
+{"op":"cast","actor":"$c","spell":"blink"}
+dice 4
+{"op":"end_turn"}
++ effect_gained {"who":"$c","effect":"blink.ethereal_step"}
+{"op":"can_see","actor":"$o","target":"$c"}
+= {"visible":false}
+{"op":"end_turn","choices":{"point":[30,18]}}
++ effect_lost {"who":"$c","effect":"blink.ethereal_step"}
++ teleported {"who":"$c","to":[30,18,0,1]}
+dice 3
+{"op":"end_turn"}
+- effect_gained {"who":"$c"}
+{"op":"end_combat"}
+{"op":"unapply","target":"$c","effect":"blink.blinking"}
+# --- Maze: out with a DC 20 Intelligence (Investigation) check, back in the space it left or next to it
+{"op":"cast","actor":"$c","spell":"maze","target":"$o"}
++ teleported {"who":"$o"}
+{"op":"place","actor":"$f","at":[33,20,0,1]}
+dice 20
+{"op":"use","actor":"$o","action":"maze.lost.find_the_way"}
++ d20_test {"skill":"investigation","target_number":20,"total":17}
+{"op":"end_concentration","actor":"$c"}
++ teleported {"who":"$o"}
+{"op":"distance","actor":"$f","target":"$o"}
+= {"feet":5}
+# --- Etherealness: out of everybody's reach, freely up and down; back in an occupied space it hurts
+{"op":"cast","actor":"$c","spell":"etherealness"}
+{"op":"use","actor":"$o","action":"ogre.greatclub","target":"$c"}
+= {"status":"!ok"}
+{"op":"place","actor":"$c","at":[50,20,0,1]}
+{"op":"move","actor":"$c","to":[50,25]}
+{"op":"place","actor":"$o","at":[50,20,0,1]}
+{"op":"move","actor":"$c","to":[51,21]}
+{"op":"use","actor":"$c","action":"etherealness.border_ethereal.return"}
++ teleported {"who":"$c"}
++ damage {"target":"$c","damage_type":"force","amount":10}
+# --- Teleport: the caster and up to eight others within 10 feet; a mishap hurts everybody and the dice are thrown again
+{"op":"place","actor":"$c","at":[60,20,0,1]}
+{"op":"place","actor":"$f","at":[61,20,0,1]}
+{"op":"set","target":"$f","property":"hp","value":11}
+dice 33 1 1 1 1 1 1 60
+{"op":"cast","actor":"$c","spell":"teleport","choices":{"bring_along":["$f"],"familiarity":"seen_casually"}}
++ damage {"target":"$c","amount":3,"damage_type":"force"}
++ damage {"target":"$f","amount":3,"damage_type":"force"}
++ note {"key":"arrived_on_target","value":60}
++ teleported {"who":"$c"}
++ teleported {"who":"$f"}
+# --- a Teleportation Circle takes away whoever steps in until the end of the caster's next turn; so does a Gate
+{"op":"place","actor":"$c","at":[70,20,0,1]}
+{"op":"place","actor":"$f","at":[75,20,0,1]}
+{"op":"cast","actor":"$c","spell":"teleportation_circle","at":[72,20,0,1]}
+{"op":"move","actor":"$f","to":[73,20]}
++ teleported {"who":"$f"}
+{"op":"place","actor":"$f","at":[75,24,0,1]}
+{"op":"cast","actor":"$c","spell":"gate","at":[78,24,0,1],"choices":{"steps_of_5_feet":1}}
+{"op":"move","actor":"$f","to":[78,24]}
++ teleported {"who":"$f"}

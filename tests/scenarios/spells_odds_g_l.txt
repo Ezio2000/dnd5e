@@ -1,0 +1,159 @@
+# Spells from G to L: the parts of their scripts that no other file reaches.
+| monster caster "Caster" {
+|   size medium; type humanoid; alignment "Neutral"
+|   ac 12; init +2; hp 200 16d8+128
+|   speed 30
+|   abilities 10 14 18 20 12 10
+|   senses passive 11
+|   languages [common]
+|   cr 12 xp 8400 pb 4
+|   action everything "Everything" {
+|     casting int dc 17 attack 9
+|     spells at_will [gaseous_form gentle_repose giant_insect globe_of_invulnerability greater_restoration hallow holy_aura
+|       hypnotic_pattern imprisonment levitate fire_bolt hold_person fear]
+|   }
+| }
+seed 7
+{"op":"map","map":1,"width":80,"height":40,"terrain":"floor","light":"bright"}
+{"op":"option","option":"strict_hands","value":0}
+{"op":"option","option":"strict_materials","value":0}
+@c {"op":"spawn","monster":"caster","at":[10,10],"team":1,"name":"Caster"}
+@ogre {"op":"spawn","monster":"ogre","at":[20,10],"team":2,"name":"Ogre"}
+@guard {"op":"spawn","monster":"guard","at":[9,10],"team":1,"name":"Guard"}
+mark
+
+# --- Giant Insect at level 4: two attacks; the spider's web holds, all of them are venomous
+back
+@bug {"op":"cast","actor":"$c","spell":"giant_insect","at":[18,10],"choices":{"giant_insect":"spider"}}
++ entity_added {"cause":"giant_insect_spider"}
+dice 15 1 1
+{"op":"use","actor":"$bug","action":"giant_insect_spider.poison_jab","target":"$ogre"}
++ damage {"target":"$ogre","damage_type":"piercing"}
++ damage {"target":"$ogre","damage_type":"poison"}
+{"op":"place","actor":"$ogre","at":[25,10]}
+dice 15 1
+{"op":"use","actor":"$bug","action":"giant_insect_spider.web_bolt","target":"$ogre"}
++ effect_gained {"who":"$ogre","effect":"giant_insect_spider.webbed_feet"}
+{"op":"sheet","actor":"$ogre"}
+= {"sheet":{"speeds":{"walk":0}}}
+
+# --- Globe of Invulnerability: spells of level 5 or lower from outside stop at it
+back
+{"op":"cast","actor":"$c","spell":"globe_of_invulnerability"}
+@mage {"op":"spawn","monster":"mage","at":[25,20],"team":2,"name":"Mage"}
+{"op":"cast","actor":"$mage","spell":"fireball","at":[10,10],"choices":{"react":"decline"}}
+- damage {"target":"$c"}
+
+# --- Glyph of Warding: a rune that bursts, and a spell that waits for whoever comes
+back
+@wizard auto {"op":"create_character","class":"wizard","name":"Wizard","level":9,"at":[30,30],"team":1,"choices":{"species":"dwarf","spellbook_spells":[["mage_armor","shield","sleep","jump","fog_cloud","magic_missile"]],"class_spells":[["mage_armor","shield","sleep","magic_missile"]],"class_equipment":"b"}}
+@scroll {"op":"give_item","target":"$wizard","item":"spell_scroll","spell":"glyph_of_warding"}
+{"op":"prepare","actor":"$wizard","class":"wizard","spells":["magic_missile"]}
+{"op":"cast","actor":"$wizard","spell":"glyph_of_warding","item":"$scroll","at":[31,30],"choices":{"glyph_of_warding":"explosive_rune","damage_type":"cold"}}
++ zone_added {"zone_type":"glyph_of_warding.rune"}
+{"op":"place","actor":"$wizard","at":[50,30]}
+{"op":"place","actor":"$ogre","at":[34,30]}
+dice 1 1 1 1 1 2
+{"op":"move","actor":"$ogre","to":[32,30]}
++ damage {"target":"$ogre","damage_type":"cold","amount":5}
++ zone_removed {}
+@scroll {"op":"give_item","target":"$wizard","item":"spell_scroll","spell":"glyph_of_warding"}
+{"op":"cast","actor":"$wizard","spell":"glyph_of_warding","item":"$scroll","at":[51,30],"choices":{"glyph_of_warding":"spell_glyph","spell":"magic_missile","slot":"slot_2"}}
++ spell_slot {"who":"$wizard","level":2}
++ zone_added {"zone_type":"glyph_of_warding.spell_glyph"}
+{"op":"place","actor":"$ogre","at":[54,30]}
+{"op":"set","target":"$ogre","property":"hp","value":68}
+dice 1 1 1 1
+{"op":"move","actor":"$ogre","to":[52,30]}
++ spell_cast {"spell":"magic_missile","level":2}
++ damage {"target":"$ogre","damage_type":"force","amount":8}
+
+# --- Hallow for several kinds of creatures at once: they stay out, and the fear they spread stays out with them
+back
+@imp {"op":"spawn","monster":"imp","at":[50,10],"team":2,"name":"Imp"}
+@zombie {"op":"spawn","monster":"zombie","at":[50,12],"team":2,"name":"Zombie"}
+{"op":"apply","target":"$guard","effect":"frightened","actor":"$imp","seconds":864000}
+{"op":"cast","actor":"$c","spell":"hallow","at":[11,10],"choices":{"creature_types":[["fiend","undead"],["humanoid","giant"]],"hallow":"vulnerability","damage_type":"fire"}}
++ effect_lost {"who":"$guard","effect":"frightened"}
+{"op":"move","actor":"$imp","to":[12,10]}
+= {"status":"!ok"}
+{"op":"place","actor":"$zombie","at":[24,10]}
+{"op":"move","actor":"$zombie","to":[22,10]}
+= {"status":"!ok"}
+{"op":"sheet","actor":"$ogre"}
+= {"sheet":{"vulnerabilities":["fire"]}}
+{"op":"apply","target":"$guard","effect":"frightened","actor":"$zombie","seconds":60}
+- effect_gained {"effect":"frightened"}
+
+# --- Holy Aura blinds a fiend that strikes somebody inside
+back
+@imp {"op":"spawn","monster":"imp","at":[8,10],"team":2,"name":"Imp"}
+{"op":"cast","actor":"$c","spell":"holy_aura"}
+dice 19 19 1 1 1 1 2 2
+{"op":"use","actor":"$imp","action":"imp.sting","target":"$guard"}
++ d20_test {"kind":"attack","advantage":-1}
++ effect_gained {"who":"$imp","effect":"blinded"}
+
+# --- Hypnotic Pattern: damage breaks the spell on whoever takes it
+back
+dice 2
+{"op":"cast","actor":"$c","spell":"hypnotic_pattern","at":[20,10]}
++ effect_gained {"who":"$ogre","effect":"hypnotic_pattern.entranced"}
+{"op":"damage","target":"$ogre","dice":"1","type":"fire"}
++ effect_lost {"who":"$ogre","effect":"hypnotic_pattern.entranced"}
+
+# --- Imprisonment: gone below the ground until the spell ends; whoever resists can't be tried again for a day
+back
+{"op":"place","actor":"$ogre","at":[14,10]}
+dice 2
+{"op":"cast","actor":"$c","spell":"imprisonment","target":"$ogre","choices":{"imprisonment":"burial"}}
++ effect_gained {"who":"$ogre","effect":"imprisonment.buried"}
+{"op":"dismiss","effect_id":"$last"}
++ effect_lost {"who":"$ogre","effect":"imprisonment.buried"}
+dice 20
+{"op":"cast","actor":"$c","spell":"imprisonment","target":"$ogre"}
+{"op":"cast","actor":"$c","spell":"imprisonment","target":"$ogre"}
+= {"status":"invalid_target"}
+
+# --- Levitate: up at once, higher or lower with a Magic action, gently down at the end
+back
+{"op":"cast","actor":"$c","spell":"levitate","target":"$guard","choices":{"steps_of_5_feet":3}}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"position":[9,10,3,1]}}
+{"op":"use","actor":"$c","action":"levitate.steering.raise_or_lower","choices":{"steps_of_5_feet":-1}}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"position":[9,10,2,1]}}
+{"op":"end_concentration","actor":"$c"}
+- damage {"target":"$guard"}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"position":[9,10,0,1]}}
+
+# --- Gaseous Form ends at 0 Hit Points; Gentle Repose stops the clock of death
+back
+@hero auto {"op":"create_character","class":"wizard","level":1,"name":"Hero","at":[11,11],"team":1}
+{"op":"cast","actor":"$c","spell":"gaseous_form","target":"$hero"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"speeds":{"fly":10}}}
+{"op":"damage","target":"$hero","dice":"8","type":"fire"}
++ effect_lost {"who":"$hero","effect":"gaseous_form.misty"}
+{"op":"kill","target":"$guard"}
+{"op":"cast","actor":"$c","spell":"gentle_repose","target":"$guard"}
++ effect_gained {"who":"$guard","effect":"gentle_repose.preserved"}
+{"op":"advance_time","seconds":864000}
++ effect_lost {"who":"$guard","effect":"gentle_repose.preserved"}
+
+# --- Goodberry: what isn't eaten within a day is lost
+back
+@druid auto {"op":"create_character","class":"druid","level":1,"name":"Druid","at":[11,11],"team":1,"choices":{"species":"dwarf","class_spells":[["goodberry","entangle","jump","longstrider"]],"class_equipment":"b"}}
+{"op":"prepare","actor":"$druid","class":"druid","spells":["goodberry"]}
+{"op":"cast","actor":"$druid","spell":"goodberry","choices":{"slot":"slot_1"}}
++ item_gained {"item_type":"enchanted_berry","quantity":10}
+{"op":"advance_time","seconds":86400}
++ item_lost {"item_type":"enchanted_berry"}
+
+# --- Greater Restoration: one affliction at a time
+back
+{"op":"set","target":"$guard","property":"exhaustion","value":2}
+{"op":"cast","actor":"$c","spell":"greater_restoration","target":"$guard","choices":{"greater_restoration":"exhaustion"}}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"exhaustion":1}}

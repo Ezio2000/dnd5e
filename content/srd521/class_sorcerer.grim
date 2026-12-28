@@ -1,0 +1,219 @@
+// SRD 5.2.1 Sorcerer, Metamagic and Draconic Sorcery.
+
+class sorcerer "Sorcerer" {
+  hit_die 6
+  primary cha
+  saves [con cha]
+  choose skill 2 from [arcana deception insight intimidation persuasion religion]
+  weapons [simple]
+  standard_array 10 13 14 8 12 15
+  subclass_level 3
+  multiclass { }
+  equipment a { gp 28; items [spear dagger*2 arcane_focus_crystal dungeoneers_pack] }
+  equipment b { gp 50 }
+
+  caster full cha cantrips cantrips prepared prepared change level one focus arcane
+  column cantrips [4 4 4 5 5 5 5 5 5 6]
+  column prepared [2 4 6 7 9 10 11 12 14 15 16 16 17 17 18 18 19 20 21 22]
+
+  level 1 [spellcasting innate_sorcery]
+  level 2 [font_of_magic metamagic]
+  level 4 [asi]
+  level 5 [sorcerous_restoration]
+  level 7 [sorcery_incarnate]
+  level 19 [epic_boon]
+  level 20 [arcane_apotheosis]
+
+  feature innate_sorcery "Innate Sorcery" {
+    bonus_action unleash "Innate Sorcery" {
+      uses 2 per long
+      use { apply(self, unleashed, dur: 1 minute) }
+    }
+    bonus_action unleash_with_points "Innate Sorcery (Sorcery Points)" {
+      requires has(self, sorcery_incarnate) && uses_left(unleash) == 0 "innate_sorcery_left"
+      spend font_of_magic.points 2
+      use { apply(self, unleashed, dur: 1 minute) }
+    }
+    effect unleashed "Innate Sorcery" {
+      on declare when as_class == sorcerer { raise_dc(1) }
+      advantage attack.spell when as_class == sorcerer
+    }
+  }
+  feature font_of_magic "Font of Magic" {
+    resource points "Sorcery Points" { max class_level; long all }
+    free_action drain_slot "Convert a Spell Slot to Sorcery Points" {
+      requires left(font_of_magic.points) < class_level "points_are_full"
+      use {
+        let lv = pick_slot()
+        if lv > 0 && lose_slot(lv) { regain(font_of_magic.points, lv % 16) }
+      }
+    }
+    bonus_action create_slot "Create a Spell Slot" {
+      requires left(font_of_magic.points) >= 2 "not_enough_points"
+      use {
+        choose "create_slot" {
+          "slot_1" { if spend(font_of_magic.points, 2) { gain_slot(1) } }
+          "slot_2" when class_level >= 3 && left(font_of_magic.points) >= 3 {
+            if spend(font_of_magic.points, 3) { gain_slot(2) }
+          }
+          "slot_3" when class_level >= 5 && left(font_of_magic.points) >= 5 {
+            if spend(font_of_magic.points, 5) { gain_slot(3) }
+          }
+          "slot_4" when class_level >= 7 && left(font_of_magic.points) >= 6 {
+            if spend(font_of_magic.points, 6) { gain_slot(4) }
+          }
+          "slot_5" when class_level >= 9 && left(font_of_magic.points) >= 7 {
+            if spend(font_of_magic.points, 7) { gain_slot(5) }
+          }
+        }
+      }
+    }
+  }
+  feature asi "Ability Score Improvement" { choose feat standard_feats() category general }
+  feature sorcerous_restoration "Sorcerous Restoration" {
+    on short_rest once long ask "sorcerous_restoration" when left(font_of_magic.points) < class_level {
+      regain(font_of_magic.points, class_level / 2)
+    }
+  }
+  feature sorcery_incarnate "Sorcery Incarnate" { }
+  feature epic_boon "Epic Boon" { choose feat 1 category epic_boon }
+  feature arcane_apotheosis "Arcane Apotheosis" { }
+
+  // The options are plain markers; the hooks here ask once per spell which of them to use.
+  feature metamagic "Metamagic" {
+    choose option class_level >= 17 ? 6 : class_level >= 10 ? 4 : 2 renew level from [
+      careful_spell distant_spell empowered_spell extended_spell heightened_spell quickened_spell
+      seeking_spell subtle_spell transmuted_spell twinned_spell
+    ]
+    vars careful = 0, heightened = 0, free_spent = 0
+    feature careful_spell "Careful Spell" { }
+    feature distant_spell "Distant Spell" { }
+    feature empowered_spell "Empowered Spell" { }
+    feature extended_spell "Extended Spell" { }
+    feature heightened_spell "Heightened Spell" { }
+    feature quickened_spell "Quickened Spell" { }
+    feature seeking_spell "Seeking Spell" { }
+    feature subtle_spell "Subtle Spell" { }
+    feature transmuted_spell "Transmuted Spell" { }
+    feature twinned_spell "Twinned Spell" { }
+
+    on turn_start { free_spent = 0 }
+    on declare when cast_spell != none && metamagic_budget(free_spent) >= 1 {
+      careful = 0
+      heightened = 0
+      let picks = has(self, sorcery_incarnate) && has(self, innate_sorcery.unleashed) ? 2 : 1
+      while picks > 0 {
+        picks -= 1
+        let price = 1
+        let budget = metamagic_budget(free_spent)
+        choose "metamagic" {
+          "none" { picks = 0; price = 0 }
+          "careful_spell" when has(self, careful_spell) && forces_save && careful == 0 && budget >= 1 { careful = 1 }
+          "distant_spell" when has(self, distant_spell) && use_range >= 5 && budget >= 1 { scale_range(2, 30) }
+          "extended_spell" when has(self, extended_spell) && spell_seconds >= 60 && budget >= 1 {
+            scale_duration(2, 24 hours)
+            if cast_spell.concentration {
+              apply(self, extended_focus, until: until_long_rest(), var: cast_spell, free: true)
+            }
+          }
+          "heightened_spell" when has(self, heightened_spell) && forces_save && heightened == 0 && budget >= 2 {
+            heightened = 1
+            price = 2
+          }
+          "quickened_spell" when has(self, quickened_spell) && may_quicken() && budget >= 2 {
+            quicken()
+            price = 2
+          }
+          "subtle_spell" when has(self, subtle_spell) && budget >= 1 { without_components() }
+          "transmuted_spell" when has(self, transmuted_spell) && deals_damage && budget >= 1 {
+            swap_damage([damage_type@acid, damage_type@cold, damage_type@fire, damage_type@lightning,
+                         damage_type@poison, damage_type@thunder],
+                        pick_damage([acid cold fire lightning poison thunder]))
+          }
+          "twinned_spell" when has(self, twinned_spell) && adds_targets && budget >= 1 { raise_slot(1) }
+        }
+        if price > 0 { if free_metamagic(free_spent) { free_spent = 1 } else { spend(font_of_magic.points, price) } }
+      }
+    }
+    on cast when careful == 1 {
+      careful = 0
+      protect(pick(targets, max(mod(cha), 1), "careful_spell", optional: true))
+    }
+    on cast when heightened == 1 {
+      heightened = 0
+      if count(targets) > 0 { heighten(pick_one(targets, "heightened_spell")) }
+    }
+    on damage_rolled ask "empowered_spell"
+      when has(self, empowered_spell) && by_spell != none && metamagic_budget(free_spent) >= 1 {
+      if free_metamagic(free_spent) { free_spent = 1 } else { spend(font_of_magic.points) }
+      reroll_dice(max(mod(cha), 1))
+    }
+    on attack_miss ask "seeking_spell"
+      when has(self, seeking_spell) && with_spell && metamagic_budget(free_spent) >= 1 {
+      if free_metamagic(free_spent) { free_spent = 1 } else { spend(font_of_magic.points) }
+      redo_attack()
+    }
+    effect extended_focus "Extended Spell" (which) { advantage concentration when self.concentration == which }
+  }
+}
+
+// Arcane Apotheosis: one option on each of the sorcerer's turns costs nothing.
+fn free_metamagic(free_spent: int) -> bool =
+  has(self, sorcerer.arcane_apotheosis) && has(self, sorcerer.innate_sorcery.unleashed) && my_turn && free_spent == 0
+fn metamagic_budget(free_spent: int) -> int = free_metamagic(free_spent) ? 99 : left(sorcerer.font_of_magic.points)
+
+subclass draconic_sorcery "Draconic Sorcery" of sorcerer {
+  level 3 [draconic_resilience draconic_spells]
+  level 6 [elemental_affinity]
+  level 14 [dragon_wings]
+  level 18 [dragon_companion]
+
+  feature draconic_resilience "Draconic Resilience" {
+    bonus max_hp class_level
+    set ac 10 + mod(dex) + mod(cha) when self.armor == 0
+  }
+  feature draconic_spells "Draconic Spells" {
+    grant_spell alter_self level 3
+    grant_spell chromatic_orb level 3
+    grant_spell command level 3
+    grant_spell dragons_breath level 3
+    grant_spell fear level 5
+    grant_spell fly level 5
+    grant_spell arcane_eye level 7
+    grant_spell charm_monster level 7
+    grant_spell legend_lore level 9
+    grant_spell summon_dragon level 9
+  }
+  feature elemental_affinity "Elemental Affinity" {
+    choose damage 1 from [acid cold fire lightning poison]
+    resist by chosen()
+    vars added = false // to one damage roll of each spell cast
+    on declare when cast_spell != none { added = false }
+    on damage_roll when !added && by_spell != none && cast_spell == by_spell && has_type(chosen()) {
+      added = true
+      add_damage(typed(mod(cha), chosen()))
+    }
+  }
+  feature dragon_wings "Dragon Wings" {
+    bonus_action spread "Dragon Wings" {
+      uses 1 per long
+      use { apply(self, wings, dur: 1 hour) }
+    }
+    free_action renew "Restore Dragon Wings" {
+      requires uses_left(spread) == 0 "still_available"
+      spend sorcerer.font_of_magic.points 3
+      use { regain_uses(spread) }
+    }
+    effect wings "Dragon Wings" {
+      floor speed.fly 60
+      free_action fold "Dismiss the Wings" { use { remove(self, wings) } }
+    }
+  }
+  feature dragon_companion "Dragon Companion" {
+    grant_spell summon_dragon uses 1 per long
+    on declare when cast_spell == summon_dragon {
+      without_components(only_material: true)
+      if confirm("without_concentration") { without_concentration(); set_duration(1 minute) }
+    }
+  }
+}

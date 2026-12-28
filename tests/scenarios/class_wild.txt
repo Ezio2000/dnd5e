@@ -1,0 +1,102 @@
+# Druid (Circle of the Land): Wild Shape, Land's Aid, Natural Recovery.
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"druid","level":6,"name":"Hero","at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","background":"criminal","ability_method":"manual","abilities.str":10,"abilities.dex":14,"abilities.con":14,"abilities.int":10,"abilities.wis":16,"abilities.cha":10,"increase_by_two":"con","increase_by_one":"dex","class_equipment":"b","druid.primal_order.option":"warden","druid.wild_shape.form":"wolf,rat,cat,mule","druid.asi.feat":"ability_score_improvement","ability_score_improvement.ability":"wis,wis","circle_of_the_land.circle_spells.option":"arid"}}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"spell_dc":15,"resources":[{"resource":"druid.wild_shape.uses","left":3}],"spells":[{"spell":"fireball","always":true}]}}
+{"op":"use","actor":"$hero","action":"druid.wild_shape.change","choices":{"form":"wolf"}}
++ form_changed {"form":"wolf"}
++ temp_hp {"amount":6}
+# The beast's body, the druid's mind; Hit Points stay the druid's.
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"ac":12,"form":"wolf","max_hp":57,"size":"medium","speeds":{"walk":40},"abilities":{"str":{"score":14},"dex":{"score":15},"con":{"score":12},"int":{"score":10},"wis":{"score":18}}}}
+# No spellcasting in this shape
+{"op":"cast","actor":"$hero","spell":"fire_bolt","target":"$hero"}
+= {"status":"spell_not_prepared"}
+@ogre {"op":"spawn","monster":"gladiator","at":[6,5,0,1],"team":2}
+dice 18 3
+{"op":"use","actor":"$hero","action":"wolf.bite","target":"$ogre","choices":{"react":"decline"}}
++ damage {"target":"$ogre","amount":5}
++ condition {"who":"$ogre","condition":"prone","active":true}
+{"op":"use","actor":"$hero","action":"druid.wild_shape.beast_shape.revert"}
++ form_changed {"form":null}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"form":null,"abilities":{"con":{"score":16}}}}
+# Land's Aid: 2d6 necrotic and healing around a point
+{"op":"damage","target":"$hero","dice":"30","type":"fire"}
+dice 3 3 1 5 5
+{"op":"use","actor":"$hero","action":"circle_of_the_land.lands_aid.bloom","at":[7,5,0,1],"choices":{"choose_affected":"$ogre","who_is_healed":"$hero"}}
++ damage {"target":"$ogre","amount":6,"damage_type":"necrotic"}
++ healing {"target":"$hero","amount":10}
+{"op":"give_item","target":"$hero","item":"component_pouch"}
+# Natural Recovery during a Short Rest: slots worth half the level, rounded up
+{"op":"cast","actor":"$hero","spell":"fireball","level":3,"at":[20,5,0,1]}
+{"op":"short_rest","targets":["$hero"],"choices":{"spend_hit_die":"no","natural_recovery":"yes","slot":"slot_3","spent_slot":"slot_3"}}
++ spell_slot {"level":3,"left":3}
+
+# Ranger (Hunter): Hunter's Mark, Colossus Slayer, Roving.
+seed 1
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"ranger","level":6,"name":"Hero","at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","background":"criminal","ability_method":"manual","abilities.str":10,"abilities.dex":16,"abilities.con":14,"abilities.int":10,"abilities.wis":14,"abilities.cha":10,"increase_by_two":"dex","increase_by_one":"con","class_equipment":"b","ranger.fighting_style.option":"style_feat","ranger.fighting_style.style_feat.feat":"archery","ranger.asi.feat":"ability_score_improvement","ability_score_improvement.ability":"dex,dex","hunter.hunters_prey.option":"colossus_slayer","ranger.weapon_mastery.mastery":"dagger,spear"}}
+@ogre {"op":"spawn","monster":"ogre","at":[15,5,0,1],"team":2}
+@bow {"op":"give_item","target":"$hero","item":"longbow"}
+@arrows {"op":"give_item","target":"$hero","item":"arrow","quantity":20}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"speeds":{"walk":40,"climb":40,"swim":40},"spells":[{"spell":"hunters_mark","always":true,"free_castings":3}]}}
+{"op":"cast","actor":"$hero","spell":"hunters_mark","target":"$ogre","choices":{"slot":"free"}}
++ spell_cast {"slot_spent":null}
++ concentration {"active":true}
+# +5 Dexterity, +3 proficiency, +2 Archery; 1d8 + 5, and 1d6 force
+dice 5 8 6
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$bow"}
++ d20_test {"kind":"attack","total":15}
++ damage {"amount":13,"damage_type":"piercing"}
++ damage {"amount":6,"damage_type":"force"}
+# The target is wounded: Colossus Slayer 1d8
+dice 5 8 6 7
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$bow"}
++ damage {"damage_type":"piercing","amount":"19..20"}
+
+# --- Nature's Sanctuary: Half Cover, which doesn't add to other cover, and the land's Resistance; it moves 60 feet at most
+seed 5
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
+@druid auto {"op":"create_character","class":"druid","level":14,"name":"Druid","at":[10,10],"team":1,"choices":{"circle_of_the_land.circle_spells.option":"arid"}}
+@ally {"op":"spawn","monster":"ogre","at":[20,10],"team":1,"name":"Ally"}
+@foe {"op":"spawn","monster":"bandit","at":[25,10],"team":2,"name":"Foe"}
+{"op":"use","actor":"$druid","action":"circle_of_the_land.natures_sanctuary.grow","at":[19,9]}
+dice 10
+{"op":"use","actor":"$foe","action":"bandit.light_crossbow","target":"$ally"}
++ attack {"target":"$ally","cover":1,"ac":13}
+{"op":"terrain","terrain":"low_wall","cells":[[23,9],[23,10],[23,11]]}
+dice 10
+{"op":"use","actor":"$foe","action":"bandit.light_crossbow","target":"$ally"}
++ attack {"target":"$ally","cover":1,"ac":13}
+{"op":"damage","target":"$ally","dice":"10","type":"fire"}
++ damage {"target":"$ally","amount":5,"resisted":true}
+{"op":"use","actor":"$druid","action":"circle_of_the_land.natures_sanctuary.sanctuary.move_sanctuary","at":[33,9]}
+= {"error":{"reason":"too_far_away"}}
+{"op":"use","actor":"$druid","action":"circle_of_the_land.natures_sanctuary.sanctuary.move_sanctuary","at":[29,9]}
++ zone_moved {}
+dice 10
+{"op":"use","actor":"$druid","action":"druid.wild_companion.call","at":[11,10],"choices":{"wild_companion":"wild_shape","stat_block":"cat"}}
+@cat {"op":"spawn","monster":"cat","at":[40,20],"team":1}
+{"op":"apply","target":"$druid","effect":"stunned"}
++ zone_removed {}
+
+# --- Horde Breaker: a second attack against somebody next to the target, once a turn, not against anybody attacked already
+seed 4
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@ran auto {"op":"create_character","class":"ranger","level":5,"name":"Ran","at":[6,6],"team":1,"choices":{"hunter.hunters_prey.option":"horde_breaker"}}
+@a {"op":"spawn","monster":"ogre","at":[7,4],"team":2,"name":"A"}
+@b {"op":"spawn","monster":"ogre","at":[7,6],"team":2,"name":"B"}
+@sword {"op":"give_item","target":"$ran","item":"greatsword"}
+{"op":"equip","actor":"$ran","item":"$sword"}
+dice 20 5 4
+{"op":"start_combat","choices":{"alert_swap":false}}
+dice 15 1 1 15 2 2
+{"op":"attack","actor":"$ran","target":"$a","item":"$sword","choices":{"horde_breaker":"yes","horde_breaker_target":"$b"}}
++ attack {"target":"$a","hit":true}
++ attack {"target":"$b","hit":true}
+dice 15 1 1
+{"op":"attack","actor":"$ran","target":"$b","item":"$sword"}
++ attack {"target":"$b","hit":true}
+= {"status":"ok"}

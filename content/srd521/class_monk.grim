@@ -1,0 +1,267 @@
+// SRD 5.2.1 Monk and Warrior of the Open Hand.
+
+fn is_monk_weapon(w: item) -> bool =
+  weapon_is(w, "melee") && (weapon_is(w, "simple") || (weapon_is(w, "martial") && weapon_is(w, "light")))
+fn unarmored() -> bool = self.armor == 0 && !self.has_shield
+fn focus_dc() -> int = 8 + mod(wis) + pb
+fn martial_die(n: int) -> dice = dice(n, level_in(monk) >= 17 ? 12 : level_in(monk) >= 11 ? 10 : level_in(monk) >= 5 ? 8 : 6)
+
+class monk "Monk" {
+  hit_die 8
+  primary both [dex wis]
+  saves [str dex]
+  choose skill 2 from [acrobatics athletics history insight religion stealth]
+  weapons [simple]
+  weapons [martial] with [light]
+  choose tool 1 from [
+    alchemists_supplies brewers_supplies calligraphers_supplies carpenters_tools cartographers_tools
+    cobblers_tools cooks_utensils glassblowers_tools jewelers_tools leatherworkers_tools masons_tools
+    painters_supplies potters_tools smiths_tools tinkers_tools weavers_tools woodcarvers_tools
+    bagpipes drum dulcimer flute horn lute lyre pan_flute shawm viol
+  ]
+  standard_array 12 15 13 10 14 8
+  subclass_level 3
+  multiclass { }
+  equipment a {
+    gp 11
+    items [spear dagger*5 explorers_pack]
+    choice [
+      alchemists_supplies brewers_supplies calligraphers_supplies carpenters_tools cartographers_tools
+      cobblers_tools cooks_utensils glassblowers_tools jewelers_tools leatherworkers_tools masons_tools
+      painters_supplies potters_tools smiths_tools tinkers_tools weavers_tools woodcarvers_tools
+      bagpipes drum dulcimer flute horn lute lyre pan_flute shawm viol
+    ]
+  }
+  equipment b { gp 50 }
+
+  column unarmored_movement [0 10 10 10 10 15 15 15 15 20 20 20 20 25 25 25 25 30]
+
+  level 1 [martial_arts unarmored_defense]
+  level 2 [monks_focus unarmored_movement uncanny_metabolism]
+  level 3 [deflect_attacks]
+  level 4 [asi slow_fall]
+  level 5 [extra_attack stunning_strike]
+  level 6 [empowered_strikes]
+  level 7 [evasion]
+  level 9 [acrobatic_movement]
+  level 10 [heightened_focus self_restoration]
+  level 13 [deflect_energy]
+  level 14 [disciplined_survivor]
+  level 15 [perfect_focus]
+  level 18 [superior_defense]
+  level 19 [epic_boon]
+  level 20 [body_and_mind]
+
+  feature martial_arts "Martial Arts" {
+    tags [nimble_strikes] // Dexterity may set the DC of grapples and shoves
+    active unarmored() && (held(self) == none || is_monk_weapon(held(self)))
+      && (held(self, off: true) == none || is_monk_weapon(held(self, off: true)))
+    set weapon_dice martial_die(1) when unarmed || is_monk_weapon(weapon)
+    attack_ability [dex] when unarmed || is_monk_weapon(weapon)
+    bonus_action bonus_strike "Bonus Unarmed Strike" {
+      target any
+      range touch
+      use { any_unarmed_strike(target) }
+    }
+  }
+  feature unarmored_defense "Unarmored Defense" { set ac 10 + mod(dex) + mod(wis) when unarmored() }
+
+  feature monks_focus "Monk's Focus" {
+    resource points "Focus Points" { max class_level; short all }
+    bonus_action flurry_of_blows "Flurry of Blows" {
+      spend monks_focus.points
+      target any
+      range touch
+      use {
+        apply(self, flurrying, until: this_turn())
+        any_unarmed_strike(target)
+        for i in 2..(has(self, heightened_focus) ? 3 : 2) {
+          let foes = creatures_near(self, 5) where !it.dead && !is_ally(self, it)
+          if count(foes) > 0 { any_unarmed_strike(pick_one(foes, "flurry_target")) }
+        }
+        remove(self, flurrying)
+      }
+    }
+    effect flurrying "Flurry of Blows" { secret }
+    bonus_action patient_defense "Patient Defense" { use { perform(disengage) } }
+    bonus_action focused_defense "Patient Defense (Focus)" {
+      spend monks_focus.points
+      use {
+        perform(disengage)
+        perform(dodge)
+        if has(self, heightened_focus) { temp_hp(self, martial_die(2)) }
+      }
+    }
+    bonus_action step_of_the_wind "Step of the Wind" { use { perform(dash) } }
+    bonus_action focused_step "Step of the Wind (Focus)" {
+      spend monks_focus.points
+      use {
+        perform(disengage)
+        perform(dash)
+        apply(self, windborne, until: this_turn())
+        if has(self, heightened_focus) {
+          let friends = allies_near(self, 5) where it.size <= large
+          let friend = pick(friends, 1, "carry_along", optional: true)
+          each f in friend { apply(self, leading, until: this_turn(), var: f) }
+        }
+      }
+    }
+    effect windborne "Step of the Wind" { mult jump 2 }
+    effect leading "Leading an Ally" (friend) { on moved { bring_along(friend) } }
+  }
+  feature unarmored_movement "Unarmored Movement" {
+    bonus speed col("unarmored_movement") when unarmored()
+  }
+  feature uncanny_metabolism "Uncanny Metabolism" {
+    on init_rolled once long ask "uncanny_metabolism" when left(monks_focus.points) < class_level {
+      regain(monks_focus.points, class_level)
+      heal(self, martial_die(1) + class_level)
+    }
+  }
+  feature deflect_attacks "Deflect Attacks" {
+    reaction deflect "Deflect Attacks" {
+      trigger take_damage
+        when is_attack && hit && amount > 0
+             && (has_type(bludgeoning) || has_type(piercing) || has_type(slashing) || has(self, deflect_energy))
+      use {
+        let cut = roll(1d10) + mod(dex) + class_level
+        let stopped = cut >= amount
+        reduce(cut)
+        if stopped && left(monks_focus.points) > 0 {
+          let foes = creatures_near(self, melee ? 5 : 60) where can_see(self, it)
+          let victim = pick(foes, 1, "redirect_attack", optional: true)
+          each v in victim {
+            if spend(monks_focus.points) && !save(v, dex, focus_dc()) {
+              damage(v, typed(martial_die(2) + mod(dex), weapon_type))
+            }
+          }
+        }
+      }
+    }
+  }
+  feature asi "Ability Score Improvement" { choose feat standard_feats() category general }
+  feature slow_fall "Slow Fall" {
+    reaction land_softly "Slow Fall" {
+      trigger take_damage when falling
+      use { reduce(5 * class_level) }
+    }
+  }
+  feature stunning_strike "Stunning Strike" {
+    on attack_done once turn ask "stunning_strike"
+      when hit && !target.is_object && (unarmed || is_monk_weapon(weapon)) && left(monks_focus.points) > 0 {
+      if spend(monks_focus.points) {
+        if !save(target, con, focus_dc()) { apply(target, stunned, until: start_of(self)) }
+        else { apply(target, off_balance, until: start_of(self)) }
+      }
+    }
+    effect off_balance "Off Balance" {
+      vars spent = 0
+      mult speed 1/2
+      on attack_roll as target when spent == 0 { spent = 1; advantage() }
+    }
+  }
+  feature empowered_strikes "Empowered Strikes" {
+    on damage_roll ask "empowered_strikes" when is_attack && unarmed { set_damage_type(force) }
+  }
+  // Up walls and across water, but only while moving: without other support it falls at the end of its turn.
+  feature acrobatic_movement "Acrobatic Movement" {
+    active unarmored() && (!self.in_combat || my_turn)
+    flags [spider_climb water_walk]
+  }
+  feature heightened_focus "Heightened Focus" { }
+  feature self_restoration "Self-Restoration" {
+    tags [fasts_safely]
+    on turn_end when has(self, charmed) || has(self, frightened) || has(self, poisoned) || tagged(self, "silent_poison") {
+      choose "self_restoration" {
+        "charmed" when has(self, charmed) { remove(self, charmed) }
+        "frightened" when has(self, frightened) { remove(self, frightened) }
+        "poisoned" when has(self, poisoned) || tagged(self, "silent_poison") { remove(self, poisoned) }
+        "none" { }
+      }
+    }
+  }
+  feature deflect_energy "Deflect Energy" { }
+  feature disciplined_survivor "Disciplined Survivor" {
+    prof save [str dex con int wis cha]
+    on save_rolled ask "disciplined_survivor" when !success && left(monks_focus.points) > 0 {
+      if spend(monks_focus.points) { reroll() }
+    }
+  }
+  feature perfect_focus "Perfect Focus" {
+    on init_rolled when left(monks_focus.points) < 4 { regain(monks_focus.points, 4 - left(monks_focus.points)) }
+  }
+  feature superior_defense "Superior Defense" {
+    on turn_start ask "superior_defense" when left(monks_focus.points) >= 3 && !has(self, fortified) {
+      if spend(monks_focus.points, 3) { apply(self, fortified, dur: 1 minute) }
+    }
+    effect fortified "Superior Defense" {
+      resist all except [force]
+      on gained when has(self, incapacitated) { end }
+    }
+  }
+  feature epic_boon "Epic Boon" { choose feat 1 category epic_boon }
+  feature body_and_mind "Body and Mind" {
+    on begin { raise_ability(self, dex, 4, 25); raise_ability(self, wis, 4, 25) }
+  }
+}
+
+subclass warrior_of_the_open_hand "Warrior of the Open Hand" of monk {
+  level 3 [open_hand_technique]
+  level 6 [wholeness_of_body]
+  level 11 [fleet_step]
+  level 17 [quivering_palm]
+
+  feature open_hand_technique "Open Hand Technique" {
+    on attack_done when hit && unarmed && !target.is_object && has(self, monk.monks_focus.flurrying) {
+      choose "open_hand_technique" {
+        "addle" { apply(target, addled, until: start_of(target)) }
+        "push" { if !save(target, str, focus_dc()) { push(target, 15, self) } }
+        "topple" { if !save(target, dex, focus_dc()) { apply(target, prone) } }
+        "none" { }
+      }
+    }
+    effect addled "Addled" { flag cant_opportunity }
+  }
+  feature wholeness_of_body "Wholeness of Body" {
+    bonus_action mend "Wholeness of Body" {
+      uses max(mod(wis), 1) per long
+      use { heal(self, max(roll(martial_die(1)) + mod(wis), 1)) }
+    }
+  }
+  feature fleet_step "Fleet Step" {
+    on used when with_bonus_action && action != monk.monks_focus.step_of_the_wind
+                 && action != monk.monks_focus.focused_step {
+      choose "fleet_step" {
+        "step_of_the_wind" { perform(monk.monks_focus.step_of_the_wind) }
+        "step_of_the_wind_focus" when left(monk.monks_focus.points) > 0 { perform(monk.monks_focus.focused_step) }
+        "none" { }
+      }
+    }
+  }
+  feature quivering_palm "Quivering Palm" {
+    vars prey = none
+    on attack_done ask "quivering_palm"
+      when hit && unarmed && !target.is_object && !target.dead && left(monk.monks_focus.points) >= 4
+           && !has(prey, vibrations, self) {
+      if spend(monk.monks_focus.points, 4) {
+        prey = target
+        apply(target, vibrations, dur: class_level * 1 day)
+      }
+    }
+    effect vibrations "Lethal Vibrations" { }
+    action release "End the Vibrations" {
+      cost attack
+      requires has(prey, vibrations, self) && !away(prey) "no_vibrations"
+      use {
+        let victim = prey
+        prey = none
+        remove(victim, vibrations)
+        save_half(victim, con, 10d12 force, focus_dc())
+      }
+    }
+    free_action still "Still the Vibrations" {
+      requires has(prey, vibrations, self) "no_vibrations"
+      use { remove(prey, vibrations); prey = none }
+    }
+  }
+}

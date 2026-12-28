@@ -1,0 +1,1202 @@
+// SRD 5.2.1 magic items: Magic items, A to D.
+
+armor adamantine_armor "Adamantine Armor" {
+  rarity uncommon; base [breastplate chain_shirt half_plate_armor scale_mail chain_mail plate_armor ring_mail splint_armor]; slot armor
+  flag no_crit_against
+}
+
+ammunition ammunition_1 "+1 Ammunition" {
+  rarity uncommon; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
+  magic_bonus 1
+  on attack_done when hit { plain_ammunition() }
+}
+
+ammunition ammunition_2 "+2 Ammunition" {
+  rarity rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
+  magic_bonus 2
+  on attack_done when hit { plain_ammunition() }
+}
+
+ammunition ammunition_3 "+3 Ammunition" {
+  rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
+  magic_bonus 3
+  on attack_done when hit { plain_ammunition() }
+}
+
+ammunition ammunition_of_slaying_aberration "Ammunition of Slaying (Aberration)" {
+  rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
+  on attack_done when hit && target.type == aberration { save_half(target, con, 6d10 force, 17); plain_ammunition() }
+}
+ammunition ammunition_of_slaying_beast "Ammunition of Slaying (Beast)" {
+  rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
+  on attack_done when hit && target.type == beast { save_half(target, con, 6d10 force, 17); plain_ammunition() }
+}
+ammunition ammunition_of_slaying_celestial "Ammunition of Slaying (Celestial)" {
+  rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
+  on attack_done when hit && target.type == celestial { save_half(target, con, 6d10 force, 17); plain_ammunition() }
+}
+ammunition ammunition_of_slaying_construct "Ammunition of Slaying (Construct)" {
+  rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
+  on attack_done when hit && target.type == construct { save_half(target, con, 6d10 force, 17); plain_ammunition() }
+}
+ammunition ammunition_of_slaying_dragon "Ammunition of Slaying (Dragon)" {
+  rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
+  on attack_done when hit && target.type == dragon { save_half(target, con, 6d10 force, 17); plain_ammunition() }
+}
+ammunition ammunition_of_slaying_elemental "Ammunition of Slaying (Elemental)" {
+  rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
+  on attack_done when hit && target.type == elemental { save_half(target, con, 6d10 force, 17); plain_ammunition() }
+}
+ammunition ammunition_of_slaying_fey "Ammunition of Slaying (Fey)" {
+  rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
+  on attack_done when hit && target.type == fey { save_half(target, con, 6d10 force, 17); plain_ammunition() }
+}
+ammunition ammunition_of_slaying_fiend "Ammunition of Slaying (Fiend)" {
+  rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
+  on attack_done when hit && target.type == fiend { save_half(target, con, 6d10 force, 17); plain_ammunition() }
+}
+ammunition ammunition_of_slaying_giant "Ammunition of Slaying (Giant)" {
+  rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
+  on attack_done when hit && target.type == giant { save_half(target, con, 6d10 force, 17); plain_ammunition() }
+}
+ammunition ammunition_of_slaying_humanoid "Ammunition of Slaying (Humanoid)" {
+  rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
+  on attack_done when hit && target.type == humanoid { save_half(target, con, 6d10 force, 17); plain_ammunition() }
+}
+ammunition ammunition_of_slaying_monstrosity "Ammunition of Slaying (Monstrosity)" {
+  rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
+  on attack_done when hit && target.type == monstrosity { save_half(target, con, 6d10 force, 17); plain_ammunition() }
+}
+ammunition ammunition_of_slaying_ooze "Ammunition of Slaying (Ooze)" {
+  rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
+  on attack_done when hit && target.type == ooze { save_half(target, con, 6d10 force, 17); plain_ammunition() }
+}
+ammunition ammunition_of_slaying_plant "Ammunition of Slaying (Plant)" {
+  rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
+  on attack_done when hit && target.type == plant { save_half(target, con, 6d10 force, 17); plain_ammunition() }
+}
+ammunition ammunition_of_slaying_undead "Ammunition of Slaying (Undead)" {
+  rarity very_rare; base [arrow bolt firearm_bullet sling_bullet needle]; stackable
+  on attack_done when hit && target.type == undead { save_half(target, con, 6d10 force, 17); plain_ammunition() }
+}
+
+wondrous amulet_of_health "Amulet of Health" {
+  rarity rare; attunement; slot neck
+  floor ability.con 19
+}
+
+wondrous amulet_of_proof_against_detection_and_location "Amulet of Proof against Detection and Location" {
+  rarity uncommon; attunement; slot neck
+  flag no_divination
+}
+
+wondrous amulet_of_the_planes "Amulet of the Planes" {
+  rarity very_rare; attunement; slot neck
+  action planar_travel "Name a Place on Another Plane" {
+    magic
+    use {
+      if check(self, arcana, 15) { cast(plane_shift) }
+      else {
+        let r = roll_on(planar_mishap)
+        each t in both(self, creatures_near(self, 15)) { send_away(t) }
+      }
+    }
+  }
+}
+table planar_mishap "Amulet of the Planes Mishaps" {
+  dice 1d100
+  row 1..60 "a random location on the plane you named"
+  row 61..70 "a random location on an Inner Plane, the Feywild or the Shadowfell" { roll_on(inner_planes) }
+  row 71..80 "a random location on a good or neutral Outer Plane" { roll_on(upper_planes) }
+  row 81..90 "a random location on an evil or chaotic Outer Plane" { roll_on(lower_planes) }
+  row 91..100 "a random location on the Astral Plane"
+}
+table inner_planes "Inner Planes" {
+  dice 1d6
+  row 1 "the Plane of Air"
+  row 2 "the Plane of Earth"
+  row 3 "the Plane of Fire"
+  row 4 "the Plane of Water"
+  row 5 "the Feywild"
+  row 6 "the Shadowfell"
+}
+table upper_planes "Outer Planes of Good and Order" {
+  dice 1d8
+  row 1 "Arborea"
+  row 2 "Arcadia"
+  row 3 "the Beastlands"
+  row 4 "Bytopia"
+  row 5 "Elysium"
+  row 6 "Mechanus"
+  row 7 "Mount Celestia"
+  row 8 "Ysgard"
+}
+table lower_planes "Outer Planes of Evil and Chaos" {
+  dice 1d8
+  row 1 "the Abyss"
+  row 2 "Acheron"
+  row 3 "Carceri"
+  row 4 "Gehenna"
+  row 5 "Hades"
+  row 6 "Limbo"
+  row 7 "the Nine Hells"
+  row 8 "Pandemonium"
+}
+
+armor animated_shield "Animated Shield" {
+  rarity very_rare; attunement; base shield; slot off_hand
+  bonus_action animate "Animate the Shield" {
+    requires !has(self, hovering_shield) "already_animated"
+    use { apply(self, hovering_shield, dur: 1 minute) }
+  }
+}
+effect hovering_shield "Animated Shield" {
+  text "The Shield protects its owner without taking up a hand."
+  flag shield_hovers
+  on gained when has(self, incapacitated) { end }
+  bonus_action still "Still the Shield" { use { remove(self, hovering_shield) } }
+}
+
+wondrous apparatus_of_the_crab "Apparatus of the Crab" {
+  rarity legendary
+  weight 500
+  action deploy "Climb into the Apparatus" {
+    utilize; target point ground; range 5
+    use { summon(crab_apparatus, at: point); consume(item) }
+  }
+}
+object crab_apparatus "Apparatus of the Crab" {
+  size large; ac 20; hp 200
+  speed 30 swim 30
+  abilities 20 10 16 1 3 1
+  immune [poison psychic]
+  text "Holds two Medium or smaller creatures and air for 10 hours. A Utilize action moves up to two of its ten levers."
+  attack claw "Claw" { melee +8 reach 5; hit 2d6 bludgeoning }
+  attack grab "Claw (Grab)" { melee +8 reach 5; on_hit { grapple(target, 15) } }
+  action eyes "Eyelike Fixtures" {
+    use { if has(self, crab_lights) { remove(self, crab_lights) } else { apply(self, crab_lights) } }
+  }
+}
+effect crab_lights "Eyelike Fixtures" { duration dispelled; light 30 30 }
+
+armor armor_1 "+1 Armor" {
+  rarity rare; base armor [light medium heavy]; slot armor
+  magic_bonus 1
+}
+
+armor armor_2 "+2 Armor" {
+  rarity very_rare; base armor [light medium heavy]; slot armor
+  magic_bonus 2
+}
+
+armor armor_3 "+3 Armor" {
+  rarity legendary; base armor [light medium heavy]; slot armor
+  magic_bonus 3
+}
+
+armor armor_of_invulnerability "Armor of Invulnerability" {
+  rarity legendary; attunement; base [plate_armor]; slot armor
+  resist [bludgeoning piercing slashing]
+  action metal_shell "Metal Shell" { magic; uses 1 per dawn; use { apply(self, metal_shell_, dur: 10 minutes) } }
+  on end { remove(self, metal_shell_) }
+}
+effect metal_shell_ "Metal Shell" { immune [bludgeoning piercing slashing] }
+
+armor armor_of_resistance_acid "Armor of Acid Resistance" {
+  rarity rare; attunement; base armor [light medium heavy]; slot armor
+  resist [acid]
+}
+armor armor_of_resistance_cold "Armor of Cold Resistance" {
+  rarity rare; attunement; base armor [light medium heavy]; slot armor
+  resist [cold]
+}
+armor armor_of_resistance_fire "Armor of Fire Resistance" {
+  rarity rare; attunement; base armor [light medium heavy]; slot armor
+  resist [fire]
+}
+armor armor_of_resistance_force "Armor of Force Resistance" {
+  rarity rare; attunement; base armor [light medium heavy]; slot armor
+  resist [force]
+}
+armor armor_of_resistance_lightning "Armor of Lightning Resistance" {
+  rarity rare; attunement; base armor [light medium heavy]; slot armor
+  resist [lightning]
+}
+armor armor_of_resistance_necrotic "Armor of Necrotic Resistance" {
+  rarity rare; attunement; base armor [light medium heavy]; slot armor
+  resist [necrotic]
+}
+armor armor_of_resistance_poison "Armor of Poison Resistance" {
+  rarity rare; attunement; base armor [light medium heavy]; slot armor
+  resist [poison]
+}
+armor armor_of_resistance_psychic "Armor of Psychic Resistance" {
+  rarity rare; attunement; base armor [light medium heavy]; slot armor
+  resist [psychic]
+}
+armor armor_of_resistance_radiant "Armor of Radiant Resistance" {
+  rarity rare; attunement; base armor [light medium heavy]; slot armor
+  resist [radiant]
+}
+armor armor_of_resistance_thunder "Armor of Thunder Resistance" {
+  rarity rare; attunement; base armor [light medium heavy]; slot armor
+  resist [thunder]
+}
+
+armor armor_of_vulnerability_bludgeoning "Armor of Vulnerability (Bludgeoning)" {
+  rarity rare; attunement; base armor [light medium heavy]; slot armor
+  cursed
+  resist [bludgeoning]
+  on begin { apply(self, armor_curse, var: damage_type@bludgeoning, free: true) }
+}
+armor armor_of_vulnerability_piercing "Armor of Vulnerability (Piercing)" {
+  rarity rare; attunement; base armor [light medium heavy]; slot armor
+  cursed
+  resist [piercing]
+  on begin { apply(self, armor_curse, var: damage_type@piercing, free: true) }
+}
+armor armor_of_vulnerability_slashing "Armor of Vulnerability (Slashing)" {
+  rarity rare; attunement; base armor [light medium heavy]; slot armor
+  cursed
+  resist [slashing]
+  on begin { apply(self, armor_curse, var: damage_type@slashing, free: true) }
+}
+curse armor_curse "Armor of Vulnerability" (spared) {
+  duration dispelled
+  vulnerable by spared == damage_type@bludgeoning ? damage_type@piercing : damage_type@bludgeoning
+  vulnerable by spared == damage_type@slashing ? damage_type@piercing : damage_type@slashing
+}
+
+armor arrow_catching_shield "Arrow-Catching Shield" {
+  rarity rare; attunement; base shield; slot off_hand
+  on attack_roll as target when ranged { bonus(-2) }
+  reaction intercept "Become the Target" {
+    trigger attack_declared as observer when ranged && distance(self, target) <= 5 && target != self
+    use { redirect_attack(self) }
+  }
+}
+
+wondrous bag_of_beans "Bag of Beans" {
+  rarity rare
+  weight 1/2; charges 3d4; used_up
+  action dump "Dump Beans out of the Bag" {
+    utilize; charges 1 up_to 12
+    use { save_half(both(self, creatures_near(self, 10)), dex, 5d4 force, 15) }
+  }
+  action plant "Plant and Water a Bean" {
+    time 1 minute; charges 1
+    target point ground; range 5
+    use {
+      let r = roll_on(bean_effects)
+      if r == 1 { give(self, bean_toadstool, roll(5d4)) }
+      if r >= 11 && r <= 20 {
+        let sprout = summon(treant, at: point)
+        if roll(1d6) % 2 == 1 { set_side(sprout, none) } // a Chaotic Evil one
+      }
+      if r >= 41 && r <= 50 { for i in 1..3 { summon(shrieker_fungus, at: point) } }
+      if r >= 61 && r <= 70 { set_side(summon(bulette, at: point), none) }
+      if r >= 81 && r <= 90 { give(self, rainbow_egg, roll(1d4) + 3) }
+    }
+  }
+}
+wondrous bean_toadstool "Toadstool from a Magic Bean" {
+  rarity rare
+  consumable; weight 0
+  action eat "Eat the Toadstool" {
+    utilize
+    use {
+      if roll(1d6) % 2 == 0 { temp_hp(self, 5d6); apply(self, toadstool_vigor) }
+      else if !save(self, con, 15) { damage(self, 5d6 poison); apply(self, poisoned, dur: 1 hour, free: true) }
+    }
+  }
+}
+effect toadstool_vigor "Toadstool Vigor" { duration 1 hour; on end { clear_temp_hp(self) } }
+wondrous rainbow_egg "Rainbow-Colored Egg" {
+  rarity rare
+  consumable; weight 0
+  action eat "Eat the Egg" {
+    utilize
+    use { if save(self, con, 20) { raise_ability(self, lowest_ability(), 1, 30) } else { damage(self, 10d6 force) } }
+  }
+}
+// A random one of the equally low ability scores.
+fn lowest_ability() -> ability {
+  let low = min(min(min(base_score(str), base_score(dex)), min(base_score(con), base_score(int))), min(base_score(wis), base_score(cha)))
+  for i in 1..100 {
+    let r = roll(1d6)
+    let a: ability = r == 1 ? ability@str : r == 2 ? ability@dex : r == 3 ? ability@con : r == 4 ? ability@int : r == 5 ? ability@wis : ability@cha
+    if base_score(a) == low { return a }
+  }
+  return str
+}
+table bean_effects "Bag of Beans" {
+  dice 1d100
+  row 1 "5d4 toadstools sprout: an odd roll of any die poisons whoever eats one (DC 15 Constitution, 5d6 Poison damage and Poisoned for 1 hour), an even roll grants 5d6 Temporary Hit Points for 1 hour"
+  row 2..10 "a geyser spouts water, beer, mayonnaise, tea, vinegar, wine or oil 30 feet into the air for 1d4 minutes"
+  row 11..20 "a Treant sprouts, Chaotic Evil on an odd roll of any die, else Chaotic Good"
+  row 21..30 "an animate stone statue in your likeness rises and urges others to find and attack you for 24 hours"
+  row 31..40 "a campfire with green flames burns for 24 hours or until extinguished"
+  row 41..50 "three Shrieker Fungi sprout"
+  row 51..60 "1d4 + 4 bright-pink toads crawl forth; one that is touched becomes a Large or smaller monster for 1 minute"
+  row 61..70 "a hungry Bulette burrows up and attacks"
+  row 71..80 "a fruit tree grows for 1 hour; 1d8 of its 1d10 + 20 fruits act as random potions"
+  row 81..90 "a nest of 1d4 + 3 rainbow-colored eggs: DC 20 Constitution, +1 to the lowest ability score or 10d6 Force damage"
+  row 91..95 "a pyramid with a burial chamber bursts upward; inside waits a Mummy, a Mummy Lord or another Undead"
+  row 96..100 "a giant beanstalk sprouts and leads wherever the game master chooses"
+}
+
+wondrous bag_of_devouring "Bag of Devouring" {
+  rarity very_rare
+  weight 5; capacity 60
+  text "Swallows whatever is stored in it once each day and spits it out on another plane."
+  action reach_in "Reach into the Bag" {
+    utilize
+    use { if roll(1d100) <= 50 { apply(self, in_the_maw, free: true) } }
+  }
+}
+action pull_out_of_maw "Pull a Creature out of the Bag of Devouring" {
+  universal
+  target creature other where has(it, in_the_maw); range touch
+  use {
+    if roll(1d100) <= 50 { apply(self, in_the_maw, free: true) } // the rescuer is pulled in as well
+    else if check(self, athletics, 20) { remove(target, in_the_maw) }
+  }
+}
+effect in_the_maw "Pulled into a Bag of Devouring" {
+  duration dispelled
+  conditions [restrained blinded]
+  on turn_start { destroy(self) }
+  action climb_out "Climb out of the Bag" { use { if check(self, athletics, 15) { remove(self, in_the_maw) } } }
+}
+
+wondrous bag_of_holding "Bag of Holding" {
+  rarity uncommon
+  tags [extradimensional]
+  weight 5; capacity 500
+}
+
+wondrous bag_of_tricks_gray "Gray Bag of Tricks" {
+  rarity uncommon
+  charges 3; recharge all dawn
+  action pull "Pull out a Fuzzy Object" {
+    magic; charges 1; target point; range 20
+    use {
+      let r = roll(1d8)
+      let m: monster = r == 1 ? monster@weasel : r == 2 ? monster@giant_rat : r == 3 ? monster@badger : r == 4 ? monster@boar
+        : r == 5 ? monster@panther : r == 6 ? monster@giant_badger : r == 7 ? monster@dire_wolf : monster@giant_elk
+      call_until_dawn(m, point)
+    }
+  }
+}
+
+wondrous bag_of_tricks_rust "Rust Bag of Tricks" {
+  rarity uncommon
+  charges 3; recharge all dawn
+  action pull "Pull out a Fuzzy Object" {
+    magic; charges 1; target point; range 20
+    use {
+      let r = roll(1d8)
+      let m: monster = r == 1 ? monster@rat : r == 2 ? monster@owl : r == 3 ? monster@mastiff : r == 4 ? monster@goat
+        : r == 5 ? monster@giant_goat : r == 6 ? monster@giant_boar : r == 7 ? monster@lion : monster@brown_bear
+      call_until_dawn(m, point)
+    }
+  }
+}
+
+wondrous bag_of_tricks_tan "Tan Bag of Tricks" {
+  rarity uncommon
+  charges 3; recharge all dawn
+  action pull "Pull out a Fuzzy Object" {
+    magic; charges 1; target point; range 20
+    use {
+      let r = roll(1d8)
+      let m: monster = r == 1 ? monster@jackal : r == 2 ? monster@ape : r == 3 ? monster@baboon : r == 4 ? monster@axe_beak
+        : r == 5 ? monster@black_bear : r == 6 ? monster@giant_weasel : r == 7 ? monster@giant_hyena : monster@tiger
+      call_until_dawn(m, point)
+    }
+  }
+}
+
+wondrous bead_of_force "Bead of Force" {
+  rarity rare
+  consumable; weight 1/16
+  action throw "Throw the Bead" {
+    magic; area sphere 10; range 60
+    use {
+      let held = save_negates(targets, dex, 5d4 force, 15)
+      each t in targets where !(it in held) { push(t, 10) }
+      create_zone(force_bubble, at: point, dur: 1 minute)
+      each t in held { apply(t, in_a_force_bubble, dur: 1 minute) }
+    }
+  }
+}
+zone force_bubble "Sphere of Force" { area sphere 10; blocks_move; confines; expels; blocks_line; wards_spells 9 }
+effect in_a_force_bubble "Enclosed in Force" {
+  text "The sphere weighs only 1 pound, no matter who is inside."
+  action roll_along "Push against the Sphere" {
+    utilize; target point; range unlimited
+    requires nearest_zone(force_bubble, 5) != none "not_in_a_sphere"
+    use {
+      let bubble = nearest_zone(force_bubble, 5)
+      if feet_between(bubble.point, point) > self.speed / 2 { refuse("too_far") }
+      roll_zone(bubble, point)
+    }
+  }
+}
+
+wondrous bead_of_nourishment "Bead of Nourishment" {
+  rarity common
+  consumable; weight 0
+  free_action eat "Eat the Bead" { use { nourish(self) } }
+}
+
+wondrous belt_of_dwarvenkind "Belt of Dwarvenkind" {
+  rarity rare; attunement; slot belt
+  language dwarvish
+  advantage check.persuasion when opponent != none && (is_species(opponent, dwarf) || (!opponent.is_pc && speaks(opponent, dwarvish)))
+  bonus ability.con min(2, max(0, 20 - base_score(con)))
+  sense darkvision 60
+  resist [poison]
+  advantage save when against(poisoned)
+  text "Each day at dawn there is a 50 percent chance of growing a full beard."
+}
+
+wondrous belt_of_hill_giant_strength "Belt of Giant Strength (Hill)" {
+  rarity rare; attunement; slot belt
+  floor ability.str 21
+}
+
+wondrous belt_of_frost_giant_strength "Belt of Giant Strength (Frost)" {
+  rarity very_rare; attunement; slot belt
+  floor ability.str 23
+}
+
+wondrous belt_of_stone_giant_strength "Belt of Giant Strength (Stone)" {
+  rarity very_rare; attunement; slot belt
+  floor ability.str 23
+}
+
+wondrous belt_of_fire_giant_strength "Belt of Giant Strength (Fire)" {
+  rarity very_rare; attunement; slot belt
+  floor ability.str 25
+}
+
+wondrous belt_of_cloud_giant_strength "Belt of Giant Strength (Cloud)" {
+  rarity legendary; attunement; slot belt
+  floor ability.str 27
+}
+
+wondrous belt_of_storm_giant_strength "Belt of Giant Strength (Storm)" {
+  rarity legendary; attunement; slot belt
+  floor ability.str 29
+}
+
+weapon berserker_axe "Berserker Axe" {
+  rarity rare; attunement; base [battleaxe greataxe halberd]; slot main_hand
+  cursed
+  magic_bonus 1
+  bonus max_hp level
+  disadvantage attack when with_weapon && weapon != item
+  on damaged when dealer != none && dealer != self && !has(self, axe_frenzy) {
+    if !save(self, wis, 15) { apply(self, axe_frenzy, free: true) }
+  }
+}
+effect axe_frenzy "Berserk" {
+  duration dispelled
+  text "Attacks the nearest creature it can see or hear, friend or foe."
+  flag controlled
+  on turn_start {
+    let near = creatures_near(self, 60) where can_see(self, it) || can_hear(self, it)
+    if count(near) == 0 { end }
+  }
+}
+
+wondrous boots_of_elvenkind "Boots of Elvenkind" {
+  rarity uncommon; slot feet
+  advantage check.stealth
+}
+
+wondrous boots_of_levitation "Boots of Levitation" {
+  rarity rare; attunement; slot feet
+  casts levitate self
+}
+
+wondrous boots_of_speed "Boots of Speed" {
+  rarity rare; attunement; slot feet
+  resource heels "Boots of Speed (Rounds)" { max 100; long all }
+  bonus_action click "Click the Heels" {
+    use {
+      if has(self, swift_heels) { remove(self, swift_heels) }
+      else if left(boots_of_speed.heels) > 0 { apply(self, swift_heels, free: true) }
+    }
+  }
+  on end { remove(self, swift_heels) }
+}
+effect swift_heels "Boots of Speed" {
+  duration dispelled
+  mult speed 2
+  disadvantage attack as target when opportunity
+  on turn_start { if !spend(boots_of_speed.heels) { end } }
+}
+
+wondrous boots_of_striding_and_springing "Boots of Striding and Springing" {
+  rarity uncommon; attunement; slot feet
+  floor speed.walk 30
+  tags [unburdened]
+  free_action spring "Spring" {
+    cost move 10; uses 1 per turn; turn_only
+    use { leap_to(self, pick_point(30)) }
+  }
+}
+
+wondrous boots_of_the_winterlands "Boots of the Winterlands" {
+  rarity uncommon; attunement; slot feet
+  resist [cold]
+  tags [ice_walk]
+}
+
+wondrous bowl_of_commanding_water_elementals "Bowl of Commanding Water Elementals" {
+  rarity rare
+  weight 3
+  action summon_elemental "Summon a Water Elemental" {
+    magic; uses 1 per dawn
+    use { call_creature(water_elemental, self.point, 1 hour, 1) }
+  }
+}
+
+wondrous bracers_of_archery "Bracers of Archery" {
+  rarity uncommon; attunement; slot arms
+  prof item [longbow shortbow]
+  bonus damage 2 when is_attack && hit && (item_is(weapon, longbow) || item_is(weapon, shortbow))
+}
+
+wondrous bracers_of_defense "Bracers of Defense" {
+  rarity rare; attunement; slot arms
+  bonus ac 2 when self.armor == 0 && !self.has_shield
+}
+
+wondrous brazier_of_commanding_fire_elementals "Brazier of Commanding Fire Elementals" {
+  rarity rare
+  weight 5
+  action summon_elemental "Summon a Fire Elemental" {
+    magic; uses 1 per dawn
+    use { call_creature(fire_elemental, self.point, 1 hour, 1) }
+  }
+}
+
+wondrous brooch_of_shielding "Brooch of Shielding" {
+  rarity uncommon; attunement; slot cloak
+  resist [force]
+  on take_damage when by_spell == magic_missile { negate() }
+}
+
+wondrous broom_of_flying "Broom of Flying" {
+  rarity uncommon; attunement
+  weight 3
+  action ride "Ride the Broom" { magic; use { apply(self, astride_broom, free: true) } }
+}
+effect astride_broom "Riding a Broom of Flying" {
+  duration dispelled
+  text "The broom can also be sent alone to a familiar place within 1 mile and called back."
+  floor speed.fly self.load > 400 ? 0 : self.load > 200 ? 30 : 50
+  on begin { lift(self, 5) }
+  on turn_end when !self.flying { end }
+  free_action dismount "Get off the Broom" { use { remove(self, astride_broom) } }
+}
+
+wondrous candle_of_invocation "Candle of Invocation" {
+  rarity very_rare; attunement
+  tags [lit_by_magic]
+  slot carried
+  weight 0; light 0 30; burns 4 hours; while_lit
+  on begin { create_zone(sacred_light, on: self) }
+  action open_gate "Open a Gate with the Candle" { magic; use { roll_on(outer_planes); cast(gate); consume(item) } }
+}
+table outer_planes "Outer Planes" {
+  dice 1d100
+  row 1..5 "the Abyss"
+  row 6..10 "Acheron"
+  row 11..17 "Arborea"
+  row 18..25 "Arcadia"
+  row 26..33 "the Beastlands"
+  row 34..41 "Bytopia"
+  row 42..46 "Carceri"
+  row 47..54 "Elysium"
+  row 55..59 "Gehenna"
+  row 60..64 "Hades"
+  row 65..69 "Limbo"
+  row 70..77 "Mechanus"
+  row 78..85 "Mount Celestia"
+  row 86..90 "the Nine Hells"
+  row 91..95 "Pandemonium"
+  row 96..100 "Ysgard"
+}
+zone sacred_light "Light of a Candle of Invocation" {
+  area emanation 30; affects any
+  inside {
+    advantage d20
+    on declare when cast_spell != none && cast_spell.level == 1 && slot_expended == 1
+                    && level_in(cleric) + level_in(druid) > 0 { keep_slot() }
+  }
+}
+
+wondrous cape_of_the_mountebank "Cape of the Mountebank" {
+  rarity rare; slot cloak
+  action brimstone_step "Dimension Door" {
+    magic; uses 1 per dawn
+    use { create_zone(brimstone_smoke, at: self.point, until: end_of(self)); cast(dimension_door) }
+  }
+}
+zone brimstone_smoke "Cloud of Smoke" { area cube 5; obscured light }
+
+wondrous carpet_of_flying_small "Carpet of Flying (3 ft. × 5 ft.)" {
+  rarity very_rare
+  weight 5
+  action hover "Fly the Carpet" { magic; use { apply(self, on_a_carpet, var: 80, free: true) } }
+}
+effect on_a_carpet "Riding a Carpet of Flying" (feet) {
+  duration dispelled
+  text "A carpet carries 200, 400, 600 or 800 pounds depending on its size, twice that at half speed."
+  floor speed.fly self.load > 2 * carpet_carries(feet) ? 0 : self.load > carpet_carries(feet) ? feet / 2 : feet
+  flag hover
+  on begin { lift(self, 5) }
+  free_action roll_up "Get off the Carpet" { use { remove(self, on_a_carpet) } }
+}
+fn carpet_carries(speed: int) -> int = speed == 80 ? 200 : speed == 60 ? 400 : speed == 40 ? 600 : 800
+
+wondrous carpet_of_flying_medium "Carpet of Flying (4 ft. × 6 ft.)" {
+  rarity very_rare
+  weight 7
+  action hover "Fly the Carpet" { magic; use { apply(self, on_a_carpet, var: 60, free: true) } }
+}
+
+wondrous carpet_of_flying_large "Carpet of Flying (5 ft. × 7 ft.)" {
+  rarity very_rare
+  weight 9
+  action hover "Fly the Carpet" { magic; use { apply(self, on_a_carpet, var: 40, free: true) } }
+}
+
+wondrous carpet_of_flying_huge "Carpet of Flying (6 ft. × 9 ft.)" {
+  rarity very_rare
+  weight 12
+  action hover "Fly the Carpet" { magic; use { apply(self, on_a_carpet, var: 30, free: true) } }
+}
+
+wondrous censer_of_controlling_air_elementals "Censer of Controlling Air Elementals" {
+  rarity rare
+  weight 1
+  action summon_elemental "Summon an Air Elemental" {
+    magic; uses 1 per dawn
+    use { call_creature(air_elemental, self.point, 1 hour, 1) }
+  }
+}
+
+wondrous chime_of_opening "Chime of Opening" {
+  rarity rare
+  weight 1; charges 10; used_up
+  action strike_chime "Strike the Chime" { magic; charges 1; use { cast(knock) } }
+}
+
+wondrous circlet_of_blasting "Circlet of Blasting" {
+  rarity uncommon; slot head
+  casts scorching_ray attack 5 uses 1 per dawn
+}
+
+wondrous cloak_of_arachnida "Cloak of Arachnida" {
+  rarity very_rare; attunement; slot cloak
+  resist [poison]
+  speed_equal climb
+  flag spider_climb
+  tags [web_walker]
+  casts web dc 13 uses 1 per dawn
+}
+
+wondrous cloak_of_displacement "Cloak of Displacement" {
+  rarity rare; attunement; slot cloak
+  vars shimmering = 1
+  disadvantage attack as target when shimmering == 1 && self.speed > 0
+  on damaged { shimmering = 0 }
+  on turn_start { shimmering = 1 }
+}
+
+wondrous cloak_of_elvenkind "Cloak of Elvenkind" {
+  rarity uncommon; attunement; slot cloak
+  disadvantage check.perception as opponent
+  advantage check.stealth
+}
+
+wondrous cloak_of_invisibility "Cloak of Invisibility" {
+  rarity legendary; attunement; slot cloak
+  charges 3; recharge 1d3 dawn
+  action raise_hood "Raise the Hood" { magic; charges 1; use { apply(self, hooded, dur: 1 hour) } }
+  on end { remove(self, hooded) }
+}
+effect hooded "Cloak of Invisibility" {
+  conditions [invisible]
+  free_action lower_hood "Lower the Hood" { use { remove(self, hooded) } }
+}
+
+wondrous cloak_of_protection "Cloak of Protection" {
+  rarity uncommon; attunement; slot cloak
+  bonus ac 1
+  bonus save 1
+}
+
+wondrous cloak_of_the_bat "Cloak of the Bat" {
+  rarity rare; attunement; slot cloak
+  advantage check.stealth
+  floor speed.fly 40 when light_level(self) <= 2
+  action bat_form "Become a Bat" {
+    magic; uses 1 per dawn; requires light_level(self) <= 2 "too_bright"
+    use { concentrate(1 hour); apply(self, cloak_bat) }
+  }
+}
+effect cloak_bat "Bat Form" {
+  on begin { transform(bat, mind: true); temp_hp(self, 1) }
+  bonus_action turn_back "Leave Bat Form" { use { remove(self, cloak_bat) } }
+}
+
+wondrous cloak_of_the_manta_ray "Cloak of the Manta Ray" {
+  rarity uncommon; attunement; slot cloak
+  flag breathe_water
+  floor speed.swim 60
+}
+
+wondrous crystal_ball "Crystal Ball" {
+  rarity very_rare; attunement
+  weight 3; slot carried
+  casts scrying dc 17
+}
+
+wondrous crystal_ball_of_mind_reading "Crystal Ball of Mind Reading" {
+  rarity legendary; attunement
+  weight 3; slot carried
+  casts scrying dc 17
+  action read_minds "Detect Thoughts near the Sensor" {
+    magic; dc 17
+    requires count(creatures_with(scrying.watched, self)) > 0 "nobody_is_watched"
+    text "Needs no Concentration, but ends with the Scrying spell."
+    use {
+      let spied_on = random_of(creatures_with(scrying.watched, self))
+      apply(self, minds_near_the_sensor, var: spied_on, dur: 1 minute, free: true, tied_to: effect_on(spied_on, scrying.watched))
+    }
+  }
+}
+effect minds_near_the_sensor "Detect Thoughts near the Sensor" (watched: ent) {
+  vars subject = 0
+  action sense_thoughts "Detect Thoughts: Sense" {
+    magic
+    use { each t in both(watched, creatures_near(watched, 30)) where it.int > 3 { note("mind_sensed", distance(watched, t), t) } }
+  }
+  action read_thoughts "Detect Thoughts: Read" {
+    magic
+    target creature other where near_sensor(self, it)
+    range unlimited
+    use {
+      if subject == target {
+        if save(target, wis, effect.dc) { end } else { note("deep_thoughts_revealed", 0, target) }
+      } else { subject = target; note("surface_thoughts_revealed", 0, target) }
+    }
+  }
+}
+// Within 30 feet of the sensor of somebody's Scrying spell, which hovers next to its target.
+fn near_sensor(spy: ent, t: ent) -> bool =
+  has(t, scrying.watched, spy) || count(creatures_near(t, 30) where has(it, scrying.watched, spy) && line_of_sight(it, t)) > 0
+
+wondrous crystal_ball_of_telepathy "Crystal Ball of Telepathy" {
+  rarity legendary; attunement
+  weight 3; slot carried
+  text "You can speak telepathically with creatures within 30 feet of the Scrying sensor."
+  casts scrying dc 17
+  action suggest "Suggestion through the Sensor" {
+    magic; dc 17; uses 1 per dawn
+    requires count(creatures_with(scrying.watched, self)) > 0 "nobody_is_watched"
+    target creature other where near_sensor(self, it)
+    range unlimited
+    text "Needs no Concentration, but ends with the Scrying spell."
+    use {
+      let spied_on = random_of(creatures_with(scrying.watched, self))
+      if !save(target, wis) { apply(target, suggested, dur: 8 hours, free: true, tied_to: effect_on(spied_on, scrying.watched)) }
+    }
+  }
+}
+
+wondrous crystal_ball_of_true_seeing "Crystal Ball of True Seeing" {
+  rarity legendary; attunement
+  weight 3; slot carried
+  text "You have Truesight with a range of 120 feet centered on the Scrying sensor."
+  casts scrying dc 17
+}
+
+wondrous cube_of_force "Cube of Force" {
+  rarity rare; attunement
+  weight 0; slot carried; charges 10; recharge 1d6 dawn
+  casts mage_armor charges 1
+  casts tiny_hut charges 3
+  casts private_sanctum charges 4
+  casts resilient_sphere charges 4 dc 17
+  casts wall_of_force charges 5
+  reaction shield_face "Press the Shield Face" {
+    charges 1
+    trigger attack_hit as target | cast as observer when cast_spell == magic_missile && self in targets
+    use { apply(self, shield.shielded, until: start_of(self)) }
+  }
+}
+
+wondrous cubic_gate "Cubic Gate" {
+  rarity legendary
+  weight 0; charges 3; recharge 1d3 dawn
+  casts gate charges 1
+  casts plane_shift charges 1
+}
+
+weapon dagger_of_venom "Dagger of Venom" {
+  rarity rare; base [dagger]; slot main_hand
+  magic_bonus 1
+  bonus_action coat "Coat the Blade with Poison" { uses 1 per dawn; use { apply(self, venomous_blade, dur: 1 minute, var: item) } }
+}
+effect venomous_blade "Venomous Blade" (blade) {
+  on attack_done when hit && weapon == blade && !target.is_object {
+    if !save(target, con, 15) { damage(target, 2d10 poison); apply(target, poisoned, dur: 1 minute, free: true) }
+    end
+  }
+}
+
+weapon dancing_sword "Dancing Sword" {
+  rarity very_rare; attunement; base [greatsword longsword rapier scimitar shortsword]; slot main_hand
+  bonus_action toss "Toss the Sword into the Air" {
+    requires !has(self, dancing_blade) "already_dancing"
+    target creature other seen; range 35
+    use { apply(self, dancing_blade, var: item, free: true); strike(self, target, with: item, flying: true) }
+  }
+}
+effect dancing_blade "Dancing Sword" (blade) {
+  vars strikes = 1
+  duration dispelled
+  bonus_action direct "Direct the Dancing Sword" {
+    target creature other seen; range 35
+    use {
+      strike(self, target, with: blade, flying: true)
+      strikes += 1
+      if strikes >= 4 { remove(self, dancing_blade) }
+    }
+  }
+  free_action catch_blade "Grasp the Sword" { use { remove(self, dancing_blade) } }
+}
+
+wondrous decanter_of_endless_water "Decanter of Endless Water" {
+  rarity uncommon
+  weight 2
+  text "Splash produces 1 gallon of fresh or salt water, fountain 5 gallons, geyser 30 gallons in a Line 30 feet long."
+  action geyser "Geyser" {
+    magic; target creature other seen; range 30
+    use { if !save(target, str, 13) { damage(target, 1d4 bludgeoning); apply(target, prone) } }
+  }
+}
+
+wondrous deck_of_illusions "Deck of Illusions" {
+  rarity uncommon
+  weight 0; charges 34; used_up
+  text "A deck found as treasure is usually missing 1d20 - 1 cards. DC 15 Intelligence (Investigation) reveals an illusion."
+  action draw "Draw a Card" {
+    magic; charges 1; target point; range 30
+    use { create_zone(card_illusion, at: point); roll_on(deck_of_illusions_card) }
+  }
+}
+zone card_illusion "Illusory Creature" {
+  area cube 5
+  action move_illusion "Move the Illusion" { magic; target point; range 120; use { move_zone(zone, point) } }
+}
+table deck_of_illusions_card "Deck of Illusions" {
+  dice 1d100
+  row 1..3 "Adult Red Dragon"
+  row 4..6 "Archmage"
+  row 7..9 "Assassin"
+  row 10..12 "Bandit Captain"
+  row 13..15 "Basilisk"
+  row 16..18 "Berserker"
+  row 19..21 "Bugbear Warrior"
+  row 22..24 "Cloud Giant"
+  row 25..27 "Druid"
+  row 28..30 "Erinyes"
+  row 31..33 "Ettin"
+  row 34..36 "Fire Giant"
+  row 37..39 "Frost Giant"
+  row 40..42 "Gnoll Warrior"
+  row 43..45 "Goblin Warrior"
+  row 46..48 "Guardian Naga"
+  row 49..51 "Hill Giant"
+  row 52..54 "Hobgoblin Warrior"
+  row 55..57 "Incubus"
+  row 58..60 "Iron Golem"
+  row 61..63 "Knight"
+  row 64..66 "Kobold Warrior"
+  row 67..69 "Lich"
+  row 70..72 "Medusa"
+  row 73..75 "Night Hag"
+  row 76..78 "Ogre"
+  row 79..81 "Oni"
+  row 82..84 "Priest"
+  row 85..87 "Succubus"
+  row 88..90 "Troll"
+  row 91..93 "Veteran Warrior"
+  row 94..96 "Wyvern"
+  row 97..100 "The card drawer"
+}
+
+weapon defender "Defender" {
+  rarity legendary; attunement; base weapon melee; slot main_hand
+  magic_bonus 3
+  vars moved = 0 // part of the bonus given to Armor Class until the next turn
+  bonus ac moved
+  bonus attack -moved when with_weapon && weapon == item
+  bonus damage -moved when is_attack && weapon == item
+  on turn_start { moved = 0 }
+  on attack_declared once turn when my_turn && weapon == item { moved = pick_number(0, 3, "bonus_to_armor_class") }
+}
+
+armor demon_armor "Demon Armor" {
+  rarity very_rare; attunement; base armor [light medium heavy]; slot armor
+  cursed; magic_bonus 1
+  language abyssal
+  set weapon_dice 1d8 when unarmed
+  on damage_roll when is_attack && unarmed { set_damage_type(slashing) }
+  bonus attack 1 when unarmed
+  bonus damage 1 when is_attack && unarmed
+  disadvantage attack when is_kind(target, demon)
+  disadvantage save when opponent != none && is_kind(opponent, demon)
+}
+
+wondrous dimensional_shackles "Dimensional Shackles" {
+  rarity rare
+  weight 6
+  action bind "Bind a Creature" {
+    utilize; target creature other where has(it, incapacitated) && it.size >= small && it.size <= large; range touch
+    use { apply(target, dimensionally_bound, free: true) }
+  }
+}
+effect dimensionally_bound "Dimensional Shackles" {
+  duration dispelled
+  flag no_teleport
+  action break_free "Break the Shackles" {
+    cooldown 30 days
+    use { if check(self, athletics, 30) { remove(self, dimensionally_bound) } }
+  }
+}
+action unlock_shackles "Remove Dimensional Shackles" {
+  universal; utilize
+  target creature other where has(it, dimensionally_bound, self); range touch
+  use { remove(target, dimensionally_bound) }
+}
+
+wondrous dragon_orb "Dragon Orb" {
+  rarity artifact; attunement
+  weight 3; slot carried; charges 7; recharge 1d4+3 dawn
+  text "AC 20; only a +3 Weapon or Disintegrate can harm it."
+  action peer "Peer into the Orb" {
+    magic; requires !has(self, orb_master) && !has(self, orb_thrall) "already_bound_to_the_orb"
+    use { if save(self, cha, 15) { apply(self, orb_master, free: true) } else { apply(self, orb_thrall, free: true) } }
+  }
+  on end { remove(self, orb_master); remove(self, orb_thrall) }
+}
+effect orb_master "Controls the Dragon Orb" {
+  duration dispelled
+  action orb_magic "Cast a Spell from the Orb" {
+    magic
+    use {
+      choose "dragon_orb" {
+        "cure_wounds" when item.charges >= 4 { if use_charges(item, 4) { cast(cure_wounds, 9) } }
+        "daylight" when item.charges >= 1 { if use_charges(item, 1) { cast(daylight) } }
+        "death_ward" when item.charges >= 2 { if use_charges(item, 2) { cast(death_ward) } }
+        "detect_magic" { cast(detect_magic) }
+        "scrying" when item.charges >= 3 { if use_charges(item, 3) { cast(scrying) } }
+      }
+    }
+  }
+  action call_dragons "Call Dragons" {
+    magic; cooldown 1 hour
+    use { narrate("Chromatic dragons within 40 miles feel compelled to come to the orb by the most direct route.") }
+  }
+}
+effect orb_thrall "Charmed by the Dragon Orb" {
+  duration dispelled
+  conditions [charmed]
+  text "The orb casts Suggestion on its victim at will (save DC 18). Attunement can't be ended voluntarily."
+}
+
+armor black_dragon_scale_mail "Black Dragon Scale Mail" {
+  rarity very_rare; attunement; base [scale_mail]; slot armor
+  magic_bonus 1
+  resist by scale_type(monster@young_black_dragon)
+  advantage save when opponent != none && opponent.type == dragon && !vs_spell
+  action sense_dragon "Sense the Closest Dragon" {
+    magic; uses 1 per dawn
+    use { narrate("You learn the distance and direction to the closest black dragon within 30 miles.") }
+  }
+}
+armor blue_dragon_scale_mail "Blue Dragon Scale Mail" {
+  rarity very_rare; attunement; base [scale_mail]; slot armor
+  magic_bonus 1
+  resist by scale_type(monster@young_blue_dragon)
+  advantage save when opponent != none && opponent.type == dragon && !vs_spell
+  action sense_dragon "Sense the Closest Dragon" {
+    magic; uses 1 per dawn
+    use { narrate("You learn the distance and direction to the closest blue dragon within 30 miles.") }
+  }
+}
+armor brass_dragon_scale_mail "Brass Dragon Scale Mail" {
+  rarity very_rare; attunement; base [scale_mail]; slot armor
+  magic_bonus 1
+  resist by scale_type(monster@young_brass_dragon)
+  advantage save when opponent != none && opponent.type == dragon && !vs_spell
+  action sense_dragon "Sense the Closest Dragon" {
+    magic; uses 1 per dawn
+    use { narrate("You learn the distance and direction to the closest brass dragon within 30 miles.") }
+  }
+}
+armor bronze_dragon_scale_mail "Bronze Dragon Scale Mail" {
+  rarity very_rare; attunement; base [scale_mail]; slot armor
+  magic_bonus 1
+  resist by scale_type(monster@young_bronze_dragon)
+  advantage save when opponent != none && opponent.type == dragon && !vs_spell
+  action sense_dragon "Sense the Closest Dragon" {
+    magic; uses 1 per dawn
+    use { narrate("You learn the distance and direction to the closest bronze dragon within 30 miles.") }
+  }
+}
+armor copper_dragon_scale_mail "Copper Dragon Scale Mail" {
+  rarity very_rare; attunement; base [scale_mail]; slot armor
+  magic_bonus 1
+  resist by scale_type(monster@young_copper_dragon)
+  advantage save when opponent != none && opponent.type == dragon && !vs_spell
+  action sense_dragon "Sense the Closest Dragon" {
+    magic; uses 1 per dawn
+    use { narrate("You learn the distance and direction to the closest copper dragon within 30 miles.") }
+  }
+}
+armor gold_dragon_scale_mail "Gold Dragon Scale Mail" {
+  rarity very_rare; attunement; base [scale_mail]; slot armor
+  magic_bonus 1
+  resist by scale_type(monster@young_gold_dragon)
+  advantage save when opponent != none && opponent.type == dragon && !vs_spell
+  action sense_dragon "Sense the Closest Dragon" {
+    magic; uses 1 per dawn
+    use { narrate("You learn the distance and direction to the closest gold dragon within 30 miles.") }
+  }
+}
+armor green_dragon_scale_mail "Green Dragon Scale Mail" {
+  rarity very_rare; attunement; base [scale_mail]; slot armor
+  magic_bonus 1
+  resist by scale_type(monster@young_green_dragon)
+  advantage save when opponent != none && opponent.type == dragon && !vs_spell
+  action sense_dragon "Sense the Closest Dragon" {
+    magic; uses 1 per dawn
+    use { narrate("You learn the distance and direction to the closest green dragon within 30 miles.") }
+  }
+}
+armor red_dragon_scale_mail "Red Dragon Scale Mail" {
+  rarity very_rare; attunement; base [scale_mail]; slot armor
+  magic_bonus 1
+  resist by scale_type(monster@young_red_dragon)
+  advantage save when opponent != none && opponent.type == dragon && !vs_spell
+  action sense_dragon "Sense the Closest Dragon" {
+    magic; uses 1 per dawn
+    use { narrate("You learn the distance and direction to the closest red dragon within 30 miles.") }
+  }
+}
+armor silver_dragon_scale_mail "Silver Dragon Scale Mail" {
+  rarity very_rare; attunement; base [scale_mail]; slot armor
+  magic_bonus 1
+  resist by scale_type(monster@young_silver_dragon)
+  advantage save when opponent != none && opponent.type == dragon && !vs_spell
+  action sense_dragon "Sense the Closest Dragon" {
+    magic; uses 1 per dawn
+    use { narrate("You learn the distance and direction to the closest silver dragon within 30 miles.") }
+  }
+}
+armor white_dragon_scale_mail "White Dragon Scale Mail" {
+  rarity very_rare; attunement; base [scale_mail]; slot armor
+  magic_bonus 1
+  resist by scale_type(monster@young_white_dragon)
+  advantage save when opponent != none && opponent.type == dragon && !vs_spell
+  action sense_dragon "Sense the Closest Dragon" {
+    magic; uses 1 per dawn
+    use { narrate("You learn the distance and direction to the closest white dragon within 30 miles.") }
+  }
+}
+fn scale_type(kind: monster) -> damage =
+  kind in [monster@young_black_dragon monster@young_copper_dragon] ? damage_type@acid
+  : kind in [monster@young_blue_dragon monster@young_bronze_dragon] ? damage_type@lightning
+  : kind in [monster@young_brass_dragon monster@young_gold_dragon monster@young_red_dragon] ? damage_type@fire
+  : kind == monster@young_green_dragon ? damage_type@poison : damage_type@cold
+
+weapon dragon_slayer "Dragon Slayer" {
+  rarity rare; base weapon any; slot main_hand
+  magic_bonus 1
+  on damage_roll when is_attack && hit && weapon == item && target.type == dragon { add_damage(3d6) }
+}
+
+wondrous dust_of_disappearance "Dust of Disappearance" {
+  rarity uncommon
+  consumable; weight 0
+  action throw_dust "Throw the Dust" {
+    utilize; area emanation 10 with_self
+    use {
+      let n = roll(2d4)
+      each t in both(self, targets) { apply(t, dusted, dur: n * 1 minute, free: true) }
+    }
+  }
+}
+effect dusted "Dust of Disappearance" {
+  conditions [invisible]
+  on attack_done|after_cast { end }
+  on damaged as dealer { end }
+}
+
+wondrous dust_of_dryness "Dust of Dryness" {
+  rarity uncommon
+  weight 0; charges 1d6 + 4; used_up
+  action dry_water "Turn Water into a Pellet" {
+    utilize; charges 1
+    use { narrate("Up to a 15-foot Cube of water becomes a marble-sized pellet that releases it when smashed.") }
+  }
+  action dry_elemental "Dry out an Elemental" {
+    utilize; charges 1; target creature where it.type == elemental && speed_by(swim, it) > 0; range 5
+    use { save_half(target, con, 10d6 necrotic, 13) }
+  }
+}
+
+wondrous dust_of_sneezing_and_choking "Dust of Sneezing and Choking" {
+  rarity uncommon
+  consumable; weight 0
+  text "Identify reveals it to be Dust of Disappearance."
+  action throw_dust "Throw the Dust" {
+    utilize; area emanation 30
+    use {
+      each t in both(self, targets) where !(it.type in [construct elemental ooze plant undead]) {
+        if !save(t, con, 15) { apply(t, sneezing, dc: 15, free: true) }
+      }
+    }
+  }
+}
+effect sneezing "Sneezing and Choking" {
+  tags [ended_by_lesser_restoration]
+  duration dispelled
+  conditions [incapacitated]
+  grants [suffocating]
+  save_ends con
+}
+
+armor dwarven_plate "Dwarven Plate" {
+  rarity very_rare; base [half_plate_armor plate_armor]; slot armor
+  magic_bonus 2
+  text "When an effect moves you against your will along the ground, a Reaction reduces the distance by up to 10 feet."
+  tags [stands_firm]
+}
+
+weapon dwarven_thrower "Dwarven Thrower" {
+  rarity very_rare; base [warhammer]; slot main_hand
+  attunement when is_species(self, dwarf) || wears(self, belt_of_dwarvenkind) "by a Dwarf or a Creature Attuned to a Belt of Dwarvenkind"
+  magic_bonus 3; thrown 20 60; tags [returning]
+  on damage_roll when is_attack && hit && weapon == item && thrown { add_damage(typed(dice(target.type == giant ? 2 : 1, 8), force)) }
+}

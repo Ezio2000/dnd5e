@@ -1,0 +1,3624 @@
+# Every stat block of this part of the SRD at work: each action used once on dummies that are always hit and never save,
+# then it is hurt, struck and killed. Written by a script from output that was compared with the text of the stat blocks;
+# the finer points are in the other files.
+| monster dummy "Dummy" {
+|   size medium; type humanoid; alignment "Neutral"; ac 1; hp 2000; speed 30
+|   abilities 10 10 10 10 10 10
+|   senses passive 10
+|   languages [common]; cr 1/2 xp 100 pb 2
+|   trait clumsy "Helpless" { on save_roll as roller { fail() } }
+|   attack poke "Poke" { melee +20 reach 5; hit 5 slashing }
+|   attack shot "Shot" { ranged +20 range 100; hit 5 piercing }
+|   action bolt "Bolt" { casting int dc 15 attack 20; casts magic_missile }
+| }
+| monster big_dummy "Big Dummy" extends dummy { size large }
+# Aboleth
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"aboleth","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[22,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[22,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[26,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"aboleth.tentacle","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
++ effect_gained {"who":"$a","effect":"grappled"}
+back
+eager {"op":"use","actor":"$m","action":"aboleth.dominate_mind","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":16}
++ effect_gained {"who":"$a","effect":"aboleth.dominated"}
++ effect_gained {"who":"$a","effect":"aboleth.under_control"}
+back
+eager {"op":"use","actor":"$m","action":"aboleth.lash","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
++ effect_gained {"who":"$a","effect":"grappled"}
+back
+eager {"op":"use","actor":"$m","action":"aboleth.tentacle","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
+eager {"op":"use","actor":"$m","action":"aboleth.consume_memories","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"int","target_number":16}
++ damage {"target":"$a","damage_type":"psychic"}
+back
+eager {"op":"use","actor":"$m","action":"aboleth.tentacle","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
+eager {"op":"use","actor":"$m","action":"aboleth.psychic_drain","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"int","target_number":16}
++ damage {"target":"$a","damage_type":"psychic"}
+back
+eager {"op":"start_combat"}
+eager {"op":"end_turn"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
++ effect_gained {"who":"$a","effect":"grappled"}
+eager {"op":"end_turn"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
+eager {"op":"end_turn"}
+eager {"op":"end_turn"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
++ note {"key":"returns_elsewhere"}
+# Adult Black Dragon
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"adult_black_dragon","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[23,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[23,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[27,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"adult_black_dragon.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"acid"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"adult_black_dragon.acid_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":18}
++ damage {"target":"$a","damage_type":"acid"}
+back
+eager {"op":"use","actor":"$m","action":"adult_black_dragon.spellcasting","target":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"adult_black_dragon.cloud_of_insects","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":17}
++ damage {"target":"$a","damage_type":"poison"}
++ effect_gained {"who":"$a","effect":"distracted_by_pain"}
+back
+eager {"op":"use","actor":"$m","action":"adult_black_dragon.frightful_presence","target":"$a"}
++ spell_cast {"who":"$m","spell":"fear","level":3}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":17}
++ effect_gained {"who":"$a","effect":"fear.terrified","seconds":60}
++ d20_test {"kind":"save","who":"$b","ability":"wis","target_number":17}
++ effect_gained {"who":"$b","effect":"fear.terrified","seconds":60}
+back
+eager {"op":"use","actor":"$m","action":"adult_black_dragon.pounce","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"acid"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"adult_black_dragon.cast_acid_arrow","target":"$a"}
++ spell_cast {"who":"$m","spell":"acid_arrow","level":3}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"acid"}
++ effect_gained {"who":"$a","effect":"acid_arrow.lingering_acid"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"acid"}
++ damage {"target":"$m","damage_type":"acid","immune":true}
+back
+eager {"op":"start_combat"}
+eager {"op":"end_turn"}
+eager {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":17}
++ damage {"target":"$a","damage_type":"poison"}
++ effect_gained {"who":"$a","effect":"distracted_by_pain"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"fear","level":3}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":17}
++ effect_gained {"who":"$a","effect":"fear.terrified","seconds":60}
++ d20_test {"kind":"save","who":"$b","ability":"wis","target_number":17}
++ effect_gained {"who":"$b","effect":"fear.terrified","seconds":60}
++ d20_test {"kind":"attack","who":"$m"}
+eager {"op":"end_turn"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"acid"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Adult Blue Dragon
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"adult_blue_dragon","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[23,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[23,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[27,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"adult_blue_dragon.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"lightning"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"adult_blue_dragon.lightning_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":19}
++ damage {"target":"$a","damage_type":"lightning"}
+back
+eager {"op":"use","actor":"$m","action":"adult_blue_dragon.spellcasting","target":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"adult_blue_dragon.cloaked_flight","target":"$a"}
++ spell_cast {"who":"$m","spell":"invisibility","level":2}
++ effect_gained {"who":"$m","effect":"invisibility.transparent","seconds":3600}
+back
+eager {"op":"use","actor":"$m","action":"adult_blue_dragon.sonic_boom","target":"$a"}
++ spell_cast {"who":"$m","spell":"shatter","level":2}
++ d20_test {"kind":"save","who":"$m","ability":"con","target_number":18}
++ damage {"target":"$m","damage_type":"thunder"}
+back
+eager {"op":"use","actor":"$m","action":"adult_blue_dragon.tail_swipe","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"lightning"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"adult_blue_dragon.cast_shatter","target":"$a"}
++ spell_cast {"who":"$m","spell":"shatter","level":2}
++ d20_test {"kind":"save","who":"$m","ability":"con","target_number":18}
++ damage {"target":"$m","damage_type":"thunder"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"lightning"}
++ damage {"target":"$m","damage_type":"lightning","immune":true}
+back
+eager {"op":"start_combat"}
+eager {"op":"end_turn"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"invisibility","level":2}
++ effect_gained {"who":"$m","effect":"invisibility.transparent","seconds":3600}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"shatter","level":2}
++ d20_test {"kind":"save","who":"$m","ability":"con","target_number":18}
++ damage {"target":"$m","damage_type":"thunder"}
++ d20_test {"kind":"save","who":"$m","ability":"con","target_number":10}
++ effect_lost {"who":"$m","effect":"invisibility.transparent"}
+eager {"op":"end_turn"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"lightning"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Adult Brass Dragon
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"adult_brass_dragon","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[23,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[23,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[27,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"adult_brass_dragon.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"fire"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"adult_brass_dragon.fire_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":18}
++ damage {"target":"$a","damage_type":"fire"}
+back
+eager {"op":"use","actor":"$m","action":"adult_brass_dragon.sleep_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":18}
++ effect_gained {"who":"$a","effect":"nodding_off"}
++ d20_test {"kind":"save","who":"$b","ability":"con","target_number":18}
++ effect_gained {"who":"$b","effect":"nodding_off"}
++ d20_test {"kind":"save","who":"$c","ability":"con","target_number":18}
++ effect_gained {"who":"$c","effect":"nodding_off"}
+back
+eager {"op":"use","actor":"$m","action":"adult_brass_dragon.spellcasting","target":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"adult_brass_dragon.blazing_light","target":"$a"}
++ spell_cast {"who":"$m","spell":"scorching_ray","level":2}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"fire"}
+back
+eager {"op":"use","actor":"$m","action":"adult_brass_dragon.pounce","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"fire"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"adult_brass_dragon.scorching_sands","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":16}
++ damage {"target":"$a","damage_type":"fire"}
++ effect_gained {"who":"$a","effect":"half_speed"}
+back
+eager {"op":"use","actor":"$m","action":"adult_brass_dragon.cast_scorching_ray","target":"$a"}
++ spell_cast {"who":"$m","spell":"scorching_ray","level":2}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"fire"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"fire"}
++ damage {"target":"$m","damage_type":"fire","immune":true}
+back
+eager {"op":"start_combat"}
+eager {"op":"end_turn"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"scorching_ray","level":2}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$m","damage_type":"fire","immune":true}
++ damage {"target":"$a","damage_type":"fire"}
++ damage {"target":"$b","damage_type":"fire"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"scorching_ray","level":2}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$m","damage_type":"fire","immune":true}
++ damage {"target":"$a","damage_type":"fire"}
++ damage {"target":"$b","damage_type":"fire"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"scorching_ray","level":2}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"fire"}
++ damage {"target":"$b","damage_type":"fire"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Adult Bronze Dragon
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"adult_bronze_dragon","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[23,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[23,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[27,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"adult_bronze_dragon.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"lightning"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"adult_bronze_dragon.lightning_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":19}
++ damage {"target":"$a","damage_type":"lightning"}
+back
+eager {"op":"use","actor":"$m","action":"adult_bronze_dragon.repulsion_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"str","target_number":19}
++ pushed {"who":"$a"}
++ effect_gained {"who":"$a","effect":"prone"}
++ d20_test {"kind":"save","who":"$b","ability":"str","target_number":19}
++ pushed {"who":"$b"}
++ effect_gained {"who":"$b","effect":"prone"}
+back
+eager {"op":"use","actor":"$m","action":"adult_bronze_dragon.spellcasting","target":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"adult_bronze_dragon.guiding_light","target":"$a"}
++ spell_cast {"who":"$m","spell":"guiding_bolt","level":2}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"radiant"}
++ effect_gained {"who":"$a","effect":"guiding_bolt.glittering"}
+back
+eager {"op":"use","actor":"$m","action":"adult_bronze_dragon.pounce","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"lightning"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"adult_bronze_dragon.thunderclap","target":"$a"}
++ d20_test {"kind":"save","who":"$m","ability":"con","target_number":17}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":17}
++ damage {"target":"$a","damage_type":"thunder"}
++ d20_test {"kind":"save","who":"$b","ability":"con","target_number":17}
++ damage {"target":"$b","damage_type":"thunder"}
++ effect_gained {"who":"$a","effect":"deafened"}
++ effect_gained {"who":"$b","effect":"deafened"}
+back
+eager {"op":"use","actor":"$m","action":"adult_bronze_dragon.cast_guiding_bolt","target":"$a"}
++ spell_cast {"who":"$m","spell":"guiding_bolt","level":2}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"radiant"}
++ effect_gained {"who":"$a","effect":"guiding_bolt.glittering"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"lightning"}
++ damage {"target":"$m","damage_type":"lightning","immune":true}
+back
+eager {"op":"start_combat"}
+eager {"op":"end_turn"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"guiding_bolt","level":2}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$m","damage_type":"radiant"}
++ effect_gained {"who":"$m","effect":"guiding_bolt.glittering"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"guiding_bolt","level":2}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$m","damage_type":"radiant"}
++ effect_lost {"who":"$m","effect":"guiding_bolt.glittering"}
++ effect_gained {"who":"$m","effect":"guiding_bolt.glittering"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"guiding_bolt","level":2}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$m","damage_type":"radiant"}
++ effect_lost {"who":"$m","effect":"guiding_bolt.glittering"}
++ effect_gained {"who":"$m","effect":"guiding_bolt.glittering"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Adult Copper Dragon
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"adult_copper_dragon","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[23,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[23,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[27,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"adult_copper_dragon.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"acid"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"adult_copper_dragon.acid_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":18}
++ damage {"target":"$a","damage_type":"acid"}
+back
+eager {"op":"use","actor":"$m","action":"adult_copper_dragon.slowing_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":18}
++ effect_gained {"who":"$a","effect":"sluggish"}
++ d20_test {"kind":"save","who":"$b","ability":"con","target_number":18}
++ effect_gained {"who":"$b","effect":"sluggish"}
++ d20_test {"kind":"save","who":"$c","ability":"con","target_number":18}
++ effect_gained {"who":"$c","effect":"sluggish"}
+back
+eager {"op":"use","actor":"$m","action":"adult_copper_dragon.spellcasting","target":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"adult_copper_dragon.giggling_magic","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"cha","target_number":17}
++ damage {"target":"$a","damage_type":"psychic"}
++ effect_gained {"who":"$a","effect":"giggling"}
+back
+eager {"op":"use","actor":"$m","action":"adult_copper_dragon.mind_jolt","target":"$a"}
++ spell_cast {"who":"$m","spell":"mind_spike","level":4}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":17}
++ damage {"target":"$a","damage_type":"psychic"}
++ effect_gained {"who":"$a","effect":"mind_spike.spiked","seconds":3600}
+back
+eager {"op":"use","actor":"$m","action":"adult_copper_dragon.pounce","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"acid"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"adult_copper_dragon.cast_mind_spike","target":"$a"}
++ spell_cast {"who":"$m","spell":"mind_spike","level":4}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":17}
++ damage {"target":"$a","damage_type":"psychic"}
++ effect_gained {"who":"$a","effect":"mind_spike.spiked","seconds":3600}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"acid"}
++ damage {"target":"$m","damage_type":"acid","immune":true}
+back
+eager {"op":"start_combat"}
+eager {"op":"end_turn"}
+eager {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$a","ability":"cha","target_number":17}
++ damage {"target":"$a","damage_type":"psychic"}
++ effect_gained {"who":"$a","effect":"giggling"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"mind_spike","level":4}
++ d20_test {"kind":"save","who":"$m","ability":"wis","target_number":17}
++ damage {"target":"$m","damage_type":"psychic"}
+eager {"op":"end_turn"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"acid"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Adult Gold Dragon
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"adult_gold_dragon","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[23,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[23,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[27,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"adult_gold_dragon.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"fire"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"adult_gold_dragon.fire_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":21}
++ damage {"target":"$a","damage_type":"fire"}
++ d20_test {"kind":"save","who":"$b","ability":"dex","target_number":21}
++ damage {"target":"$b","damage_type":"fire"}
++ d20_test {"kind":"save","who":"$c","ability":"dex","target_number":21}
++ damage {"target":"$c","damage_type":"fire"}
+back
+eager {"op":"use","actor":"$m","action":"adult_gold_dragon.spellcasting","target":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"adult_gold_dragon.weakening_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"str","target_number":21}
++ effect_gained {"who":"$a","effect":"sapped_strength","seconds":60}
++ d20_test {"kind":"save","who":"$b","ability":"str","target_number":21}
++ effect_gained {"who":"$b","effect":"sapped_strength","seconds":60}
++ d20_test {"kind":"save","who":"$c","ability":"str","target_number":21}
++ effect_gained {"who":"$c","effect":"sapped_strength","seconds":60}
+back
+eager {"op":"use","actor":"$m","action":"adult_gold_dragon.banish","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"cha","target_number":21}
++ damage {"target":"$a","damage_type":"force"}
++ effect_gained {"who":"$a","effect":"in_a_demiplane"}
++ teleported {"who":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"adult_gold_dragon.guiding_light","target":"$a"}
++ spell_cast {"who":"$m","spell":"guiding_bolt","level":2}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"radiant"}
++ effect_gained {"who":"$a","effect":"guiding_bolt.glittering"}
+back
+eager {"op":"use","actor":"$m","action":"adult_gold_dragon.pounce","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"fire"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"adult_gold_dragon.cast_guiding_bolt","target":"$a"}
++ spell_cast {"who":"$m","spell":"guiding_bolt","level":2}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"radiant"}
++ effect_gained {"who":"$a","effect":"guiding_bolt.glittering"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"fire"}
++ damage {"target":"$m","damage_type":"fire","immune":true}
+back
+eager {"op":"start_combat"}
+eager {"op":"end_turn"}
+eager {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$a","ability":"cha","target_number":21}
++ damage {"target":"$a","damage_type":"force"}
++ effect_gained {"who":"$a","effect":"in_a_demiplane"}
++ teleported {"who":"$a"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"guiding_bolt","level":2}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"guiding_bolt","level":2}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ teleported {"who":"$a"}
++ effect_lost {"who":"$a","effect":"in_a_demiplane"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Adult Green Dragon
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"adult_green_dragon","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[23,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[23,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[27,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"adult_green_dragon.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"poison"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"adult_green_dragon.poison_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":18}
++ damage {"target":"$a","damage_type":"poison"}
++ d20_test {"kind":"save","who":"$b","ability":"con","target_number":18}
++ damage {"target":"$b","damage_type":"poison"}
++ d20_test {"kind":"save","who":"$c","ability":"con","target_number":18}
++ damage {"target":"$c","damage_type":"poison"}
+back
+eager {"op":"use","actor":"$m","action":"adult_green_dragon.spellcasting","target":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"adult_green_dragon.mind_invasion","target":"$a"}
++ spell_cast {"who":"$m","spell":"mind_spike","level":3}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":17}
++ damage {"target":"$a","damage_type":"psychic"}
++ effect_gained {"who":"$a","effect":"mind_spike.spiked","seconds":3600}
+back
+eager {"op":"use","actor":"$m","action":"adult_green_dragon.noxious_miasma","target":"$a"}
++ d20_test {"kind":"save","who":"$m","ability":"con","target_number":17}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":17}
++ damage {"target":"$a","damage_type":"poison"}
++ d20_test {"kind":"save","who":"$b","ability":"con","target_number":17}
++ damage {"target":"$b","damage_type":"poison"}
++ effect_gained {"who":"$a","effect":"weakened_guard"}
++ effect_gained {"who":"$b","effect":"weakened_guard"}
+back
+eager {"op":"use","actor":"$m","action":"adult_green_dragon.pounce","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"poison"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"adult_green_dragon.cast_mind_spike","target":"$a"}
++ spell_cast {"who":"$m","spell":"mind_spike","level":3}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":17}
++ damage {"target":"$a","damage_type":"psychic"}
++ effect_gained {"who":"$a","effect":"mind_spike.spiked","seconds":3600}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"poison"}
++ damage {"target":"$m","damage_type":"poison","immune":true}
+back
+eager {"op":"start_combat"}
+eager {"op":"end_turn"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"mind_spike","level":3}
++ d20_test {"kind":"save","who":"$m","ability":"wis","target_number":17}
++ damage {"target":"$m","damage_type":"psychic"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"mind_spike","level":3}
++ d20_test {"kind":"save","who":"$m","ability":"wis","target_number":17}
++ damage {"target":"$m","damage_type":"psychic"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"mind_spike","level":3}
++ d20_test {"kind":"save","who":"$m","ability":"wis","target_number":17}
++ damage {"target":"$m","damage_type":"psychic"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Adult Red Dragon
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"adult_red_dragon","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[23,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[23,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[27,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"adult_red_dragon.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"fire"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"adult_red_dragon.fire_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":21}
++ damage {"target":"$a","damage_type":"fire"}
++ d20_test {"kind":"save","who":"$b","ability":"dex","target_number":21}
++ damage {"target":"$b","damage_type":"fire"}
++ d20_test {"kind":"save","who":"$c","ability":"dex","target_number":21}
++ damage {"target":"$c","damage_type":"fire"}
+back
+eager {"op":"use","actor":"$m","action":"adult_red_dragon.spellcasting","target":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"adult_red_dragon.commanding_presence","target":"$a"}
++ spell_cast {"who":"$m","spell":"command","level":2}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":20}
++ effect_gained {"who":"$a","effect":"command.approaching"}
+back
+eager {"op":"use","actor":"$m","action":"adult_red_dragon.fiery_rays","target":"$a"}
++ spell_cast {"who":"$m","spell":"scorching_ray","level":2}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"fire"}
+back
+eager {"op":"use","actor":"$m","action":"adult_red_dragon.pounce","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"fire"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"adult_red_dragon.cast_scorching_ray","target":"$a"}
++ spell_cast {"who":"$m","spell":"scorching_ray","level":2}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"fire"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"fire"}
++ damage {"target":"$m","damage_type":"fire","immune":true}
+back
+eager {"op":"start_combat"}
+eager {"op":"end_turn"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"command","level":2}
++ d20_test {"kind":"save","who":"$m","ability":"wis","target_number":20}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"scorching_ray","level":2}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$m","damage_type":"fire","immune":true}
++ damage {"target":"$a","damage_type":"fire"}
++ damage {"target":"$b","damage_type":"fire"}
+eager {"op":"end_turn"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"fire"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Adult Silver Dragon
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"adult_silver_dragon","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[23,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[23,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[27,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"adult_silver_dragon.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"cold"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"adult_silver_dragon.cold_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":20}
++ damage {"target":"$a","damage_type":"cold"}
++ d20_test {"kind":"save","who":"$b","ability":"con","target_number":20}
++ damage {"target":"$b","damage_type":"cold"}
++ d20_test {"kind":"save","who":"$c","ability":"con","target_number":20}
++ damage {"target":"$c","damage_type":"cold"}
+back
+eager {"op":"use","actor":"$m","action":"adult_silver_dragon.paralyzing_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":20}
++ effect_gained {"who":"$a","effect":"stiffening"}
++ d20_test {"kind":"save","who":"$b","ability":"con","target_number":20}
++ effect_gained {"who":"$b","effect":"stiffening"}
++ d20_test {"kind":"save","who":"$c","ability":"con","target_number":20}
++ effect_gained {"who":"$c","effect":"stiffening"}
+back
+eager {"op":"use","actor":"$m","action":"adult_silver_dragon.spellcasting","target":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"adult_silver_dragon.chill","target":"$a"}
++ spell_cast {"who":"$m","spell":"hold_monster","level":5}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":19}
++ effect_gained {"who":"$a","effect":"held_fast","seconds":60}
+back
+eager {"op":"use","actor":"$m","action":"adult_silver_dragon.cold_gale","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":19}
++ damage {"target":"$a","damage_type":"cold"}
++ d20_test {"kind":"save","who":"$b","ability":"dex","target_number":19}
++ damage {"target":"$b","damage_type":"cold"}
++ d20_test {"kind":"save","who":"$c","ability":"dex","target_number":19}
++ damage {"target":"$c","damage_type":"cold"}
++ pushed {"who":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"adult_silver_dragon.pounce","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"cold"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"adult_silver_dragon.cast_ice_knife","target":"$a"}
++ spell_cast {"who":"$m","spell":"ice_knife","level":1}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"piercing"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":19}
++ damage {"target":"$a","damage_type":"cold"}
++ d20_test {"kind":"save","who":"$m","ability":"dex","target_number":19}
++ d20_test {"kind":"save","who":"$b","ability":"dex","target_number":19}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"cold"}
++ damage {"target":"$m","damage_type":"cold","immune":true}
+back
+eager {"op":"start_combat"}
+eager {"op":"end_turn"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"hold_monster","level":5}
++ d20_test {"kind":"save","who":"$m","ability":"wis","target_number":19}
+eager {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":19}
++ damage {"target":"$a","damage_type":"cold"}
++ d20_test {"kind":"save","who":"$b","ability":"dex","target_number":19}
++ damage {"target":"$b","damage_type":"cold"}
++ d20_test {"kind":"save","who":"$c","ability":"dex","target_number":19}
++ damage {"target":"$c","damage_type":"cold"}
+eager {"op":"end_turn"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Adult White Dragon
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"adult_white_dragon","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[23,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[23,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[27,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"adult_white_dragon.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"cold"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"adult_white_dragon.cold_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":19}
++ damage {"target":"$a","damage_type":"cold"}
++ d20_test {"kind":"save","who":"$b","ability":"con","target_number":19}
++ damage {"target":"$b","damage_type":"cold"}
++ d20_test {"kind":"save","who":"$c","ability":"con","target_number":19}
++ damage {"target":"$c","damage_type":"cold"}
+back
+eager {"op":"use","actor":"$m","action":"adult_white_dragon.freezing_burst","target":"$a"}
++ d20_test {"kind":"save","who":"$m","ability":"con","target_number":14}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":14}
++ damage {"target":"$a","damage_type":"cold"}
++ d20_test {"kind":"save","who":"$b","ability":"con","target_number":14}
++ damage {"target":"$b","damage_type":"cold"}
++ effect_gained {"who":"$a","effect":"rooted"}
++ effect_gained {"who":"$b","effect":"rooted"}
+back
+eager {"op":"use","actor":"$m","action":"adult_white_dragon.frightful_presence","target":"$a"}
++ spell_cast {"who":"$m","spell":"fear","level":3}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":14}
++ effect_gained {"who":"$a","effect":"fear.terrified","seconds":60}
++ d20_test {"kind":"save","who":"$b","ability":"wis","target_number":14}
++ effect_gained {"who":"$b","effect":"fear.terrified","seconds":60}
+back
+eager {"op":"use","actor":"$m","action":"adult_white_dragon.pounce","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"cold"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"cold"}
++ damage {"target":"$m","damage_type":"cold","immune":true}
+back
+eager {"op":"start_combat"}
+eager {"op":"end_turn"}
+eager {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$m","ability":"con","target_number":14}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":14}
++ damage {"target":"$a","damage_type":"cold"}
++ d20_test {"kind":"save","who":"$b","ability":"con","target_number":14}
++ damage {"target":"$b","damage_type":"cold"}
++ effect_gained {"who":"$a","effect":"rooted"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"fear","level":3}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":14}
++ effect_gained {"who":"$a","effect":"fear.terrified","seconds":60}
++ d20_test {"kind":"save","who":"$b","ability":"wis","target_number":14}
++ effect_gained {"who":"$b","effect":"fear.terrified","seconds":60}
+eager {"op":"end_turn"}
++ effect_lost {"who":"$b","effect":"rooted"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"cold"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Air Elemental
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"air_elemental","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[22,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[22,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[26,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"air_elemental.thunderous_slam","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"thunder"}
+back
+eager {"op":"place","actor":"$a","at":[20,20]}
+eager {"op":"use","actor":"$m","action":"air_elemental.whirlwind","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"str","target_number":13}
++ damage {"target":"$a","damage_type":"thunder"}
++ pushed {"who":"$a"}
++ effect_gained {"who":"$a","effect":"prone"}
+back
+eager {"op":"use","actor":"$a","action":"dummy.poke","target":"$m"}
++ d20_test {"kind":"attack","who":"$a"}
++ damage {"target":"$m","damage_type":"slashing","resisted":true}
+back
+eager {"op":"use","actor":"$a","action":"dummy.shot","target":"$m"}
++ d20_test {"kind":"attack","who":"$a","advantage":-1}
++ damage {"target":"$m","damage_type":"piercing","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"lightning"}
++ damage {"target":"$m","damage_type":"lightning","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"poison"}
++ damage {"target":"$m","damage_type":"poison","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"thunder"}
++ damage {"target":"$m","damage_type":"thunder","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"bludgeoning"}
++ damage {"target":"$m","damage_type":"bludgeoning","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Allosaurus
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"allosaurus","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[22,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[22,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[26,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"allosaurus.bite","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"piercing"}
+back
+eager {"op":"use","actor":"$m","action":"allosaurus.claws","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Ancient Black Dragon
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"ancient_black_dragon","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[24,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[24,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[28,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"ancient_black_dragon.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"acid"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_black_dragon.acid_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":22}
++ damage {"target":"$a","damage_type":"acid"}
++ d20_test {"kind":"save","who":"$b","ability":"dex","target_number":22}
++ damage {"target":"$b","damage_type":"acid"}
++ d20_test {"kind":"save","who":"$c","ability":"dex","target_number":22}
++ damage {"target":"$c","damage_type":"acid"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_black_dragon.spellcasting","target":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_black_dragon.cloud_of_insects","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":21}
++ damage {"target":"$a","damage_type":"poison"}
++ effect_gained {"who":"$a","effect":"distracted_by_pain"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_black_dragon.frightful_presence","target":"$a"}
++ spell_cast {"who":"$m","spell":"fear","level":3}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":21}
++ effect_gained {"who":"$a","effect":"fear.terrified","seconds":60}
++ d20_test {"kind":"save","who":"$b","ability":"wis","target_number":21}
++ effect_gained {"who":"$b","effect":"fear.terrified","seconds":60}
+back
+eager {"op":"use","actor":"$m","action":"ancient_black_dragon.pounce","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"acid"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_black_dragon.cast_acid_arrow","target":"$a"}
++ spell_cast {"who":"$m","spell":"acid_arrow","level":4}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"acid"}
++ effect_gained {"who":"$a","effect":"acid_arrow.lingering_acid"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"acid"}
++ damage {"target":"$m","damage_type":"acid","immune":true}
+back
+eager {"op":"start_combat"}
+eager {"op":"end_turn"}
+eager {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":21}
++ damage {"target":"$a","damage_type":"poison"}
++ effect_gained {"who":"$a","effect":"distracted_by_pain"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"fear","level":3}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":21}
++ effect_gained {"who":"$a","effect":"fear.terrified","seconds":60}
++ d20_test {"kind":"save","who":"$b","ability":"wis","target_number":21}
++ effect_gained {"who":"$b","effect":"fear.terrified","seconds":60}
++ d20_test {"kind":"attack","who":"$m"}
+eager {"op":"end_turn"}
++ d20_test {"kind":"attack","who":"$m"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Ancient Blue Dragon
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"ancient_blue_dragon","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[24,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[24,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[28,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"ancient_blue_dragon.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"lightning"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_blue_dragon.lightning_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":23}
++ damage {"target":"$a","damage_type":"lightning"}
++ d20_test {"kind":"save","who":"$b","ability":"dex","target_number":23}
++ damage {"target":"$b","damage_type":"lightning"}
++ d20_test {"kind":"save","who":"$c","ability":"dex","target_number":23}
++ damage {"target":"$c","damage_type":"lightning"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_blue_dragon.spellcasting","target":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_blue_dragon.cloaked_flight","target":"$a"}
++ spell_cast {"who":"$m","spell":"invisibility","level":2}
++ effect_gained {"who":"$m","effect":"invisibility.transparent","seconds":3600}
+back
+eager {"op":"use","actor":"$m","action":"ancient_blue_dragon.sonic_boom","target":"$a"}
++ spell_cast {"who":"$m","spell":"shatter","level":3}
++ d20_test {"kind":"save","who":"$m","ability":"con","target_number":22}
++ damage {"target":"$m","damage_type":"thunder"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_blue_dragon.tail_swipe","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"lightning"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_blue_dragon.cast_shatter","target":"$a"}
++ spell_cast {"who":"$m","spell":"shatter","level":3}
++ d20_test {"kind":"save","who":"$m","ability":"con","target_number":22}
++ damage {"target":"$m","damage_type":"thunder"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"lightning"}
++ damage {"target":"$m","damage_type":"lightning","immune":true}
+back
+eager {"op":"start_combat"}
+eager {"op":"end_turn"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"invisibility","level":2}
++ effect_gained {"who":"$m","effect":"invisibility.transparent","seconds":3600}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"shatter","level":3}
++ d20_test {"kind":"save","who":"$m","ability":"con","target_number":22}
++ damage {"target":"$m","damage_type":"thunder"}
++ d20_test {"kind":"save","who":"$m","ability":"con","target_number":10}
++ effect_lost {"who":"$m","effect":"invisibility.transparent"}
+eager {"op":"end_turn"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"lightning"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Ancient Brass Dragon
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"ancient_brass_dragon","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[24,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[24,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[28,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"ancient_brass_dragon.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"fire"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_brass_dragon.fire_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":21}
++ damage {"target":"$a","damage_type":"fire"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_brass_dragon.sleep_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":21}
++ effect_gained {"who":"$a","effect":"nodding_off"}
++ d20_test {"kind":"save","who":"$b","ability":"con","target_number":21}
++ effect_gained {"who":"$b","effect":"nodding_off"}
++ d20_test {"kind":"save","who":"$c","ability":"con","target_number":21}
++ effect_gained {"who":"$c","effect":"nodding_off"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_brass_dragon.spellcasting","target":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_brass_dragon.blazing_light","target":"$a"}
++ spell_cast {"who":"$m","spell":"scorching_ray","level":3}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"fire"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_brass_dragon.pounce","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"fire"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_brass_dragon.scorching_sands","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":20}
++ damage {"target":"$a","damage_type":"fire"}
++ effect_gained {"who":"$a","effect":"half_speed"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_brass_dragon.cast_scorching_ray","target":"$a"}
++ spell_cast {"who":"$m","spell":"scorching_ray","level":3}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"fire"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"fire"}
++ damage {"target":"$m","damage_type":"fire","immune":true}
+back
+eager {"op":"start_combat"}
+eager {"op":"end_turn"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"scorching_ray","level":3}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$m","damage_type":"fire","immune":true}
++ damage {"target":"$a","damage_type":"fire"}
++ damage {"target":"$b","damage_type":"fire"}
++ damage {"target":"$c","damage_type":"fire"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"scorching_ray","level":3}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$m","damage_type":"fire","immune":true}
++ damage {"target":"$a","damage_type":"fire"}
++ damage {"target":"$b","damage_type":"fire"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"scorching_ray","level":3}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$b","damage_type":"fire"}
++ damage {"target":"$c","damage_type":"fire"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Ancient Bronze Dragon
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"ancient_bronze_dragon","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[24,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[24,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[28,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"ancient_bronze_dragon.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"lightning"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_bronze_dragon.lightning_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":23}
++ damage {"target":"$a","damage_type":"lightning"}
++ d20_test {"kind":"save","who":"$b","ability":"dex","target_number":23}
++ damage {"target":"$b","damage_type":"lightning"}
++ d20_test {"kind":"save","who":"$c","ability":"dex","target_number":23}
++ damage {"target":"$c","damage_type":"lightning"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_bronze_dragon.repulsion_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"str","target_number":23}
++ pushed {"who":"$a"}
++ effect_gained {"who":"$a","effect":"prone"}
++ d20_test {"kind":"save","who":"$b","ability":"str","target_number":23}
++ pushed {"who":"$b"}
++ effect_gained {"who":"$b","effect":"prone"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_bronze_dragon.spellcasting","target":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_bronze_dragon.guiding_light","target":"$a"}
++ spell_cast {"who":"$m","spell":"guiding_bolt","level":2}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"radiant"}
++ effect_gained {"who":"$a","effect":"guiding_bolt.glittering"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_bronze_dragon.pounce","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"lightning"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_bronze_dragon.thunderclap","target":"$a"}
++ d20_test {"kind":"save","who":"$m","ability":"con","target_number":22}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":22}
++ damage {"target":"$a","damage_type":"thunder"}
++ effect_gained {"who":"$a","effect":"deafened"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_bronze_dragon.cast_guiding_bolt","target":"$a"}
++ spell_cast {"who":"$m","spell":"guiding_bolt","level":2}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"radiant"}
++ effect_gained {"who":"$a","effect":"guiding_bolt.glittering"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"lightning"}
++ damage {"target":"$m","damage_type":"lightning","immune":true}
+back
+eager {"op":"start_combat"}
+eager {"op":"end_turn"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"guiding_bolt","level":2}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$m","damage_type":"radiant"}
++ effect_gained {"who":"$m","effect":"guiding_bolt.glittering"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"guiding_bolt","level":2}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$m","damage_type":"radiant"}
++ effect_lost {"who":"$m","effect":"guiding_bolt.glittering"}
++ effect_gained {"who":"$m","effect":"guiding_bolt.glittering"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"guiding_bolt","level":2}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$m","damage_type":"radiant"}
++ effect_lost {"who":"$m","effect":"guiding_bolt.glittering"}
++ effect_gained {"who":"$m","effect":"guiding_bolt.glittering"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Ancient Copper Dragon
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"ancient_copper_dragon","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[24,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[24,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[28,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"ancient_copper_dragon.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"acid"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_copper_dragon.acid_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":22}
++ damage {"target":"$a","damage_type":"acid"}
++ d20_test {"kind":"save","who":"$b","ability":"dex","target_number":22}
++ damage {"target":"$b","damage_type":"acid"}
++ d20_test {"kind":"save","who":"$c","ability":"dex","target_number":22}
++ damage {"target":"$c","damage_type":"acid"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_copper_dragon.slowing_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":22}
++ effect_gained {"who":"$a","effect":"sluggish"}
++ d20_test {"kind":"save","who":"$b","ability":"con","target_number":22}
++ effect_gained {"who":"$b","effect":"sluggish"}
++ d20_test {"kind":"save","who":"$c","ability":"con","target_number":22}
++ effect_gained {"who":"$c","effect":"sluggish"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_copper_dragon.spellcasting","target":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_copper_dragon.giggling_magic","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"cha","target_number":21}
++ damage {"target":"$a","damage_type":"psychic"}
++ effect_gained {"who":"$a","effect":"giggling"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_copper_dragon.mind_jolt","target":"$a"}
++ spell_cast {"who":"$m","spell":"mind_spike","level":5}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":21}
++ damage {"target":"$a","damage_type":"psychic"}
++ effect_gained {"who":"$a","effect":"mind_spike.spiked","seconds":3600}
+back
+eager {"op":"use","actor":"$m","action":"ancient_copper_dragon.pounce","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"acid"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_copper_dragon.cast_mind_spike","target":"$a"}
++ spell_cast {"who":"$m","spell":"mind_spike","level":5}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":21}
++ damage {"target":"$a","damage_type":"psychic"}
++ effect_gained {"who":"$a","effect":"mind_spike.spiked","seconds":3600}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"acid"}
++ damage {"target":"$m","damage_type":"acid","immune":true}
+back
+eager {"op":"start_combat"}
+eager {"op":"end_turn"}
+eager {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$a","ability":"cha","target_number":21}
++ damage {"target":"$a","damage_type":"psychic"}
++ effect_gained {"who":"$a","effect":"giggling"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"mind_spike","level":5}
++ d20_test {"kind":"save","who":"$m","ability":"wis","target_number":21}
++ damage {"target":"$m","damage_type":"psychic"}
+eager {"op":"end_turn"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"acid"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Ancient Gold Dragon
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"ancient_gold_dragon","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[24,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[24,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[28,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"ancient_gold_dragon.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"fire"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_gold_dragon.fire_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":24}
++ damage {"target":"$a","damage_type":"fire"}
++ d20_test {"kind":"save","who":"$b","ability":"dex","target_number":24}
++ damage {"target":"$b","damage_type":"fire"}
++ d20_test {"kind":"save","who":"$c","ability":"dex","target_number":24}
++ damage {"target":"$c","damage_type":"fire"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_gold_dragon.spellcasting","target":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_gold_dragon.weakening_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"str","target_number":24}
++ effect_gained {"who":"$a","effect":"sapped_strength","seconds":60}
++ d20_test {"kind":"save","who":"$b","ability":"str","target_number":24}
++ effect_gained {"who":"$b","effect":"sapped_strength","seconds":60}
++ d20_test {"kind":"save","who":"$c","ability":"str","target_number":24}
++ effect_gained {"who":"$c","effect":"sapped_strength","seconds":60}
+back
+eager {"op":"use","actor":"$m","action":"ancient_gold_dragon.banish","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"cha","target_number":24}
++ damage {"target":"$a","damage_type":"force"}
++ effect_gained {"who":"$a","effect":"in_a_demiplane"}
++ teleported {"who":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_gold_dragon.guiding_light","target":"$a"}
++ spell_cast {"who":"$m","spell":"guiding_bolt","level":4}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"radiant"}
++ effect_gained {"who":"$a","effect":"guiding_bolt.glittering"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_gold_dragon.pounce","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"fire"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_gold_dragon.cast_guiding_bolt","target":"$a"}
++ spell_cast {"who":"$m","spell":"guiding_bolt","level":4}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"radiant"}
++ effect_gained {"who":"$a","effect":"guiding_bolt.glittering"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"fire"}
++ damage {"target":"$m","damage_type":"fire","immune":true}
+back
+eager {"op":"start_combat"}
+eager {"op":"end_turn"}
+eager {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$a","ability":"cha","target_number":24}
++ damage {"target":"$a","damage_type":"force"}
++ effect_gained {"who":"$a","effect":"in_a_demiplane"}
++ teleported {"who":"$a"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"guiding_bolt","level":4}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$m","damage_type":"radiant"}
++ effect_gained {"who":"$m","effect":"guiding_bolt.glittering"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"guiding_bolt","level":4}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$m","damage_type":"radiant"}
++ effect_lost {"who":"$m","effect":"guiding_bolt.glittering"}
++ effect_gained {"who":"$m","effect":"guiding_bolt.glittering"}
++ teleported {"who":"$a"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Ancient Green Dragon
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"ancient_green_dragon","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[24,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[24,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[28,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"ancient_green_dragon.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"poison"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_green_dragon.poison_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":22}
++ damage {"target":"$a","damage_type":"poison"}
++ d20_test {"kind":"save","who":"$b","ability":"con","target_number":22}
++ damage {"target":"$b","damage_type":"poison"}
++ d20_test {"kind":"save","who":"$c","ability":"con","target_number":22}
++ damage {"target":"$c","damage_type":"poison"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_green_dragon.spellcasting","target":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_green_dragon.mind_invasion","target":"$a"}
++ spell_cast {"who":"$m","spell":"mind_spike","level":5}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":21}
++ damage {"target":"$a","damage_type":"psychic"}
++ effect_gained {"who":"$a","effect":"mind_spike.spiked","seconds":3600}
+back
+eager {"op":"use","actor":"$m","action":"ancient_green_dragon.noxious_miasma","target":"$a"}
++ d20_test {"kind":"save","who":"$m","ability":"con","target_number":21}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":21}
++ damage {"target":"$a","damage_type":"poison"}
++ d20_test {"kind":"save","who":"$b","ability":"con","target_number":21}
++ damage {"target":"$b","damage_type":"poison"}
++ effect_gained {"who":"$a","effect":"weakened_guard"}
++ effect_gained {"who":"$b","effect":"weakened_guard"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_green_dragon.pounce","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"poison"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_green_dragon.cast_mind_spike","target":"$a"}
++ spell_cast {"who":"$m","spell":"mind_spike","level":5}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":21}
++ damage {"target":"$a","damage_type":"psychic"}
++ effect_gained {"who":"$a","effect":"mind_spike.spiked","seconds":3600}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"poison"}
++ damage {"target":"$m","damage_type":"poison","immune":true}
+back
+eager {"op":"start_combat"}
+eager {"op":"end_turn"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"mind_spike","level":5}
++ d20_test {"kind":"save","who":"$m","ability":"wis","target_number":21}
++ damage {"target":"$m","damage_type":"psychic"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"mind_spike","level":5}
++ d20_test {"kind":"save","who":"$m","ability":"wis","target_number":21}
++ damage {"target":"$m","damage_type":"psychic"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"mind_spike","level":5}
++ d20_test {"kind":"save","who":"$m","ability":"wis","target_number":21}
++ damage {"target":"$m","damage_type":"psychic"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Ancient Red Dragon
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"ancient_red_dragon","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[24,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[24,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[28,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"ancient_red_dragon.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"fire"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_red_dragon.fire_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":24}
++ damage {"target":"$a","damage_type":"fire"}
++ d20_test {"kind":"save","who":"$b","ability":"dex","target_number":24}
++ damage {"target":"$b","damage_type":"fire"}
++ d20_test {"kind":"save","who":"$c","ability":"dex","target_number":24}
++ damage {"target":"$c","damage_type":"fire"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_red_dragon.spellcasting","target":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_red_dragon.commanding_presence","target":"$a"}
++ spell_cast {"who":"$m","spell":"command","level":2}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":23}
++ effect_gained {"who":"$a","effect":"command.approaching"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_red_dragon.fiery_rays","target":"$a"}
++ spell_cast {"who":"$m","spell":"scorching_ray","level":3}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"fire"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_red_dragon.pounce","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"fire"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_red_dragon.cast_scorching_ray","target":"$a"}
++ spell_cast {"who":"$m","spell":"scorching_ray","level":3}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"fire"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"fire"}
++ damage {"target":"$m","damage_type":"fire","immune":true}
+back
+eager {"op":"start_combat"}
+eager {"op":"end_turn"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"command","level":2}
++ d20_test {"kind":"save","who":"$m","ability":"wis","target_number":23}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"scorching_ray","level":3}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$m","damage_type":"fire","immune":true}
++ damage {"target":"$a","damage_type":"fire"}
++ damage {"target":"$b","damage_type":"fire"}
++ damage {"target":"$c","damage_type":"fire"}
+eager {"op":"end_turn"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"fire"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Ancient Silver Dragon
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"ancient_silver_dragon","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[24,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[24,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[28,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"ancient_silver_dragon.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"cold"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_silver_dragon.cold_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":24}
++ damage {"target":"$a","damage_type":"cold"}
++ d20_test {"kind":"save","who":"$b","ability":"con","target_number":24}
++ damage {"target":"$b","damage_type":"cold"}
++ d20_test {"kind":"save","who":"$c","ability":"con","target_number":24}
++ damage {"target":"$c","damage_type":"cold"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_silver_dragon.paralyzing_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":24}
++ effect_gained {"who":"$a","effect":"stiffening"}
++ d20_test {"kind":"save","who":"$b","ability":"con","target_number":24}
++ effect_gained {"who":"$b","effect":"stiffening"}
++ d20_test {"kind":"save","who":"$c","ability":"con","target_number":24}
++ effect_gained {"who":"$c","effect":"stiffening"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_silver_dragon.spellcasting","target":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_silver_dragon.chill","target":"$a"}
++ spell_cast {"who":"$m","spell":"hold_monster","level":5}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":23}
++ effect_gained {"who":"$a","effect":"held_fast","seconds":60}
+back
+eager {"op":"use","actor":"$m","action":"ancient_silver_dragon.cold_gale","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":23}
++ damage {"target":"$a","damage_type":"cold"}
++ d20_test {"kind":"save","who":"$b","ability":"dex","target_number":23}
++ damage {"target":"$b","damage_type":"cold"}
++ d20_test {"kind":"save","who":"$c","ability":"dex","target_number":23}
++ damage {"target":"$c","damage_type":"cold"}
++ pushed {"who":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_silver_dragon.pounce","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"cold"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_silver_dragon.cast_ice_knife","target":"$a"}
++ spell_cast {"who":"$m","spell":"ice_knife","level":2}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"piercing"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":23}
++ damage {"target":"$a","damage_type":"cold"}
++ d20_test {"kind":"save","who":"$m","ability":"dex","target_number":23}
++ d20_test {"kind":"save","who":"$b","ability":"dex","target_number":23}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"cold"}
++ damage {"target":"$m","damage_type":"cold","immune":true}
+back
+eager {"op":"start_combat"}
+eager {"op":"end_turn"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"hold_monster","level":5}
++ d20_test {"kind":"save","who":"$m","ability":"wis","target_number":23}
+eager {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":23}
++ damage {"target":"$a","damage_type":"cold"}
++ d20_test {"kind":"save","who":"$b","ability":"dex","target_number":23}
++ damage {"target":"$b","damage_type":"cold"}
++ d20_test {"kind":"save","who":"$c","ability":"dex","target_number":23}
++ damage {"target":"$c","damage_type":"cold"}
+eager {"op":"end_turn"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Ancient White Dragon
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"ancient_white_dragon","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[24,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[24,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[28,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"ancient_white_dragon.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"cold"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_white_dragon.cold_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":22}
++ damage {"target":"$a","damage_type":"cold"}
++ d20_test {"kind":"save","who":"$b","ability":"con","target_number":22}
++ damage {"target":"$b","damage_type":"cold"}
++ d20_test {"kind":"save","who":"$c","ability":"con","target_number":22}
++ damage {"target":"$c","damage_type":"cold"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_white_dragon.freezing_burst","target":"$a"}
++ d20_test {"kind":"save","who":"$m","ability":"con","target_number":20}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":20}
++ damage {"target":"$a","damage_type":"cold"}
++ d20_test {"kind":"save","who":"$b","ability":"con","target_number":20}
++ damage {"target":"$b","damage_type":"cold"}
++ effect_gained {"who":"$a","effect":"rooted"}
++ effect_gained {"who":"$b","effect":"rooted"}
+back
+eager {"op":"use","actor":"$m","action":"ancient_white_dragon.frightful_presence","target":"$a"}
++ spell_cast {"who":"$m","spell":"fear","level":3}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":18}
++ effect_gained {"who":"$a","effect":"fear.terrified","seconds":60}
++ d20_test {"kind":"save","who":"$b","ability":"wis","target_number":18}
++ effect_gained {"who":"$b","effect":"fear.terrified","seconds":60}
+back
+eager {"op":"use","actor":"$m","action":"ancient_white_dragon.pounce","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"cold"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"cold"}
++ damage {"target":"$m","damage_type":"cold","immune":true}
+back
+eager {"op":"start_combat"}
+eager {"op":"end_turn"}
+eager {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$m","ability":"con","target_number":20}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":20}
++ damage {"target":"$a","damage_type":"cold"}
++ d20_test {"kind":"save","who":"$b","ability":"con","target_number":20}
++ damage {"target":"$b","damage_type":"cold"}
++ effect_gained {"who":"$a","effect":"rooted"}
+eager {"op":"end_turn"}
++ spell_cast {"who":"$m","spell":"fear","level":3}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":18}
++ effect_gained {"who":"$a","effect":"fear.terrified","seconds":60}
++ d20_test {"kind":"save","who":"$b","ability":"wis","target_number":18}
++ effect_gained {"who":"$b","effect":"fear.terrified","seconds":60}
+eager {"op":"end_turn"}
++ effect_lost {"who":"$b","effect":"rooted"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"cold"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Animated Armor
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"animated_armor","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"animated_armor.slam","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"poison"}
++ damage {"target":"$m","damage_type":"poison","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"psychic"}
++ damage {"target":"$m","damage_type":"psychic","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Animated Flying Sword
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"animated_flying_sword","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"animated_flying_sword.slash","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"poison"}
++ damage {"target":"$m","damage_type":"poison","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"psychic"}
++ damage {"target":"$m","damage_type":"psychic","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Animated Object (Huge)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"animated_object_huge","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[23,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[23,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[27,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"animated_object_huge.slam","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"force"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"poison"}
++ damage {"target":"$m","damage_type":"poison","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"psychic"}
++ damage {"target":"$m","damage_type":"psychic","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Animated Object (Large)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"animated_object_large","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[22,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[22,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[26,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"animated_object_large.slam","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"force"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"poison"}
++ damage {"target":"$m","damage_type":"poison","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"psychic"}
++ damage {"target":"$m","damage_type":"psychic","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Animated Object (Medium)
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"animated_object_medium","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"animated_object_medium.slam","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"force"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"poison"}
++ damage {"target":"$m","damage_type":"poison","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"psychic"}
++ damage {"target":"$m","damage_type":"psychic","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Animated Rug of Smothering
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"animated_rug_of_smothering","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[22,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[22,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[26,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"animated_rug_of_smothering.smother","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ effect_gained {"who":"$a","effect":"grappled"}
++ effect_gained {"who":"$a","effect":"animated_rug_of_smothering.smothered"}
++ effect_gained {"who":"$a","effect":"suffocating"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"poison"}
++ damage {"target":"$m","damage_type":"poison","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"psychic"}
++ damage {"target":"$m","damage_type":"psychic","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Ankheg
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"ankheg","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[22,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[22,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[26,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"ankheg.bite","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"acid"}
++ damage {"target":"$a","damage_type":"slashing"}
++ effect_gained {"who":"$a","effect":"grappled"}
+back
+eager {"op":"use","actor":"$m","action":"ankheg.acid_spray","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":12}
++ damage {"target":"$a","damage_type":"acid"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Ankylosaurus
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"ankylosaurus","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[23,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[23,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[27,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"ankylosaurus.tail","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
++ effect_gained {"who":"$a","effect":"prone"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Ape
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"ape","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"ape.fist","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
+back
+eager {"op":"use","actor":"$m","action":"ape.rock","target":"$a"}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"bludgeoning"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Archelon
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"archelon","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[23,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[23,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[27,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"archelon.bite","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"piercing"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Archmage
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"archmage","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"archmage.arcane_burst","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"force"}
+back
+eager {"op":"use","actor":"$m","action":"archmage.spellcasting","target":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"archmage.misty_step","target":"$a"}
++ spell_cast {"who":"$m","spell":"misty_step","level":2}
++ teleported {"who":"$m"}
+back
+eager {"op":"use","actor":"$a","action":"dummy.poke","target":"$m"}
++ d20_test {"kind":"attack","who":"$a"}
++ spell_cast {"who":"$m","spell":"shield","level":1}
++ effect_gained {"who":"$m","effect":"shield.shielded"}
++ damage {"target":"$m","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$a","action":"dummy.shot","target":"$m"}
++ d20_test {"kind":"attack","who":"$a","advantage":-1}
++ spell_cast {"who":"$m","spell":"shield","level":1}
++ effect_gained {"who":"$m","effect":"shield.shielded"}
++ damage {"target":"$m","damage_type":"piercing"}
+back
+eager {"op":"use","actor":"$a","action":"dummy.bolt","target":"$m"}
++ spell_cast {"who":"$a","spell":"magic_missile","level":1}
++ spell_cast {"who":"$m","spell":"counterspell","level":3}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":17}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"psychic"}
++ damage {"target":"$m","damage_type":"psychic","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Assassin
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"assassin","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"assassin.shortsword","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"piercing"}
++ damage {"target":"$a","damage_type":"poison"}
++ effect_gained {"who":"$a","effect":"poisoned"}
+back
+eager {"op":"use","actor":"$m","action":"assassin.light_crossbow","target":"$a"}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"piercing"}
++ damage {"target":"$a","damage_type":"poison"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"poison"}
++ damage {"target":"$m","damage_type":"poison","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Avatar of Death
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"avatar_of_death","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"avatar_of_death.reaping_scythe","target":"$a"}
++ damage {"target":"$a","damage_type":"necrotic"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"poison"}
++ damage {"target":"$m","damage_type":"poison","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"necrotic"}
++ damage {"target":"$m","damage_type":"necrotic","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Awakened Shrub
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"awakened_shrub","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"awakened_shrub.rake","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$a","action":"dummy.shot","target":"$m"}
++ d20_test {"kind":"attack","who":"$a","advantage":-1}
++ damage {"target":"$m","damage_type":"piercing","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"fire"}
++ damage {"target":"$m","damage_type":"fire","vulnerable":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Awakened Tree
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"awakened_tree","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[23,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[23,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[27,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"awakened_tree.slam","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
+back
+eager {"op":"use","actor":"$a","action":"dummy.shot","target":"$m"}
++ d20_test {"kind":"attack","who":"$a","advantage":-1}
++ damage {"target":"$m","damage_type":"piercing","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"fire"}
++ damage {"target":"$m","damage_type":"fire","vulnerable":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"bludgeoning"}
++ damage {"target":"$m","damage_type":"bludgeoning","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Axe Beak
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"axe_beak","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[22,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[22,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[26,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"axe_beak.beak","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Azer Sentinel
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"azer_sentinel","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"azer_sentinel.burning_hammer","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
++ damage {"target":"$a","damage_type":"fire"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"fire"}
++ damage {"target":"$m","damage_type":"fire","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"poison"}
++ damage {"target":"$m","damage_type":"poison","immune":true}
+back
+eager {"op":"start_combat"}
+eager {"op":"end_turn"}
+eager {"op":"end_turn"}
+eager {"op":"end_turn"}
++ damage {"target":"$a","damage_type":"fire"}
++ damage {"target":"$b","damage_type":"fire"}
+eager {"op":"end_turn"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Baboon
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"baboon","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"baboon.bite","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"piercing"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Badger
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"badger","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"badger.bite","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"piercing"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"poison"}
++ damage {"target":"$m","damage_type":"poison","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Balor
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"balor","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[23,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[23,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[27,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"balor.flame_whip","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"fire"}
++ damage {"target":"$a","damage_type":"force"}
++ effect_gained {"who":"$a","effect":"prone"}
+back
+eager {"op":"use","actor":"$m","action":"balor.lightning_blade","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"force"}
++ damage {"target":"$a","damage_type":"lightning"}
++ effect_gained {"who":"$a","effect":"no_reactions"}
+back
+eager {"op":"use","actor":"$m","action":"balor.teleport","target":"$a"}
++ teleported {"who":"$m"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"fire"}
++ damage {"target":"$m","damage_type":"fire","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"cold"}
++ damage {"target":"$m","damage_type":"cold","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"lightning"}
++ damage {"target":"$m","damage_type":"lightning","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"poison"}
++ damage {"target":"$m","damage_type":"poison","immune":true}
+back
+eager {"op":"start_combat"}
+eager {"op":"end_turn"}
++ damage {"target":"$a","damage_type":"fire"}
++ damage {"target":"$b","damage_type":"fire"}
+eager {"op":"end_turn"}
+eager {"op":"end_turn"}
+eager {"op":"end_turn"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":20}
++ damage {"target":"$a","damage_type":"fire"}
++ damage {"target":"$a","damage_type":"force"}
++ d20_test {"kind":"save","who":"$b","ability":"dex","target_number":20}
+# Bandit
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"bandit","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"bandit.scimitar","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"bandit.light_crossbow","target":"$a"}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"piercing"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Bandit Captain
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"bandit_captain","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"bandit_captain.scimitar","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"bandit_captain.pistol","target":"$a"}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"piercing"}
+back
+eager {"op":"use","actor":"$a","action":"dummy.poke","target":"$m"}
++ d20_test {"kind":"attack","who":"$a"}
++ effect_gained {"who":"$m","effect":"parrying"}
++ damage {"target":"$m","damage_type":"slashing"}
++ effect_lost {"who":"$m","effect":"parrying"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Barbed Devil
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"barbed_devil","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"barbed_devil.claws","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"piercing"}
++ effect_gained {"who":"$a","effect":"grappled"}
+back
+eager {"op":"use","actor":"$m","action":"barbed_devil.tail","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"barbed_devil.hurl_flame","target":"$a"}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"fire"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"fire"}
++ damage {"target":"$m","damage_type":"fire","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"cold"}
++ damage {"target":"$m","damage_type":"cold","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"poison"}
++ damage {"target":"$m","damage_type":"poison","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
++ note {"key":"returns_elsewhere"}
+# Basilisk
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"basilisk","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"basilisk.bite","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"piercing"}
++ damage {"target":"$a","damage_type":"poison"}
+back
+eager {"op":"use","actor":"$m","action":"basilisk.petrifying_gaze","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":12}
++ effect_gained {"who":"$a","effect":"turning_to_stone"}
++ d20_test {"kind":"save","who":"$b","ability":"con","target_number":12}
++ effect_gained {"who":"$b","effect":"turning_to_stone"}
++ d20_test {"kind":"save","who":"$c","ability":"con","target_number":12}
++ effect_gained {"who":"$c","effect":"turning_to_stone"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Bat
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"bat","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"bat.bite","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"piercing"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Bearded Devil
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"bearded_devil","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"bearded_devil.beard","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"piercing"}
++ effect_gained {"who":"$a","effect":"festering_poison"}
+back
+eager {"op":"use","actor":"$m","action":"bearded_devil.infernal_glaive","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"slashing"}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":12}
++ effect_gained {"who":"$a","effect":"infernal_wound","seconds":60}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"fire"}
++ damage {"target":"$m","damage_type":"fire","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"cold"}
++ damage {"target":"$m","damage_type":"cold","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"poison"}
++ damage {"target":"$m","damage_type":"poison","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Behir
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"behir","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[23,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[23,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[27,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"behir.bite","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"lightning"}
++ damage {"target":"$a","damage_type":"piercing"}
+back
+eager {"op":"use","actor":"$m","action":"behir.constrict","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"str","target_number":18}
++ damage {"target":"$a","damage_type":"bludgeoning"}
++ effect_gained {"who":"$a","effect":"grappled"}
++ effect_gained {"who":"$a","effect":"held_tight"}
+back
+eager {"op":"use","actor":"$m","action":"behir.lightning_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":16}
++ damage {"target":"$a","damage_type":"lightning"}
+back
+eager {"op":"use","actor":"$m","action":"behir.constrict","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"str","target_number":18}
++ damage {"target":"$a","damage_type":"bludgeoning"}
+eager {"op":"use","actor":"$m","action":"behir.swallow","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":18,"advantage":-1}
++ effect_lost {"who":"$a","effect":"grappled"}
++ effect_lost {"who":"$a","effect":"held_tight"}
++ effect_gained {"who":"$a","effect":"swallowed"}
++ pushed {"who":"$a"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"lightning"}
++ damage {"target":"$m","damage_type":"lightning","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Berserker
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"berserker","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"berserker.greataxe","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Black Bear
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"black_bear","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"black_bear.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Black Dragon Wyrmling
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"black_dragon_wyrmling","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"black_dragon_wyrmling.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"acid"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"black_dragon_wyrmling.acid_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":11}
++ damage {"target":"$a","damage_type":"acid"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"acid"}
++ damage {"target":"$m","damage_type":"acid","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Black Pudding
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"black_pudding","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[22,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[22,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[26,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"black_pudding.dissolving_pseudopod","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"acid"}
+back
+eager {"op":"use","actor":"$a","action":"dummy.poke","target":"$m"}
++ d20_test {"kind":"attack","who":"$a"}
++ damage {"target":"$m","damage_type":"slashing","immune":true}
++ entity_added {"name":"M"}
++ effect_gained {"who":"$m","effect":"shrunk"}
++ note {"key":"hit_point_maximum_reduced"}
++ hp_changed {"target":"$m"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"cold"}
++ damage {"target":"$m","damage_type":"cold","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"lightning"}
++ damage {"target":"$m","damage_type":"lightning","immune":true}
++ entity_added {"name":"M"}
++ effect_gained {"who":"$m","effect":"shrunk"}
++ note {"key":"hit_point_maximum_reduced"}
++ hp_changed {"target":"$m"}
++ effect_gained {"who":5,"effect":"shrunk"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"acid"}
++ damage {"target":"$m","damage_type":"acid","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Blink Dog
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"blink_dog","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"blink_dog.bite","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"piercing"}
+back
+eager {"op":"use","actor":"$m","action":"blink_dog.teleport","target":"$a"}
++ teleported {"who":"$m"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Blood Hawk
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"blood_hawk","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"blood_hawk.beak","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"piercing"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Blue Dragon Wyrmling
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"blue_dragon_wyrmling","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"blue_dragon_wyrmling.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"lightning"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"blue_dragon_wyrmling.lightning_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":12}
++ damage {"target":"$a","damage_type":"lightning"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"lightning"}
++ damage {"target":"$m","damage_type":"lightning","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Boar
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"boar","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"boar.gore","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"piercing"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Bone Devil
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"bone_devil","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[22,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[22,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[26,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"bone_devil.claw","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"bone_devil.infernal_sting","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"piercing"}
++ damage {"target":"$a","damage_type":"poison"}
++ effect_gained {"who":"$a","effect":"festering_poison"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"fire"}
++ damage {"target":"$m","damage_type":"fire","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"cold"}
++ damage {"target":"$m","damage_type":"cold","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"poison"}
++ damage {"target":"$m","damage_type":"poison","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
++ note {"key":"returns_elsewhere"}
+# Brass Dragon Wyrmling
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"brass_dragon_wyrmling","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"brass_dragon_wyrmling.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"brass_dragon_wyrmling.fire_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":11}
++ damage {"target":"$a","damage_type":"fire"}
+back
+eager {"op":"use","actor":"$m","action":"brass_dragon_wyrmling.sleep_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":11}
++ effect_gained {"who":"$a","effect":"nodding_off"}
++ d20_test {"kind":"save","who":"$b","ability":"con","target_number":11}
++ effect_gained {"who":"$b","effect":"nodding_off"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"fire"}
++ damage {"target":"$m","damage_type":"fire","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Bronze Dragon Wyrmling
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"bronze_dragon_wyrmling","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"bronze_dragon_wyrmling.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"bronze_dragon_wyrmling.lightning_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":12}
++ damage {"target":"$a","damage_type":"lightning"}
+back
+eager {"op":"use","actor":"$m","action":"bronze_dragon_wyrmling.repulsion_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"str","target_number":12}
++ pushed {"who":"$a"}
++ effect_gained {"who":"$a","effect":"prone"}
++ d20_test {"kind":"save","who":"$b","ability":"str","target_number":12}
++ pushed {"who":"$b"}
++ effect_gained {"who":"$b","effect":"prone"}
++ d20_test {"kind":"save","who":"$c","ability":"str","target_number":12}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"lightning"}
++ damage {"target":"$m","damage_type":"lightning","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Brown Bear
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"brown_bear","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[22,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[22,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[26,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"brown_bear.bite","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"piercing"}
+back
+eager {"op":"use","actor":"$m","action":"brown_bear.claw","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"slashing"}
++ effect_gained {"who":"$a","effect":"prone"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Bugbear Stalker
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"bugbear_stalker","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"bugbear_stalker.javelin","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"piercing"}
+back
+eager {"op":"use","actor":"$m","action":"bugbear_stalker.morningstar","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"piercing"}
+back
+eager {"op":"use","actor":"$m","action":"bugbear_stalker.quick_grapple","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":13}
++ effect_gained {"who":"$a","effect":"grappled"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Bugbear Warrior
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"bugbear_warrior","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"bugbear_warrior.grab","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
++ effect_gained {"who":"$a","effect":"grappled"}
+back
+eager {"op":"use","actor":"$m","action":"bugbear_warrior.light_hammer","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Bulette
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"bulette","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[22,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[22,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[26,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"bulette.bite","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"piercing"}
+back
+eager {"op":"use","actor":"$m","action":"bulette.deadly_leap","at":[22,20,0,1]}
++ pushed {"who":"$m"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":15}
++ damage {"target":"$a","damage_type":"bludgeoning"}
++ d20_test {"kind":"save","who":"$b","ability":"dex","target_number":15}
++ damage {"target":"$b","damage_type":"bludgeoning"}
++ effect_gained {"who":"$a","effect":"prone"}
++ effect_gained {"who":"$b","effect":"prone"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Camel
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"camel","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[22,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[22,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[26,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"camel.bite","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Cat
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"cat","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"cat.scratch","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Celestial Steed
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"celestial_steed","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[22,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[22,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[26,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"celestial_steed.slam","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"radiant"}
+back
+eager {"op":"use","actor":"$m","action":"celestial_steed.healing_touch","target":"$a"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Centaur Trooper
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"centaur_trooper","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[22,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[22,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[26,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"centaur_trooper.pike","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"piercing"}
+back
+eager {"op":"use","actor":"$m","action":"centaur_trooper.longbow","target":"$a"}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"piercing"}
+back
+eager {"op":"use","actor":"$m","action":"centaur_trooper.trampling_charge","target":"$a"}
++ effect_gained {"who":"$m","effect":"centaur_trooper.trampling"}
++ effect_gained {"who":"$m","effect":"disengage.disengaged"}
++ effect_lost {"who":"$m","effect":"disengage.disengaged"}
++ effect_lost {"who":"$m","effect":"centaur_trooper.trampling"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Chain Devil
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"chain_devil","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"chain_devil.chain","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"slashing"}
++ effect_gained {"who":"$a","effect":"grappled"}
++ effect_gained {"who":"$a","effect":"held_tight"}
+back
+eager {"op":"use","actor":"$m","action":"chain_devil.conjure_infernal_chain","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":15}
++ damage {"target":"$a","damage_type":"fire"}
++ effect_gained {"who":"$a","effect":"held_tight"}
+back
+eager {"op":"use","actor":"$a","action":"dummy.poke","target":"$m"}
++ d20_test {"kind":"attack","who":"$a"}
++ damage {"target":"$m","damage_type":"slashing","resisted":true}
+back
+eager {"op":"use","actor":"$a","action":"dummy.shot","target":"$m"}
++ d20_test {"kind":"attack","who":"$a","advantage":-1}
++ damage {"target":"$m","damage_type":"piercing","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"fire"}
++ damage {"target":"$m","damage_type":"fire","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"cold"}
++ damage {"target":"$m","damage_type":"cold","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"poison"}
++ damage {"target":"$m","damage_type":"poison","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"bludgeoning"}
++ damage {"target":"$m","damage_type":"bludgeoning","resisted":true}
+back
+eager {"op":"start_combat"}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":15}
++ effect_gained {"who":"$a","effect":"frightened"}
+eager {"op":"end_turn"}
++ effect_lost {"who":"$a","effect":"frightened"}
+eager {"op":"end_turn"}
+eager {"op":"end_turn"}
++ d20_test {"kind":"save","who":"$b","ability":"wis","target_number":15}
++ effect_gained {"who":"$b","effect":"frightened"}
+eager {"op":"end_turn"}
++ effect_lost {"who":"$b","effect":"frightened"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
++ note {"key":"returns_elsewhere"}
+# Chimera
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"chimera","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[22,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[22,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[26,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"chimera.bite","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"piercing"}
+back
+eager {"op":"use","actor":"$m","action":"chimera.claw","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"chimera.ram","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
++ effect_gained {"who":"$a","effect":"prone"}
+back
+eager {"op":"use","actor":"$m","action":"chimera.fire_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":15}
++ damage {"target":"$a","damage_type":"fire"}
++ d20_test {"kind":"save","who":"$b","ability":"dex","target_number":15}
++ damage {"target":"$b","damage_type":"fire"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Chuul
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"chuul","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[22,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[22,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[26,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"chuul.pincer","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
++ effect_gained {"who":"$a","effect":"grappled"}
+back
+eager {"op":"use","actor":"$m","action":"chuul.pincer","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
+eager {"op":"use","actor":"$m","action":"chuul.paralyzing_tentacles","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":13}
++ effect_gained {"who":"$a","effect":"numbing_poison","seconds":60}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"poison"}
++ damage {"target":"$m","damage_type":"poison","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Clay Golem
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"clay_golem","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[22,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[22,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[26,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"clay_golem.slam","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"acid"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
++ note {"key":"hit_point_maximum_reduced"}
+back
+eager {"op":"use","actor":"$m","action":"clay_golem.hasten","target":"$a"}
++ effect_gained {"who":"$m","effect":"disengage.disengaged"}
++ effect_gained {"who":"$m","effect":"clay_golem.hastened"}
+back
+eager {"op":"use","actor":"$a","action":"dummy.poke","target":"$m"}
++ d20_test {"kind":"attack","who":"$a"}
++ damage {"target":"$m","damage_type":"slashing","resisted":true}
+back
+eager {"op":"use","actor":"$a","action":"dummy.shot","target":"$m"}
++ d20_test {"kind":"attack","who":"$a","advantage":-1}
++ damage {"target":"$m","damage_type":"piercing","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"acid"}
++ damage {"target":"$m","damage_type":"acid","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"poison"}
++ damage {"target":"$m","damage_type":"poison","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"psychic"}
++ damage {"target":"$m","damage_type":"psychic","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"bludgeoning"}
++ damage {"target":"$m","damage_type":"bludgeoning","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Cloaker
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"cloaker","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[22,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[22,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[26,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"cloaker.attach","target":"$a"}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"piercing"}
++ pushed {"who":"$m"}
++ effect_gained {"who":"$a","effect":"cloaker.enveloped"}
+back
+eager {"op":"use","actor":"$m","action":"cloaker.tail","target":"$a"}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"cloaker.moan","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":13}
++ effect_gained {"who":"$a","effect":"frightened"}
++ d20_test {"kind":"save","who":"$b","ability":"wis","target_number":13}
++ effect_gained {"who":"$b","effect":"frightened"}
++ d20_test {"kind":"save","who":"$c","ability":"wis","target_number":13}
++ effect_gained {"who":"$c","effect":"frightened"}
+back
+eager {"op":"use","actor":"$m","action":"cloaker.phantasms","target":"$a"}
++ spell_cast {"who":"$m","spell":"mirror_image","level":2}
++ effect_gained {"who":"$m","effect":"mirror_image.duplicates","seconds":60}
+back
+eager {"op":"use","actor":"$m","action":"cloaker.attach","target":"$a"}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"piercing"}
+eager {"op":"use","actor":"$m","action":"cloaker.let_go","target":"$a"}
++ pushed {"who":"$m"}
++ effect_lost {"who":"$a","effect":"cloaker.enveloped"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Cloud Giant
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"cloud_giant","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[23,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[23,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[27,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"cloud_giant.thunderous_mace","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
++ damage {"target":"$a","damage_type":"thunder"}
+back
+eager {"op":"use","actor":"$m","action":"cloud_giant.thundercloud","target":"$a"}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"thunder"}
++ effect_gained {"who":"$a","effect":"incapacitated"}
+back
+eager {"op":"use","actor":"$m","action":"cloud_giant.spellcasting","target":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"cloud_giant.misty_step","target":"$a"}
++ spell_cast {"who":"$m","spell":"misty_step","level":2}
++ teleported {"who":"$m"}
+back
+eager {"op":"use","actor":"$m","action":"cloud_giant.cast_fog_cloud","target":"$a"}
++ spell_cast {"who":"$m","spell":"fog_cloud","level":1}
++ zone_added {"zone_type":"fog_cloud.fog","shape":"sphere","size":20}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Cockatrice
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"cockatrice","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"cockatrice.petrifying_bite","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"piercing"}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":11}
++ effect_gained {"who":"$a","effect":"cockatrice.briefly_petrifying"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Commoner
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"commoner","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"commoner.club","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Constrictor Snake
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"constrictor_snake","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[22,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[22,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[26,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"constrictor_snake.bite","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"piercing"}
+back
+eager {"op":"use","actor":"$m","action":"constrictor_snake.constrict","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"str","target_number":12}
++ damage {"target":"$a","damage_type":"bludgeoning"}
++ effect_gained {"who":"$a","effect":"grappled"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Copper Dragon Wyrmling
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"copper_dragon_wyrmling","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"copper_dragon_wyrmling.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"copper_dragon_wyrmling.acid_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":11}
++ damage {"target":"$a","damage_type":"acid"}
+back
+eager {"op":"use","actor":"$m","action":"copper_dragon_wyrmling.slowing_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":11}
++ effect_gained {"who":"$a","effect":"sluggish"}
++ d20_test {"kind":"save","who":"$b","ability":"con","target_number":11}
++ effect_gained {"who":"$b","effect":"sluggish"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"acid"}
++ damage {"target":"$m","damage_type":"acid","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Couatl
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"couatl","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"couatl.bite","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"piercing"}
++ effect_gained {"who":"$a","effect":"poisoned"}
+back
+eager {"op":"use","actor":"$m","action":"couatl.constrict","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"str","target_number":15}
++ damage {"target":"$a","damage_type":"bludgeoning"}
++ effect_gained {"who":"$a","effect":"grappled"}
++ effect_gained {"who":"$a","effect":"held_tight"}
+back
+eager {"op":"use","actor":"$m","action":"couatl.spellcasting","target":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"couatl.divine_aid","target":"$a"}
++ spell_cast {"who":"$m","spell":"bless","level":1}
++ effect_gained {"who":"$a","effect":"bless.blessed","seconds":60}
+back
+eager {"op":"use","actor":"$a","action":"dummy.poke","target":"$m"}
++ d20_test {"kind":"attack","who":"$a"}
++ damage {"target":"$m","damage_type":"slashing","resisted":true}
+back
+eager {"op":"use","actor":"$a","action":"dummy.shot","target":"$m"}
++ d20_test {"kind":"attack","who":"$a","advantage":-1}
++ damage {"target":"$m","damage_type":"piercing","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"psychic"}
++ damage {"target":"$m","damage_type":"psychic","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"radiant"}
++ damage {"target":"$m","damage_type":"radiant","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"bludgeoning"}
++ damage {"target":"$m","damage_type":"bludgeoning","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Crab
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"crab","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"crab.claw","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Crocodile
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"crocodile","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[22,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[22,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[26,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"crocodile.bite","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"piercing"}
++ effect_gained {"who":"$a","effect":"grappled"}
++ effect_gained {"who":"$a","effect":"held_tight"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Cultist
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"cultist","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"cultist.ritual_sickle","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"necrotic"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Cultist Fanatic
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"cultist_fanatic","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"cultist_fanatic.pact_blade","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"necrotic"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"cultist_fanatic.spellcasting","target":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"cultist_fanatic.spiritual_weapon","target":"$a"}
++ spell_cast {"who":"$m","spell":"spiritual_weapon","level":2}
++ effect_gained {"who":"$m","effect":"spiritual_weapon.floating_weapon","seconds":60}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"force"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Darkmantle
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"darkmantle","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"darkmantle.crush","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
++ pushed {"who":"$m"}
++ effect_gained {"who":"$a","effect":"darkmantle.clung_to"}
+back
+eager {"op":"use","actor":"$m","action":"darkmantle.darkness_aura","target":"$a"}
++ zone_added {"zone_type":"darkmantle.dark","shape":"emanation","size":15}
+back
+eager {"op":"use","actor":"$m","action":"darkmantle.crush","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
+eager {"op":"use","actor":"$m","action":"darkmantle.let_go","target":"$a"}
++ pushed {"who":"$m"}
++ effect_lost {"who":"$a","effect":"darkmantle.clung_to"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Death Dog
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"death_dog","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"death_dog.bite","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"piercing"}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":12}
++ effect_gained {"who":"$a","effect":"death_dog.wasting"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Deer
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"deer","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"deer.ram","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Deva
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"deva","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"deva.holy_mace","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
++ damage {"target":"$a","damage_type":"radiant"}
+back
+eager {"op":"use","actor":"$m","action":"deva.spellcasting","target":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"deva.divine_aid","target":"$a"}
++ spell_cast {"who":"$m","spell":"cure_wounds","level":1}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"radiant"}
++ damage {"target":"$m","damage_type":"radiant","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
++ note {"key":"returns_elsewhere"}
+# Dire Wolf
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"dire_wolf","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[22,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[22,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[26,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"dire_wolf.bite","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"piercing"}
++ effect_gained {"who":"$a","effect":"prone"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Djinni
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"djinni","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[22,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[22,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[26,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"djinni.storm_blade","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"lightning"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"djinni.storm_bolt","target":"$a"}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"thunder"}
++ effect_gained {"who":"$a","effect":"prone"}
+back
+eager {"op":"use","actor":"$m","action":"djinni.create_whirlwind","target":"$a"}
++ zone_added {"zone_type":"djinni.whirlwind","shape":"cylinder","size":20}
++ d20_test {"kind":"save","who":"$a","ability":"str","target_number":17}
++ effect_gained {"who":"$a","effect":"djinni.caught_up"}
++ d20_test {"kind":"save","who":"$b","ability":"str","target_number":17}
++ effect_gained {"who":"$b","effect":"djinni.caught_up"}
+back
+eager {"op":"use","actor":"$m","action":"djinni.spellcasting","target":"$a"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"lightning"}
++ damage {"target":"$m","damage_type":"lightning","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"thunder"}
++ damage {"target":"$m","damage_type":"thunder","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
++ note {"key":"returns_elsewhere"}
+# Doppelganger
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"doppelganger","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"doppelganger.slam","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
+back
+eager {"op":"use","actor":"$m","action":"doppelganger.read_thoughts","target":"$a"}
++ spell_cast {"who":"$m","spell":"detect_thoughts","level":2}
++ effect_gained {"who":"$m","effect":"detect_thoughts.reading_minds","seconds":60}
+back
+eager {"op":"use","actor":"$m","action":"doppelganger.unsettling_visage","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":12}
++ effect_gained {"who":"$a","effect":"lasting_fear","seconds":60}
++ d20_test {"kind":"save","who":"$b","ability":"wis","target_number":12}
++ effect_gained {"who":"$b","effect":"lasting_fear","seconds":60}
+back
+eager {"op":"use","actor":"$m","action":"doppelganger.shape_shift","target":"$a"}
++ effect_gained {"who":"$m","effect":"other_size"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Draconic Spirit
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"draconic_spirit","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[22,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[22,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[26,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"draconic_spirit.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"piercing"}
+back
+eager {"op":"use","actor":"$m","action":"draconic_spirit.breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":8}
++ damage {"target":"$a","damage_type":"acid"}
++ d20_test {"kind":"save","who":"$b","ability":"dex","target_number":8}
++ damage {"target":"$b","damage_type":"acid"}
++ d20_test {"kind":"save","who":"$c","ability":"dex","target_number":8}
++ damage {"target":"$c","damage_type":"acid"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"fire"}
++ damage {"target":"$m","damage_type":"fire","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"cold"}
++ damage {"target":"$m","damage_type":"cold","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"lightning"}
++ damage {"target":"$m","damage_type":"lightning","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"acid"}
++ damage {"target":"$m","damage_type":"acid","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"poison"}
++ damage {"target":"$m","damage_type":"poison","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Draft Horse
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"draft_horse","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[22,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[22,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[26,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"draft_horse.hooves","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Dragon Turtle
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"dragon_turtle","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[24,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[24,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[28,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"dragon_turtle.bite","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"fire"}
++ damage {"target":"$a","damage_type":"piercing"}
+back
+eager {"op":"use","actor":"$m","action":"dragon_turtle.tail","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
++ effect_gained {"who":"$a","effect":"prone"}
+back
+eager {"op":"use","actor":"$m","action":"dragon_turtle.steam_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":19}
++ damage {"target":"$a","damage_type":"fire"}
++ d20_test {"kind":"save","who":"$b","ability":"con","target_number":19}
++ damage {"target":"$b","damage_type":"fire"}
++ d20_test {"kind":"save","who":"$c","ability":"con","target_number":19}
++ damage {"target":"$c","damage_type":"fire"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"fire"}
++ damage {"target":"$m","damage_type":"fire","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Dretch
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"dretch","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"dretch.rend","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"dretch.fetid_cloud","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"con","target_number":11}
++ effect_gained {"who":"$a","effect":"dretch.fetid"}
++ d20_test {"kind":"save","who":"$b","ability":"con","target_number":11}
++ effect_gained {"who":"$b","effect":"dretch.fetid"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"fire"}
++ damage {"target":"$m","damage_type":"fire","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"cold"}
++ damage {"target":"$m","damage_type":"cold","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"lightning"}
++ damage {"target":"$m","damage_type":"lightning","resisted":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"poison"}
++ damage {"target":"$m","damage_type":"poison","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Drider
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"drider","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[22,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[22,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[26,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"drider.foreleg","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"piercing"}
+back
+eager {"op":"use","actor":"$m","action":"drider.poison_burst","target":"$a"}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"poison"}
+back
+eager {"op":"use","actor":"$m","action":"drider.magic_of_the_spider_queen","target":"$a"}
++ spell_cast {"who":"$m","spell":"darkness","level":2}
++ zone_added {"zone_type":"darkness.dark","shape":"sphere","size":15}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Druid
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"druid","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"druid.vine_staff","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"bludgeoning"}
++ damage {"target":"$a","damage_type":"poison"}
+back
+eager {"op":"use","actor":"$m","action":"druid.verdant_wisp","target":"$a"}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"radiant"}
+back
+eager {"op":"use","actor":"$m","action":"druid.spellcasting","target":"$a"}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Dryad
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"dryad","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"dryad.vine_lash","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"dryad.thorn_burst","target":"$a"}
++ d20_test {"kind":"attack","who":"$m","advantage":-1}
++ damage {"target":"$a","damage_type":"piercing"}
+back
+eager {"op":"use","actor":"$m","action":"dryad.spellcasting","target":"$a"}
+back
+eager {"op":"use","actor":"$m","action":"dryad.cast_charm_monster","target":"$a"}
++ spell_cast {"who":"$m","spell":"charm_monster","level":4}
++ d20_test {"kind":"save","who":"$a","ability":"wis","target_number":14}
++ effect_gained {"who":"$a","effect":"charmed_until_harmed","seconds":3600}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
+# Dust Mephit
+seed 5
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@m eager {"op":"spawn","monster":"dust_mephit","at":[20,20],"team":2,"name":"M"}
+@a {"op":"spawn","monster":"dummy","at":[21,20],"team":1,"name":"A"}
+@b {"op":"spawn","monster":"big_dummy","at":[21,21],"team":1,"name":"B"}
+@c {"op":"spawn","monster":"dummy","at":[25,19],"team":1,"name":"C"}
+{"op":"set","target":"$m","property":"temp_hp","value":900}
+mark
+back
+eager {"op":"use","actor":"$m","action":"dust_mephit.claw","target":"$a"}
++ d20_test {"kind":"attack","who":"$m"}
++ damage {"target":"$a","damage_type":"slashing"}
+back
+eager {"op":"use","actor":"$m","action":"dust_mephit.blinding_breath","target":"$a"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":10}
++ effect_gained {"who":"$a","effect":"blinded"}
++ d20_test {"kind":"save","who":"$b","ability":"dex","target_number":10}
++ effect_gained {"who":"$b","effect":"blinded"}
+back
+eager {"op":"use","actor":"$m","action":"dust_mephit.sleep","target":"$a"}
++ spell_cast {"who":"$m","spell":"sleep","level":1}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"fire"}
++ damage {"target":"$m","damage_type":"fire","vulnerable":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"4","type":"poison"}
++ damage {"target":"$m","damage_type":"poison","immune":true}
+back
+eager {"op":"damage","target":"$m","actor":"$a","dice":"5000","type":"force"}
++ damage {"target":"$m","damage_type":"force"}
++ died {"who":"$m"}
++ d20_test {"kind":"save","who":"$a","ability":"dex","target_number":10}
++ damage {"target":"$a","damage_type":"bludgeoning"}
++ d20_test {"kind":"save","who":"$b","ability":"dex","target_number":10}
++ damage {"target":"$b","damage_type":"bludgeoning"}

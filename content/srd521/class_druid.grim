@@ -1,0 +1,228 @@
+// SRD 5.2.1 Druid and Circle of the Land.
+
+class druid "Druid" {
+  hit_die 8
+  primary wis
+  saves [int wis]
+  choose skill 2 from [animal_handling arcana insight medicine nature perception religion survival]
+  weapons [simple]
+  tools herbalism_kit
+  armor [light shield]
+  standard_array 8 12 14 13 15 10
+  subclass_level 3
+  multiclass { armor [light shield] }
+  equipment a {
+    gp 9
+    items [leather_armor shield sickle druidic_focus_staff explorers_pack herbalism_kit]
+  }
+  equipment b { gp 50 }
+
+  caster full wis cantrips cantrips prepared prepared change long_rest focus druidic
+  column cantrips [2 2 2 3 3 3 3 3 3 4]
+  column prepared [4 5 6 7 9 10 11 12 14 15 16 16 17 17 18 18 19 20 21 22]
+  column wild_shape [0 2 2 2 2 3 3 3 3 3 3 3 3 3 3 3 4]
+
+  level 1 [spellcasting druidic primal_order]
+  level 2 [wild_shape wild_companion]
+  level 4 [asi]
+  level 5 [wild_resurgence]
+  level 7 [elemental_fury]
+  level 18 [beast_spells]
+  level 19 [epic_boon]
+  level 20 [archdruid]
+
+  feature druidic "Druidic" {
+    language druidic
+    always_prepared [speak_with_animals]
+    text "You can leave hidden messages in Druidic; others spot them with a DC 15 Intelligence (Investigation) check."
+  }
+  feature primal_order "Primal Order" {
+    choose option 1 from [magician warden]
+    feature magician "Magician" {
+      bonus cantrips 1
+      bonus check[arcana nature] max(mod(wis), 1)
+    }
+    feature warden "Warden" { prof weapon martial; prof armor medium }
+  }
+  feature wild_shape "Wild Shape" {
+    resource uses "Wild Shape" { max col("wild_shape"); short 1; long all }
+    choose form class_level >= 8 ? 8 : class_level >= 4 ? 6 : 4 renew long_rest
+      where form.type == beast && form.cr8 <= (class_level >= 8 ? 8 : class_level >= 4 ? 4 : 2)
+            && (class_level >= 8 || form.fly_speed == 0)
+    bonus_action change "Wild Shape" {
+      spend wild_shape.uses
+      use {
+        remove(self, beast_shape)
+        apply(self, beast_shape, dur: class_level / 2 * 1 hour, var: pick_form())
+        temp_hp(self, class_level)
+      }
+    }
+    effect beast_shape "Wild Shape" (shape) {
+      on begin {
+        transform(shape, mind: true, skills: true, features: true, speech: true, cast: has(self, beast_spells))
+      }
+      on gained when has(self, incapacitated) { end }
+      bonus_action revert "Leave Wild Shape" { use { remove(self, beast_shape) } }
+    }
+  }
+  feature wild_companion "Wild Companion" {
+    action call "Wild Companion" {
+      magic
+      use {
+        choose "wild_companion" {
+          "wild_shape" when left(wild_shape.uses) > 0 { spend(wild_shape.uses) }
+          "spell_slot" { lose_slot(pick_slot()) }
+        }
+        apply(self, calling_a_fey, until: this_turn(), free: true)
+        cast(find_familiar)
+        remove(self, calling_a_fey)
+        apply(self, companion, until: until_long_rest())
+      }
+    }
+    effect calling_a_fey "Wild Companion" { secret; tags [familiar_is_fey] }
+    effect companion "Wild Companion" {
+      on end { each f in summons_of(self) where tagged(it, "familiar") { dismiss(f) } }
+    }
+  }
+  feature asi "Ability Score Improvement" { choose feat standard_feats() category general }
+  feature wild_resurgence "Wild Resurgence" {
+    free_action regain_shape "Wild Resurgence (Regain Wild Shape)" {
+      uses 1 per turn
+      turn_only
+      requires left(wild_shape.uses) == 0 "wild_shape_left"
+      use { if lose_slot(pick_slot()) { regain(wild_shape.uses) } }
+    }
+    free_action regain_slot "Wild Resurgence (Regain Spell Slot)" {
+      uses 1 per long
+      spend wild_shape.uses
+      use { gain_slot(1) }
+    }
+  }
+  feature elemental_fury "Elemental Fury" {
+    choose option 1 from [potent_spellcasting primal_strike]
+    feature potent_spellcasting "Potent Spellcasting" {
+      on damage_roll when by_spell != none && by_spell.level == 0 && as_class == druid {
+        add_damage(mod(wis))
+      }
+      on declare when class_level >= 15 && cast_spell != none && cast_spell.level == 0
+                      && as_class == druid && use_range >= 10 { add_range(300) }
+    }
+    feature primal_strike "Primal Strike" {
+      on damage_roll once turn ask "primal_strike" when hit && with_weapon && my_turn {
+        add_damage(typed((class_level >= 15 ? 2 : 1)d8, pick_damage([cold fire lightning thunder])))
+      }
+    }
+  }
+  feature beast_spells "Beast Spells" { }
+  feature epic_boon "Epic Boon" { choose feat 1 category epic_boon }
+  feature archdruid "Archdruid" {
+    text "For every ten years that pass, your body ages only one year."
+    on init_rolled when left(wild_shape.uses) == 0 { regain(wild_shape.uses) }
+    free_action nature_magician "Nature Magician" {
+      uses 1 per long
+      requires left(wild_shape.uses) > 0 "no_wild_shape_left"
+      use {
+        let n = pick_number(1, min(left(wild_shape.uses), 4), "wild_shape_uses")
+        if spend(wild_shape.uses, n) { gain_slot(2 * n) }
+      }
+    }
+  }
+}
+
+subclass circle_of_the_land "Circle of the Land" of druid {
+  level 3 [circle_spells lands_aid]
+  level 6 [natural_recovery]
+  level 10 [natures_ward]
+  level 14 [natures_sanctuary]
+
+  feature circle_spells "Circle of the Land Spells" {
+    choose option 1 from [arid polar temperate tropical] renew long_rest
+    feature arid "Arid Land" {
+      grant_spell blur level 3 pool natural_recovery.free_casting
+      grant_spell burning_hands level 3 pool natural_recovery.free_casting
+      grant_spell fire_bolt level 3
+      grant_spell fireball level 5 pool natural_recovery.free_casting
+      grant_spell blight level 7 pool natural_recovery.free_casting
+      grant_spell wall_of_stone level 9 pool natural_recovery.free_casting
+    }
+    feature polar "Polar Land" {
+      grant_spell fog_cloud level 3 pool natural_recovery.free_casting
+      grant_spell hold_person level 3 pool natural_recovery.free_casting
+      grant_spell ray_of_frost level 3
+      grant_spell sleet_storm level 5 pool natural_recovery.free_casting
+      grant_spell ice_storm level 7 pool natural_recovery.free_casting
+      grant_spell cone_of_cold level 9 pool natural_recovery.free_casting
+    }
+    feature temperate "Temperate Land" {
+      grant_spell misty_step level 3 pool natural_recovery.free_casting
+      grant_spell shocking_grasp level 3
+      grant_spell sleep level 3 pool natural_recovery.free_casting
+      grant_spell lightning_bolt level 5 pool natural_recovery.free_casting
+      grant_spell freedom_of_movement level 7 pool natural_recovery.free_casting
+      grant_spell tree_stride level 9 pool natural_recovery.free_casting
+    }
+    feature tropical "Tropical Land" {
+      grant_spell acid_splash level 3
+      grant_spell ray_of_sickness level 3 pool natural_recovery.free_casting
+      grant_spell web level 3 pool natural_recovery.free_casting
+      grant_spell stinking_cloud level 5 pool natural_recovery.free_casting
+      grant_spell polymorph level 7 pool natural_recovery.free_casting
+      grant_spell insect_plague level 9 pool natural_recovery.free_casting
+    }
+  }
+  feature lands_aid "Land's Aid" {
+    action bloom "Land's Aid" {
+      magic
+      spend druid.wild_shape.uses
+      range 60
+      area sphere 10 chosen
+      use {
+        let n = class_level >= 14 ? 4 : class_level >= 10 ? 3 : 2
+        save_half(targets, con, (n)d6 necrotic)
+        let near = creatures_at(point, 10)
+        if count(near) > 0 { heal(pick_one(near, "who_is_healed"), (n)d6) }
+      }
+    }
+  }
+  feature natural_recovery "Natural Recovery" {
+    resource free_casting "Natural Recovery" { max 1; long all }
+    on short_rest once long ask "natural_recovery" { recover_slots((class_level + 1) / 2) }
+  }
+  feature natures_ward "Nature's Ward" {
+    immune_condition poisoned
+    resist fire when has(self, circle_spells.arid)
+    resist cold when has(self, circle_spells.polar)
+    resist lightning when has(self, circle_spells.temperate)
+    resist poison when has(self, circle_spells.tropical)
+  }
+  feature natures_sanctuary "Nature's Sanctuary" {
+    action grow "Nature's Sanctuary" {
+      magic
+      spend druid.wild_shape.uses
+      target point ground
+      range 120
+      use { create_zone(sanctuary, dur: 1 minute) }
+    }
+    on gained when has(self, incapacitated) { end_zone(my_zone(sanctuary)) }
+    on death { end_zone(my_zone(sanctuary)) }
+    zone sanctuary "Nature's Sanctuary" {
+      area cube 15
+      affects allies
+      inside {
+        set cover 1 // half
+        resist fire when source != self && has(source, circle_spells.arid)
+        resist cold when source != self && has(source, circle_spells.polar)
+        resist lightning when source != self && has(source, circle_spells.temperate)
+        resist poison when source != self && has(source, circle_spells.tropical)
+      }
+      bonus_action move_sanctuary "Move the Sanctuary" {
+        target point ground
+        range 120
+        use {
+          if feet_between(my_zone(sanctuary).point, point) > 60 { refuse("too_far_away") }
+          move_zone(my_zone(sanctuary), point)
+        }
+      }
+    }
+  }
+}

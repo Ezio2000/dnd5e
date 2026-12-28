@@ -1,0 +1,150 @@
+# Cleric (Life Domain): Channel Divinity, Disciple of Life, Preserve Life.
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"cleric","level":7,"name":"Hero","at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","background":"criminal","ability_method":"manual","abilities.str":14,"abilities.dex":10,"abilities.con":14,"abilities.int":10,"abilities.wis":16,"abilities.cha":10,"increase_by_two":"con","increase_by_one":"dex","class_equipment":"b","cleric.divine_order.option":"protector","cleric.asi.feat":"ability_score_improvement","ability_score_improvement.ability":"wis,wis","cleric.blessed_strikes.option":"divine_strike"}}
+@friend {"op":"spawn","monster":"berserker","at":[6,5,0,1],"team":1}
+@zombie {"op":"spawn","monster":"wight","at":[9,5,0,1],"team":2}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"spell_dc":15,"resources":[{"resource":"cleric.channel_divinity.uses","left":3}],"spells":[{"spell":"aid","always":true},{"spell":"revivify","always":true}]}}
+{"op":"damage","target":"$friend","dice":"60","type":"fire"}
+# Disciple of Life: Cure Wounds heals 2d8 + 4, and 2 + slot level more; Blessed Healer: 3 for the cleric
+{"op":"damage","target":"$hero","dice":"10","type":"fire"}
+dice 3 4
+{"op":"cast","actor":"$hero","spell":"cure_wounds","level":1,"target":"$friend"}
++ healing {"target":"$friend","amount":14}
++ healing {"target":"$hero","amount":3}
+# Turn Undead with Sear Undead
+dice 4 4 4 4 3
+{"op":"use","actor":"$hero","action":"cleric.channel_divinity.turn_undead","choices":{"choose_affected":"$zombie"}}
++ effect_gained {"who":"$zombie","effect":"cleric.channel_divinity.turned"}
+{"op":"sheet","actor":"$zombie"}
+= {"sheet":{"effects":[{"effect":"cleric.channel_divinity.turned"}]}}
+# Damage ends it
+{"op":"damage","target":"$zombie","dice":"1","type":"fire"}
++ effect_lost {"who":"$zombie","effect":"cleric.channel_divinity.turned"}
+# Preserve Life: 5 times the level, up to half the maximum
+{"op":"use","actor":"$hero","action":"life_domain.preserve_life.preserve","choices":{"targets":"$friend","preserve_life":10}}
++ healing {"target":"$friend","amount":10}
+# Divine Spark: 2d8 + 4 at level 7
+dice 2 2 1
+{"op":"use","actor":"$hero","action":"cleric.channel_divinity.divine_spark","target":"$zombie","choices":{"divine_spark":"harm","damage_type":"radiant"}}
++ damage {"target":"$zombie","amount":8,"damage_type":"radiant"}
+
+# Paladin (Oath of Devotion): Lay On Hands, smites, auras.
+seed 1
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"paladin","level":7,"name":"Hero","at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","background":"criminal","ability_method":"manual","abilities.str":16,"abilities.dex":10,"abilities.con":14,"abilities.int":10,"abilities.wis":10,"abilities.cha":16,"increase_by_two":"con","increase_by_one":"dex","class_equipment":"b","paladin.fighting_style.option":"style_feat","paladin.fighting_style.style_feat.feat":"defense","paladin.asi.feat":"ability_score_improvement","ability_score_improvement.ability":"str,str","paladin.weapon_mastery.mastery":"dagger,spear"}}
+@friend {"op":"spawn","monster":"berserker","at":[6,5,0,1],"team":1}
+@fiend {"op":"spawn","monster":"barbed_devil","at":[5,6,0,1],"team":2}
+@sword {"op":"give_item","target":"$hero","item":"longsword"}
+{"op":"equip","actor":"$hero","item":"$sword","slot":"main_hand"}
+# Aura of Protection: Charisma modifier to saves of allies within 10 feet; Aura of Devotion: no charm
+{"op":"save","actor":"$friend","ability":"dex","dc":10}
++ d20_test {"terms":[{"from":"paladin.aura_of_protection.aura.inside","value":3}]}
+{"op":"apply","target":"$friend","effect":"charmed","actor":"$fiend"}
++ note {"key":"immune_to_condition"}
+{"op":"place","actor":"$friend","at":[15,5,0,1]}
+{"op":"apply","target":"$friend","effect":"charmed","actor":"$fiend"}
++ condition {"who":"$friend","condition":"charmed","active":true}
+# Lay On Hands: a pool of 35 Hit Points; 5 of them cure poison
+{"op":"damage","target":"$hero","dice":"20","type":"fire"}
+{"op":"apply","target":"$hero","effect":"poisoned"}
+{"op":"use","actor":"$hero","action":"paladin.lay_on_hands.touch_of_healing","target":"$hero","choices":{"cure_poisoned":"yes","lay_on_hands":12}}
++ healing {"amount":12}
++ condition {"condition":"poisoned"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"resources":[{"resource":"paladin.lay_on_hands.pool","left":18}]}}
+# Divine Smite: a Bonus Action right after a hit: 2d8, one more against fiends
+dice 20 1
+{"op":"start_combat","targets":["$hero","$fiend"]}
+dice 18 8 5 5 5
+{"op":"attack","actor":"$hero","target":"$fiend","item":"$sword","choices":{"react":"divine_smite","slot":"slot_1"}}
++ damage {"amount":12}
++ spell_cast {"spell":"divine_smite","level":1}
++ damage {"amount":15,"damage_type":"radiant"}
+{"op":"actions","actor":"$hero"}
+= {"economy":{"bonus_action":false,"attacks_left":1}}
+# Sacred Weapon, part of the Attack action: Charisma to attack rolls
+{"op":"use","actor":"$hero","action":"oath_of_devotion.sacred_weapon.consecrate"}
+{"op":"attack","actor":"$hero","target":"$fiend","item":"$sword","choices":{"react":"decline","sacred_weapon_radiant":"yes"}}
++ d20_test {"kind":"attack","terms":[{"from":"oath_of_devotion.sacred_weapon.blessed_blade","value":3}]}
+
+# --- the paladin's aura is only as good as the paladin: its gifts end the moment it can't act
+seed 9
+{"op":"map","map":1,"width":30,"height":20,"terrain":"floor","light":"bright"}
+@pal auto {"op":"create_character","class":"paladin","level":10,"name":"Pal","at":[5,5,0,1],"team":1}
+@friend {"op":"spawn","monster":"guard","at":[16,5,0,1],"team":1,"name":"Friend"}
+{"op":"apply","target":"$friend","effect":"frightened"}
+{"op":"place","actor":"$friend","at":[6,5,0,1]}
+{"op":"state"}
+= {"entities":[{},{"id":"$friend","conditions":null}]}
+{"op":"apply","target":"$pal","effect":"stunned"}
+{"op":"state"}
+= {"entities":[{},{"id":"$friend","conditions":["frightened"]}]}
+{"op":"unapply","target":"$pal","effect":"stunned"}
+{"op":"state"}
+= {"entities":[{},{"id":"$friend","conditions":null}]}
+
+# --- an aura that falters lets the fear of others return, and the event says so
+seed 41
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
+@pal auto {"op":"create_character","class":"paladin","level":10,"name":"Pal","at":[5,5,0,1],"team":1}
+@ally {"op":"spawn","monster":"mage","at":[25,5,0,1],"team":1,"name":"Ally"}
+@foe {"op":"spawn","monster":"ogre","at":[40,20,0,1],"team":2,"name":"Foe"}
+{"op":"apply","target":"$ally","effect":"frightened","actor":"$foe"}
++ condition {"who":"$ally","condition":"frightened","active":true}
+{"op":"place","actor":"$ally","at":[6,5,0,1]}
++ condition {"who":"$ally","condition":"frightened","active":null}
+{"op":"apply","target":"$pal","effect":"stunned","actor":"$foe","seconds":60}
++ condition {"who":"$ally","condition":"frightened","active":true}
+{"op":"advance_time","seconds":60}
++ condition {"who":"$ally","condition":"frightened","active":null}
+{"op":"place","actor":"$pal","at":[30,25,0,1]}
++ condition {"who":"$ally","condition":"frightened","active":true}
+# --- losing what kept a condition at bay has all the consequences of that condition
+{"op":"unapply","target":"$ally","effect":"frightened"}
+{"op":"apply","target":"$ally","effect":"essence_of_ether"}
++ condition {"who":"$ally","condition":"unconscious","active":true}
+{"op":"apply","target":"$ally","effect":"heroes_feast.feasted"}
++ condition {"who":"$ally","condition":"unconscious","active":null}
+{"op":"cast","actor":"$ally","spell":"fly","target":"$ally"}
++ concentration {"who":"$ally","active":true}
+{"op":"move","actor":"$ally","to":[10,5,6],"mode":"fly"}
+{"op":"unapply","target":"$ally","effect":"heroes_feast.feasted"}
++ condition {"who":"$ally","condition":"unconscious","active":true}
++ concentration {"who":"$ally","active":null}
++ moved {"who":"$ally","mode":"fall"}
++ fell {"who":"$ally","feet":30}
+
+# --- Smite of Protection: whoever stands in the aura has Half Cover until the paladin's next turn
+seed 43
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
+@pal auto {"op":"create_character","class":"paladin","level":15,"name":"Pal","at":[5,5],"team":1}
+@sword {"op":"give_item","target":"$pal","item":"longsword"}
+{"op":"equip","actor":"$pal","item":"$sword"}
+@ally {"op":"spawn","monster":"ogre","at":[7,5],"team":1,"name":"Ally"}
+@foe {"op":"spawn","monster":"bandit","at":[15,5],"team":2,"name":"Foe"}
+@troll {"op":"spawn","monster":"troll","at":[5,6],"team":2,"name":"Troll"}
+dice 20 5 10 2
+{"op":"start_combat","choices":{"alert_swap":false}}
+dice 15
+{"op":"attack","actor":"$pal","target":"$troll","item":"$sword","choices":{"react":"divine_smite","slot":"slot_1"}}
++ spell_cast {"spell":"divine_smite"}
++ effect_gained {"who":"$pal","effect":"oath_of_devotion.smite_of_protection.guarded"}
+{"op":"end_turn"}
+dice 10
+{"op":"use","actor":"$foe","action":"bandit.light_crossbow","target":"$ally"}
++ attack {"target":"$ally","cover":1,"ac":13}
+
+# --- two paladins: only the better aura counts, and the other one while the first is out of action
+seed 44
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@one auto {"op":"create_character","class":"paladin","level":6,"name":"One","at":[5,5],"team":1,"choices":{"ability_method":"manual","abilities.str":15,"abilities.dex":10,"abilities.con":14,"abilities.int":8,"abilities.wis":12,"abilities.cha":10}}
+@two auto {"op":"create_character","class":"paladin","level":6,"name":"Two","at":[5,7],"team":1,"choices":{"ability_method":"manual","abilities.str":14,"abilities.dex":10,"abilities.con":14,"abilities.int":8,"abilities.wis":12,"abilities.cha":16}}
+@ally {"op":"spawn","monster":"commoner","at":[6,6],"team":1,"name":"Ally"}
+dice 5
+{"op":"save","actor":"$ally","ability":"wis","dc":10}
++ d20_test {"who":"$ally","total":8}
+{"op":"apply","target":"$two","effect":"stunned"}
+dice 5
+{"op":"save","actor":"$ally","ability":"wis","dc":10}
++ d20_test {"who":"$ally","total":6}

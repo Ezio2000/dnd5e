@@ -1,0 +1,156 @@
+# Slots, upcasting, concentration, reactions, rituals, components.
+{"op":"map","map":1,"width":60,"height":20,"terrain":"floor","light":"bright"}
+@mage auto {"op":"create_character","class":"wizard","name":"Mage","at":[5,5,0,1],"team":1,"choices":{"species":"human","background":"sage","ability_method":"manual","abilities.str":10,"abilities.dex":14,"abilities.con":14,"abilities.int":16,"abilities.wis":10,"abilities.cha":10,"increase_by_two":"int","increase_by_one":"con","class_cantrips":"fire_bolt,light,ray_of_frost","spellbook_spells":"burning_hands,detect_magic,mage_armor,magic_missile,shield,sleep","class_spells":"burning_hands,mage_armor,magic_missile,shield","class_equipment":"a"}}
+{"op":"sheet","actor":"$mage"}
+= {"sheet":{"spell_dc":14,"spell_attack":6,"hp":8,"spell_slots":[{"level":1,"left":2,"maximum":2}]}}
+@ogre {"op":"spawn","monster":"ogre","at":[15,5,0,1],"team":2}
+
+# Cantrips scale with character level and use no slot.
+dice 15 7
+{"op":"cast","actor":"$mage","spell":"fire_bolt","target":"$ogre"}
++ damage {"amount":7,"damage_type":"fire"}
+- spell_slot
+
+# Magic Missile never misses: three darts of 1d4 + 1
+dice 2 2 2
+{"op":"cast","actor":"$mage","spell":"magic_missile","targets":["$ogre","$ogre","$ogre"]}
++ spell_cast {"spell":"magic_missile","level":1,"slot_spent":true}
++ spell_slot {"level":1,"left":1}
++ damage {"amount":9}
+# An unprepared spell can't be cast, except as a ritual from the book.
+{"op":"cast","actor":"$mage","spell":"detect_magic"}
+= {"status":"spell_not_prepared"}
+{"op":"cast","actor":"$mage","spell":"detect_magic","ritual":1}
++ time_passed {"seconds":600}
++ spell_cast {"spell":"detect_magic","ritual":true,"slot_spent":null}
++ concentration {"spell":"detect_magic","active":true}
+# Out of slots
+{"op":"cast","actor":"$mage","spell":"mage_armor","target":"$mage"}
+{"op":"sheet","actor":"$mage"}
+= {"sheet":{"ac":15}}
+{"op":"cast","actor":"$mage","spell":"magic_missile","targets":["$ogre","$ogre","$ogre"]}
+= {"status":"no_spell_slot"}
+
+# Only one spell slot per turn, cantrips aside.
+seed 1
+{"op":"map","map":1,"width":60,"height":20,"terrain":"floor","light":"bright"}
+@cleric auto {"op":"create_character","class":"cleric","name":"Cleric","at":[5,5,0,1],"team":1,"choices":{"species":"human","background":"acolyte","ability_method":"manual","abilities.str":10,"abilities.dex":10,"abilities.con":14,"abilities.int":10,"abilities.wis":16,"abilities.cha":10,"increase_by_two":"wis","increase_by_one":"int","class_spells":"bless,healing_word,guiding_bolt,cure_wounds","class_cantrips":"sacred_flame,guidance,light","class_equipment":"b"}}
+@ogre {"op":"spawn","monster":"ogre","at":[9,5,0,1],"team":2}
+dice 20 1
+{"op":"start_combat"}
+{"op":"damage","target":"$cleric","dice":"3","type":"cold"}
+{"op":"cast","actor":"$cleric","spell":"healing_word","target":"$cleric"}
++ healing {"target":"$cleric"}
+{"op":"cast","actor":"$cleric","spell":"guiding_bolt","target":"$ogre"}
+= {"error":{"reason":"one_spell_slot_per_turn"}}
+dice 8 5
+{"op":"cast","actor":"$cleric","spell":"sacred_flame","target":"$ogre"}
++ d20_test {"kind":"save","ability":"dex","target_number":14}
++ damage {"amount":8,"damage_type":"radiant"}
+{"op":"end_turn"}
+{"op":"end_turn"}
+# Bless: +1d4 to attack rolls and saves; damage calls for a Constitution save (DC 10 or half).
+{"op":"cast","actor":"$cleric","spell":"bless","targets":["$cleric"]}
++ concentration {"who":"$cleric","spell":"bless","active":true}
+dice 3 9
+{"op":"save","actor":"$cleric","ability":"cha","dc":10}
++ d20_test {"total":"14..15","success":true}
+dice 1 5
+{"op":"damage","target":"$cleric","dice":"4","type":"cold"}
++ d20_test {"kind":"save","ability":"con","target_number":10,"success":null}
++ concentration {"spell":"bless","active":false}
++ effect_lost {"who":"$cleric"}
+# A new concentration spell ends the old one.
+seed 1
+{"op":"map","map":1,"width":60,"height":20,"terrain":"floor","light":"bright"}
+@druid auto {"op":"create_character","class":"druid","name":"Druid","at":[5,5,0,1],"team":1,"choices":{"class_spells":"entangle,faerie_fire,goodberry,healing_word","class_equipment":"b"}}
+{"op":"cast","actor":"$druid","spell":"entangle","at":[20,5,0,1]}
++ zone_added {"shape":"cube","size":20}
+{"op":"cast","actor":"$druid","spell":"faerie_fire","at":[15,5,0,1]}
++ zone_removed
+
+# Shield as a Reaction: +5 AC, also against the attack that triggered it. Counterspell.
+seed 1
+{"op":"map","map":1,"width":60,"height":20,"terrain":"floor","light":"bright"}
+@mage auto {"op":"create_character","class":"wizard","name":"Mage","at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","background":"sage","ability_method":"manual","abilities.str":10,"abilities.dex":14,"abilities.con":14,"abilities.int":16,"abilities.wis":10,"abilities.cha":10,"class_cantrips":"fire_bolt,light,ray_of_frost","spellbook_spells":"burning_hands,detect_magic,mage_armor,magic_missile,shield,sleep","class_spells":"burning_hands,mage_armor,magic_missile,shield"}}
+@ogre {"op":"spawn","monster":"ogre","at":[6,5,0,1],"team":2}
+dice 5 18
+{"op":"start_combat"}
+dice 8
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$mage","choices":{"react":"shield"}}
++ spell_cast {"who":"$mage","spell":"shield","slot_spent":true}
++ attack {"total":14,"ac":17,"hit":null}
+- damage
+{"op":"end_turn"}
+{"op":"sheet","actor":"$mage"}
+= {"sheet":{"ac":12}}
+
+seed 1
+{"op":"map","map":1,"width":60,"height":20,"terrain":"floor","light":"bright"}
+@one {"op":"spawn","monster":"mage","at":[5,5,0,1],"team":1}
+@two {"op":"spawn","monster":"mage","at":[12,5,0,1],"team":2}
+dice 20 1
+{"op":"start_combat"}
+dice 1
+{"op":"cast","actor":"$one","spell":"fireball","at":[12,5,0,1],"choices":{"react":[["mage.protective_counterspell"],["decline"]]}}
++ spell_cast {"who":"$two","spell":"counterspell","level":3}
++ d20_test {"kind":"save","who":"$one","ability":"con","success":null}
++ spell_failed {"spell":"fireball","reason":"countered"}
+- damage
+# ... which is a spell itself and can be countered: once each, everybody has one Reaction
+{"op":"end_combat"}
+dice 1 20
+{"op":"cast","actor":"$one","spell":"fireball","at":[12,5,0,1],"choices":{"react":"mage.protective_counterspell"}}
++ spell_failed {"who":"$two","spell":"counterspell","reason":"countered"}
++ damage {"target":"$two","damage_type":"fire"}
+# neither can be cast without a voice or free hands, but a couatl needs no components and can't be countered
+{"op":"zone","zone":"silence.hush","at":[5,5,0,1]}
+{"op":"cast","actor":"$one","spell":"fly"}
+= {"error":{"reason":"cannot_speak"}}
+@couatl {"op":"spawn","monster":"couatl","at":[6,8,0,1],"team":1}
+{"op":"cast","actor":"$couatl","spell":"sleep","at":[12,5,0,1],"choices":{"choose_affected":"$two"}}
+= {"status":"ok"}
++ spell_cast {"who":"$couatl","spell":"sleep"}
+
+# Fireball: one damage roll, everybody saves on their own; more dice with higher slots.
+seed 1
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
+@lich {"op":"spawn","monster":"lich","at":[5,15,0,1],"team":1}
+@a {"op":"spawn","monster":"ogre","at":[25,15,0,1],"team":2}
+@b {"op":"spawn","monster":"ogre","at":[27,17,0,1],"team":2}
+@c {"op":"spawn","monster":"ogre","at":[35,15,0,1],"team":2}
+dice 6 6 6 6 6 6 6 6 6 6 1 20
+{"op":"cast","actor":"$lich","spell":"fireball","at":[25,15,0,1]}
++ spell_cast {"level":5}
++ damage {"target":"$a","amount":60,"rolled":60}
++ damage {"target":"$b","amount":30,"rolled":60}
+- damage {"target":"$c"}
+
+# A silenced caster can't speak the words.
+{"op":"zone","zone":"silence.hush","at":[5,15,0,1],"seconds":600}
+{"op":"cast","actor":"$lich","spell":"fireball","at":[25,15,0,1]}
+= {"status":"missing_component"}
+
+# --- changing prepared spells: wizards all of them after a Long Rest and one after a Short Rest, rangers one per Long Rest
+seed 7
+@wiz auto {"op":"create_character","class":"wizard","level":5,"name":"Wiz","team":1,"choices":{"species":"dwarf","spellbook_spells":["alarm","magic_missile","shield","sleep","mage_armor","burning_hands"],"replace_cantrip":"keep"}}
+{"op":"prepare","actor":"$wiz","class":"wizard","spells":["alarm","magic_missile","shield"]}
+{"op":"prepare","actor":"$wiz","class":"wizard","spells":["sleep","mage_armor","burning_hands"]}
+{"op":"advance_time","seconds":7200}
+{"op":"prepare","actor":"$wiz","class":"wizard","spells":["alarm","mage_armor","burning_hands"]}
+= {"error":{"reason":"only_after_a_long_rest"}}
+{"op":"damage","target":"$wiz","dice":"3","type":"fire"}
+auto {"op":"short_rest","targets":["$wiz"]}
+{"op":"prepare","actor":"$wiz","class":"wizard","spells":["alarm","shield","burning_hands"]}
+= {"error":{"reason":"only_one_spell_may_change"}}
+{"op":"prepare","actor":"$wiz","class":"wizard","spells":["alarm","mage_armor","burning_hands"]}
+{"op":"prepare","actor":"$wiz","class":"wizard","spells":["alarm","mage_armor","shield"]}
+= {"error":{"reason":"only_one_spell_may_change"}}
+@ran auto {"op":"create_character","class":"ranger","level":2,"name":"Ran","team":1,"choices":{"species":"dwarf","class_spells":["alarm","cure_wounds"]}}
+{"op":"sheet","actor":"$ran"}
+= {"sheet":{"spells":[{"spell":"alarm","prepared":true},{"spell":"cure_wounds","prepared":true}]}}
+{"op":"prepare","actor":"$ran","class":"ranger","spells":["goodberry","jump"]}
+= {"error":{"reason":"only_one_spell_may_change"}}
+@bard auto {"op":"create_character","class":"bard","level":2,"name":"Bard","team":1,"choices":{"species":"dwarf"}}
+{"op":"prepare","actor":"$bard","class":"bard","spells":["sleep"]}
+= {"error":{"reason":"only_after_a_long_rest"}}

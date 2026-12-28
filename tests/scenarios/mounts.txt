@@ -1,0 +1,62 @@
+# Mounted combat: control, independent mounts, falling off.
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@hero {"op":"spawn","monster":"bandit_captain","at":[5,5,0,1],"team":1,"name":"Hero"}
+@horse {"op":"spawn","monster":"warhorse","at":[6,5,0,1],"team":1,"name":"Horse"}
+@foe {"op":"spawn","monster":"ogre","at":[20,20,0,1],"team":2,"name":"Foe"}
+dice 15 3 10
+{"op":"start_combat"}
+{"op":"state"}
+= {"combat":{"order":[{"entity":"$hero"},{"entity":"$foe"},{"entity":"$horse"}]}}
+# --- mounting costs half the Speed; the mount takes over the rider's Initiative and acts on the rider's turn
+{"op":"mount","actor":"$hero","target":"$horse"}
++ initiative {"who":"$horse"}
+{"op":"state"}
+= {"combat":{"order":[{"entity":"$hero"},{"entity":"$horse"},{"entity":"$foe"}]}}
+{"op":"move","actor":"$hero","to":[16,5,0,1]}
++ moved {"who":"$horse","to":[16,5,0,1]}
+{"op":"use","actor":"$horse","action":"dash"}
+{"op":"use","actor":"$horse","action":"warhorse.hooves","target":"$foe"}
+= {"status":"requirement_not_met","error":{"reason":"controlled_mounts_only_dash_disengage_dodge"}}
+{"op":"end_turn"}
++ turn_started {"who":"$foe"}
+{"op":"end_turn"}
++ turn_started {"who":"$hero"}
+# --- pushing the mount: DC 10 Dexterity or the rider falls off, landing prone
+dice 12
+{"op":"push","target":"$horse","actor":"$foe","feet":5}
++ d20_test {"who":"$hero","kind":"save","ability":"dex","target_number":10,"success":true}
+- condition {"condition":"prone"}
+# --- the same when the rider is knocked prone: whoever stays in the saddle isn't
+dice 12
+{"op":"apply","target":"$hero","effect":"prone"}
++ d20_test {"who":"$hero","kind":"save","ability":"dex","target_number":10,"success":true}
+{"op":"sheet","actor":"$hero"}
+- condition {"condition":"prone","active":true}
+dice 2
+{"op":"apply","target":"$horse","effect":"prone"}
++ d20_test {"who":"$hero","kind":"save","ability":"dex","target_number":10,"success":false}
++ condition {"who":"$hero","condition":"prone","active":true}
++ effect_lost {"who":"$hero","effect":"mounted"}
+# --- an independent mount keeps its place in the order and acts as it likes
+{"op":"unapply","target":"$hero","effect":"prone"}
+{"op":"unapply","target":"$horse","effect":"prone"}
+{"op":"mount","actor":"$hero","target":"$horse","independent":true}
+- initiative {}
+{"op":"move","actor":"$hero","to":[18,6,0,1]}
+= {"status":"not_your_turn"}
+{"op":"end_turn"}
++ turn_started {"who":"$foe"}
+{"op":"end_turn"}
++ turn_started {"who":"$hero"}
+# --- those who only listen to the events know where the rider is
+seed 7
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@horse {"op":"spawn","monster":"riding_horse","at":[5,5,0,1],"team":1}
+@rider {"op":"spawn","monster":"scout","at":[4,5,0,1],"team":1}
+{"op":"mount","actor":"$rider","target":"$horse"}
++ moved {"who":"$rider","to":[5,5,0,1],"mode":"mount"}
+{"op":"move","actor":"$rider","to":[8,5,0,1]}
++ moved {"who":"$horse","from":[7,5,0,1],"to":[8,5,0,1]}
++ moved {"who":"$rider","from":[7,5,0,1],"to":[8,5,0,1],"mode":"carried"}
+{"op":"push","target":"$horse","at":[2,5,0,1],"feet":10,"choices":{"fail_save":"no"}}
++ pushed {"who":"$horse","to":[10,5,0,1]}

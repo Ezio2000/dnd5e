@@ -1,0 +1,272 @@
+# Spells that decide what others do with their turns.
+| monster caster "Caster" {
+|   size medium; type humanoid; alignment "Neutral"
+|   ac 12; init +2; hp 200 16d8+128
+|   speed 30
+|   abilities 10 14 18 20 12 10
+|   senses passive 11
+|   languages [common]
+|   cr 12 xp 8400 pb 4
+|   action everything "Everything" {
+|     casting int dc 17 attack 9
+|     spells at_will [command compulsion confusion hypnotic_pattern sleep calm_emotions slow hideous_laughter irresistible_dance
+|       eyebite befuddlement divine_word heal fear fire_bolt]
+|   }
+| }
+seed 12
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
+{"op":"option","option":"strict_hands","value":0}
+{"op":"option","option":"strict_materials","value":0}
+@c {"op":"spawn","monster":"caster","at":[5,5,0,1],"team":1,"name":"Caster"}
+@g {"op":"spawn","monster":"guard","at":[12,5,0,1],"team":2,"name":"Guard"}
+dice 20 1
+{"op":"start_combat"}
+# --- Command: Approach, by the shortest way, and the turn is over next to the caster
+dice 1
+{"op":"cast","actor":"$c","spell":"command","target":"$g","choices":{"command":"approach"}}
++ d20_test {"kind":"save","ability":"wis","target_number":17}
+{"op":"end_turn"}
++ moved {"who":"$g","to":[6,5,0,1]}
+{"op":"use","actor":"$g","action":"dodge"}
+= {"status":"!ok"}
+{"op":"end_turn"}
+# Drop: whatever it holds falls to the ground
+dice 1
+{"op":"cast","actor":"$c","spell":"command","target":"$g","choices":{"command":"drop"}}
+{"op":"end_turn"}
++ item_lost {"who":"$g","item_type":"spear"}
+{"op":"use","actor":"$g","action":"dodge"}
+= {"status":"!ok"}
+{"op":"end_turn"}
+{"op":"end_turn"}
+{"op":"use","actor":"$g","action":"guard.spear","target":"$c"}
+= {"error":{"reason":"weapon_is_gone"}}
+{"op":"give_item","target":"$g","item":"spear"}
+dice 2
+{"op":"use","actor":"$g","action":"guard.spear","target":"$c"}
+{"op":"end_turn"}
+# Grovel
+dice 1
+{"op":"cast","actor":"$c","spell":"command","target":"$g","choices":{"command":"grovel"}}
+{"op":"end_turn"}
++ condition {"who":"$g","condition":"prone","active":true}
+{"op":"stand","actor":"$g"}
+= {"status":"!ok"}
+{"op":"end_turn"}
+{"op":"unapply","target":"$g","effect":"prone"}
+# Halt: neither movement nor action
+dice 1
+{"op":"cast","actor":"$c","spell":"command","target":"$g","choices":{"command":"halt"}}
+{"op":"end_turn"}
+{"op":"move","actor":"$g","to":[7,5]}
+= {"status":"!ok"}
+{"op":"end_turn"}
+# Flee: the whole turn away from the caster, Dash included
+dice 1
+{"op":"cast","actor":"$c","spell":"command","target":"$g","choices":{"command":"flee"}}
+{"op":"end_turn","choices":{"opportunity_attack":"decline"}}
+{"op":"distance","actor":"$c","target":"$g"}
+= {"feet":65}
+{"op":"end_turn"}
+{"op":"end_turn"}
+# afterwards the creature is its own master again
+{"op":"use","actor":"$g","action":"dodge"}
+= {"status":"ok"}
+{"op":"end_combat"}
+# --- Compulsion: a direction as a Bonus Action, then they walk, then they save
+{"op":"place","actor":"$g","at":[8,5,0,1]}
+dice 20 1
+{"op":"start_combat"}
+dice 1
+{"op":"cast","actor":"$c","spell":"compulsion","targets":["$g"]}
++ condition {"who":"$g","condition":"charmed","active":true}
+{"op":"use","actor":"$c","action":"compulsion.compelling.point_the_way","choices":{"compass_direction":"south"}}
+dice 10
+{"op":"end_turn"}
++ moved {"who":"$g","to":[8,11,0,1]}
++ d20_test {"who":"$g","kind":"save","ability":"wis"}
+{"op":"end_combat"}
+# --- Confusion: 1 = off in a random direction, 2-6 = nothing, 7-8 = a blow at somebody near, 9-10 = as it likes
+{"op":"end_concentration","actor":"$c"}
+{"op":"place","actor":"$g","at":[12,5,0,1]}
+@h {"op":"spawn","monster":"ogre","at":[13,5,0,1],"team":2,"name":"Ogre"}
+dice 20 10 1
+{"op":"start_combat"}
+dice 1 1
+{"op":"cast","actor":"$c","spell":"confusion","at":[12,5,0,1]}
++ effect_gained {"who":"$g","effect":"confusion.confused"}
++ effect_gained {"who":"$h","effect":"confusion.confused"}
+dice 1 3
+{"op":"end_turn"}
++ moved {"who":"$g","to":[12,11,0,1]}
+{"op":"use","actor":"$g","action":"dodge"}
+= {"status":"!ok"}
+dice 1 4
+{"op":"end_turn"}
++ d20_test {"who":"$g","kind":"save","ability":"wis"}
++ turn_started {"who":"$h"}
+- moved {}
+{"op":"use","actor":"$h","action":"ogre.greatclub","target":"$g"}
+= {"status":"!ok"}
+dice 1
+{"op":"end_turn"}
+{"op":"place","actor":"$g","at":[12,5,0,1]}
+dice 7 19 1
+{"op":"end_turn"}
++ attack {"attacker":"$g","target":"$h","hit":true}
+{"op":"move","actor":"$g","to":[11,5]}
+= {"status":"!ok"}
+dice 1 9
+{"op":"end_turn"}
+{"op":"use","actor":"$h","action":"dodge"}
+= {"status":"ok"}
+{"op":"end_combat"}
+{"op":"end_concentration","actor":"$c"}
+# --- Hypnotic Pattern: Charmed, Incapacitated and rooted to the spot until damaged or shaken
+{"op":"place","actor":"$g","at":[12,5,0,1]}
+{"op":"place","actor":"$h","at":[13,5,0,1]}
+{"op":"apply","target":"$h","effect":"blinded","seconds":60}
+dice 1
+{"op":"cast","actor":"$c","spell":"hypnotic_pattern","at":[12,5,0,1]}
++ condition {"who":"$g","condition":"charmed","active":true}
++ condition {"who":"$g","condition":"incapacitated","active":true}
+- effect_gained {"who":"$h"}
+{"op":"sheet","actor":"$g"}
+= {"sheet":{"speeds":{"walk":0}}}
+{"op":"unapply","target":"$h","effect":"blinded"}
+{"op":"use","actor":"$h","action":"shake_awake","target":"$g"}
++ condition {"who":"$g","condition":"incapacitated","active":false}
+{"op":"end_concentration","actor":"$c"}
+# --- Sleep: Incapacitated first, asleep after a second failure; elves and the like are immune
+@elf auto {"op":"create_character","class":"wizard","level":1,"name":"Elf","at":[12,6,0,1],"team":2,"choices":{"species":"elf"}}
+dice 20 10 5 1
+{"op":"start_combat"}
+dice 1 1
+{"op":"cast","actor":"$c","spell":"sleep","at":[12,5,0,1],"choices":{"choose_affected":["$g","$h","$elf"]}}
++ condition {"who":"$g","condition":"incapacitated","active":true}
+- effect_gained {"who":"$elf"}
+- d20_test {"who":"$elf"}
+{"op":"end_turn"}
+# the guard fails again at the end of its turn and falls asleep; the ogre succeeds and is wide awake
+dice 1
+{"op":"end_turn"}
++ condition {"who":"$g","condition":"unconscious","active":true}
+dice 20
+{"op":"end_turn"}
++ condition {"who":"$h","condition":"incapacitated","active":false}
+{"op":"end_turn"}
+{"op":"damage","target":"$g","dice":"1","type":"cold"}
++ condition {"who":"$g","condition":"unconscious","active":false}
+{"op":"end_concentration","actor":"$c"}
+{"op":"unapply","target":"$g","effect":"prone"}
+# --- Calm Emotions: suppresses Charmed and Frightened, or makes indifferent until somebody is hurt
+{"op":"apply","target":"$g","effect":"frightened","seconds":600,"actor":"$h"}
+dice 1 1 1
+{"op":"cast","actor":"$c","spell":"calm_emotions","at":[12,5,0,1],"choices":{"calm_emotions":[["soothe"],["indifferent"]]}}
++ d20_test {"who":"$g","kind":"save","ability":"cha","target_number":17}
+- d20_test {"who":"$h"}
++ condition {"who":"$g","condition":"frightened","active":false}
+{"op":"sheet","actor":"$g"}
+= {"sheet":{"conditions":null}}
+{"op":"end_concentration","actor":"$c"}
+{"op":"sheet","actor":"$g"}
+= {"sheet":{"conditions":["frightened"]}}
+{"op":"unapply","target":"$g","effect":"frightened"}
+{"op":"remove","target":"$elf"}
+{"op":"end_combat"}
+# --- Slow: up to six creatures; half Speed, -2 to AC and Dexterity saves, no Reactions, one attack, action or Bonus Action
+@v {"op":"spawn","monster":"warrior_veteran","at":[12,6,0,1],"team":2,"name":"Veteran"}
+dice 20 1 1 19
+{"op":"start_combat"}
+dice 1 1 1
+{"op":"cast","actor":"$c","spell":"slow","at":[12,5,0,1],"choices":{"choose_affected":["$v"],"slow":["$v"]}}
++ d20_test {"who":"$v","ability":"wis"}
+{"op":"sheet","actor":"$v"}
+= {"sheet":{"ac":15,"speeds":{"walk":15},"abilities":{"dex":{"modifier":1,"save":-1}}}}
+{"op":"end_turn"}
+{"op":"use","actor":"$v","action":"warrior_veteran.greatsword","target":"$g"}
+{"op":"use","actor":"$v","action":"warrior_veteran.greatsword","target":"$g"}
+= {"status":"!ok"}
+dice 20
+{"op":"end_turn"}
++ effect_lost {"who":"$v","effect":"slow.slowed"}
+{"op":"end_combat"}
+{"op":"place","actor":"$c","at":[8,5,0,1]}
+# --- Hideous Laughter: Prone and Incapacitated; a new save each turn, and with Advantage whenever it is hurt
+dice 1
+{"op":"cast","actor":"$c","spell":"hideous_laughter","target":"$v"}
++ condition {"who":"$v","condition":"prone","active":true}
++ condition {"who":"$v","condition":"incapacitated","active":true}
+{"op":"stand","actor":"$v"}
+= {"status":"!ok"}
+dice 1 1
+{"op":"damage","target":"$v","dice":"1","type":"cold"}
++ d20_test {"who":"$v","ability":"wis","advantage":1}
+dice 1 19
+{"op":"damage","target":"$v","dice":"1","type":"cold"}
++ condition {"who":"$v","condition":"incapacitated","active":false}
++ condition {"who":"$v","condition":"prone","active":false}
+# --- Irresistible Dance: a failed save charms for the duration, a successful one costs a turn's movement
+dice 1
+{"op":"cast","actor":"$c","spell":"irresistible_dance","target":"$v"}
++ condition {"who":"$v","condition":"charmed","active":true}
+{"op":"move","actor":"$v","to":[20,6]}
+= {"status":"!ok"}
+{"op":"save","actor":"$v","ability":"dex","dc":10}
++ d20_test {"advantage":-1}
+{"op":"use","actor":"$v","action":"warrior_veteran.greatsword","target":"$g"}
++ d20_test {"kind":"attack","advantage":-1}
+{"op":"use","actor":"$h","action":"ogre.greatclub","target":"$v","choices":{"react":"decline"}}
++ d20_test {"kind":"attack","advantage":1}
+dice 20
+{"op":"use","actor":"$v","action":"irresistible_dance.dancing.collect_yourself"}
++ condition {"who":"$v","condition":"charmed","active":false}
+# --- Eyebite: another creature every turn, never again one that has resisted
+dice 1
+{"op":"cast","actor":"$c","spell":"eyebite","target":"$v","choices":{"eyebite":"asleep"}}
++ condition {"who":"$v","condition":"unconscious","active":true}
+dice 20
+{"op":"use","actor":"$c","action":"eyebite.inky_eyes.gaze_again","target":"$h","choices":{"eyebite":"sickened"}}
+- condition {}
+{"op":"use","actor":"$c","action":"eyebite.inky_eyes.gaze_again","target":"$h"}
+= {"error":{"reason":"invalid_target"}}
+{"op":"use","actor":"$h","action":"shake_awake","target":"$v"}
++ condition {"who":"$v","condition":"unconscious","active":false}
+dice 1
+{"op":"use","actor":"$c","action":"eyebite.inky_eyes.gaze_again","target":"$v","choices":{"eyebite":"sickened"}}
++ condition {"who":"$v","condition":"poisoned","active":true}
+{"op":"end_concentration","actor":"$c"}
++ condition {"who":"$v","condition":"poisoned","active":false}
+{"op":"unapply","target":"$v","effect":"prone"}
+# --- Befuddlement: no spells and no Magic actions, a new save every 30 days; Heal ends it
+@m {"op":"spawn","monster":"mage","at":[12,9,0,1],"team":2,"name":"Mage"}
+dice 1 1 1 1 1 1 1 1 1 1 1
+{"op":"cast","actor":"$c","spell":"befuddlement","target":"$m","choices":{"react":"decline"}}
++ d20_test {"who":"$m","ability":"int"}
++ damage {"target":"$m","amount":10,"damage_type":"psychic"}
+{"op":"cast","actor":"$m","spell":"mage_armor","target":"$m"}
+= {"status":"requirement_not_met"}
+{"op":"advance_time","seconds":2505600}
+- d20_test {}
+dice 1
+{"op":"advance_time","seconds":86400}
++ d20_test {"who":"$m","ability":"int"}
+{"op":"cast","actor":"$c","spell":"heal","target":"$m"}
+{"op":"cast","actor":"$m","spell":"mage_armor","target":"$m"}
+= {"status":"ok"}
+# --- Divine Word: death up to 20 Hit Points, senses up to 50, exile for creatures of other planes
+{"op":"set","target":"$g","property":"hp","value":11}
+{"op":"set","target":"$h","property":"hp","value":30}
+{"op":"set","target":"$v","property":"hp","value":50}
+@imp {"op":"spawn","monster":"barbed_devil","at":[8,8,0,1],"team":2,"name":"Devil"}
+{"op":"place","actor":"$g","at":[7,4,0,1]}
+{"op":"place","actor":"$h","at":[8,6,0,1]}
+{"op":"place","actor":"$v","at":[7,8,0,1]}
+dice 1 1 1 1 1 1
+{"op":"cast","actor":"$c","spell":"divine_word","choices":{"choose_affected":["$g","$h","$v","$imp"],"react":"decline"}}
++ died {"who":"$g"}
++ condition {"who":"$h","condition":"stunned","active":true}
++ condition {"who":"$v","condition":"deafened","active":true}
+- condition {"who":"$v","condition":"blinded"}
++ teleported {"who":"$imp"}
+- died {"who":"$imp"}

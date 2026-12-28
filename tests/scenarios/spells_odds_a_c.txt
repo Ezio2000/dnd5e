@@ -1,0 +1,273 @@
+# Spells from A to C: the parts of their scripts that no other file reaches.
+| monster caster "Caster" {
+|   size medium; type humanoid; alignment "Neutral"
+|   ac 12; init +2; hp 200 16d8+128
+|   speed 30
+|   abilities 10 14 18 20 12 10
+|   senses passive 11
+|   languages [common]
+|   cr 12 xp 8400 pb 4
+|   action everything "Everything" {
+|     casting int dc 17 attack 9
+|     spells at_will [acid_arrow alarm animal_messenger animate_dead animate_objects antilife_shell antipathy_sympathy arcane_hand
+|       arcanists_magic_aura aura_of_life awaken bestow_curse black_tentacles blade_barrier calm_emotions conjure_animals
+|       conjure_celestial conjure_elemental conjure_fey contingency create_undead chromatic_orb]
+|   }
+| }
+seed 5
+{"op":"map","map":1,"width":80,"height":40,"terrain":"floor","light":"bright"}
+{"op":"option","option":"strict_hands","value":0}
+{"op":"option","option":"strict_materials","value":0}
+@c {"op":"spawn","monster":"caster","at":[10,10],"team":1,"name":"Caster"}
+@ogre {"op":"spawn","monster":"ogre","at":[20,10],"team":2,"name":"Ogre"}
+@guard {"op":"spawn","monster":"guard","at":[9,10],"team":1,"name":"Guard"}
+mark
+
+# --- Acid Arrow: half of the first splash on a miss, and nothing later
+dice 1 4 4 4 4
+{"op":"cast","actor":"$c","spell":"acid_arrow","target":"$ogre"}
++ damage {"target":"$ogre","damage_type":"acid","amount":8}
+- effect_gained {"effect":"acid_arrow.lingering_acid"}
+dice 15 4 4 4 4
+{"op":"cast","actor":"$c","spell":"acid_arrow","target":"$ogre"}
++ damage {"target":"$ogre","damage_type":"acid","amount":16}
++ effect_gained {"effect":"acid_arrow.lingering_acid"}
+
+# --- Alarm: rings for whoever enters, but not for those named
+back
+{"op":"cast","actor":"$c","spell":"alarm","at":[14,10],"choices":{"who_may_pass":["$guard"],"alarm":"mental"}}
+{"op":"move","actor":"$guard","to":[14,12]}
+- note {"key":"alarm"}
+{"op":"move","actor":"$ogre","to":[15,10]}
++ note {"key":"alarm","who":"$ogre"}
+
+# --- Animal Messenger: a Tiny Beast of Challenge Rating 0 that fails its save
+back
+@rat {"op":"spawn","monster":"rat","at":[12,10],"team":0,"name":"Rat"}
+dice 2
+{"op":"cast","actor":"$c","spell":"animal_messenger","target":"$rat"}
++ effect_gained {"who":"$rat","effect":"animal_messenger.carrying_message"}
+
+# --- Animate Dead: bones obey for a day, and a second casting keeps them for another
+back
+@corpse {"op":"spawn","monster":"commoner","at":[11,10],"team":2,"name":"Corpse"}
+{"op":"damage","target":"$corpse","dice":"50","type":"fire"}
+{"op":"cast","actor":"$c","spell":"animate_dead","target":"$corpse","choices":{"animate_dead":"skeleton"}}
++ entity_added {"cause":"skeleton"}
+{"op":"advance_time","seconds":72000}
+{"op":"cast","actor":"$c","spell":"animate_dead","choices":{"reassert_control":["Skeleton"]}}
+{"op":"advance_time","seconds":36000}
+- effect_lost {"effect":"animate_dead.under_control"}
+{"op":"advance_time","seconds":60000}
++ effect_lost {"effect":"animate_dead.under_control"}
+
+# --- Animate Objects: a Large one costs two; they wait for a Bonus Action
+back
+{"op":"cast","actor":"$c","spell":"animate_objects","at":[18,10],"choices":{"animate_objects":[["large"],["medium_or_smaller"],["done"]]}}
++ entity_added {"cause":"animated_object_large"}
++ entity_added {"cause":"animated_object_medium"}
+{"op":"use","actor":"$c","action":"commander.command_minions"}
++ effect_lost {"effect":"awaiting_orders"}
+
+# --- Antilife Shell: the living stay out; forcing it upon one of them ends it
+back
+{"op":"place","actor":"$ogre","at":[16,10]}
+{"op":"cast","actor":"$c","spell":"antilife_shell"}
++ zone_added {"zone_type":"antilife_shell.shell"}
+{"op":"move","actor":"$ogre","to":[11,10]}
+= {"status":"!ok"}
+{"op":"place","actor":"$guard","at":[20,20]}
+{"op":"move","actor":"$c","to":[15,10]}
++ zone_removed {}
+
+# --- Antipathy drives Giants away, Sympathy draws them in; wounds from the thing itself may break the spell
+back
+dice 2
+{"op":"cast","actor":"$c","spell":"antipathy_sympathy","target":"$guard","choices":{"creature_type":"giant","antipathy_sympathy":"sympathy"}}
++ effect_gained {"who":"$ogre","effect":"antipathy_sympathy.attracted"}
+dice 20 1
+{"op":"start_combat","targets":["$ogre","$guard"]}
++ moved {"who":"$ogre"}
+{"op":"end_combat"}
+{"op":"place","actor":"$ogre","at":[10,11]}
+dice 15 3 20
+{"op":"use","actor":"$guard","action":"guard.spear","target":"$ogre"}
++ effect_lost {"who":"$ogre","effect":"antipathy_sympathy.attracted"}
++ effect_gained {"who":"$ogre","effect":"antipathy_sympathy.unmoved"}
+back
+dice 2
+{"op":"cast","actor":"$c","spell":"antipathy_sympathy","target":"$guard","choices":{"creature_type":"giant","antipathy_sympathy":"antipathy"}}
++ effect_gained {"who":"$ogre","effect":"antipathy_sympathy.repelled"}
+dice 20 20 1
+{"op":"start_combat","targets":["$ogre","$guard"]}
++ moved {"who":"$ogre"}
+{"op":"place","actor":"$ogre","at":[40,10]}
+dice 20
+{"op":"end_turn"}
++ effect_lost {"who":"$ogre","effect":"antipathy_sympathy.repelled"}
+
+# --- Arcane Hand: pushes and follows, seizes and crushes, stands in the way
+back
+dice 2
+{"op":"cast","actor":"$c","spell":"arcane_hand","at":[19,10],"choices":{"arcane_hand":"forceful_hand","forceful_hand":"$ogre"}}
++ pushed {"who":"$ogre"}
++ teleported {}
+dice 2
+{"op":"use","actor":"$c","action":"arcane_hand.guiding.direct_hand","choices":{"point":[25,10],"arcane_hand":"grasping_hand","grasping_hand":"$ogre"}}
++ effect_gained {"who":"$ogre","effect":"grappled"}
+dice 6 6 6 6
+{"op":"use","actor":"$c","action":"arcane_hand.guiding.crush"}
++ damage {"target":"$ogre","damage_type":"bludgeoning","amount":29}
+{"op":"use","actor":"$c","action":"arcane_hand.guiding.direct_hand","choices":{"point":[15,10],"arcane_hand":"interposing_hand"}}
++ effect_lost {"who":"$ogre","effect":"grappled"}
+{"op":"sheet","actor":"$c"}
+= {"sheet":{"ac":14}}
+
+# --- Arcanist's Magic Aura: another creature type for a day
+back
+{"op":"cast","actor":"$c","spell":"arcanists_magic_aura","target":"$guard","choices":{"creature_type":"celestial"}}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"creature_type":"celestial"}}
+{"op":"advance_time","seconds":86400}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"creature_type":"humanoid"}}
+
+# --- Aura of Life: an ally with 0 Hit Points that starts its turn inside has 1 again
+back
+@fallen auto {"op":"create_character","class":"wizard","level":1,"name":"Fallen","at":[11,11],"team":1}
+{"op":"cast","actor":"$c","spell":"aura_of_life"}
+{"op":"damage","target":"$fallen","dice":"8","type":"fire"}
+dice 20 1 1
+{"op":"start_combat","targets":["$fallen","$ogre"]}
++ healing {"target":"$fallen","amount":1}
+
+# --- Awaken: Intelligence 10, a language, and 30 days of friendship
+back
+@wolf {"op":"spawn","monster":"wolf","at":[11,10],"team":0,"name":"Wolf"}
+{"op":"cast","actor":"$c","spell":"awaken","target":"$wolf","choices":{"language":"elvish"}}
++ effect_gained {"who":"$wolf","effect":"awaken.awakened"}
+{"op":"sheet","actor":"$wolf"}
+= {"sheet":{"abilities":{"int":{"score":10}},"languages":["elvish"]}}
+{"op":"damage","target":"$wolf","dice":"1","type":"fire","actor":"$guard"}
++ effect_lost {"who":"$wolf","effect":"awaken.awakened"}
+
+# --- Bestow Curse: 1d8 more from every attack and spell of the caster
+back
+{"op":"place","actor":"$ogre","at":[11,10]}
+dice 2
+{"op":"cast","actor":"$c","spell":"bestow_curse","target":"$ogre","choices":{"bestow_curse":"extra_harm"}}
++ effect_gained {"who":"$ogre","effect":"bestow_curse.wracked"}
+{"op":"place","actor":"$ogre","at":[14,10]}
+dice 15 1 1 1 1 8
+{"op":"cast","actor":"$c","spell":"acid_arrow","target":"$ogre"}
++ damage {"target":"$ogre","damage_type":"necrotic","amount":8}
+
+# --- Black Tentacles: hold on until torn away with a DC 17 Athletics check
+back
+dice 1 1 1 1
+{"op":"cast","actor":"$c","spell":"black_tentacles","at":[20,10]}
++ damage {"target":"$ogre","damage_type":"bludgeoning","amount":3}
++ effect_gained {"who":"$ogre","effect":"black_tentacles.grasped"}
+dice 13
+{"op":"use","actor":"$ogre","action":"black_tentacles.grasped.tear_free"}
++ d20_test {"total":17,"target_number":17,"success":true}
++ effect_lost {"who":"$ogre","effect":"black_tentacles.grasped"}
+
+# --- Blade Barrier: a wall of blades, straight or in a ring
+back
+dice 6 6 6 6 6 6 2
+{"op":"cast","actor":"$c","spell":"blade_barrier","at":[20,2],"direction":[0,1],"choices":{"wall_shape":"straight"}}
++ damage {"target":"$ogre","damage_type":"force","amount":36}
+
+# --- Calm Emotions: indifferent until harmed
+back
+@bandit {"op":"spawn","monster":"bandit","at":[20,14],"team":2,"name":"Bandit"}
+dice 2
+{"op":"cast","actor":"$c","spell":"calm_emotions","at":[20,14],"choices":{"calm_emotions":"indifferent"}}
++ effect_gained {"who":"$bandit","effect":"calm_emotions.indifferent"}
+{"op":"damage","target":"$bandit","dice":"1","type":"fire"}
++ effect_lost {"who":"$bandit","effect":"calm_emotions.indifferent"}
+
+# --- Chromatic Orb: doubles let it leap to somebody else, as often as the slot has levels
+back
+@second {"op":"spawn","monster":"ogre","at":[24,10],"team":2,"name":"Second"}
+@third {"op":"spawn","monster":"ogre","at":[28,10],"team":2,"name":"Third"}
+dice 15 4 4 1 15 5 5 1 15
+{"op":"cast","actor":"$c","spell":"chromatic_orb","target":"$ogre","choices":{"damage_type":"cold","orb_leaps_to":[["Second"],["Third"]]}}
++ damage {"target":"$ogre","damage_type":"cold","amount":9}
++ damage {"target":"$second","damage_type":"cold","amount":11}
+- damage {"target":"$third"}
+
+# --- Conjure Animals and Conjure Celestial move along when their caster has moved, up to 30 feet
+back
+{"op":"cast","actor":"$c","spell":"conjure_animals","at":[14,16]}
+{"op":"use","actor":"$c","action":"conjure_animals.pack.move_pack","at":[18,12]}
+= {"error":{"reason":"move_first"}}
+dice 20 1
+{"op":"start_combat","targets":["$c","$ogre"]}
+{"op":"move","actor":"$c","to":[11,10]}
+dice 10 10 10 2
+{"op":"use","actor":"$c","action":"conjure_animals.pack.move_pack","at":[18,12]}
++ zone_moved {"at":[18,12,0,1]}
++ damage {"target":"$ogre","damage_type":"slashing","amount":30}
+back
+{"op":"damage","target":"$guard","dice":"10","type":"fire"}
+dice 6 6 6 6
+{"op":"cast","actor":"$c","spell":"conjure_celestial","at":[9,10]}
++ healing {"target":"$guard"}
+dice 20 1
+{"op":"start_combat","targets":["$c","$ogre"]}
+{"op":"move","actor":"$c","to":[11,10]}
+{"op":"use","actor":"$c","action":"conjure_celestial.pillar.move_pillar","at":[15,10]}
++ zone_moved {"at":[15,10,0,1]}
+{"op":"use","actor":"$c","action":"conjure_celestial.pillar.move_pillar","at":[20,10]}
+= {"status":"!ok"}
+
+# --- Conjure Elemental seizes whoever comes close, one creature at a time; each turn the grip hurts again
+back
+{"op":"place","actor":"$c","at":[15,12]}
+{"op":"cast","actor":"$c","spell":"conjure_elemental","at":[25,10],"choices":{"conjure_elemental":"fire"}}
+dice 2 1 1 1 1 1 1 1 1
+{"op":"move","actor":"$ogre","to":[24,10]}
++ effect_gained {"who":"$ogre","effect":"conjure_elemental.gripped"}
++ damage {"target":"$ogre","damage_type":"fire","amount":8}
+dice 20 1
+{"op":"start_combat","targets":["$ogre","$guard"]}
+{"op":"end_turn"}
+dice 2 3 1 1 1 1
+{"op":"end_turn"}
++ damage {"target":"$ogre","damage_type":"fire","amount":4}
+
+# --- Conjure Fey: strikes at once, and again from another place with a Bonus Action
+back
+dice 15 1 1 1
+{"op":"cast","actor":"$c","spell":"conjure_fey","at":[21,10],"choices":{"conjured_fey_target":["$ogre"]}}
++ damage {"target":"$ogre","damage_type":"psychic","amount":8}
++ effect_gained {"who":"$ogre","effect":"frightened"}
+{"op":"use","actor":"$c","action":"conjure_fey.fey_companion.strike_again","at":[22,10],"choices":{"conjured_fey_target":["$ogre"]}}
+
+# --- Contingency: a spell of level 5 or lower waits for its moment, even while its caster is helpless
+back
+@wizard auto {"op":"create_character","class":"wizard","name":"Wizard","level":11,"at":[10,12],"team":1,"choices":{"species":"dwarf","spellbook_spells":[["mage_armor","shield","sleep","jump","fog_cloud","longstrider"]],"class_spells":[["mage_armor","shield","sleep","jump"]],"class_equipment":"b"}}
+@scroll {"op":"give_item","target":"$wizard","item":"spell_scroll","spell":"contingency"}
+{"op":"prepare","actor":"$wizard","class":"wizard","spells":["mage_armor"]}
+{"op":"cast","actor":"$wizard","spell":"contingency","item":"$scroll","choices":{"spell":"mage_armor","slot":"slot_1"}}
++ effect_gained {"who":"$wizard","effect":"contingency.contingent"}
++ spell_slot {"who":"$wizard","level":1}
+{"op":"apply","target":"$wizard","effect":"paralyzed","seconds":60}
+{"op":"use","actor":"$wizard","action":"contingency.contingent.trigger_now"}
++ effect_gained {"who":"$wizard","effect":"mage_armor.protected"}
+
+# --- Create Undead: only at night; the ghouls can be kept for another day
+back
+{"op":"set","property":"time","value":79200}
+@body {"op":"spawn","monster":"commoner","at":[11,11],"team":2,"name":"Body"}
+{"op":"damage","target":"$body","dice":"50","type":"fire"}
+{"op":"cast","actor":"$c","spell":"create_undead","target":"$body","choices":{"create_undead":"ghouls"}}
++ entity_added {"cause":"ghoul"}
+{"op":"advance_time","seconds":82800}
+{"op":"cast","actor":"$c","spell":"create_undead","choices":{"reassert_control":["Ghoul"]}}
+{"op":"advance_time","seconds":82800}
+- effect_lost {"effect":"create_undead.kept_undead"}
+{"op":"advance_time","seconds":7200}
++ effect_lost {"effect":"create_undead.kept_undead"}

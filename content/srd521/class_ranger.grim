@@ -1,0 +1,137 @@
+// SRD 5.2.1 Ranger and Hunter.
+
+class ranger "Ranger" {
+  hit_die 10
+  primary both [dex wis]
+  saves [str dex]
+  choose skill 3 from [animal_handling athletics insight investigation nature perception stealth survival]
+  weapons [simple]
+  weapons [martial]
+  armor [light medium shield]
+  standard_array 12 15 13 8 14 10
+  subclass_level 3
+  multiclass {
+    weapons [martial]
+    choose skill 1 from [animal_handling athletics insight investigation nature perception stealth survival]
+    armor [light medium shield]
+  }
+  equipment a {
+    gp 7
+    items [studded_leather_armor scimitar shortsword longbow arrow*20 quiver druidic_focus_mistletoe explorers_pack]
+  }
+  equipment b { gp 150 }
+
+  caster half wis prepared prepared change long_rest one focus druidic
+  column prepared [2 3 4 5 6 6 7 7 9 9 10 10 11 11 12 12 14 14 15 15]
+  column favored_enemy [2 2 2 2 3 3 3 3 4 4 4 4 5 5 5 5 6]
+
+  level 1 [spellcasting favored_enemy weapon_mastery]
+  level 2 [deft_explorer fighting_style]
+  level 4 [asi]
+  level 5 [extra_attack]
+  level 6 [roving]
+  level 9 [expertise]
+  level 10 [tireless]
+  level 13 [relentless_hunter]
+  level 14 [natures_veil]
+  level 17 [precise_hunter]
+  level 18 [feral_senses]
+  level 19 [epic_boon]
+  level 20 [foe_slayer]
+
+  feature favored_enemy "Favored Enemy" { grant_spell hunters_mark uses col("favored_enemy") per long }
+  feature weapon_mastery "Weapon Mastery" { choose mastery 2 renew long_rest swap 2 }
+  feature deft_explorer "Deft Explorer" {
+    choose expertise 1
+    choose language 2
+  }
+  feature fighting_style "Fighting Style" {
+    tags [fighting_style]
+    choose option 1 from [style_feat druidic_warrior]
+    feature style_feat "Fighting Style Feat" { choose feat 1 category fighting_style }
+    feature druidic_warrior "Druidic Warrior" { choose cantrip 2 list druid renew level }
+  }
+  feature asi "Ability Score Improvement" { choose feat standard_feats() category general }
+  feature roving "Roving" {
+    bonus speed 10 when self.armor != 3
+    speed_equal [climb swim]
+  }
+  feature expertise "Expertise" { choose expertise 2 }
+  feature tireless "Tireless" {
+    action catch_breath "Tireless" {
+      magic
+      uses max(mod(wis), 1) per long
+      use { temp_hp(self, max(roll(1d8) + mod(wis), 1)) }
+    }
+    on short_rest when self.exhaustion > 0 { exhaust(self, -1) }
+  }
+  feature relentless_hunter "Relentless Hunter" {
+    auto_succeed concentration when self.concentration == hunters_mark
+  }
+  feature natures_veil "Nature's Veil" {
+    bonus_action vanish_from_sight "Nature's Veil" {
+      uses max(mod(wis), 1) per long
+      use { apply(self, invisible, until: end_of(self)) }
+    }
+  }
+  feature precise_hunter "Precise Hunter" { advantage attack when has(target, hunters_mark.marked, self) }
+  feature feral_senses "Feral Senses" { sense blindsight 30 }
+  feature epic_boon "Epic Boon" { choose feat 1 category epic_boon }
+  feature foe_slayer "Foe Slayer" { }
+}
+
+// Horde Breaker: somebody else next to the target whom this weapon can reach and who hasn't been attacked this turn.
+fn second_targets(t: ent, w: item) -> ents =
+  creatures_near(t, 5) where is_enemy(self, it) && !has(it, hunter.hunters_prey.horde_breaker.attacked, self) && can_strike(self, it, w)
+
+// Extra damage of the ranger's Hunter's Mark.
+fn mark_die(who: ent) -> dice = has(who, ranger.foe_slayer) ? 1d10 : 1d6
+
+subclass hunter "Hunter" of ranger {
+  level 3 [hunters_lore hunters_prey]
+  level 7 [defensive_tactics]
+  level 11 [superior_hunters_prey]
+  level 15 [superior_hunters_defense]
+
+  feature hunters_lore "Hunter's Lore" {
+    text "You know the Immunities, Resistances and Vulnerabilities of creatures marked by your Hunter's Mark."
+    on gained as source when that.def == hunters_mark.marked { note("hunters_lore", 0, that.target) }
+  }
+  feature hunters_prey "Hunter's Prey" {
+    choose option 1 from [colossus_slayer horde_breaker] renew rest
+    feature colossus_slayer "Colossus Slayer" {
+      on damage_roll once turn when hit && with_weapon && target.hp < target.max_hp { add_damage(1d8) }
+    }
+    feature horde_breaker "Horde Breaker" {
+      on attack_done when my_turn && with_weapon { apply(target, attacked, until: this_turn()) }
+      on attack_done once turn ask "horde_breaker"
+        when my_turn && with_weapon && count(second_targets(target, weapon)) > 0 {
+        strike(self, pick_one(second_targets(target, weapon), "horde_breaker_target"), with: weapon)
+      }
+      effect attacked "Attacked This Turn" { secret }
+    }
+  }
+  feature defensive_tactics "Defensive Tactics" {
+    choose option 1 from [escape_the_horde multiattack_defense] renew rest
+    feature escape_the_horde "Escape the Horde" { disadvantage attack as target when opportunity }
+    feature multiattack_defense "Multiattack Defense" {
+      on attack_hit as target { apply(attacker, thwarted, until: this_turn()) }
+      effect thwarted "Multiattack Defense" { disadvantage attack when target == source }
+    }
+  }
+  feature superior_hunters_prey "Superior Hunter's Prey" {
+    on damaged as dealer once turn ask "superior_hunters_prey"
+      when has(target, hunters_mark.marked, self)
+           && count(creatures_near(target, 30) where it != self && can_see(self, it)) > 0 {
+      let others = creatures_near(target, 30) where it != self && can_see(self, it)
+      damage(pick_one(others, "superior_hunters_prey_target"), typed(mark_die(self), force))
+    }
+  }
+  feature superior_hunters_defense "Superior Hunter's Defense" {
+    reaction brace "Superior Hunter's Defense" {
+      trigger take_damage when amount > 0
+      use { apply(self, braced, until: this_turn(), var: pick_damage(damage_types())) }
+    }
+    effect braced "Superior Hunter's Defense" (kind) { resist by kind }
+  }
+}

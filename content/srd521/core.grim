@@ -1,0 +1,603 @@
+// SRD 5.2.1 core rules: abilities, skills, conditions, common actions, masteries, terrain, options.
+// The rules kernel looks several of these definitions up by name; see WELL_KNOWN_LIST in db.h.
+
+pack srd521 "System Reference Document 5.2.1" { license "CC-BY-4.0" }
+
+// --- abilities and skills (order fixes the registry index) -----------------------------------------------------------
+ability str "Strength"
+ability dex "Dexterity"
+ability con "Constitution"
+ability int "Intelligence"
+ability wis "Wisdom"
+ability cha "Charisma"
+
+skill acrobatics "Acrobatics" { ability dex }
+skill animal_handling "Animal Handling" { ability wis }
+skill arcana "Arcana" { ability int }
+skill athletics "Athletics" { ability str }
+skill deception "Deception" { ability cha }
+skill history "History" { ability int }
+skill insight "Insight" { ability wis }
+skill intimidation "Intimidation" { ability cha }
+skill investigation "Investigation" { ability int }
+skill medicine "Medicine" { ability wis }
+skill nature "Nature" { ability int }
+skill perception "Perception" { ability wis }
+skill performance "Performance" { ability cha }
+skill persuasion "Persuasion" { ability cha }
+skill religion "Religion" { ability int }
+skill sleight_of_hand "Sleight of Hand" { ability dex }
+skill stealth "Stealth" { ability dex }
+skill survival "Survival" { ability wis }
+
+damage_type acid "Acid"
+damage_type bludgeoning "Bludgeoning"
+damage_type cold "Cold"
+damage_type fire "Fire"
+damage_type force "Force"
+damage_type lightning "Lightning"
+damage_type necrotic "Necrotic"
+damage_type piercing "Piercing"
+damage_type poison "Poison"
+damage_type psychic "Psychic"
+damage_type radiant "Radiant"
+damage_type slashing "Slashing"
+damage_type thunder "Thunder"
+
+school abjuration "Abjuration"
+school conjuration "Conjuration"
+school divination "Divination"
+school enchantment "Enchantment"
+school evocation "Evocation"
+school illusion "Illusion"
+school necromancy "Necromancy"
+school transmutation "Transmutation"
+
+// What an ability check is about, for features that care ({"op": "check", "skill": "athletics", "task": "climb"}).
+tag climb "Climbing"
+tag swim "Swimming"
+tag break_down "Breaking Through a Barrier"
+tag examine "Examining Something up Close"
+
+creature_type aberration "Aberration"
+creature_type beast "Beast"
+creature_type celestial "Celestial"
+creature_type construct "Construct"
+creature_type dragon "Dragon"
+creature_type elemental "Elemental"
+creature_type fey "Fey"
+creature_type fiend "Fiend"
+creature_type giant "Giant"
+creature_type humanoid "Humanoid"
+creature_type monstrosity "Monstrosity"
+creature_type ooze "Ooze"
+creature_type plant "Plant"
+creature_type undead "Undead"
+creature_type object "Object"
+
+language common "Common"
+language common_sign_language "Common Sign Language"
+language draconic "Draconic"
+language dwarvish "Dwarvish"
+language elvish "Elvish"
+language giant "Giant"
+language gnomish "Gnomish"
+language goblin "Goblin"
+language halfling "Halfling"
+language orc "Orc"
+language abyssal "Abyssal"
+language celestial "Celestial"
+language deep_speech "Deep Speech"
+language druidic "Druidic"
+language infernal "Infernal"
+language primordial "Primordial"
+language sylvan "Sylvan"
+language thieves_cant "Thieves' Cant"
+language undercommon "Undercommon"
+
+// --- rules options: `option` command, or rule(name) in scripts -------------------------------------------------------
+option manual_dice = 0          // 1: players enter their own dice, 2: everyone does
+option initiative_scores = 0    // 1: use Initiative scores instead of rolling
+option group_initiative = 1     // identical monsters share one roll
+option roll_monster_hp = 0      // 1: roll Hit Points instead of using the average
+option roll_hit_points = 0      // 1: roll Hit Dice when gaining a level instead of the fixed value
+option ask_to_fail_saves = 1    // whether creatures may fail saves on purpose: 0 never asked, 1 harmless effects of allies, 2 always
+option inspiration_on_any_die = 0 // 1: Heroic Inspiration may also reroll damage dice, Hit Dice and the like
+option average_monster_damage = 0 // 1: attacks and actions of stat blocks deal their average damage instead of rolling
+option ask_knock_out = 0        // 1: melee attackers are always asked whether to spare a foe's life
+option strict_hands = 1         // Somatic and Material components need a free hand (or a focus)
+option strict_materials = 1     // Material components need a pouch or focus
+option strict_preparation = 1   // prepared spells change only after a Long Rest (or a new level); 0: whenever the game master likes
+option strict_saddles = 0       // 1: flying and swimming mounts need an Exotic Saddle
+option carrying_capacity = 1    // 0: nobody minds how much a creature carries
+option survival = 0             // 1: track food and water
+option sell_percent = 50        // resale value of equipment
+option long_rest_hours = 8
+
+// --- conditions ------------------------------------------------------------------------------------------------------
+condition blinded "Blinded" {
+  flag cant_see
+  auto_fail check when relies_on_sight
+  disadvantage attack
+  advantage attack as target
+}
+
+condition charmed "Charmed" {
+  flag cant_harm_source
+  advantage check as opponent when social && roller == source
+}
+
+condition deafened "Deafened" {
+  flag cant_hear
+  auto_fail check when relies_on_hearing
+}
+
+condition exhaustion "Exhaustion" {
+  max_stacks 6
+  bonus d20 -2 * effect.stacks
+  bonus death_save -2 * effect.stacks
+  bonus speed -5 * effect.stacks
+}
+
+condition frightened "Frightened" {
+  flag cant_approach_source
+  disadvantage check when line_of_sight(self, source)
+  disadvantage attack when line_of_sight(self, source)
+}
+
+// `reach`: how far away the grappler can hold its target.
+condition grappled "Grappled" (reach) {
+  flag speed_zero
+  disadvantage attack when target != source
+}
+
+condition incapacitated "Incapacitated" {
+  flags [cant_act no_concentration cant_speak]
+  disadvantage init
+}
+
+// Unseen attackers and targets are judged by the kernel through can_see().
+condition invisible "Invisible" {
+  flag unseen
+  advantage init
+}
+
+condition paralyzed "Paralyzed" {
+  conditions [incapacitated]
+  flag speed_zero
+  auto_fail save[str dex]
+  advantage attack as target
+  on attack_hit as target when distance(self, attacker) <= 5 { crit() }
+}
+
+condition petrified "Petrified" {
+  conditions [incapacitated]
+  flag speed_zero
+  auto_fail save[str dex]
+  advantage attack as target
+  resist all
+  immune_condition poisoned
+}
+
+condition poisoned "Poisoned" {
+  disadvantage attack
+  disadvantage check
+}
+
+condition prone "Prone" {
+  flag crawl_only
+  disadvantage attack
+  advantage attack as target when distance(self, attacker) <= 5
+  disadvantage attack as target when distance(self, attacker) > 5
+}
+
+condition restrained "Restrained" {
+  flag speed_zero
+  disadvantage attack
+  advantage attack as target
+  disadvantage save.dex
+}
+
+condition stunned "Stunned" {
+  conditions [incapacitated]
+  auto_fail save[str dex]
+  advantage attack as target
+}
+
+condition unconscious "Unconscious" {
+  conditions [incapacitated prone]
+  flags [speed_zero unaware]
+  auto_fail save[str dex]
+  advantage attack as target
+  on attack_hit as target when distance(self, attacker) <= 5 { crit() }
+  on end when !self.dead { apply(self, prone, free: true) }
+}
+
+// --- states the kernel manages ---------------------------------------------------------------------------------------
+effect hidden "Hidden" { conditions [invisible] }          // dc = Stealth total to beat
+effect dying "Dying" { conditions [unconscious] }          // 0 Hit Points
+effect knocked_out "Knocked Out" { conditions [unconscious] }
+effect mounted "Mounted" { }
+
+// A readied response. kind: 0 released by hand, 1 a foe comes within `range`, 2 somebody attacks,
+// 3 somebody casts, 4 somebody moves; `subject` narrows it to one creature.
+effect readied "Ready" (what, held_slot, kind, subject, range, weapon) {
+  on moved as observer ask "release_readied"
+    when (kind == 4 || (kind == 1 && is_enemy(self, mover) && distance(self, mover) <= range))
+         && (subject == 0 || subject == mover) { release_readied() }
+  on attack_done as observer ask "release_readied"
+    when kind == 2 && (subject == 0 || subject == attacker) { release_readied() }
+  on after_cast as observer ask "release_readied"
+    when kind == 3 && (subject == 0 || subject == cast_by) { release_readied() }
+}
+
+// A spell whose effect the game master describes takes Concentration like any other and ends when its time is up.
+effect described "Ongoing Spell" { multi; tags [undispellable] }
+
+// A spell that takes a minute or more, cast in combat: the Magic action on every turn, and Concentration. `left` counts
+// the turns still to come, `kept_up` tells whether this turn's action was spent on it.
+effect casting "Casting a Long Spell" (spell, held_slot, left, ritual) {
+  vars kept_up = 1
+  on turn_end {
+    if kept_up == 0 { note("casting_abandoned"); end }
+    kept_up = 0
+  }
+}
+
+// --- hazards ---------------------------------------------------------------------------------------------------------
+hazard burning "Burning" {
+  tags [open_flame]
+  on turn_start { damage(self, 1d4 fire) }
+  action extinguish "Put Out Flames" {
+    use { apply(self, prone, free: true); remove(self, burning) }
+  }
+}
+
+hazard suffocating "Suffocation" {
+  vars gained = 0
+  on turn_end when self.con >= 0 { exhaust(self); gained += 1 }
+  on end { exhaust(self, -gained) }
+}
+
+// Out of air; the kernel counts the levels gained, see breathe() in time.c.
+hazard drowning "Drowning" {
+  vars gained = 0
+  on end { exhaust(self, -gained) }
+}
+
+// Temporarily immune to one ability of one creature, see immunize().
+effect seasoned "Immune" (key) { multi; secret }
+
+hazard dehydration "Dehydration" { }
+hazard malnutrition "Malnutrition" { }
+
+// --- attitudes: apply these to nonplayer characters ------------------------------------------------------------------
+effect friendly "Friendly" { advantage check as opponent when social }
+effect hostile "Hostile" { disadvantage check as opponent when social }
+
+// --- actions every creature can take ---------------------------------------------------------------------------------
+fn travel_speed() -> int =
+  self.flying ? speed_by(fly) : self.in_water && speed_by(swim) > 0 ? speed_by(swim) : self.speed
+fn special_speed() -> int = max(max(speed_by(fly), speed_by(swim)), max(speed_by(climb), speed_by(burrow)))
+
+action dash "Dash" {
+  universal
+  use {
+    let feet = travel_speed()
+    if special_speed() > feet { choose "dash" { "speed" { } "special_speed" { feet = special_speed() } } }
+    add_movement(self, feet)
+  }
+}
+
+action disengage "Disengage" {
+  universal
+  use { apply(self, disengaged, until: this_turn()) }
+  effect disengaged "Disengaged" { flag no_opportunity }
+}
+
+action dodge "Dodge" {
+  universal
+  use { apply(self, dodging, until: start_of(self)) }
+  effect dodging "Dodging" {
+    active !has(self, incapacitated) && self.speed > 0
+    disadvantage attack as target when can_see(self, attacker)
+    advantage save.dex
+  }
+}
+
+action help "Help" {
+  universal
+  target creature other
+  range 30 // near enough to advise somebody; the rest takes hands
+  use {
+    let close = distance(self, target) <= 5
+    choose "help" {
+      "first_aid" when close && target.hp == 0 && !target.dead {
+        if check(self, medicine, 10) { stabilize(target) }
+      }
+      "wake" when close && has(target, knocked_out) {
+        if check(self, medicine, 10) { remove(target, knocked_out) }
+      }
+      "distract_enemy" when close && is_enemy(self, target) { apply(target, distracted, until: start_of(self)) }
+      "assist_check" when is_ally(self, target) && target.hp > 0 && has_proficiencies(self) {
+        apply(target, assisted, until: start_of(self), var: pick_proficiency())
+      }
+    }
+  }
+  effect distracted "Distracted" {
+    on attack_roll as target when is_ally(source, attacker) && attacker != source { advantage(); end }
+  }
+  effect assisted "Assisted" (which) {
+    on check_roll when check_uses(which) { advantage(); end }
+  }
+}
+
+action hide "Hide" {
+  universal
+  requires can_hide(self) "in_plain_sight"
+  use {
+    let total = check_total(self, stealth)
+    if total >= 15 { hide(self, total) }
+  }
+}
+
+// After a failure the same creature can't be urged in the same way for 24 hours.
+fn open_to(way: str) -> bool = !immunized(target, way, from: self)
+fn urge(how: skill, way: str) -> bool {
+  if check(self, how, max(15, target.int), against: target) { return true }
+  immunize(target, way, from: self)
+  return false
+}
+
+action influence "Influence" {
+  universal
+  target creature other
+  range 60
+  use {
+    let ok = false
+    choose "influence" {
+      "deceive" when open_to("deceive") && understands(target, self) { ok = urge(deception, "deceive") }
+      "intimidate" when open_to("intimidate") { ok = urge(intimidation, "intimidate") }
+      "amuse" when open_to("amuse") { ok = urge(performance, "amuse") }
+      "persuade" when open_to("persuade") && understands(target, self) { ok = urge(persuasion, "persuade") }
+      "coax" when open_to("coax") && target.type in [beast monstrosity] { ok = urge(animal_handling, "coax") }
+    }
+    note("influence_result", ok, target)
+  }
+}
+
+action ready "Ready" { universal; hidden }
+action attack "Attack" { universal; hidden } // stands for an attack with a weapon when one is readied
+
+action search "Search" {
+  universal
+  use {
+    choose "search" {
+      "perception" {
+        let total = check_total(self, perception)
+        note("perception_total", total)
+        discover(perception, total)
+        each foe in enemies_near(self, 1000) {
+          let h = effect_on(foe, hidden)
+          if h.dc > 0 && total >= h.dc { end_effect(h); note("found", total, foe) }
+        }
+      }
+      "insight" { note("insight_total", check_total(self, insight)) }
+      "medicine" { note("medicine_total", check_total(self, medicine)) }
+      "survival" { note("survival_total", check_total(self, survival)) }
+    }
+  }
+}
+
+action study "Study" {
+  universal
+  use {
+    choose "study" {
+      "arcana" { note("arcana_total", check_total(self, arcana)) }
+      "history" { note("history_total", check_total(self, history)) }
+      "investigation" {
+        let total = check_total(self, investigation)
+        note("investigation_total", total)
+        discover(investigation, total)
+      }
+      "nature" { note("nature_total", check_total(self, nature)) }
+      "religion" { note("religion_total", check_total(self, religion)) }
+    }
+  }
+}
+
+action utilize "Utilize" {
+  universal; utilize
+  narrative "The creature uses a nonmagical object."
+}
+
+// Save DC of grapples and shoves; Dexterity-based fighters override it with the `nimble_strikes` tag.
+fn unarmed_dc() -> int = 8 + pb + (tagged(self, "nimble_strikes") ? max(mod(str), mod(dex)) : mod(str))
+
+action unarmed_grapple "Unarmed Strike: Grapple" {
+  universal
+  cost attack
+  requires hands_free() > 0 "needs_free_hand"
+  target creature other where it.size <= self.size + 1
+  range touch
+  use { if !save(target, best_save(target, str, dex), unarmed_dc()) { grapple(target, unarmed_dc()) } }
+}
+
+action unarmed_shove "Unarmed Strike: Shove" {
+  universal
+  cost attack
+  target creature other where it.size <= self.size + 1
+  range touch
+  use {
+    if !save(target, best_save(target, str, dex), unarmed_dc()) {
+      choose "shove" {
+        "push" { push(target, 5) }
+        "knock_prone" { apply(target, prone) }
+      }
+    }
+  }
+}
+
+// "Whenever you use your Unarmed Strike, choose one of the following options for its effect."
+fn any_unarmed_strike(t: ent) {
+  choose "unarmed_strike" {
+    "damage" { unarmed_strike(self, t) }
+    "grapple" when hands_free() > 0 && !t.is_object && t.size <= self.size + 1 { perform(unarmed_grapple, t) }
+    "shove" when !t.is_object && t.size <= self.size + 1 { perform(unarmed_shove, t) }
+  }
+}
+
+action escape_grapple "Escape a Grapple" {
+  universal
+  requires has(self, grappled) "not_grappled"
+  use {
+    let held = effect_on(self, grappled)
+    let edge = (tagged(self, "escape_artist") ? 1 : 0) - (tagged(self, "hard_to_escape") ? 1 : 0)
+    if check(self, best_skill(self, athletics, acrobatics), held.dc, edge) { end_effect(held) }
+  }
+}
+
+// Anybody within reach can wake a sleeper.
+action shake_awake "Shake a Creature Awake" {
+  universal
+  target creature other where tagged(it, "shaken_awake")
+  range touch
+  use { end_effect(effect_tagged(target, "shaken_awake")) }
+}
+
+action stanch_wound "Stanch a Wound" {
+  universal
+  target creature with_self where tagged(it, "stanchable")
+  range touch
+  use {
+    let wound = effect_tagged(target, "stanchable")
+    if check(self, medicine, wound.dc) { end_effect(wound) }
+  }
+}
+
+// --- weapon mastery properties ---------------------------------------------------------------------------------------
+mastery cleave "Cleave" {
+  on attack_done ask "cleave" when hit && melee && !acted(self, 3) && count(cleave_targets(self, target, weapon)) > 0 {
+    mark_cleave(self)
+    strike(self, pick_one(cleave_targets(self, target, weapon)), with: weapon, no_mod: true)
+  }
+}
+
+fn cleave_targets(me: ent, first: ent, w: item) -> ents =
+  creatures_near(first, 5) where is_enemy(me, it) && can_strike(me, it, w)
+
+mastery graze "Graze" {
+  on attack_done when !hit && mod(attack_ability) > 0 {
+    damage(target, typed(mod(attack_ability), weapon_type))
+  }
+}
+
+mastery nick "Nick" { }   // handled with the Light property
+
+mastery push "Push" {
+  on attack_done ask "push" when hit && target.size <= large { push(target, 10, self) }
+}
+
+mastery sap "Sap" {
+  on attack_done when hit { apply(target, sapped, until: start_of(self)) }
+}
+effect sapped "Sapped" { on attack_roll { disadvantage(); end } }
+
+mastery slow "Slow" {
+  on attack_done when hit && amount > 0 { apply(target, slowed_by_weapon, until: start_of(self)) }
+}
+effect slowed_by_weapon "Slowed" { bonus speed -10 }
+
+mastery topple "Topple" {
+  on attack_done ask "topple" when hit {
+    if !save(target, con, 8 + pb + mod(attack_ability)) { apply(target, prone) }
+  }
+}
+
+mastery vex "Vex" {
+  on attack_done when hit && amount > 0 { apply(self, vexing, until: end_of(self), var: target) }
+}
+effect vexing "Vex" (prey) {
+  multi
+  on attack_roll when target == prey { advantage(); end }
+}
+
+// --- terrain ---------------------------------------------------------------------------------------------------------
+terrain floor "Floor"
+terrain wall "Wall" { blocks_move; blocks_sight; cover total; breaks masonry rubble }
+terrain rock "Solid Earth or Rock" { blocks_move; blocks_sight; cover total; earth }
+terrain rubble "Rubble" { difficult; earth }
+terrain undergrowth "Undergrowth" { difficult; obscured light }
+terrain foliage "Dense Foliage" { difficult; obscured heavy; blocks_sight }
+terrain tree "Large Tree" { blocks_move; blocks_sight; cover total; breaks tree_trunk floor }
+terrain low_wall "Low Wall" { difficult; cover half; breaks masonry rubble }
+terrain barricade "Barricade" { difficult; cover three_quarters; breaks heap_of_wood rubble }
+terrain bars "Iron Bars" { blocks_move; breaks iron_grating floor }
+terrain window "Window" { blocks_move; cover total; breaks window_pane floor }
+terrain door_closed "Closed Door" { blocks_move; blocks_sight; cover total; breaks wooden_door floor }
+terrain door_open "Open Door"
+terrain shallow_water "Shallow Water" { liquid }
+terrain deep_water "Deep Water" { deep }
+terrain running_water "Running Water" { liquid }
+terrain ladder "Ladder" { climb }
+terrain cliff_face "Cliff Face" { climb }
+terrain stairs "Steep Stairs" { difficult }
+terrain smooth_pit "Pit with Smooth Walls" { smooth } // climbing gear, a Climb Speed or magic gets one out
+terrain slippery_ice "Slippery Ice" { ice; difficult }
+terrain furniture "Furniture" { difficult; cover half; breaks piece_of_furniture floor }
+terrain door_locked "Locked Door" { blocks_move; blocks_sight; cover total; breaks wooden_door floor }
+
+// --- things that can be broken ---------------------------------------------------------------------------------------
+// What stands in a cell of breakable terrain is struck as one of these. For anything else in the scene there are objects of
+// four sizes, resilient or fragile; `set` gives them another Armor Class: cloth, paper, rope 11; crystal, glass, ice 13;
+// wood, bone 15; stone 17; iron, steel 19; mithral 21; adamantine 23. Poison and Psychic damage do nothing to them.
+object masonry "Section of a Wall" { size medium; ac 17; hp 27 5d10; speed 0; abilities 1 1 10 1 1 1 }
+object wooden_door "Door" { size medium; ac 15; hp 18 4d8; speed 0; abilities 1 1 10 1 1 1 }
+object window_pane "Window" { size medium; ac 13; hp 4 1d8; speed 0; abilities 1 1 10 1 1 1 }
+object iron_grating "Iron Bars" { size medium; ac 19; hp 18 4d8; speed 0; abilities 1 1 10 1 1 1 }
+object heap_of_wood "Barricade" { size medium; ac 15; hp 18 4d8; speed 0; abilities 1 1 10 1 1 1 }
+object tree_trunk "Tree Trunk" { size medium; ac 15; hp 27 5d10; speed 0; abilities 1 1 10 1 1 1 }
+object piece_of_furniture "Furniture" { size medium; ac 15; hp 27 5d10; speed 0; abilities 1 1 10 1 1 1 }
+object tiny_object "Tiny Object" { size tiny; ac 15; hp 5 2d4; speed 0; abilities 1 1 10 1 1 1 }
+object small_object "Small Object" { size small; ac 15; hp 10 3d6; speed 0; abilities 1 1 10 1 1 1 }
+object medium_object "Medium Object" { size medium; ac 15; hp 18 4d8; speed 0; abilities 1 1 10 1 1 1 }
+object large_object "Large Object" { size large; ac 15; hp 27 5d10; speed 0; abilities 1 1 10 1 1 1 }
+object fragile_tiny_object "Fragile Tiny Object" { size tiny; ac 15; hp 2 1d4; speed 0; abilities 1 1 10 1 1 1 }
+object fragile_small_object "Fragile Small Object" { size small; ac 15; hp 3 1d6; speed 0; abilities 1 1 10 1 1 1 }
+object fragile_medium_object "Fragile Medium Object" { size medium; ac 15; hp 4 1d8; speed 0; abilities 1 1 10 1 1 1 }
+object fragile_large_object "Fragile Large Object" { size large; ac 15; hp 5 1d10; speed 0; abilities 1 1 10 1 1 1 }
+
+// "You can interact with one object or feature of the environment for free": doors, gates, shutters.
+fn near_a_door() -> bool = terrain_near(self.point, door_closed, 5) || terrain_near(self.point, door_open, 5)
+  || terrain_near(self.point, door_locked, 5)
+action open_door "Open or Close a Door" {
+  universal
+  cost object
+  requires near_a_door() "no_door_there"
+  target point
+  range 5
+  use {
+    let what = terrain_at(point)
+    let seal = zone_at(point, "arcane_lock")
+    if seal != none && now >= get_zone_var(seal, 0) && seal.source != self && !is_ally(self, seal.source) { note("locked_by_magic") }
+    else if what == door_locked { note("locked") }
+    else if what == door_closed { set_terrain(point, 5, door_open) }
+    else if what == door_open && count(creatures_at(point, 0)) == 0 { set_terrain(point, 5, door_closed) }
+    else { refuse("no_door_there") }
+  }
+}
+action pick_door_lock "Pick the Lock of a Door" {
+  universal; utilize
+  requires terrain_near(self.point, door_locked, 5) && owns(self, thieves_tools) != none "needs_a_lock_and_thieves_tools"
+  target point
+  range 5
+  use {
+    if terrain_at(point) != door_locked { refuse("no_lock_there") }
+    if tool_check(self, thieves_tools, 15, sleight_of_hand) { set_terrain(point, 5, door_closed) }
+  }
+}
+
+feature starting_languages "Languages" {
+  language common
+  choose language 2 from [common_sign_language draconic dwarvish elvish giant gnomish goblin halfling orc]
+}

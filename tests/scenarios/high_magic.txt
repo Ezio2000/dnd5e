@@ -1,0 +1,200 @@
+# What spellcasters of all kinds learn at high levels.
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
+@ogre {"op":"spawn","monster":"ogre","at":[11,10],"team":2,"name":"Ogre"}
+@orc {"op":"spawn","monster":"goblin_warrior","at":[15,13],"team":2,"name":"Goblin"}
+@squire {"op":"spawn","monster":"guard","at":[11,9],"team":1,"name":"Squire"}
+mark
+
+# --- Bard 20: Cutting Words, Countercharm, Peerless Skill, Font of Inspiration, Superior Inspiration, Words of Creation
+@hero auto {"op":"create_character","class":"bard","level":20,"name":"Hero","at":[10,10],"team":1,"choices":{"species":"dwarf","subclass":"college_of_lore","ability_method":"manual","abilities.str":10,"abilities.dex":14,"abilities.con":14,"abilities.int":10,"abilities.wis":10,"abilities.cha":18}}
+# 1d12 off a hit turns it into a miss
+dice 12 12
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$squire","choices":{"react":"college_of_lore.cutting_words.mock_test"}}
++ attack {"target":"$squire","hit":false}
+{"op":"advance_time","seconds":6}
+# ... or off the damage
+dice 18 8 8 12
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$squire","choices":{"react":[["decline"],["college_of_lore.cutting_words.mock_damage"]]}}
++ damage {"target":"$squire","amount":8}
+{"op":"set","target":"$squire","property":"hp","value":11}
+{"op":"advance_time","seconds":6}
+# a friend that fails a save against fear rolls again with Advantage
+@wand {"op":"give_item","target":"$orc","item":"wand_of_fear"}
+{"op":"attune","actor":"$orc","item":"$wand","now":1}
+{"op":"equip","actor":"$orc","item":"$wand"}
+{"op":"place","actor":"$orc","at":[15,9]}
+{"op":"place","actor":"$ogre","at":[40,20]}
+{"op":"place","actor":"$hero","at":[11,15]}
+dice 2 3 19
+{"op":"cast","actor":"$orc","spell":"fear","item":"$wand","direction":[-1,0],"choices":{"react":"bard.countercharm.counter"}}
++ d20_test {"who":"$squire","d20":2}
++ d20_test {"who":"$squire","d20":19,"other":3,"success":true}
+- effect_gained {"effect":"fear.terrified"}
+{"op":"advance_time","seconds":6}
+# a failed check is saved by a die of one's own, which is only spent if that helps
+dice 2 1
+{"op":"check","actor":"$hero","skill":"athletics","dc":25,"choices":{"peerless_skill":"yes"}}
+- resource {}
+dice 9 12
+{"op":"check","actor":"$hero","skill":"athletics","dc":25,"choices":{"peerless_skill":"yes"}}
++ resource {"resource":"bard.bardic_inspiration.dice","used":3}
+{"op":"use","actor":"$hero","action":"bard.bardic_inspiration.inspire_ally","target":"$squire"}
++ effect_gained {"who":"$squire","effect":"bard.bardic_inspiration.inspired_die"}
+{"op":"use","actor":"$hero","action":"bard.font_of_inspiration.trade_slot","choices":{"slot":"slot_1"}}
++ spell_slot {"level":1}
++ resource {"resource":"bard.bardic_inspiration.dice","used":3}
+{"op":"advance_time","seconds":3600}
+{"op":"use","actor":"$hero","action":"bard.bardic_inspiration.inspire_ally","target":"$squire"}
+{"op":"start_combat","targets":["$hero","$ogre"]}
++ resource {"resource":"bard.bardic_inspiration.dice","used":2}
+{"op":"end_combat"}
+# Words of Creation: Power Word Kill reaches a second creature within 10 feet of the first
+{"op":"place","actor":"$ogre","at":[15,11]}
+{"op":"cast","actor":"$hero","spell":"power_word_kill","targets":["$ogre","$orc"]}
++ died {"who":"$ogre"}
++ died {"who":"$orc"}
+
+# --- Cleric 20: Blessed Strikes both ways, Divine Intervention, and a Wish that has to be waited for
+back
+@hero auto {"op":"create_character","class":"cleric","level":20,"name":"Hero","at":[10,10],"team":1,"choices":{"species":"dwarf","cleric.blessed_strikes.option":"divine_strike","ability_method":"manual","abilities.str":14,"abilities.dex":10,"abilities.con":14,"abilities.int":10,"abilities.wis":18,"abilities.cha":10}}
+@mace {"op":"give_item","target":"$hero","item":"mace"}
+{"op":"equip","actor":"$hero","item":"$mace"}
+dice 15 6 8 8
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$mace","choices":{"divine_strike":"yes","damage_type":"radiant"}}
++ damage {"target":"$ogre","damage_type":"radiant","amount":16}
+{"op":"set","target":"$squire","property":"hp","value":1}
+{"op":"use","actor":"$hero","action":"cleric.divine_intervention.intervene","choices":{"cast_wish":"no","spell":"mass_cure_wounds","targets":["$squire"],"point":[10,9]}}
+= {"status":"hands_full","error":{"reason":"needs_free_hand"}}
+{"op":"unequip","actor":"$hero","item":"$mace"}
+{"op":"use","actor":"$hero","action":"cleric.divine_intervention.intervene","choices":{"cast_wish":"no","spell":"mass_cure_wounds","mass_cure_wounds":["$squire"],"point":[10,9]}}
++ spell_cast {"spell":"mass_cure_wounds","level":5}
+- spell_slot {}
++ healing {"target":"$squire"}
+{"op":"use","actor":"$hero","action":"cleric.divine_intervention.intervene"}
+= {"status":"no_uses_left"}
+{"op":"long_rest","targets":["$hero"]}
+dice 1 1
+{"op":"use","actor":"$hero","action":"cleric.divine_intervention.intervene","choices":{"cast_wish":"yes","wish":"reshape_reality"}}
++ spell_cast {"spell":"wish"}
+{"op":"advance_time","seconds":57600}
+{"op":"long_rest","targets":["$hero"]}
+{"op":"use","actor":"$hero","action":"cleric.divine_intervention.intervene"}
+= {"error":{"reason":"resting_after_wish"}}
+{"op":"advance_time","seconds":57600}
+{"op":"long_rest","targets":["$hero"]}
+{"op":"use","actor":"$hero","action":"cleric.divine_intervention.intervene","choices":{"cast_wish":"no"}}
+= {"status":"pending"}
+{"op":"cancel"}
+# Potent Spellcasting: Wisdom on a cantrip's damage, and vitality for somebody at level 14
+back
+@hero auto {"op":"create_character","class":"cleric","level":14,"name":"Hero","at":[10,10],"team":1,"choices":{"species":"dwarf","cleric.blessed_strikes.option":"potent_spellcasting","ability_method":"manual","abilities.str":14,"abilities.dex":10,"abilities.con":14,"abilities.int":10,"abilities.wis":18,"abilities.cha":10,"class_cantrips":[["sacred_flame","light","guidance"]],"replace_cantrip":"keep","class_equipment":"b"}}
+dice 8 8 8 1
+{"op":"cast","actor":"$hero","spell":"sacred_flame","target":"$ogre","choices":{"potent_spellcasting":"yes","who_gains_vitality":"$squire"}}
++ damage {"target":"$ogre","damage_type":"radiant"}
++ temp_hp {"target":"$squire"}
+
+# --- Druid 20: Primal Strike, Nature Magician and the return of Wild Shape on Initiative
+back
+@hero auto {"op":"create_character","class":"druid","level":20,"name":"Hero","at":[10,10],"team":1,"choices":{"species":"dwarf","druid.elemental_fury.option":"primal_strike","ability_method":"manual","abilities.str":14,"abilities.dex":10,"abilities.con":14,"abilities.int":10,"abilities.wis":18,"abilities.cha":10}}
+@club {"op":"give_item","target":"$hero","item":"club"}
+{"op":"equip","actor":"$hero","item":"$club"}
+dice 15 4 8 8
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$club","choices":{"primal_strike":"yes","damage_type":"cold"}}
++ damage {"target":"$ogre","damage_type":"cold","amount":16}
+{"op":"use","actor":"$hero","action":"druid.archdruid.nature_magician","choices":{"wild_shape_uses":4}}
++ spell_slot {"level":8}
++ resource {"resource":"druid.wild_shape.uses","used":4}
+{"op":"start_combat","targets":["$hero","$ogre"]}
++ resource {"resource":"druid.wild_shape.uses","used":3}
+{"op":"end_combat"}
+# Potent Spellcasting at level 15: Wisdom to damage, 300 feet more
+back
+@hero auto {"op":"create_character","class":"druid","level":15,"name":"Hero","at":[2,2],"team":1,"choices":{"species":"dwarf","druid.elemental_fury.option":"potent_spellcasting","ability_method":"manual","abilities.str":14,"abilities.dex":10,"abilities.con":14,"abilities.int":10,"abilities.wis":18,"abilities.cha":10,"class_cantrips":[["produce_flame","starry_wisp","guidance"]],"replace_cantrip":"keep","class_equipment":"b"}}
+{"op":"place","actor":"$ogre","at":[55,20]}
+dice 15 1 1 1
+{"op":"cast","actor":"$hero","spell":"starry_wisp","target":"$ogre"}
++ damage {"target":"$ogre","damage_type":"radiant"}
+
+# --- Sorcerer 20: Innate Sorcery, points into slots and back, Sorcerous Restoration
+back
+@hero auto {"op":"create_character","class":"sorcerer","level":20,"name":"Hero","at":[10,10],"team":1,"choices":{"species":"dwarf","ability_method":"manual","abilities.str":10,"abilities.dex":14,"abilities.con":14,"abilities.int":10,"abilities.wis":10,"abilities.cha":18,"class_cantrips":[["fire_bolt","light","prestidigitation","mage_hand"]],"replace_cantrip":"keep","class_equipment":"b"}}
+{"op":"use","actor":"$hero","action":"sorcerer.innate_sorcery.unleash"}
++ effect_gained {"effect":"sorcerer.innate_sorcery.unleashed"}
+{"op":"place","actor":"$ogre","at":[40,20]}
+dice 10 15 5 5 5 5
+{"op":"cast","actor":"$hero","spell":"fire_bolt","target":"$orc","choices":{"metamagic":"none","empowered_spell":"no"}}
++ d20_test {"kind":"attack","advantage":1}
+{"op":"use","actor":"$hero","action":"sorcerer.font_of_magic.create_slot","choices":{"create_slot":"slot_5"}}
++ spell_slot {"level":5,"left":4}
++ resource {"resource":"sorcerer.font_of_magic.points","used":7}
+{"op":"use","actor":"$hero","action":"sorcerer.font_of_magic.create_slot","choices":{"create_slot":"slot_4"}}
++ spell_slot {"level":4,"left":4}
+{"op":"use","actor":"$hero","action":"sorcerer.font_of_magic.create_slot","choices":{"create_slot":"slot_3"}}
++ resource {"resource":"sorcerer.font_of_magic.points","used":18}
+{"op":"use","actor":"$hero","action":"sorcerer.font_of_magic.drain_slot","choices":{"slot":"slot_5"}}
++ resource {"resource":"sorcerer.font_of_magic.points","used":13}
+{"op":"short_rest","targets":["$hero"],"choices":{"sorcerous_restoration":"yes"}}
++ resource {"resource":"sorcerer.font_of_magic.points","used":3}
+
+# --- Wizard 14, an Evoker: Overchannel is free once; then it hurts, 2d12 for each level of the slot
+back
+@hero auto {"op":"create_character","class":"wizard","level":14,"name":"Hero","at":[10,10],"team":1,"choices":{"species":"dwarf","subclass":"evoker","ability_method":"manual","abilities.str":10,"abilities.dex":14,"abilities.con":14,"abilities.int":18,"abilities.wis":10,"abilities.cha":10,"spellbook_spells":[["burning_hands","mage_armor","shield","sleep","jump","fog_cloud"]],"class_spells":[["burning_hands","mage_armor","shield","sleep"]]}}
+{"op":"prepare","actor":"$hero","class":"wizard","spells":["burning_hands"]}
+dice 1
+{"op":"cast","actor":"$hero","spell":"burning_hands","level":1,"direction":[1,0],"choices":{"overchannel":"yes","sculpt_spells":[]}}
++ damage {"target":"$ogre","amount":23}
+- damage {"target":"$hero"}
+{"op":"set","target":"$ogre","property":"hp","value":68}
+dice 1 7 7
+{"op":"cast","actor":"$hero","spell":"burning_hands","level":1,"direction":[1,0],"choices":{"overchannel":"yes","sculpt_spells":[]}}
++ damage {"target":"$ogre","amount":23}
++ damage {"target":"$hero","damage_type":"necrotic","amount":14}
+{"op":"set","target":"$ogre","property":"hp","value":68}
+dice 1 7 7 7
+{"op":"cast","actor":"$hero","spell":"burning_hands","level":1,"direction":[1,0],"choices":{"overchannel":"yes","sculpt_spells":[]}}
++ damage {"target":"$hero","damage_type":"necrotic","amount":21}
+
+# --- Warlock 14 with a pact weapon: Eldritch Smite, Lifedrinker, three attacks, Hurl Through Hell, Magical Cunning
+back
+@hero auto {"op":"create_character","class":"warlock","level":14,"name":"Hero","at":[10,10],"team":1,"choices":{"species":"dwarf","subclass":"fiend_patron","ability_method":"manual","abilities.str":10,"abilities.dex":14,"abilities.con":14,"abilities.int":10,"abilities.wis":10,"abilities.cha":18,"class_equipment":"b","warlock.eldritch_invocations.option":[["pact_of_the_blade"],["agonizing_blast","eldritch_mind"],["eldritch_smite","thirsting_blade"],["devils_sight"],["lifedrinker"],["devouring_blade"]]}}
+@blade {"op":"use","actor":"$hero","action":"pact_of_the_blade.bond","choices":{"pact_weapon":"conjure","weapon_type":"longsword"}}
++ item_gained {"item_type":"longsword"}
+{"op":"set","target":"$hero","property":"hp","value":50}
+dice 20 20 1 1
+{"op":"start_combat","targets":["$hero","$ogre"]}
+# 1d8 + 5; + 6d8 Force for a level 5 slot; + 1d6 of the kind chosen, and a Hit Die to heal
+dice 15 1 1 1 1 1 1 6 8
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$blade","choices":{"eldritch_smite":"yes","knock_prone":"yes","lifedrinker":"yes","damage_type":"psychic","lifedrinker_heal":"yes","hurl_through_hell":"no"}}
++ spell_slot {"pact":true,"level":5}
++ damage {"target":"$ogre","damage_type":"force"}
++ damage {"target":"$ogre","damage_type":"psychic"}
++ effect_gained {"who":"$ogre","effect":"prone"}
++ healing {"target":"$hero"}
+{"op":"set","target":"$ogre","property":"hp","value":68}
+dice 15 15 1 1
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$blade","choices":{"hurl_through_hell":"yes"}}
++ effect_gained {"who":"$ogre","effect":"fiend_patron.hurl_through_hell.hurtling"}
++ damage {"target":"$ogre","damage_type":"psychic"}
+# a third attack with Devouring Blade, at somebody who is still there; no fourth
+{"op":"place","actor":"$orc","at":[10,11]}
+dice 2
+{"op":"attack","actor":"$hero","target":"$orc","item":"$blade"}
+{"op":"attack","actor":"$hero","target":"$orc","item":"$blade"}
+= {"status":"!ok"}
+{"op":"end_turn"}
+{"op":"end_turn"}
+{"op":"end_turn"}
++ effect_lost {"who":"$ogre","effect":"fiend_patron.hurl_through_hell.hurtling"}
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$hero"}
+{"op":"end_combat"}
+{"op":"use","actor":"$hero","action":"fiend_patron.hurl_through_hell.renew"}
++ spell_slot {"pact":true}
++ resource {"resource":"fiend_patron.hurl_through_hell.uses","used":0}
+{"op":"use","actor":"$hero","action":"warlock.magical_cunning.rite"}
++ spell_slot {"pact":true,"left":3}
+# Dark One's Blessing: 5 + 14 Temporary Hit Points for a fallen enemy
+{"op":"set","target":"$ogre","property":"hp","value":1}
+dice 15 5
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$blade","choices":{"eldritch_smite":"no","lifedrinker":"no"}}
++ died {"who":"$ogre"}
++ temp_hp {"target":"$hero","amount":18}

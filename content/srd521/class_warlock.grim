@@ -1,0 +1,366 @@
+// SRD 5.2.1 Warlock, Eldritch Invocations and Fiend Patron.
+
+class warlock "Warlock" {
+  hit_die 8
+  primary cha
+  saves [wis cha]
+  choose skill 2 from [arcana deception history intimidation investigation nature religion]
+  weapons [simple]
+  armor [light]
+  standard_array 8 14 13 12 10 15
+  subclass_level 3
+  multiclass { armor [light] }
+  equipment a { gp 15; items [leather_armor sickle dagger*2 arcane_focus_orb book scholars_pack] }
+  equipment b { gp 100 }
+
+  caster pact cha cantrips cantrips prepared prepared change level one focus arcane
+  column cantrips [2 2 2 3 3 3 3 3 3 4]
+  column prepared [2 3 4 5 6 7 8 9 10 10 11 11 12 12 13 13 14 14 15 15]
+  column invocations [1 3 3 3 5 5 6 6 7 7 7 8 8 8 9 9 9 10]
+
+  level 1 [spellcasting eldritch_invocations]
+  level 2 [magical_cunning]
+  level 4 [asi]
+  level 9 [contact_patron]
+  level 11 [mystic_arcanum]
+  level 19 [epic_boon]
+  level 20 [eldritch_master]
+
+  feature eldritch_invocations "Eldritch Invocations" {
+    choose option col("invocations") renew level from [
+      agonizing_blast armor_of_shadows ascendant_step devils_sight devouring_blade eldritch_mind eldritch_smite
+      eldritch_spear fiendish_vigor gaze_of_two_minds gift_of_the_depths gift_of_the_protectors
+      investment_of_the_chain_master lessons_of_the_first_ones lifedrinker mask_of_many_faces
+      master_of_myriad_forms misty_visions one_with_shadows otherworldly_leap pact_of_the_blade
+      pact_of_the_chain pact_of_the_tome repelling_blast thirsting_blade visions_of_distant_realms
+      whispers_of_the_grave witch_sight
+    ]
+  }
+  feature magical_cunning "Magical Cunning" {
+    action rite "Magical Cunning" {
+      time 1 minute
+      uses 1 per long
+      requires pact_slots() < pact_slots_max() "no_slots_expended"
+      use { gain_slot(0, has(self, eldritch_master) ? pact_slots_max() : (pact_slots_max() + 1) / 2) }
+    }
+  }
+  feature asi "Ability Score Improvement" { choose feat standard_feats() category general }
+  // The spell's own script lets the patron's favorite succeed on its saving throw.
+  feature contact_patron "Contact Patron" { grant_spell contact_other_plane uses 1 per long }
+  feature mystic_arcanum "Mystic Arcanum" {
+    choose spell class_level >= 11 level 6..6 list warlock always free_per long renew level key "arcanum_6"
+    choose spell class_level >= 13 level 7..7 list warlock always free_per long renew level key "arcanum_7"
+    choose spell class_level >= 15 level 8..8 list warlock always free_per long renew level key "arcanum_8"
+    choose spell class_level >= 17 level 9..9 list warlock always free_per long renew level key "arcanum_9"
+  }
+  feature epic_boon "Epic Boon" { choose feat 1 category epic_boon }
+  feature eldritch_master "Eldritch Master" { }
+}
+
+fn pact_weapon() -> item = effect_on(self, pact_of_the_blade.bonded_blade) != none
+  ? get_var(effect_on(self, pact_of_the_blade.bonded_blade), 0) : none
+
+// --- invocations -----------------------------------------------------------------------------------------------------
+feature agonizing_blast "Agonizing Blast" {
+  requires level_in(warlock) >= 2 "Warlock level 2+"
+  repeatable
+  choose known_cantrip 1 that_damages
+  on damage_roll when by_spell != none && is_chosen(by_spell) { add_damage(mod(cha)) }
+}
+feature armor_of_shadows "Armor of Shadows" { grant_spell mage_armor at_will self }
+feature ascendant_step "Ascendant Step" {
+  requires level_in(warlock) >= 5 "Warlock level 5+"
+  grant_spell levitate at_will self
+}
+feature devils_sight "Devil's Sight" {
+  requires level_in(warlock) >= 2 "Warlock level 2+"
+  sense darkvision 120
+  flag devils_sight
+}
+feature devouring_blade "Devouring Blade" {
+  requires level_in(warlock) >= 12 && has(self, thirsting_blade) "Warlock level 12+, Thirsting Blade"
+  set attacks 3 when held(self) != none && held(self) == pact_weapon()
+}
+feature eldritch_mind "Eldritch Mind" { advantage concentration }
+feature eldritch_smite "Eldritch Smite" {
+  requires level_in(warlock) >= 5 && has(self, pact_of_the_blade) "Warlock level 5+, Pact of the Blade"
+  on attack_hit once turn ask "eldritch_smite"
+    when with_weapon && weapon == pact_weapon() && pact_slots() > 0 && !target.is_object {
+    let lv = pact_slot_level()
+    if lose_slot(0) {
+      add_damage((1 + lv)d8 force)
+      if target.size <= huge && confirm("knock_prone", target) { apply(target, prone) }
+    }
+  }
+}
+feature eldritch_spear "Eldritch Spear" {
+  requires level_in(warlock) >= 2 "Warlock level 2+"
+  repeatable
+  choose known_cantrip 1 that_damages
+  on declare when is_chosen(cast_spell) && use_range >= 10 { add_range(30 * class_level) }
+}
+feature fiendish_vigor "Fiendish Vigor" {
+  requires level_in(warlock) >= 2 "Warlock level 2+"
+  tags [maximum_false_life]
+  grant_spell false_life at_will self
+}
+feature gaze_of_two_minds "Gaze of Two Minds" {
+  requires level_in(warlock) >= 5 "Warlock level 5+"
+  bonus_action share_senses "Gaze of Two Minds" {
+    target creature willing other
+    range touch
+    use { apply(self, two_minds, until: end_of(self), var: target) }
+  }
+  effect two_minds "Gaze of Two Minds" (friend) {
+    narrative "You perceive through the creature's senses."
+    on declare when cast_spell != none && !friend.dead && !away(friend) && distance(self, friend) <= 60 {
+      choose "cast_from" { "own_space" { } "other_space" { cast_from(friend) } }
+    }
+    bonus_action maintain "Maintain Gaze of Two Minds" {
+      use { until_end_of(effect, self) }
+    }
+  }
+}
+feature gift_of_the_depths "Gift of the Depths" {
+  requires level_in(warlock) >= 5 "Warlock level 5+"
+  flag breathe_water
+  speed_equal swim
+  grant_spell water_breathing uses 1 per long
+}
+feature gift_of_the_protectors "Gift of the Protectors" {
+  requires level_in(warlock) >= 9 && has(self, pact_of_the_tome) "Warlock level 9+, Pact of the Tome"
+  vars triggered = 0
+  action erase_name "Erase a Name from the Page" {
+    magic
+    target creature with_self where has(it, protected_name, self)
+    range unlimited
+    use { remove(target, protected_name) }
+  }
+  on long_rest { triggered = 0 }
+  effect protected_name "Name in the Book of Shadows" {
+    on zero_hp when get_var(effect_on(source, gift_of_the_protectors), 0) == 0 {
+      set_var(effect_on(source, gift_of_the_protectors), 0, 1)
+      survive()
+    }
+  }
+}
+// The page holds as many names as the warlock's Charisma modifier; whoever wants to be on it spends the action.
+action write_name_in_the_book "Write One's Name in a Book of Shadows" {
+  universal
+  requires !has(self, gift_of_the_protectors.protected_name) "already_written_down"
+  target creature with_self willing where has(it, gift_of_the_protectors)
+    && count(creatures_with(gift_of_the_protectors.protected_name, it)) < max(mod(cha, it), 1)
+  range touch
+  use { apply(self, gift_of_the_protectors.protected_name, by: target, free: true) }
+}
+feature investment_of_the_chain_master "Investment of the Chain Master" {
+  requires level_in(warlock) >= 5 && has(self, pact_of_the_chain) "Warlock level 5+, Pact of the Chain"
+  tags [invests_familiar]
+  bonus_action command_familiar "Command the Familiar to Attack" {
+    target any seen
+    range 120
+    use { each f in summons_of(self) where tagged(it, "familiar") { sic(f, target) } }
+  }
+  reaction shelter_familiar "Shelter the Familiar" {
+    trigger take_damage as observer when has(target, chain_bond, self) && amount > 0
+    use { scale_damage(1, 2) }
+  }
+  effect chain_bond "Investment of the Chain Master" (swims) {
+    floor speed.fly swims == 1 ? 0 : 40
+    floor speed.swim swims == 1 ? 40 : 0
+    on save_roll as source { set_target_number(source.spell_dc) }
+    on damage_roll ask "eldritch_familiar_damage"
+      when is_attack && (has_type(bludgeoning) || has_type(piercing) || has_type(slashing)) {
+      set_damage_type(pick_damage([necrotic radiant]))
+    }
+  }
+}
+feature lessons_of_the_first_ones "Lessons of the First Ones" {
+  requires level_in(warlock) >= 2 "Warlock level 2+"
+  repeatable
+  choose feat 1 category origin
+}
+feature lifedrinker "Lifedrinker" {
+  requires level_in(warlock) >= 9 && has(self, pact_of_the_blade) "Warlock level 9+, Pact of the Blade"
+  on attack_hit once turn ask "lifedrinker" when with_weapon && weapon == pact_weapon() && !target.is_object {
+    add_damage(typed(1d6, pick_damage([necrotic psychic radiant])))
+    if self.hit_dice > 0 && self.hp < self.max_hp && confirm("lifedrinker_heal") {
+      heal(self, max(spend_hit_die(self) + mod(con), 1))
+    }
+  }
+}
+feature mask_of_many_faces "Mask of Many Faces" {
+  requires level_in(warlock) >= 2 "Warlock level 2+"
+  grant_spell disguise_self at_will
+}
+feature master_of_myriad_forms "Master of Myriad Forms" {
+  requires level_in(warlock) >= 5 "Warlock level 5+"
+  grant_spell alter_self at_will
+}
+feature misty_visions "Misty Visions" {
+  requires level_in(warlock) >= 2 "Warlock level 2+"
+  grant_spell silent_image at_will
+}
+feature one_with_shadows "One with Shadows" {
+  requires level_in(warlock) >= 5 "Warlock level 5+"
+  grant_spell invisibility at_will self when light_level(self) <= 2
+}
+feature otherworldly_leap "Otherworldly Leap" {
+  requires level_in(warlock) >= 2 "Warlock level 2+"
+  grant_spell jump at_will self
+}
+feature pact_of_the_blade "Pact of the Blade" {
+  bonus_action bond "Pact of the Blade" {
+    use {
+      if has(self, bonded_blade) { break_bond(self) }
+      let conjured = false
+      let blade: item = none
+      choose "pact_weapon" {
+        "conjure" { conjured = true; blade = give(self, pick_weapon_type()) }
+        "bond" { blade = pick_item(3) }
+      }
+      if blade != none {
+        let e = apply(self, bonded_blade, var: blade)
+        set_var(e, 1, conjured)
+        set_var(e, 2, -1)
+        if conjured { equip(self, blade) }
+      }
+    }
+  }
+  effect blade_focus "Pact Weapon as a Focus" {
+    secret
+    active held(self) != none && held(self) == pact_weapon()
+    tags [spellcasting_focus]
+  }
+  // blade, whether it was conjured, the damage type it deals: -1 = its own, and since when it has been out of hand
+  effect bonded_blade "Pact Weapon" (blade, conjured, kind, lost) {
+    attack_ability [cha] when weapon == blade
+    on attack_declared when weapon == blade && !proficient { bonus(pb) }
+    on damage_roll when is_attack && weapon == blade && kind >= 0 { set_damage_type(kind) }
+    grants [pact_of_the_blade.blade_focus]
+    on turn_start|ten_minutes { // gone for a minute or more
+      if blade.holder == self { lost = 0 } else if lost == 0 { lost = now } else if now - lost >= 60 { break_bond(self) }
+    }
+    on death { break_bond(self) }
+    free_action change_damage "Pact Weapon: Damage Type" {
+      use {
+        choose "pact_weapon_damage" {
+          "normal" { kind = -1 }
+          "necrotic" { kind = damage_type@necrotic }
+          "psychic" { kind = damage_type@psychic }
+          "radiant" { kind = damage_type@radiant }
+        }
+      }
+    }
+  }
+}
+fn break_bond(who: ent) {
+  let e = effect_on(who, pact_of_the_blade.bonded_blade)
+  let blade: item = get_var(e, 0)
+  let conjured: int = get_var(e, 1)
+  end_effect(e)
+  if conjured == 1 { consume(blade) }
+}
+fn sic(familiar: ent, prey: ent) {
+  apply(familiar, find_familiar.sicced, until: this_turn(), free: true)
+  strike(familiar, prey)
+  remove(familiar, find_familiar.sicced)
+}
+feature pact_of_the_chain "Pact of the Chain" {
+  tags [special_familiars]
+  grant_spell find_familiar at_will
+  on declare when cast_spell == find_familiar { as_action() }
+  action familiar_strikes "Pact of the Chain: Familiar Attack" { // with its Reaction
+    cost attack
+    requires count(summons_of(self) where tagged(it, "familiar") && !acted(it, 2)) > 0 "no_familiar_with_a_reaction"
+    target any seen
+    range 120
+    use { each f in summons_of(self) where tagged(it, "familiar") && !acted(it, 2) { lose_reaction(f); sic(f, target) } }
+  }
+}
+feature pact_of_the_tome "Pact of the Tome" {
+  tags [spellcasting_focus]
+  choose cantrip 3 lists [bard cleric druid sorcerer warlock wizard] renew rest swap 3
+  choose spell 2 lists [bard cleric druid paladin ranger sorcerer warlock wizard] level 1..1 ritual always renew rest swap 2
+}
+feature repelling_blast "Repelling Blast" {
+  requires level_in(warlock) >= 2 "Warlock level 2+"
+  repeatable
+  choose known_cantrip 1 that_strikes
+  on attack_done ask "repelling_blast"
+    when hit && by_spell != none && is_chosen(by_spell) && !target.is_object && target.size <= large {
+    push(target, 10, self)
+  }
+}
+feature thirsting_blade "Thirsting Blade" {
+  requires level_in(warlock) >= 5 && has(self, pact_of_the_blade) "Warlock level 5+, Pact of the Blade"
+  set attacks 2 when held(self) != none && held(self) == pact_weapon()
+}
+feature visions_of_distant_realms "Visions of Distant Realms" {
+  requires level_in(warlock) >= 9 "Warlock level 9+"
+  grant_spell arcane_eye at_will
+}
+feature whispers_of_the_grave "Whispers of the Grave" {
+  requires level_in(warlock) >= 7 "Warlock level 7+"
+  grant_spell speak_with_dead at_will
+}
+feature witch_sight "Witch Sight" {
+  requires level_in(warlock) >= 15 "Warlock level 15+"
+  sense truesight 30
+}
+
+// --- Fiend Patron ----------------------------------------------------------------------------------------------------
+subclass fiend_patron "Fiend Patron" of warlock {
+  level 3 [dark_ones_blessing fiend_spells]
+  level 6 [dark_ones_own_luck]
+  level 10 [fiendish_resilience]
+  level 14 [hurl_through_hell]
+
+  feature dark_ones_blessing "Dark One's Blessing" {
+    on zero_hp as dealer when is_enemy(self, target) { temp_hp(self, max(mod(cha) + class_level, 1)) }
+    on zero_hp as observer when dealer != self && is_enemy(self, target) && distance(self, target) <= 10 {
+      temp_hp(self, max(mod(cha) + class_level, 1))
+    }
+  }
+  feature fiend_spells "Fiend Spells" {
+    grant_spell burning_hands level 3
+    grant_spell command level 3
+    grant_spell scorching_ray level 3
+    grant_spell suggestion level 3
+    grant_spell fireball level 5
+    grant_spell stinking_cloud level 5
+    grant_spell fire_shield level 7
+    grant_spell wall_of_fire level 7
+    grant_spell geas level 9
+    grant_spell insect_plague level 9
+  }
+  feature dark_ones_own_luck "Dark One's Own Luck" {
+    resource uses "Dark One's Own Luck" { max max(mod(cha), 1); long all }
+    on check_rolled|save_rolled ask "dark_ones_own_luck" when !success && left(dark_ones_own_luck.uses) > 0 {
+      if spend(dark_ones_own_luck.uses) { bonus(roll(1d10)) }
+    }
+  }
+  feature fiendish_resilience "Fiendish Resilience" {
+    choose damage 1 from all except [force] renew rest
+    resist by chosen()
+  }
+  feature hurl_through_hell "Hurl Through Hell" {
+    resource uses "Hurl Through Hell" { max 1; long all }
+    on attack_done once turn ask "hurl_through_hell"
+      when hit && !target.dead && !target.is_object && left(hurl_through_hell.uses) > 0 {
+      if spend(hurl_through_hell.uses) && !save(target, cha, self.spell_dc) {
+        apply(target, hurtling, until: end_of(self))
+        if target.type != fiend { damage(target, 8d10 psychic) }
+      }
+    }
+    free_action renew "Restore Hurl Through Hell" {
+      requires left(hurl_through_hell.uses) == 0 && pact_slots() > 0 "still_available"
+      use { if lose_slot(0) { regain(hurl_through_hell.uses) } }
+    }
+    effect hurtling "Hurtling Through Hell" {
+      conditions [incapacitated]
+      on begin { vanish(self) }
+      on end { come_back(self) }
+    }
+  }
+}

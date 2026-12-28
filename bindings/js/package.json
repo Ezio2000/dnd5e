@@ -1,0 +1,20 @@
+{
+  "name": "dnd5e-engine",
+  "version": "1.0.0",
+  "private": true,
+  "description": "D&D 5e (SRD 5.2.1) rules engine as a WebAssembly module, without any user interface",
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": { "types": "./src/index.d.ts", "default": "./src/index.js" },
+    "./dnd5e.wasm": "./dnd5e.wasm"
+  },
+  "files": ["src", "dnd5e.wasm", "README.md"],
+  "sideEffects": false,
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "types": "node scripts/generate-types.mjs",
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,9 @@
+# Attack rolls, damage types, critical hits, dropping to zero.
+{"op":"map","map":1,"width":20,"height":20,"terrain":"floor","light":"bright"}
+@ogre {"op":"spawn","monster":"ogre","at":[5,5,0,1],"team":1}
+@goblin {"op":"spawn","monster":"goblin_warrior","at":[7,5,0,1],"team":2}
+dice 15 3 4
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$goblin"}
++ attack {"total":21,"ac":15,"hit":true,"critical":null}
++ damage {"target":"$goblin","amount":11,"damage_type":"bludgeoning"}
++ died {"who":"$goblin","killer":"$ogre"}

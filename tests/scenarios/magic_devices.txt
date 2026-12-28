@@ -1,0 +1,259 @@
+# Wands, staffs, rings, potions and wondrous devices: charges, dawn, stored spells, summons, containers.
+{"op":"map","map":1,"width":60,"height":30,"terrain":"floor","light":"bright"}
+@mage auto {"op":"create_character","class":"wizard","name":"Mage","level":9,"at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","background":"criminal","ability_method":"manual","abilities.str":10,"abilities.dex":14,"abilities.con":14,"abilities.int":16,"abilities.wis":12,"abilities.cha":10,"increase_by_two":"int","increase_by_one":"con","class_equipment":"b","background_equipment":"b","spellbook_spells":["mage_armor","charm_person","shield","sleep","magic_missile","jump"],"class_spells":["mage_armor","shield","magic_missile","jump"]}}
+{"op":"prepare","actor":"$mage","class":"wizard","spells":["mage_armor"]}
+@cleric auto {"op":"create_character","class":"cleric","name":"Cleric","level":5,"at":[4,5,0,1],"team":1,"choices":{"species":"dwarf","background":"criminal","ability_method":"manual","abilities.str":10,"abilities.dex":10,"abilities.con":14,"abilities.int":10,"abilities.wis":16,"abilities.cha":10,"increase_by_two":"con","increase_by_one":"dex","class_equipment":"b","background_equipment":"b","class_spells":["cure_wounds"]}}
+{"op":"prepare","actor":"$cleric","class":"cleric","spells":["cure_wounds","bless"]}
+@ogre {"op":"spawn","monster":"ogre","at":[15,5,0,1],"team":2,"name":"Ogre"}
+{"op":"set","target":"$ogre","property":"hp","value":500}
+# --- Staff of Fire: 3 of 10 charges for a Fireball with the wizard's own DC (8 + 4 + Int); resistance while held
+@staff {"op":"give_item","target":"$mage","item":"staff_of_fire"}
+{"op":"attune","actor":"$mage","item":"$staff","now":1}
+{"op":"equip","actor":"$mage","item":"$staff"}
+{"op":"sheet","actor":"$mage"}
+= {"sheet":{"resistances":["fire","poison"]}}
+dice 3 3 3 3 3 3 3 3 5
+auto {"op":"cast","actor":"$mage","spell":"fireball","item":"$staff","at":[15,5]}
++ item_charges {"charges":7}
+- spell_slot {}
++ d20_test {"kind":"save","ability":"dex","who":"$ogre"}
++ damage {"target":"$ogre","amount":24,"damage_type":"fire"}
+# it regains 1d6 + 4 charges at dawn, but never more than 10
+dice 1
+{"op":"advance_time","seconds":86400}
++ item_charges {"charges":10}
+# spending the last charge may destroy it: a 1 on a d20
+auto {"op":"cast","actor":"$mage","spell":"wall_of_fire","item":"$staff","at":[20,20],"direction":[1,0]}
+auto {"op":"cast","actor":"$mage","spell":"wall_of_fire","item":"$staff","at":[20,20],"direction":[1,0]}
+auto {"op":"cast","actor":"$mage","spell":"burning_hands","item":"$staff","direction":[-1,1]}
+dice 1
+auto {"op":"cast","actor":"$mage","spell":"burning_hands","item":"$staff","direction":[-1,1]}
++ note {"key":"item_destroyed"}
++ item_lost {"item_type":"staff_of_fire"}
+# --- Wand of Fireballs: three charges make it a level 5 spell; DC 15
+@wand {"op":"give_item","target":"$mage","item":"wand_of_fireballs"}
+{"op":"attune","actor":"$mage","item":"$wand","now":1}
+{"op":"equip","actor":"$mage","item":"$wand"}
+dice 1 1 1 1 1 1 1 1 1 1 20
+auto {"op":"cast","actor":"$mage","spell":"fireball","item":"$wand","level":5,"at":[15,5]}
++ item_charges {"charges":4}
++ d20_test {"kind":"save","target_number":15,"success":true}
++ damage {"rolled":10,"amount":5}
+{"op":"end_attunement","actor":"$mage","item":"$wand"}
+{"op":"unequip","actor":"$mage","item":"$wand"}
+# --- Circlet of Blasting: Scorching Ray with +5 to hit, once until the next dawn
+@circlet {"op":"give_item","target":"$mage","item":"circlet_of_blasting"}
+{"op":"equip","actor":"$mage","item":"$circlet"}
+dice 10 1 1 10 1 1 10 1 1
+auto {"op":"cast","actor":"$mage","spell":"scorching_ray","item":"$circlet","targets":["$ogre","$ogre","$ogre"]}
++ attack {"total":15}
+auto {"op":"cast","actor":"$mage","spell":"scorching_ray","item":"$circlet","targets":["$ogre","$ogre","$ogre"]}
+= {"status":"no_uses_left"}
+{"op":"unequip","actor":"$mage","item":"$circlet"}
+# --- Ring of Spell Storing: the cleric's Cure Wounds, cast by the wizard with the cleric's Wisdom
+@ring {"op":"give_item","target":"$mage","item":"ring_of_spell_storing"}
+{"op":"attune","actor":"$mage","item":"$ring","now":1}
+{"op":"equip","actor":"$mage","item":"$ring"}
+{"op":"use","actor":"$mage","action":"ring_of_spell_storing.store","item":"$ring","target":"$cleric"}
+= {"status":"pending","decision":{"prompt":"store_spell","entity":"$cleric"}}
+{"op":"answer","value":"cure_wounds"}
+= {"status":"pending","decision":{"prompt":"slot"}}
+@stored {"op":"answer","value":"slot_2"}
++ spell_slot {"who":"$cleric","level":2}
++ item_gained {"who":"$mage","item_type":"stored_spell"}
+{"op":"sheet","actor":"$mage"}
+= {"sheet":{"items":[{"item":"stored_spell","spell":"cure_wounds","spell_level":2,"container":"$ring"}]}}
+{"op":"damage","target":"$mage","dice":"40","type":"force"}
+dice 2 2 2 2
+{"op":"cast","actor":"$mage","spell":"cure_wounds","item":"$stored","target":"$mage"}
++ healing {"amount":11}
++ item_lost {"item_type":"stored_spell"}
+{"op":"end_attunement","actor":"$mage","item":"$ring"}
+# --- Pearl of Power: one spent slot of level 3 or lower a day
+@pearl {"op":"give_item","target":"$mage","item":"pearl_of_power"}
+{"op":"attune","actor":"$mage","item":"$pearl","now":1}
+{"op":"set","target":"$mage","property":"temp_hp","value":0}
+auto {"op":"cast","actor":"$mage","spell":"mage_armor","level":1,"target":"$mage","force":1}
+{"op":"use","actor":"$mage","action":"pearl_of_power.regain_slot","item":"$pearl"}
+{"op":"answer","value":"slot_1"}
++ spell_slot {"level":1,"left":4}
+{"op":"use","actor":"$mage","action":"pearl_of_power.regain_slot","item":"$pearl"}
+= {"status":"no_uses_left"}
+{"op":"end_attunement","actor":"$mage","item":"$pearl"}
+# --- Potion of Hill Giant Strength
+@giant {"op":"give_item","target":"$mage","item":"potion_of_hill_giant_strength"}
+{"op":"use","actor":"$mage","action":"potion_of_hill_giant_strength.drink","item":"$giant","target":"$mage"}
+{"op":"sheet","actor":"$mage"}
+= {"sheet":{"abilities":{"str":{"score":21}}}}
+{"op":"advance_time","seconds":3600}
+{"op":"sheet","actor":"$mage"}
+= {"sheet":{"abilities":{"str":{"score":10}}}}
+# --- Haste from a potion ends without the wave of lethargy
+@speed {"op":"give_item","target":"$mage","item":"potion_of_speed"}
+{"op":"use","actor":"$mage","action":"potion_of_speed.drink","item":"$speed","target":"$mage"}
+{"op":"advance_time","seconds":120}
++ effect_lost {"effect":"haste.hasted"}
+- effect_gained {"effect":"haste.lethargic"}
+# --- Oil of Sharpness turns a mundane sword into a +3 weapon for good; without one the oil isn't wasted
+@oil {"op":"give_item","target":"$cleric","item":"oil_of_sharpness"}
+{"op":"use","actor":"$cleric","action":"oil_of_sharpness.coat","item":"$oil"}
+= {"status":"requirement_not_met","error":{"reason":"nothing_to_coat"}}
+@sword {"op":"give_item","target":"$cleric","item":"longsword"}
+auto {"op":"use","actor":"$cleric","action":"oil_of_sharpness.coat","item":"$oil"}
++ item_gained {"item_type":"weapon_3"}
+{"op":"sheet","actor":"$cleric"}
+= {"sheet":{"items":[{"item":"weapon_3","base":"longsword"}]}}
+# --- a figurine must wait five days between two lives as a griffon
+@figurine {"op":"give_item","target":"$mage","item":"figurine_bronze_griffon"}
+{"op":"use","actor":"$mage","action":"figurine_bronze_griffon.throw_figurine","item":"$figurine","at":[8,8]}
++ entity_added {"cause":"griffon"}
+{"op":"advance_time","seconds":21600}
++ entity_removed {}
+{"op":"use","actor":"$mage","action":"figurine_bronze_griffon.throw_figurine","item":"$figurine","at":[8,8]}
+= {"status":"no_uses_left","error":{"reason":"not_ready_yet"}}
+{"op":"advance_time","seconds":432000}
+{"op":"use","actor":"$mage","action":"figurine_bronze_griffon.throw_figurine","item":"$figurine","at":[8,8]}
++ entity_added {"cause":"griffon"}
+# it turns back at a touch and rests for another five days
+{"op":"use","actor":"$mage","action":"dismiss_called_creature"}
+= {"error":{"reason":"nobody_to_dismiss"}}
+{"op":"use","actor":"$mage","action":"send_back"}
+= {"error":{"reason":"no_valid_target"}}
+{"op":"place","actor":"$mage","at":[7,7,0,1]}
+{"op":"use","actor":"$mage","action":"send_back"}
++ entity_removed {}
+{"op":"advance_time","seconds":431000}
+{"op":"use","actor":"$mage","action":"figurine_bronze_griffon.throw_figurine","item":"$figurine","at":[8,8]}
+= {"status":"no_uses_left","error":{"reason":"not_ready_yet"}}
+{"op":"place","actor":"$mage","at":[5,5,0,1]}
+# --- Iron Flask: a fiend goes in (DC 17 Wisdom) and comes out as a servant for an hour
+@flask {"op":"give_item","target":"$mage","item":"iron_flask"}
+@imp {"op":"spawn","monster":"imp","at":[8,5,0,1],"team":2,"name":"Imp"}
+dice 2 2
+{"op":"use","actor":"$mage","action":"iron_flask.trap","item":"$flask","target":"$imp"}
++ effect_gained {"effect":"in_the_flask","who":"$imp"}
+{"op":"use","actor":"$mage","action":"iron_flask.trap","item":"$flask","target":"$ogre"}
+= {"status":"requirement_not_met","error":{"reason":"flask_is_occupied"}}
+# somebody else may open it: the flask knows its prisoner
+{"op":"transfer","actor":"$mage","item":"$flask","target":"$cleric"}
+{"op":"use","actor":"$cleric","action":"iron_flask.open_flask","item":"$flask"}
++ effect_gained {"effect":"serves_the_flask"}
+{"op":"sheet","actor":"$imp"}
+= {"sheet":{"team":1}}
+{"op":"advance_time","seconds":3600}
+{"op":"sheet","actor":"$imp"}
+= {"sheet":{"team":2}}
+{"op":"remove","target":"$imp"}
+# --- Bag of Holding: always 5 pounds; an extradimensional space inside another opens a rift
+@bag {"op":"give_item","target":"$cleric","item":"bag_of_holding"}
+@anvil {"op":"give_item","target":"$cleric","item":"plate_armor"}
+{"op":"stow","actor":"$cleric","item":"$anvil","container":"$bag"}
+{"op":"sheet","actor":"$cleric"}
+= {"sheet":{"carried_lb":9}}
+@hole {"op":"give_item","target":"$cleric","item":"portable_hole"}
+@far {"op":"spawn","monster":"guard","at":[4,20,0,1],"team":1,"name":"Far"}
+{"op":"place","actor":"$cleric","at":[4,22,0,1]}
+{"op":"stow","actor":"$cleric","item":"$hole","container":"$bag"}
++ note {"key":"rift_to_the_astral_plane"}
++ teleported {"who":"$cleric"}
++ teleported {"who":"$far"}
+{"op":"place","actor":"$cleric","at":[4,5,0,1]}
+{"op":"remove","target":"$far"}
+# --- Immovable Rod: stays in the air until anybody next to it pushes the button again
+@rod {"op":"give_item","target":"$mage","item":"immovable_rod"}
+{"op":"equip","actor":"$mage","item":"$rod"}
+{"op":"use","actor":"$mage","action":"immovable_rod.press_button","item":"$rod","at":[5,6,0]}
++ entity_added {"cause":"fixed_rod"}
+{"op":"place","actor":"$ogre","at":[20,20,0,1]}
+{"op":"use","actor":"$ogre","action":"fixed_rod.push_button"}
+= {"error":{"reason":"action_not_available"}}
+{"op":"place","actor":"$cleric","at":[4,6,0,1]}
+{"op":"use","actor":"$cleric","action":"fixed_rod.push_button"}
++ item_gained {"who":"$cleric","item_type":"immovable_rod"}
++ entity_removed {}
+# --- Efreeti Bottle: on a 1 the efreeti attacks, and the bottle is spent
+@bottle {"op":"give_item","target":"$mage","item":"efreeti_bottle"}
+dice 1
+{"op":"use","actor":"$mage","action":"efreeti_bottle.open_bottle","item":"$bottle"}
+{"op":"advance_time","seconds":6}
++ table_rolled {"result":1}
++ note {"key":"loses_its_magic"}
+{"op":"advance_time","seconds":60}
++ entity_removed {}
+# --- Candle of Invocation: a Magic action to light, Advantage on every d20 around it, four hours in all
+@candle {"op":"give_item","target":"$cleric","item":"candle_of_invocation"}
+{"op":"attune","actor":"$cleric","item":"$candle","now":1}
+{"op":"light_item","actor":"$cleric","item":"$candle","on":1}
+{"op":"check","actor":"$mage","skill":"arcana","dc":10}
++ d20_test {"advantage":1}
+{"op":"light_item","actor":"$cleric","item":"$candle","on":0}
+{"op":"check","actor":"$mage","skill":"arcana","dc":10}
++ d20_test {"advantage":0}
+{"op":"light_item","actor":"$cleric","item":"$candle","on":1}
+{"op":"advance_time","seconds":15000}
++ note {"key":"light_burned_out"}
++ item_lost {"item_type":"candle_of_invocation"}
+# --- Lantern of Revealing needs oil and shows the invisible
+@lantern {"op":"give_item","target":"$cleric","item":"lantern_of_revealing"}
+{"op":"light_item","actor":"$cleric","item":"$lantern","on":1}
+= {"error":{"reason":"no_fuel"}}
+@fuel {"op":"give_item","target":"$cleric","item":"oil"}
+@thief {"op":"spawn","monster":"bandit","at":[6,8,0,1],"team":2,"name":"Thief"}
+{"op":"apply","target":"$thief","effect":"invisible","seconds":3600}
+{"op":"can_see","actor":"$cleric","target":"$thief"}
+= {"visible":false}
+{"op":"light_item","actor":"$cleric","item":"$lantern","on":1}
+{"op":"can_see","actor":"$cleric","target":"$thief"}
+= {"visible":true}
+{"op":"remove","target":"$thief"}
+# --- Necklace of Fireballs: 1d6 + 3 beads; three at once deal 10d6; gone with the last one
+dice 2
+@necklace {"op":"give_item","target":"$mage","item":"necklace_of_fireballs"}
+{"op":"equip","actor":"$mage","item":"$necklace"}
+{"op":"use","actor":"$mage","action":"necklace_of_fireballs.throw_beads","item":"$necklace","at":[14,14]}
+= {"status":"pending","decision":{"prompt":"charges","max":5}}
+{"op":"answer","value":5}
++ item_lost {"item_type":"necklace_of_fireballs"}
+# --- a Mysterious Deck: the Jester leaves the deck once drawn
+@deck {"op":"give_item","target":"$mage","item":"mysterious_deck_13"}
+{"op":"use","actor":"$mage","action":"mysterious_deck_13.draw_cards","item":"$deck"}
+= {"status":"pending","decision":{"prompt":"cards_to_draw"}}
+{"op":"cancel"}
+dice 20 20 75
+{"op":"use","actor":"$mage","action":"mysterious_deck_13.draw_cards","item":"$deck"}
+{"op":"answer","value":2}
+= {"status":"pending","decision":{"prompt":"jester"}}
+{"op":"answer","value":"advantage_for_72_hours"}
+= {"status":"pending","decision":{"prompt":"ability"}}
++ table_rolled {"result":75,"text":"Star"}
+{"op":"answer","value":"int"}
+{"op":"sheet","actor":"$mage"}
+= {"sheet":{"abilities":{"int":{"score":20}}}}
+
+# --- magic beans: toadstools and rainbow eggs can be eaten
+seed 21
+@eater {"op":"spawn","monster":"berserker","team":1,"name":"Eater"}
+@beans {"op":"give_item","target":"$eater","item":"bag_of_beans"}
+dice 1 1 1 1 1 1
+{"op":"use","actor":"$eater","action":"bag_of_beans.plant","item":"$beans","at":[0,0,0,0]}
++ item_gained {"who":"$eater","item_type":"bean_toadstool","quantity":5}
+@shroom {"op":"give_item","target":"$eater","item":"bean_toadstool","quantity":2}
+{"op":"damage","target":"$eater","dice":"7","type":"fire"}
+dice 2 4 4 4 4 4
+{"op":"use","actor":"$eater","action":"bean_toadstool.eat","item":"$shroom"}
++ temp_hp {"target":"$eater","amount":20}
+{"op":"advance_time","seconds":3700}
+{"op":"sheet","actor":"$eater"}
+= {"sheet":{"temp_hp":null}}
+dice 1 1 1 1 1 1 1
+{"op":"use","actor":"$eater","action":"bean_toadstool.eat","item":"$shroom"}
++ d20_test {"ability":"con","target_number":15}
++ damage {"amount":5,"damage_type":"poison"}
++ condition {"condition":"poisoned","active":true}
+# the lowest score of a berserker is Intelligence and Charisma alike (9)
+@egg {"op":"give_item","target":"$eater","item":"rainbow_egg","quantity":2}
+{"op":"unapply","target":"$eater","effect":"poisoned"}
+dice 20 1 6
+{"op":"use","actor":"$eater","action":"rainbow_egg.eat","item":"$egg"}
+{"op":"sheet","actor":"$eater"}
+= {"sheet":{"abilities":{"int":{"score":9},"cha":{"score":10}}}}

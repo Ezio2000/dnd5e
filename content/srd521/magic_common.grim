@@ -1,0 +1,50 @@
+// Pieces shared by the magic items.
+
+// Creatures called by items are friendly, obey, and vanish after a while. `leaves`: 0 only when its time has come,
+// 1 dismissed with a Bonus Action, 2 with a Magic action, 3 with a Magic action by touch: a figurine, whose rest begins
+// when it turns back.
+effect called_servant "Called Servant" (leaves, magic: action) {
+  on end { if leaves == 3 { cool_down(magic) }; dismiss(self) }
+}
+fn call_creature(m: monster, at: point, seconds: int, leaves: int = 0) -> ent {
+  let c = summon(m, at: at)
+  apply(c, called_servant, dur: seconds, var: leaves, free: true)
+  return c
+}
+fn call_until_dawn(m: monster, at: point) -> ent {
+  let c = summon(m, at: at)
+  apply(c, called_servant, until: until_dawn(), var: 0, free: true)
+  return c
+}
+fn bring_to_life(m: monster, at: point, seconds: int) -> ent {
+  let c = summon(m, at: at)
+  set_var(apply(c, called_servant, dur: seconds, var: 3, free: true), 1, action)
+  return c
+}
+fn figurines_of(t: ent, m: monster) -> ents = summons_of(t) where it.stat_block == m && has(it, called_servant)
+
+fn leaves_by(t: ent, how: int) -> bool = has(t, called_servant) && get_var(effect_on(t, called_servant), 0) == how
+bonus_action dismiss_called_creature "Dismiss a Called Creature" {
+  universal
+  requires count(summons_of(self) where leaves_by(it, 1)) > 0 "nobody_to_dismiss"
+  target creature where it.summoner == self && leaves_by(it, 1)
+  range unlimited
+  use { dismiss(target) }
+}
+action send_back "Send a Called Creature Back" {
+  universal; magic
+  requires count(summons_of(self) where leaves_by(it, 2) || leaves_by(it, 3)) > 0 "nobody_to_dismiss"
+  target creature where it.summoner == self && !tagged(it, "unruly") && (leaves_by(it, 2) || (leaves_by(it, 3) && distance(self, it) <= 5))
+  range unlimited
+  use { dismiss(target) }
+}
+
+fn casts_spells(t: ent) -> bool = t.spell_mod != 0 || tagged(t, "spellcasting")
+
+treasure gemstone_50 "Gemstone (50 GP)" { cost 50 gp; weight 0; stackable }
+treasure gemstone_100 "Gemstone (100 GP)" { cost 100 gp; weight 0; stackable }
+treasure gemstone_1000 "Gemstone (1,000 GP)" { cost 1000 gp; weight 0; stackable }
+treasure jewelry_2000 "Jewelry (2,000 GP)" { cost 2000 gp; weight 0; stackable }
+
+// A spell kept in a Ring of Spell Storing or a similar item: cast it with {"op": "cast", "item": ...}.
+wondrous stored_spell "Stored Spell" { rarity common; weight 0; consumable }

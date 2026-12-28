@@ -1,0 +1,390 @@
+# What the monster catalogue doesn't reach: situations that take some preparation.
+| monster dummy "Dummy" {
+|   size medium; type humanoid; alignment "Neutral"; ac 1; hp 2000; speed 30
+|   abilities 10 10 10 10 10 10
+|   senses passive 10
+|   languages [common]; cr 1/2 xp 100 pb 2
+|   attack poke "Poke" { melee +20 reach 5; hit 5 slashing }
+|   attack shot "Shot" { ranged +20 range 100; hit 5 piercing }
+|   attack ray "Ray" { ranged +20 range 100; hit 5 fire }
+|   action bolt "Bolt" { casting int dc 15 attack 20; casts fire_bolt }
+| }
+seed 11
+{"op":"map","map":1,"width":60,"height":40,"terrain":"floor","light":"bright"}
+@d {"op":"spawn","monster":"dummy","at":[20,20],"team":1,"name":"Dummy"}
+@e {"op":"spawn","monster":"dummy","at":[30,20],"team":1,"name":"Other"}
+mark
+
+# --- Aboleth: mucus at the end of its turns under water; the slimy skin neither heals nor stays dry
+back
+@m {"op":"spawn","monster":"aboleth","at":[21,20],"team":2,"name":"Aboleth"}
+{"op":"set","map":1,"property":"underwater","value":1}
+dice 1 20
+{"op":"start_combat","targets":["$d","$m"]}
+dice 2
+{"op":"end_turn"}
++ effect_gained {"who":"$d","effect":"aboleth.slimy_skin"}
+{"op":"end_combat"}
+{"op":"set","map":1,"property":"underwater","value":0}
+{"op":"damage","target":"$d","dice":"100","type":"fire"}
+{"op":"heal","target":"$d","dice":"20"}
+- healing {}
+dice 7
+{"op":"advance_time","seconds":600}
++ damage {"target":"$d","damage_type":"acid","amount":7}
+{"op":"apply","target":"$e","effect":"aboleth.dominated","actor":"$m","dc":16}
+dice 20
+{"op":"damage","target":"$e","dice":"1","type":"fire"}
++ effect_lost {"who":"$e","effect":"aboleth.dominated"}
+{"op":"apply","target":"$e","effect":"aboleth.dominated","actor":"$m","dc":16}
+{"op":"kill","target":"$m"}
++ effect_lost {"who":"$e","effect":"aboleth.dominated"}
+
+# --- A rug and a cloaker share the damage with whoever they hold
+back
+@m {"op":"spawn","monster":"animated_rug_of_smothering","at":[21,20],"team":2,"name":"Rug"}
+dice 15
+{"op":"use","actor":"$m","action":"animated_rug_of_smothering.smother","target":"$d","choices":{"smother":"yes"}}
++ effect_gained {"who":"$d","effect":"animated_rug_of_smothering.smothered"}
+{"op":"damage","target":"$m","dice":"10","type":"fire"}
++ damage {"target":"$m","amount":5}
++ damage {"target":"$d","damage_type":"fire","amount":5}
+back
+@m {"op":"spawn","monster":"cloaker","at":[21,20],"team":2,"name":"Cloaker"}
+dice 15 15 6 6 6
+{"op":"use","actor":"$m","action":"cloaker.attach","target":"$d"}
++ effect_gained {"who":"$d","effect":"cloaker.enveloped"}
+{"op":"damage","target":"$m","dice":"11","type":"fire"}
++ damage {"target":"$m","amount":5}
++ damage {"target":"$d","damage_type":"fire","amount":5}
+{"op":"kill","target":"$m"}
++ effect_lost {"who":"$d","effect":"cloaker.enveloped"}
+
+# --- Darkmantle and stirge: pulled off, or gone when they die
+back
+@m {"op":"spawn","monster":"darkmantle","at":[21,20],"team":2,"name":"Darkmantle"}
+dice 15 15 6
+{"op":"use","actor":"$m","action":"darkmantle.crush","target":"$d"}
++ effect_gained {"who":"$d","effect":"darkmantle.clung_to"}
+{"op":"kill","target":"$m"}
++ effect_lost {"who":"$d","effect":"darkmantle.clung_to"}
+back
+@m {"op":"spawn","monster":"darkmantle","at":[21,20],"team":2,"name":"Darkmantle"}
+{"op":"apply","target":"$d","effect":"darkmantle.darkness_wraps","actor":"$m","dc":13}
+dice 20
+{"op":"use","actor":"$d","action":"darkmantle.darkness_wraps.tear_off"}
++ effect_lost {"who":"$d","effect":"darkmantle.darkness_wraps"}
+back
+@m {"op":"spawn","monster":"stirge","at":[21,20],"team":2,"name":"Stirge"}
+dice 15 3
+{"op":"use","actor":"$m","action":"stirge.proboscis","target":"$d"}
++ effect_gained {"who":"$d","effect":"stirge.drained_by_stirge"}
+dice 20 1 2 2
+{"op":"start_combat","targets":["$m","$d"]}
++ damage {"target":"$d","damage_type":"necrotic","amount":4}
+{"op":"end_turn"}
+{"op":"use","actor":"$d","action":"stirge.drained_by_stirge.pull_off"}
++ effect_lost {"who":"$d","effect":"stirge.drained_by_stirge"}
+
+# --- Gelatinous cube: rolled over, and out again with an Athletics check
+back
+@m {"op":"spawn","monster":"gelatinous_cube","at":[22,20],"team":2,"name":"Cube"}
+dice 1 1 1 1
+{"op":"use","actor":"$m","action":"gelatinous_cube.engulf","choices":{"run_to":[[20,20]]}}
++ effect_gained {"who":"$d","effect":"gelatinous_cube.engulfed"}
+{"op":"kill","target":"$m"}
++ effect_lost {"who":"$d","effect":"gelatinous_cube.engulfed"}
+@m {"op":"spawn","monster":"gelatinous_cube","at":[32,20],"team":2,"name":"Cube"}
+{"op":"apply","target":"$e","effect":"gelatinous_cube.engulfed","actor":"$m","dc":12}
+dice 20
+{"op":"use","actor":"$e","action":"gelatinous_cube.engulfed.climb_out"}
++ effect_lost {"who":"$e","effect":"gelatinous_cube.engulfed"}
+
+# --- Ghost: the body it possesses drops, and the ghost is out of it
+back
+@m {"op":"spawn","monster":"ghost","at":[31,20],"team":2,"name":"Ghost"}
+@g {"op":"spawn","monster":"guard","at":[32,20],"team":1,"name":"Guard"}
+dice 2
+{"op":"use","actor":"$m","action":"ghost.possession","target":"$g"}
++ effect_gained {"who":"$g","effect":"ghost.possessed"}
+{"op":"damage","target":"$g","dice":"30","type":"fire"}
++ effect_lost {"who":"$g","effect":"ghost.possessed"}
++ effect_lost {"who":"$m","effect":"ghost.in_a_body"}
+
+# --- Gnoll and hyena go on a rampage when they hurt somebody Bloodied
+back
+@m {"op":"spawn","monster":"gnoll_warrior","at":[21,20],"team":2,"name":"Gnoll"}
+{"op":"set","target":"$d","property":"hp","value":900}
+dice 15 3 15 3
+{"op":"use","actor":"$m","action":"gnoll_warrior.rend","target":"$d","choices":{"react":"gnoll_warrior.rampage"}}
++ action {"action":"gnoll_warrior.rampage"}
+back
+@m {"op":"spawn","monster":"giant_hyena","at":[21,20],"team":2,"name":"Hyena"}
+{"op":"set","target":"$d","property":"hp","value":900}
+dice 15 3 3 15 3 3
+{"op":"use","actor":"$m","action":"giant_hyena.bite","target":"$d","choices":{"react":"giant_hyena.rampage"}}
++ action {"action":"giant_hyena.rampage"}
+
+# --- A goblin boss hides behind an ally
+back
+@m {"op":"spawn","monster":"goblin_boss","at":[21,20],"team":2,"name":"Boss"}
+@g {"op":"spawn","monster":"goblin_minion","at":[22,20],"team":2,"name":"Minion"}
+dice 15
+{"op":"use","actor":"$d","action":"dummy.poke","target":"$m","choices":{"react":"goblin_boss.redirect_attack"}}
++ attack {"target":"$g","hit":true}
++ damage {"target":"$g"}
+- damage {"target":"$m"}
+
+# --- Harpy: somebody lured gets a new save when anybody else hurts them; horror and gaze effects
+back
+@m {"op":"spawn","monster":"harpy","at":[25,20],"team":2,"name":"Harpy"}
+{"op":"apply","target":"$d","effect":"harpy.lured","actor":"$m","dc":11}
+dice 20
+{"op":"damage","target":"$d","actor":"$e","dice":"1","type":"fire"}
++ effect_lost {"who":"$d","effect":"harpy.lured"}
+back
+@m {"op":"spawn","monster":"nalfeshnee","at":[25,20],"team":2,"name":"Nalfeshnee"}
+{"op":"apply","target":"$d","effect":"nalfeshnee.horrified","actor":"$m","dc":15}
+{"op":"damage","target":"$d","dice":"1","type":"fire"}
++ effect_lost {"who":"$d","effect":"nalfeshnee.horrified"}
+
+# --- Hydra: as many bites as it has heads
+back
+@m {"op":"spawn","monster":"hydra","at":[21,20],"team":2,"name":"Hydra"}
+dice 1 20
+{"op":"start_combat","targets":["$d","$m"]}
+dice 15 5 15 5 15 5 15 5 15 5
+{"op":"use","actor":"$m","action":"hydra.bite","target":"$d"}
+{"op":"use","actor":"$m","action":"hydra.bite","target":"$d"}
+{"op":"use","actor":"$m","action":"hydra.bite","target":"$d"}
+{"op":"use","actor":"$m","action":"hydra.bite","target":"$d"}
+{"op":"use","actor":"$m","action":"hydra.bite","target":"$d"}
+{"op":"use","actor":"$m","action":"hydra.bite","target":"$d"}
+= {"status":"!ok"}
+
+# --- Incubus and succubus turn into each other when they have slept
+back
+@m {"op":"spawn","monster":"incubus","at":[25,20],"team":2,"name":"Incubus"}
+@n {"op":"spawn","monster":"succubus","at":[27,20],"team":2,"name":"Succubus"}
+{"op":"long_rest","targets":["$m","$n"],"choices":{"succubus_form":"yes","incubus_form":"yes"}}
++ form_changed {"who":"$m","form":"succubus"}
++ form_changed {"who":"$n","form":"incubus"}
+
+# --- Mimic: whoever strikes the thing with a bare hand sticks to it
+back
+@m {"op":"spawn","monster":"mimic","at":[21,20],"team":2,"name":"Mimic"}
+{"op":"use","actor":"$m","action":"mimic.shape_shift"}
+dice 19
+{"op":"attack","actor":"$d","target":"$m"}
++ effect_gained {"who":"$d","effect":"grappled"}
+
+# --- Otyugh: filth in the wound takes 1d10 from the maximum with every long rest until a save succeeds
+back
+@m {"op":"spawn","monster":"otyugh","at":[25,20],"team":2,"name":"Otyugh"}
+{"op":"apply","target":"$d","effect":"otyugh.otyugh_filth","actor":"$m","dc":15}
+dice 2 8
+{"op":"long_rest","targets":["$d"]}
++ note {"key":"hit_point_maximum_reduced"}
+{"op":"sheet","actor":"$d"}
+= {"sheet":{"max_hp":1992}}
+{"op":"advance_time","seconds":57600}
+dice 20
+{"op":"long_rest","targets":["$d"]}
++ effect_lost {"who":"$d","effect":"otyugh.otyugh_filth"}
+{"op":"sheet","actor":"$d"}
+= {"sheet":{"max_hp":2000}}
+
+# --- Shrieker: anything that moves within 30 feet
+back
+@m {"op":"spawn","monster":"shrieker_fungus","at":[24,20],"team":2,"name":"Shrieker"}
+{"op":"move","actor":"$d","to":[21,20],"choices":{"react":"shrieker_fungus.shriek"}}
++ note {"key":"shriek_audible_within_300_feet"}
+
+# --- Octopus: ink for whoever ends a turn next to it under water
+back
+@m {"op":"spawn","monster":"octopus","at":[21,20],"team":2,"name":"Octopus"}
+{"op":"set","map":1,"property":"underwater","value":1}
+dice 20 1
+{"op":"start_combat","targets":["$d","$m"]}
+{"op":"end_turn","choices":{"react":"octopus.ink_cloud"}}
++ zone_added {"zone_type":"octopus.ink"}
+
+# --- Poisons and spores at the start of each turn
+back
+@m {"op":"spawn","monster":"pit_fiend","at":[40,20],"team":2,"name":"Fiend"}
+@n {"op":"spawn","monster":"vrock","at":[45,20],"team":2,"name":"Vrock"}
+{"op":"apply","target":"$d","effect":"pit_fiend.hellish_venom","actor":"$m","dc":21,"seconds":60}
+{"op":"apply","target":"$d","effect":"vrock.infested","actor":"$n","dc":15}
+dice 20 1 1 1 1 1 1 1 7
+{"op":"start_combat","targets":["$d","$e"]}
++ damage {"target":"$d","damage_type":"poison","amount":6}
++ damage {"target":"$d","damage_type":"poison","amount":7}
+
+# --- Shield guardian: takes half of what its master suffers, shields them and casts what they have stored
+back
+@m {"op":"spawn","monster":"shield_guardian","at":[21,20],"team":1,"name":"Guardian"}
+@w auto {"op":"create_character","class":"wizard","name":"Wizard","level":5,"at":[22,22],"team":1,"choices":{"class_spells":[["magic_missile","shield","sleep","burning_hands"]],"spellbook_spells":[["magic_missile","shield","sleep","burning_hands","mage_armor","fog_cloud"]],"class_equipment":"b"}}
+{"op":"prepare","actor":"$w","class":"wizard","spells":["magic_missile"]}
+{"op":"apply","target":"$w","effect":"amulet_wearer","actor":"$m"}
+{"op":"damage","target":"$w","dice":"9","type":"fire"}
++ damage {"target":"$w","amount":4}
++ damage {"target":"$m","damage_type":"fire","amount":5}
+@o {"op":"spawn","monster":"ogre","at":[23,23],"team":2,"name":"Ogre"}
+dice 10 1 1
+{"op":"use","actor":"$o","action":"ogre.greatclub","target":"$w","choices":{"react":"shield_guardian.protection"}}
++ effect_gained {"who":"$w","effect":"shield_guardian.guarded_by_guardian"}
++ attack {"hit":false}
+{"op":"cast","actor":"$w","spell":"magic_missile","target":"$m","level":1,"choices":{"store_the_spell":"yes"}}
+- damage {}
+{"op":"use","actor":"$m","action":"shield_guardian.spell_storing.cast_stored_spell","target":"$o"}
++ spell_cast {"who":"$m","spell":"magic_missile"}
++ damage {"target":"$o","damage_type":"force"}
+
+# --- Sphinxes: a little ingenuity turns a failure into a success; the third roar throws everybody down
+back
+@m {"op":"spawn","monster":"sphinx_of_wonder","at":[21,20],"team":1,"name":"Sphinx"}
+dice 13
+{"op":"save","actor":"$d","ability":"wis","dc":15,"choices":{"react":"sphinx_of_wonder.burst_of_ingenuity"}}
++ check_result {"success":true}
+back
+@m {"op":"spawn","monster":"sphinx_of_valor","at":[21,20],"team":2,"name":"Sphinx"}
+dice 2
+{"op":"use","actor":"$m","action":"sphinx_of_valor.roar"}
++ effect_gained {"who":"$d","effect":"frightened"}
+dice 2
+{"op":"use","actor":"$m","action":"sphinx_of_valor.roar"}
++ effect_gained {"who":"$d"}
+dice 8 8 8 8 8 8 8 8 2
+{"op":"use","actor":"$m","action":"sphinx_of_valor.roar"}
++ damage {"target":"$d","damage_type":"thunder","amount":64}
++ effect_gained {"who":"$d","effect":"prone"}
+
+# --- Steam mephit: hard to hit; the tarrasque's carapace throws rays back
+back
+@m {"op":"spawn","monster":"steam_mephit","at":[21,20],"team":2,"name":"Mephit"}
+{"op":"use","actor":"$d","action":"dummy.poke","target":"$m"}
++ d20_test {"kind":"attack","advantage":-1}
+back
+@m {"op":"spawn","monster":"tarrasque","at":[25,20],"team":2,"name":"Tarrasque"}
+dice 6 15
+{"op":"use","actor":"$d","action":"dummy.bolt","target":"$m"}
++ note {"key":"spell_reflected"}
++ damage {"target":"$d","damage_type":"fire"}
+- damage {"target":"$m"}
+dice 3
+{"op":"use","actor":"$d","action":"dummy.bolt","target":"$m"}
+- damage {}
+
+# --- A limb of a troll grows into a troll or withers
+back
+@m {"op":"spawn","monster":"troll_limb","at":[25,20],"team":2,"name":"Limb"}
+dice 12
+{"op":"advance_time","seconds":86400}
++ entity_added {"name":"Troll"}
++ entity_removed {"who":"$m"}
+back
+@m {"op":"spawn","monster":"troll_limb","at":[25,20],"team":2,"name":"Limb"}
+dice 5
+{"op":"advance_time","seconds":86400}
+- entity_added {}
++ entity_removed {"who":"$m"}
+
+# --- Will-o'-wisp: unseen until it strikes, it finishes whoever lies dying
+back
+@m {"op":"spawn","monster":"will_o_wisp","at":[21,21],"team":2,"name":"Wisp"}
+@h auto {"op":"create_character","class":"fighter","level":1,"name":"Hero","at":[22,22],"team":1}
+{"op":"damage","target":"$h","dice":"12","type":"fire"}
+{"op":"damage","target":"$m","dice":"10","type":"thunder"}
+{"op":"use","actor":"$m","action":"will_o_wisp.vanish"}
+dice 2 3 3 3
+{"op":"use","actor":"$m","action":"will_o_wisp.consume_life","target":"$h"}
++ died {"who":"$h"}
++ healing {"target":"$m","amount":9}
+{"op":"use","actor":"$m","action":"will_o_wisp.vanish"}
+{"op":"use","actor":"$m","action":"will_o_wisp.shock","target":"$d"}
++ effect_lost {"who":"$m","effect":"will_o_wisp.vanished"}
+
+# --- Small print of effects that several monsters share
+back
+{"op":"apply","target":"$d","effect":"off_balance","seconds":60}
+{"op":"use","actor":"$d","action":"dummy.shot","target":"$e"}
++ d20_test {"kind":"attack","advantage":-1}
+{"op":"use","actor":"$d","action":"dummy.shot","target":"$e"}
++ d20_test {"kind":"attack","advantage":0}
+{"op":"apply","target":"$e","effect":"exposed","seconds":60}
+{"op":"use","actor":"$d","action":"dummy.shot","target":"$e"}
++ d20_test {"kind":"attack","advantage":1}
+{"op":"apply","target":"$d","effect":"emboldened","seconds":60}
+{"op":"use","actor":"$d","action":"dummy.shot","target":"$e"}
++ d20_test {"kind":"attack","advantage":1}
+{"op":"damage","target":"$d","dice":"20","type":"fire"}
+{"op":"apply","target":"$d","effect":"infernal_wound","seconds":60}
+@p {"op":"spawn","monster":"priest","at":[21,21],"team":1,"name":"Priest"}
+{"op":"use","actor":"$p","action":"priest.divine_aid","target":"$d","choices":{"divine_aid":"healing_word"}}
++ effect_lost {"who":"$d","effect":"infernal_wound"}
+
+# --- Caught in a web: hacked to pieces, 5 Hit Points and Armor Class 10
+back
+{"op":"apply","target":"$d","effect":"webbed","seconds":600}
+dice 15
+{"op":"use","actor":"$d","action":"webbed.hack_free"}
+
+# --- Lycanthropy: at 0 Hit Points a character turns
+back
+@h auto {"op":"create_character","class":"fighter","level":1,"name":"Hero","at":[22,22],"team":1}
+@m {"op":"spawn","monster":"werewolf","at":[23,22],"team":2,"name":"Werewolf"}
+{"op":"use","actor":"$m","action":"werewolf.shape_shift","choices":{"shape":"hybrid"}}
+dice 15 1 1 1 2
+{"op":"use","actor":"$m","action":"werewolf.bite","target":"$h"}
++ effect_gained {"who":"$h","effect":"lycanthropy"}
+{"op":"damage","target":"$h","dice":"12","type":"fire"}
++ note {"key":"becomes_a_lycanthrope"}
++ form_changed {"who":"$h","form":"werewolf"}
+
+# --- Giggling, sapped, drowsy: what the breath and the magic of metallic dragons leave behind
+back
+@m {"op":"spawn","monster":"adult_copper_dragon","at":[21,20],"team":2,"name":"Copper"}
+dice 2
+{"op":"use","actor":"$m","action":"adult_copper_dragon.giggling_magic","target":"$d"}
++ effect_gained {"who":"$d","effect":"giggling"}
+dice 4 10
+{"op":"check","actor":"$d","skill":"athletics"}
++ d20_test {"total":6}
+back
+@m {"op":"spawn","monster":"gold_dragon_wyrmling","at":[21,20],"team":2,"name":"Gold"}
+dice 2
+{"op":"use","actor":"$m","action":"gold_dragon_wyrmling.weakening_breath","direction":[-1,0]}
++ effect_gained {"who":"$d","effect":"sapped_strength"}
+dice 15 2 3
+{"op":"attack","actor":"$d","target":"$m"}
++ d20_test {"kind":"attack","advantage":-1}
+back
+@m {"op":"spawn","monster":"brass_dragon_wyrmling","at":[21,20],"team":2,"name":"Brass"}
+dice 2
+{"op":"use","actor":"$m","action":"brass_dragon_wyrmling.sleep_breath","direction":[-1,0]}
++ effect_gained {"who":"$d","effect":"nodding_off"}
+dice 20 20 1
+{"op":"start_combat","targets":["$d","$m"]}
+dice 2
+{"op":"end_turn"}
++ effect_gained {"who":"$d","effect":"fast_asleep"}
+
+# --- An erinyes mends her rope during a rest; a flesh golem that has gone berserk listens to kind words
+back
+@m {"op":"spawn","monster":"flesh_golem","at":[21,20],"team":1,"name":"Golem"}
+{"op":"apply","target":"$m","effect":"gone_berserk","seconds":600}
+dice 20
+{"op":"use","actor":"$d","action":"flesh_golem.calm_golem","target":"$m"}
++ effect_lost {"who":"$m","effect":"gone_berserk"}
+@n {"op":"spawn","monster":"erinyes","at":[25,20],"team":2,"name":"Erinyes"}
+{"op":"short_rest","targets":["$n"]}
++ rest {"who":"$n","finished":true}
+
+# --- Leaping, gliding and other ways to move
+back
+@m {"op":"spawn","monster":"frog","at":[25,20],"team":2,"name":"Frog"}
+{"op":"move","actor":"$m","to":[27,20],"jump":true}
+@n {"op":"spawn","monster":"lion","at":[40,20],"team":2,"name":"Lion"}
+{"op":"move","actor":"$n","path":[[41,20],[42,20],[43,20]]}
+{"op":"move","actor":"$n","to":[48,20],"jump":true}
++ moved {"who":"$n","mode":"jump"}

@@ -1,0 +1,1080 @@
+// SRD 5.2.1 magic items: Magic items, N to R.
+
+wondrous necklace_of_adaptation "Necklace of Adaptation" {
+  rarity uncommon; attunement; slot neck
+  flag breathe_water
+  advantage save when against(poisoned)
+  text "You can breathe normally in any environment."
+}
+
+wondrous necklace_of_fireballs "Necklace of Fireballs" {
+  rarity rare; slot neck
+  charges 1d6 + 3; used_up
+  action throw_beads "Throw Beads" {
+    magic; charges 1 up_to 5; dc 15
+    area sphere 20; range 60
+    text "A level 3 Fireball; each bead after the first adds 1d6 damage (12d6 at most)."
+    use { save_half(targets, dex, (7 + charges_spent)d6 fire) }
+  }
+}
+
+wondrous necklace_of_prayer_beads "Necklace of Prayer Beads" {
+  rarity rare; attunement when level_in(cleric) > 0 || level_in(druid) > 0 || level_in(paladin) > 0 "by a Cleric, Druid, or Paladin"; slot neck
+  vars beads = 0, spent = 0, day = 0 // one decimal digit for each kind of bead
+  on begin when beads == 0 { for i in 1..(roll(1d4) + 2) { beads += random_bead(roll(1d20)) } }
+  bonus_action use_bead "Cast a Spell from a Bead" {
+    use {
+      if day != dawns_so_far() { day = dawns_so_far(); spent = 0 }
+      let fresh: int = beads - spent
+      choose "necklace_of_prayer_beads" {
+        "bless" when fresh % 10 > 0 { spent += 1; cast(bless) }
+        "cure_wounds" when fresh / 10 % 10 > 0 { spent += 10; cast(cure_wounds, 2) }
+        "greater_restoration" when fresh / 100 % 10 > 0 { spent += 100; cast(greater_restoration) }
+        "shining_smite" when fresh / 1000 % 10 > 0 { spent += 1000; cast(shining_smite) }
+        "guardian_of_faith" when fresh / 10000 % 10 > 0 { spent += 10000; cast(guardian_of_faith) }
+        "wind_walk" when fresh / 100000 > 0 { spent += 100000; cast(wind_walk) }
+      }
+    }
+  }
+}
+fn random_bead(r: int) -> int = r <= 6 ? 1 : r <= 12 ? 10 : r <= 16 ? 100 : r <= 18 ? 1000 : r == 19 ? 10000 : 100000
+fn dawns_so_far() -> int = (now + 18 hours) / 1 day
+
+weapon nine_lives_stealer "Nine Lives Stealer" {
+  rarity very_rare; attunement; base weapon any; slot main_hand
+  magic_bonus 2; charges 1d8 + 1
+  on attack_done when hit && weapon == item && attack_die == 20 && item.charges > 0 && target.hp > 0 && target.hp < 100
+                      && !(target.type in [construct undead]) {
+    if !save(target, con, 15) { kill(target); use_charges(item) }
+  }
+}
+
+weapon oathbow "Oathbow" {
+  rarity very_rare; attunement; base [longbow shortbow]; slot main_hand
+  vars foe = 0, limit = 0, ready = 1 // sworn enemy, when the oath lapses, whether a new one can be sworn
+  on attack_declared ask "swift_death" when weapon == item && ranged && foe == 0 && ready == 1 && !target.is_object {
+    foe = target
+    ready = 0
+    limit = now + 7 days
+  }
+  on attack_declared when weapon == item && ranged && target == foe { advantage(); ignore_cover(); ignore_long_range() }
+  on damage_roll when is_attack && hit && weapon == item && ranged && target == foe { add_damage(3d6 piercing) }
+  disadvantage attack when with_weapon && weapon != item && foe != 0
+  on death as observer when target == foe { foe = 0 }
+  on dawn {
+    if foe != 0 && now >= limit { foe = 0 }
+    if foe == 0 { ready = 1 }
+  }
+}
+
+potion oil_of_etherealness "Oil of Etherealness" {
+  rarity rare; consumable
+  weight 1/2
+  action apply_oil "Apply the Oil" {
+    time 10 minutes
+    target creature with_self willing where it.size <= medium; range touch
+    text "Creatures larger than Medium need one additional vial per size category."
+    use { apply(target, etherealness.border_ethereal, dur: 1 hour, free: true) }
+  }
+}
+
+potion oil_of_sharpness "Oil of Sharpness" {
+  rarity very_rare; consumable
+  weight 1/2
+  action coat "Coat a Weapon or Ammunition" {
+    time 1 minute
+    text "One Melee weapon or twenty pieces of ammunition, nonmagical and dealing Slashing or Piercing damage."
+    use {
+      let what = pick_item(5)
+      if what == none { refuse("nothing_to_coat") }
+      if weapon_is(what, "melee") { turn_into(what, weapon_3) }
+      else { turn_into(what, ammunition_3, 20) }
+    }
+  }
+}
+
+potion oil_of_slipperiness "Oil of Slipperiness" {
+  rarity uncommon; consumable
+  weight 1/2
+  action apply_oil "Apply the Oil" {
+    time 10 minutes
+    target creature with_self willing where it.size <= medium; range touch
+    text "Creatures larger than Medium need one additional vial per size category."
+    use { apply(target, freedom_of_movement.unbound, dur: 8 hours, free: true) }
+  }
+  action pour "Pour the Oil on the Ground" {
+    magic; target point ground; range 5
+    use { create_zone(grease.slick, at: point, dur: 8 hours) }
+  }
+}
+
+wondrous pearl_of_power "Pearl of Power" {
+  rarity uncommon; attunement when casts_spells(self) "by a Spellcaster"
+  weight 0; slot carried
+  action regain_slot "Regain a Spell Slot" {
+    magic; uses 1 per dawn
+    use {
+      let level = pick_slot(true, 1, 3)
+      if level > 0 { gain_slot(level) }
+    }
+  }
+}
+
+wondrous periapt_of_health "Periapt of Health" {
+  rarity uncommon; attunement; slot neck
+  advantage save when against(poisoned)
+  action heal_self "Regain Hit Points" { magic; uses 1 per dawn; use { heal(self, 2d4 + 2) } }
+}
+
+wondrous periapt_of_proof_against_poison "Periapt of Proof against Poison" {
+  rarity rare; attunement; slot neck
+  immune_condition poisoned
+  immune [poison]
+}
+
+wondrous periapt_of_wound_closure "Periapt of Wound Closure" {
+  rarity uncommon; attunement; slot neck
+  on death_rolled when !success { succeed() }
+  mult hit_die_healing 2
+}
+
+potion philter_of_love "Philter of Love" {
+  rarity uncommon; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { apply(target, love_struck, dur: 10 minutes, free: true) } }
+}
+effect love_struck "Philter of Love" {
+  text "The next creature it sees charms it for 1 hour."
+  on begin|turn_start|turn_end {
+    let seen = creatures_near(self, 120) where can_see(self, it)
+    if count(seen) > 0 {
+      let who = count(seen) == 1 ? random_of(seen) : pick_one(seen, "first_creature_seen")
+      apply(self, enamored, dur: 1 hour, free: true, by: who)
+      end
+    }
+  }
+}
+effect enamored "Enamored" {
+  conditions [charmed]
+  text "Regards the creature it saw first with love."
+}
+
+wondrous pipes_of_haunting "Pipes of Haunting" {
+  rarity uncommon
+  weight 2; charges 3; recharge 1d3 dawn
+  action play "Play an Eerie Tune" {
+    magic; charges 1; dc 15
+    use {
+      each t in pick(creatures_near(self, 30), 100, "pipes_of_haunting", optional: true) where !immunized(it, "pipes_of_haunting") {
+        if save(t, wis) { immunize(t, "pipes_of_haunting") } else { apply(t, haunted, dur: 1 minute) }
+      }
+    }
+  }
+}
+effect haunted "Haunting Tune" { conditions [frightened]; save_ends wis }
+
+wondrous pipes_of_the_sewers "Pipes of the Sewers" {
+  rarity uncommon; attunement
+  weight 2; slot carried; charges 3; recharge 1d3 dawn
+  text "Ordinary rats and giant rats are Indifferent toward you unless you threaten or harm them."
+  action play "Play the Pipes" {
+    magic
+    use {
+      apply(self, playing_to_rats, until: end_of(self), free: true)
+      each t in creatures_near(self, 30) where it.stat_block == swarm_of_rats && it.summoner == none && !immunized(it, "pipes_of_the_sewers") {
+        if !has(t, swayed_by_music) {
+          if save(t, wis, 15) { immunize(t, "pipes_of_the_sewers") } else { apply(t, swayed_by_music, free: true) }
+        }
+      }
+    }
+  }
+  bonus_action call_rats "Call Swarms of Rats" {
+    requires has(self, playing_to_rats) "must_be_playing"
+    charges 1 up_to 3
+    use {
+      for i in 1..charges_spent { set_side(summon(swarm_of_rats, at: self.point), none) }
+    }
+  }
+}
+effect playing_to_rats "Playing the Pipes of the Sewers" { }
+effect swayed_by_music "Swayed by the Pipes" {
+  duration dispelled
+  vars side = 0
+  on begin { side = set_side(self, source) }
+  on turn_start when distance(self, source) > 30 || !has(source, playing_to_rats) { immunize(self, "pipes_of_the_sewers"); end }
+  on end { restore_side(self, side) }
+}
+
+armor plate_armor_of_etherealness "Plate Armor of Etherealness" {
+  rarity legendary; attunement; base [half_plate_armor plate_armor]; slot armor
+  action become_ethereal "Become Ethereal" {
+    magic; uses 1 per dawn
+    use { apply(self, ethereal_armor, dur: 8 hours, free: true) }
+  }
+  action return "Return from the Ethereal Plane" {
+    magic; requires has(self, ethereal_armor) "not_ethereal"
+    use { remove(self, ethereal_armor) }
+  }
+  on end { remove(self, ethereal_armor) }
+}
+effect ethereal_armor "Plate Armor of Etherealness" {
+  on begin { apply(self, etherealness.border_ethereal, linked: true, dur: 8 hours) }
+}
+
+wondrous portable_hole "Portable Hole" {
+  rarity rare
+  tags [extradimensional]
+  weight 0; capacity 100000
+  text "Unfolds into a circular sheet 6 feet in diameter that creates an extradimensional hole 10 feet deep. Closed, it holds enough air for 1 hour of breathing, divided by the number of creatures inside."
+  action unfold "Unfold the Portable Hole" {
+    magic; target point ground; range 5
+    requires my_zone(open_hole) == none "already_open"
+    use { create_zone(open_hole, at: point) }
+  }
+  action fold_up "Fold up the Portable Hole" {
+    magic; requires my_zone(open_hole) != none "not_open"
+    use {
+      each t in creatures_in(my_zone(open_hole)) where !it.flying { apply(t, in_the_hole, free: true) }
+      end_zone(my_zone(open_hole))
+    }
+  }
+}
+zone open_hole "Portable Hole" {
+  area cube 5; affects any
+  text "10 feet deep; creatures can climb out of it."
+  on enter when !who.flying { fall(who, 10) }
+}
+effect in_the_hole "Inside a Closed Portable Hole" {
+  duration dispelled
+  tags [undispellable]
+  on begin { vanish(self) }
+  on end { come_back(self) }
+  action force_out "Force Your Way out of the Hole" { use { if check(self, athletics, 10) { remove(self, in_the_hole) } } }
+}
+
+potion potion_of_animal_friendship "Potion of Animal Friendship" {
+  rarity uncommon; consumable
+  weight 1/2
+  bonus_action drink "Drink" { dc 13; use { cast(animal_friendship, 3) } }
+}
+
+potion potion_of_clairvoyance "Potion of Clairvoyance" {
+  rarity rare; consumable
+  weight 1/2
+  bonus_action drink "Drink" { use { create_zone(clairvoyance.sensor, at: pick_point(5280, false), dur: 10 minutes) } }
+}
+
+potion potion_of_climbing "Potion of Climbing" {
+  rarity common; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { apply(target, climbing_potion, dur: 1 hour, free: true) } }
+}
+effect climbing_potion "Potion of Climbing" { speed_equal climb; advantage check.athletics when task == climb }
+
+potion potion_of_diminution "Potion of Diminution" {
+  rarity rare; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { apply(target, enlarge_reduce.reduced, dur: roll(1d4) * 1 hour, free: true) } }
+}
+
+potion potion_of_flying "Potion of Flying" {
+  rarity very_rare; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { apply(target, flying_potion, dur: 1 hour, free: true) } }
+}
+effect flying_potion "Potion of Flying" { speed_equal fly; flag hover }
+
+potion potion_of_gaseous_form "Potion of Gaseous Form" {
+  rarity rare; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { apply(target, gaseous_potion, dur: 1 hour, free: true) } }
+}
+effect gaseous_potion "Potion of Gaseous Form" {
+  on begin { apply(self, gaseous_form.misty, dur: 1 hour, linked: true) }
+  bonus_action condense "End the Gaseous Form" { use { remove(self, gaseous_potion) } }
+}
+
+potion potion_of_hill_giant_strength "Potion of Giant Strength (Hill)" {
+  rarity uncommon; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { apply(target, giant_strength_potion, dur: 1 hour, var: 21, free: true) } }
+}
+effect giant_strength_potion "Potion of Giant Strength" (score) { floor ability.str score }
+
+potion potion_of_frost_giant_strength "Potion of Giant Strength (Frost)" {
+  rarity rare; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { apply(target, giant_strength_potion, dur: 1 hour, var: 23, free: true) } }
+}
+
+potion potion_of_stone_giant_strength "Potion of Giant Strength (Stone)" {
+  rarity rare; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { apply(target, giant_strength_potion, dur: 1 hour, var: 23, free: true) } }
+}
+
+potion potion_of_fire_giant_strength "Potion of Giant Strength (Fire)" {
+  rarity rare; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { apply(target, giant_strength_potion, dur: 1 hour, var: 25, free: true) } }
+}
+
+potion potion_of_cloud_giant_strength "Potion of Giant Strength (Cloud)" {
+  rarity very_rare; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { apply(target, giant_strength_potion, dur: 1 hour, var: 27, free: true) } }
+}
+
+potion potion_of_storm_giant_strength "Potion of Giant Strength (Storm)" {
+  rarity legendary; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { apply(target, giant_strength_potion, dur: 1 hour, var: 29, free: true) } }
+}
+
+potion potion_of_growth "Potion of Growth" {
+  rarity uncommon; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { apply(target, enlarge_reduce.enlarged, dur: 10 minutes, free: true) } }
+}
+
+potion potion_of_greater_healing "Potion of Healing (Greater)" {
+  rarity uncommon; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { heal(target, 4d4 + 4) } }
+}
+
+potion potion_of_superior_healing "Potion of Healing (Superior)" {
+  rarity rare; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { heal(target, 8d4 + 8) } }
+}
+
+potion potion_of_supreme_healing "Potion of Healing (Supreme)" {
+  rarity very_rare; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { heal(target, 10d4 + 20) } }
+}
+
+potion potion_of_heroism "Potion of Heroism" {
+  rarity rare; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { apply(target, heroism_potion, dur: 1 hour, free: true) } }
+}
+effect heroism_potion "Potion of Heroism" {
+  on begin { temp_hp(self, 10); apply(self, bless.blessed, dur: 1 hour, linked: true) }
+  on end { clear_temp_hp(self) }
+}
+
+potion potion_of_invisibility "Potion of Invisibility" {
+  rarity rare; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { apply(target, invisibility.transparent, dur: 1 hour, free: true) } }
+}
+
+potion potion_of_invulnerability "Potion of Invulnerability" {
+  rarity rare; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { apply(target, invulnerability_potion, dur: 1 minute, free: true) } }
+}
+effect invulnerability_potion "Potion of Invulnerability" { resist all }
+
+potion potion_of_longevity "Potion of Longevity" {
+  rarity very_rare; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use {
+    let before = effect_on(target, drank_of_longevity)
+    let times: int = before != none ? get_var(before, 0) : 0
+    let years = roll(1d6) + 6
+    if times > 0 && roll(1d100) <= times * 10 { note("ages_by_years", years, target) }
+    else { note("grows_younger_by_years", years, target) }
+    if before != none { set_var(before, 0, times + 1) } else { apply(target, drank_of_longevity, var: 1, free: true) }
+  } }
+}
+effect drank_of_longevity "Potions of Longevity Drunk" (times) { duration dispelled; tags [undispellable] }
+
+potion potion_of_mind_reading "Potion of Mind Reading" {
+  rarity rare; consumable
+  weight 1/2
+  bonus_action drink "Drink" { dc 13; use { apply(self, detect_thoughts.reading_minds, dur: 10 minutes, free: true, dc: 13) } }
+}
+
+potion potion_of_poison "Potion of Poison" {
+  rarity uncommon; consumable
+  weight 1/2
+  text "Looks, smells and tastes like a Potion of Healing; Identify reveals its true nature."
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { damage(target, 4d6 poison); if !save(target, con, 13) { apply(target, poisoned, dur: 1 hour) } } }
+}
+
+potion potion_of_acid_resistance "Potion of Acid Resistance" {
+  rarity uncommon; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { apply(target, resistance_potion, var: damage_type@acid, dur: 1 hour, free: true) } }
+}
+potion potion_of_cold_resistance "Potion of Cold Resistance" {
+  rarity uncommon; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { apply(target, resistance_potion, var: damage_type@cold, dur: 1 hour, free: true) } }
+}
+potion potion_of_fire_resistance "Potion of Fire Resistance" {
+  rarity uncommon; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { apply(target, resistance_potion, var: damage_type@fire, dur: 1 hour, free: true) } }
+}
+potion potion_of_force_resistance "Potion of Force Resistance" {
+  rarity uncommon; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { apply(target, resistance_potion, var: damage_type@force, dur: 1 hour, free: true) } }
+}
+potion potion_of_lightning_resistance "Potion of Lightning Resistance" {
+  rarity uncommon; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { apply(target, resistance_potion, var: damage_type@lightning, dur: 1 hour, free: true) } }
+}
+potion potion_of_necrotic_resistance "Potion of Necrotic Resistance" {
+  rarity uncommon; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { apply(target, resistance_potion, var: damage_type@necrotic, dur: 1 hour, free: true) } }
+}
+potion potion_of_poison_resistance "Potion of Poison Resistance" {
+  rarity uncommon; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { apply(target, resistance_potion, var: damage_type@poison, dur: 1 hour, free: true) } }
+}
+potion potion_of_psychic_resistance "Potion of Psychic Resistance" {
+  rarity uncommon; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { apply(target, resistance_potion, var: damage_type@psychic, dur: 1 hour, free: true) } }
+}
+potion potion_of_radiant_resistance "Potion of Radiant Resistance" {
+  rarity uncommon; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { apply(target, resistance_potion, var: damage_type@radiant, dur: 1 hour, free: true) } }
+}
+potion potion_of_thunder_resistance "Potion of Thunder Resistance" {
+  rarity uncommon; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { apply(target, resistance_potion, var: damage_type@thunder, dur: 1 hour, free: true) } }
+}
+effect resistance_potion "Potion of Resistance" (kind) { multi; resist by kind }
+
+potion potion_of_speed "Potion of Speed" {
+  rarity very_rare; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use {
+    apply(target, unwearied, dur: 11 rounds, free: true)
+    apply(target, haste.hasted, dur: 1 minute, free: true)
+  } }
+}
+effect unwearied "No Lethargy" { tags [no_lethargy] }
+
+potion potion_of_vitality "Potion of Vitality" {
+  rarity very_rare; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use {
+    exhaust(target, -target.exhaustion)
+    remove(target, poisoned)
+    apply(target, vitality_potion, dur: 1 day, free: true)
+  } }
+}
+effect vitality_potion "Potion of Vitality" { tags [maximizes_hit_dice] }
+
+potion potion_of_water_breathing "Potion of Water Breathing" {
+  rarity uncommon; consumable
+  weight 1/2
+  bonus_action drink "Drink or Administer" { target creature with_self; range touch; use { apply(target, water_breathing.amphibious, dur: 1 day, free: true) } }
+}
+
+weapon quarterstaff_of_the_acrobat "Quarterstaff of the Acrobat" {
+  rarity very_rare; attunement; base [quarterstaff]; slot main_hand
+  magic_bonus 2; thrown 30 120; tags [returning]
+  vars form = 0 // 0: Quarterstaff, 1: 6-inch rod, 2: 10-foot pole
+  advantage check.acrobatics when form != 1
+  bonus_action alter_form "Alter the Staff's Form" {
+    use { choose "form" { "quarterstaff" { form = 0 } "rod" { form = 1 } "pole" { form = 2 } } }
+  }
+  bonus_action toggle_light "Green Light On or Off" {
+    use { if !remove(self, acrobats_light) { apply(self, acrobats_light, free: true) } }
+  }
+  reaction deflect "Attack Deflection" {
+    uses 1 per short
+    trigger attack_hit as target when form == 0
+    use { apply(self, twirling_staff, until: this_turn()) }
+  }
+  on attack_done { remove(self, twirling_staff) }
+  on init_rolled ask "light_up" when !has(self, acrobats_light) { apply(self, acrobats_light, free: true) }
+  on end { remove(self, acrobats_light) }
+}
+effect acrobats_light "Green Light" { duration dispelled; light 0 10 }
+effect twirling_staff "Attack Deflection" { bonus ac 5; on attack_done as target { end } }
+
+ring ring_of_animal_influence "Ring of Animal Influence" {
+  rarity rare; slot ring
+  charges 3; recharge 1d3 dawn
+  casts animal_friendship dc 13 charges 1
+  casts speak_with_animals charges 1
+  action frighten_beasts "Fear (Beasts Only)" {
+    magic; charges 1; dc 13
+    area cone 30
+    use {
+      concentrate(1 minute)
+      each t in targets where it.type == beast { if !save(t, wis) { drop_held(t); apply(t, fear.terrified) } }
+    }
+  }
+}
+
+ring ring_of_djinni_summoning "Ring of Djinni Summoning" {
+  rarity legendary; attunement; slot ring
+  action summon_djinni "Summon the Djinni" {
+    magic; cooldown 0; target point; range 120
+    use { concentrate(1 hour); apply(summon(djinni, at: point), djinni_of_the_ring, free: true) }
+  }
+}
+effect djinni_of_the_ring "Djinni of the Ring" {
+  duration dispelled
+  on zero_hp { turn_mundane(item) }
+  on end { cool_down(ring_of_djinni_summoning.summon_djinni, 1 day) }
+}
+
+ring ring_of_elemental_command_air "Ring of Elemental Command (Air)" {
+  rarity legendary; attunement; slot ring
+  charges 5; recharge 1d4+1 dawn
+  advantage attack when target.type == elemental
+  disadvantage attack as target when attacker.type == elemental
+  language primordial // Auran
+  resist [lightning]
+  speed_equal fly
+  flag hover
+  action compel "Elemental Compulsion" {
+    magic; dc 18
+    target creature other seen where it.type == elemental; range 60
+    use { if !save(target, wis) { apply(target, compelled_elemental, until: start_of(self)) } }
+  }
+  casts chain_lightning dc 18 charges 3
+  casts gust_of_wind dc 18 charges 2
+  casts wind_wall dc 18 charges 1
+  reaction soften_fall "Feather Fall" {
+    trigger fall as mover
+    use { cast(feather_fall, 1, self) }
+  }
+}
+effect compelled_elemental "Compelled" { while charmed; flag controlled }
+
+ring ring_of_elemental_command_earth "Ring of Elemental Command (Earth)" {
+  rarity legendary; attunement; slot ring
+  charges 5; recharge 1d4+1 dawn
+  advantage attack when target.type == elemental
+  disadvantage attack as target when attacker.type == elemental
+  language primordial // Terran
+  resist [acid]
+  tags [earth_glide]
+  on turn_end when on_terrain(self, rock) { teleport_near(self, self) }
+  action compel "Elemental Compulsion" {
+    magic; dc 18
+    target creature other seen where it.type == elemental; range 60
+    use { if !save(target, wis) { apply(target, compelled_elemental, until: start_of(self)) } }
+  }
+  casts earthquake dc 18 charges 5
+  casts stone_shape dc 18 charges 2
+  casts stoneskin dc 18 charges 3
+  casts wall_of_stone dc 18 charges 3
+}
+
+ring ring_of_elemental_command_fire "Ring of Elemental Command (Fire)" {
+  rarity legendary; attunement; slot ring
+  charges 5; recharge 1d4+1 dawn
+  advantage attack when target.type == elemental
+  disadvantage attack as target when attacker.type == elemental
+  language primordial // Ignan
+  immune [fire]
+  action compel "Elemental Compulsion" {
+    magic; dc 18
+    target creature other seen where it.type == elemental; range 60
+    use { if !save(target, wis) { apply(target, compelled_elemental, until: start_of(self)) } }
+  }
+  casts burning_hands dc 18 charges 1
+  casts fireball dc 18 charges 2
+  casts fire_storm dc 18 charges 4
+  casts wall_of_fire dc 18 charges 3
+}
+
+ring ring_of_elemental_command_water "Ring of Elemental Command (Water)" {
+  rarity legendary; attunement; slot ring
+  charges 5; recharge 1d4+1 dawn
+  advantage attack when target.type == elemental
+  disadvantage attack as target when attacker.type == elemental
+  language primordial // Aquan
+  floor speed.swim 60
+  flag breathe_water
+  action compel "Elemental Compulsion" {
+    magic; dc 18
+    target creature other seen where it.type == elemental; range 60
+    use { if !save(target, wis) { apply(target, compelled_elemental, until: start_of(self)) } }
+  }
+  casts create_or_destroy_water dc 18 charges 1
+  casts ice_storm dc 18 charges 2
+  casts tsunami dc 18 charges 5
+  casts wall_of_ice dc 18 charges 3
+  casts water_walk dc 18 charges 2
+}
+
+ring ring_of_evasion "Ring of Evasion" {
+  rarity rare; attunement; slot ring
+  charges 3; recharge 1d3 dawn
+  reaction evade "Succeed on the Saving Throw" {
+    charges 1
+    trigger save_rolled when !success && ability == dex
+    use { succeed() }
+  }
+}
+
+ring ring_of_feather_falling "Ring of Feather Falling" {
+  rarity rare; attunement; slot ring
+  flag no_fall_damage
+  text "You descend 60 feet per round."
+}
+
+ring ring_of_free_action "Ring of Free Action" {
+  rarity rare; attunement; slot ring
+  flags [ignore_difficult free_movement]
+}
+
+ring ring_of_invisibility "Ring of Invisibility" {
+  rarity legendary; attunement; slot ring
+  action vanish_from_sight "Turn Invisible" { magic; use { apply(self, invisible_by_ring, free: true) } }
+  on end { remove(self, invisible_by_ring) }
+}
+effect invisible_by_ring "Ring of Invisibility" {
+  duration dispelled
+  conditions [invisible]
+  bonus_action appear "Become Visible" { use { remove(self, invisible_by_ring) } }
+}
+
+ring ring_of_jumping "Ring of Jumping" {
+  rarity uncommon; attunement; slot ring
+  casts jump self
+}
+
+ring ring_of_mind_shielding "Ring of Mind Shielding" {
+  rarity uncommon; attunement; slot ring
+  flag no_divination
+  text "Nobody can read your thoughts, tell whether you are lying, or learn your alignment or creature type by magic. A soul can live in the ring after death."
+  action conceal "Hide or Show the Ring" { magic; use { narrate("The ring becomes imperceptible, or perceptible again.") } }
+}
+
+ring ring_of_protection "Ring of Protection" {
+  rarity rare; attunement; slot ring
+  bonus ac 1
+  bonus save 1
+}
+
+ring ring_of_regeneration "Ring of Regeneration" {
+  rarity very_rare; attunement; slot ring
+  text "A lost body part regrows within 1d6 + 1 days."
+  on ten_minutes when self.hp > 0 { heal(self, 1d6) }
+}
+
+ring ring_of_acid_resistance "Ring of Acid Resistance" {
+  rarity rare; slot ring
+  resist [acid]
+}
+ring ring_of_cold_resistance "Ring of Cold Resistance" {
+  rarity rare; slot ring
+  resist [cold]
+}
+ring ring_of_fire_resistance "Ring of Fire Resistance" {
+  rarity rare; slot ring
+  resist [fire]
+}
+ring ring_of_force_resistance "Ring of Force Resistance" {
+  rarity rare; slot ring
+  resist [force]
+}
+ring ring_of_lightning_resistance "Ring of Lightning Resistance" {
+  rarity rare; slot ring
+  resist [lightning]
+}
+ring ring_of_necrotic_resistance "Ring of Necrotic Resistance" {
+  rarity rare; slot ring
+  resist [necrotic]
+}
+ring ring_of_poison_resistance "Ring of Poison Resistance" {
+  rarity rare; slot ring
+  resist [poison]
+}
+ring ring_of_psychic_resistance "Ring of Psychic Resistance" {
+  rarity rare; slot ring
+  resist [psychic]
+}
+ring ring_of_radiant_resistance "Ring of Radiant Resistance" {
+  rarity rare; slot ring
+  resist [radiant]
+}
+ring ring_of_thunder_resistance "Ring of Thunder Resistance" {
+  rarity rare; slot ring
+  resist [thunder]
+}
+
+ring ring_of_shooting_stars "Ring of Shooting Stars" {
+  rarity very_rare; attunement; slot ring
+  charges 6; recharge 1d6 dawn
+  casts dancing_lights
+  casts light
+  casts faerie_fire charges 1
+  action lightning_spheres "Lightning Spheres" {
+    magic; charges 2; dc 15
+    use {
+      let n = pick_number(1, 4, "number_of_spheres")
+      concentrate(1 minute)
+      apply(self, juggling_spheres, var: n)
+      for i in 1..n { create_zone(lightning_sphere, at: pick_point(120)) }
+    }
+  }
+  action shooting_stars "Shooting Stars" {
+    magic; charges 1 up_to 3; dc 15
+    use { for i in 1..charges_spent { save_half(creatures_in_cube(pick_point(60), 15), dex, 5d4 radiant) } }
+  }
+}
+effect juggling_spheres "Lightning Spheres" (n) {
+  bonus_action move_spheres "Move the Lightning Spheres" {
+    use {
+      for i in 1..n {
+        let z = my_zone(lightning_sphere, n + 1 - i) // the last first: a sphere that discharges is gone
+        if z != none { let p = pick_point(120); if feet_between(z.point, p) <= 30 { move_zone(z, p) } }
+      }
+    }
+  }
+}
+zone lightning_sphere "Sphere of Lightning" {
+  area sphere 5; affects others; light 0 30
+  on appear|enter|step_inside when sees_point(who, zone.point) {
+    let n: int = effect_on(source, juggling_spheres) != none ? get_var(effect_on(source, juggling_spheres), 0) : 4
+    save_half(who, dex, typed(n == 1 ? 4d12 : n == 2 ? 5d4 : n == 3 ? 2d6 : 2d4, lightning), 15)
+    end
+  }
+}
+
+ring ring_of_spell_storing "Ring of Spell Storing" {
+  rarity rare; attunement; slot ring
+  text "Stores up to 5 levels of spells; a newly found one holds 1d6 - 1 levels chosen by the game master."
+  action store "Cast a Spell into the Ring" {
+    magic; requires stored_levels(item) < 5 "ring_is_full"
+    target creature with_self willing; range 5
+    use { store_spell(item, target, 5 - stored_levels(item)) }
+  }
+}
+
+ring ring_of_spell_turning "Ring of Spell Turning" {
+  rarity legendary; attunement; slot ring
+  advantage save when vs_spell
+  on save_rolled when success && vs_spell && cast_slot <= 7 { protect(self) }
+  reaction turn_back "Deflect the Spell" {
+    trigger save_rolled when success && vs_spell && cast_slot <= 7 && targets_only_me && cast_by != self
+    use { bounce(cast_by) }
+  }
+}
+
+ring ring_of_swimming "Ring of Swimming" {
+  rarity uncommon; slot ring
+  floor speed.swim 40
+}
+
+ring ring_of_telekinesis "Ring of Telekinesis" {
+  rarity very_rare; attunement; slot ring
+  casts telekinesis
+}
+
+ring ring_of_the_ram "Ring of the Ram" {
+  rarity rare; attunement; slot ring
+  charges 3; recharge 1d3 dawn
+  action ram "Spectral Ram's Head" {
+    magic; charges 1 up_to 3; to_hit 7
+    target creature other seen; range 60
+    use { if spell_attack(target) { damage(target, (2 * charges_spent)d10 force); push(target, 5 * charges_spent) } }
+  }
+  action break_object "Break an Object" {
+    magic; charges 1 up_to 3
+    target object seen; range 60
+    use { note("strength_check_to_break_object", roll(1d20) + 5 * charges_spent, target) }
+  }
+}
+
+ring ring_of_three_wishes "Ring of Three Wishes" {
+  rarity legendary; slot ring
+  charges 3; used_up
+  casts wish charges 1
+}
+
+ring ring_of_warmth "Ring of Warmth" {
+  rarity uncommon; attunement; slot ring
+  on take_damage when has_type(cold) { reduce(roll(2d8)) }
+  text "You and everything you wear and carry are unharmed by temperatures of 0 degrees Fahrenheit or lower."
+  tags [withstands_cold]
+}
+
+ring ring_of_water_walking "Ring of Water Walking" {
+  rarity uncommon; slot ring
+  casts water_walk self
+}
+
+ring ring_of_x_ray_vision "Ring of X-ray Vision" {
+  rarity rare; attunement; slot ring
+  vars used = 0
+  action look_through "X-Ray Vision" {
+    magic
+    text "Penetrates 1 foot of stone, 1 inch of common metal, or 3 feet of wood or dirt; lead blocks it."
+    use {
+      if used == 1 && !save(self, con, 15) { exhaust(self) }
+      used = 1
+      apply(self, xray_vision, dur: 1 minute)
+    }
+  }
+  on long_rest { used = 0 }
+}
+effect xray_vision "X-Ray Vision" { sense xray 30 }
+
+wondrous robe_of_eyes "Robe of Eyes" {
+  rarity rare; attunement; slot body
+  advantage check.perception when relies_on_sight
+  sense darkvision 120
+  sense truesight 120
+  on after_cast as target|after_cast as observer when cast_spell == daylight && distance(self, cast_by) <= 5 { apply(self, dazzled_eyes, dc: 15, dur: 1 minute, free: true) }
+  on after_cast as target|after_cast when cast_spell == light && cast_by == self { apply(self, dazzled_eyes, dc: 11, dur: 1 minute, free: true) }
+}
+effect dazzled_eyes "Dazzled Robe of Eyes" { conditions [blinded]; save_ends con }
+
+wondrous robe_of_scintillating_colors "Robe of Scintillating Colors" {
+  rarity very_rare; attunement; slot body
+  charges 3; recharge 1d3 dawn
+  action dazzle "Scintillating Colors" {
+    magic; charges 1; dc 15
+    use {
+      each t in creatures_near(self, 30) where can_see(it, self) { if !save(t, wis) { apply(t, stunned, until: end_of(self)) } }
+      apply(self, scintillating, until: end_of(self))
+    }
+  }
+}
+effect scintillating "Scintillating Colors" {
+  light 30 30
+  disadvantage attack as target when can_see(attacker, self)
+}
+
+wondrous robe_of_stars "Robe of Stars" {
+  rarity very_rare; attunement; slot body
+  bonus save 1
+  charges 6; recharge 1d6 dusk
+  casts magic_missile level 5 charges 1
+  action enter_astral "Enter the Astral Plane" { magic; use { apply(self, on_the_astral_plane, free: true) } }
+}
+effect on_the_astral_plane "On the Astral Plane" {
+  duration dispelled
+  on begin { vanish(self) }
+  on end { come_back(self) }
+  action return "Return from the Astral Plane" { magic; use { remove(self, on_the_astral_plane) } }
+}
+
+wondrous robe_of_the_archmagi "Robe of the Archmagi" {
+  rarity legendary; attunement when level_in(sorcerer) > 0 || level_in(warlock) > 0 || level_in(wizard) > 0 "by a Sorcerer, Warlock, or Wizard"; slot body
+  set ac 15 + mod(dex) when self.armor == 0
+  advantage save when vs_spell || vs_magic
+  bonus spell_dc 2
+  bonus spell_attack 2
+}
+
+wondrous robe_of_useful_items "Robe of Useful Items" {
+  rarity uncommon; slot body
+  vars lanterns = 2, daggers = 2, mirrors = 2, poles = 2, ropes = 2, sacks = 2
+  charges 4d4
+  text "Besides two each of six common patches the robe has 4d4 random ones, which count as charges."
+  action detach "Detach a Patch" {
+    magic
+    use {
+      choose "patch" {
+        "bullseye_lantern" when lanterns > 0 { lanterns -= 1; give(self, bullseye_lantern) }
+        "dagger" when daggers > 0 { daggers -= 1; give(self, dagger) }
+        "mirror" when mirrors > 0 { mirrors -= 1; give(self, mirror) }
+        "pole" when poles > 0 { poles -= 1; give(self, pole) }
+        "rope" when ropes > 0 { ropes -= 1; give(self, rope) }
+        "sack" when sacks > 0 { sacks -= 1; give(self, sack) }
+        "another_patch" when item.charges > 0 { use_charges(item); roll_on(useful_patches) }
+      }
+      if lanterns + daggers + mirrors + poles + ropes + sacks == 0 && item.charges == 0 { turn_mundane(item) }
+    }
+  }
+}
+table useful_patches "Robe of Useful Items" {
+  dice 1d100
+  row 1..8 "a bag of 100 GP" { give(self, gold_piece, 100) }
+  row 9..15 "a silver coffer (1 foot long, 6 inches wide and deep) worth 500 GP" item@silver_coffer
+  row 16..22 "an iron door (up to 10 feet wide and 10 feet high, barred on one side) that fits itself into an opening you can reach" {
+    set_terrain(pick_point(5), 5, door_closed)
+  }
+  row 23..30 "10 gems worth 100 GP each" item@gemstone_100 * 10
+  row 31..44 "a wooden ladder (24 feet long)" item@ladder
+  row 45..51 "a Riding Horse with a Riding Saddle" { give(summon(riding_horse, at: self.point), riding_saddle) }
+  row 52..59 "an open pit (a 10-foot Cube) on the ground within 10 feet" { dig(pick_point(10), 10, 10) }
+  row 60..68 "4 Potions of Healing" item@healing_potion * 4
+  row 69..75 "a Rowboat (12 feet long)"
+  row 76..83 "a Spell Scroll containing one spell of level 1, 2, or 3 of your choice" { give_scroll(self, pick_any_spell(3, 1)) }
+  row 84..90 "2 Mastiffs" { for i in 1..2 { summon(mastiff, at: self.point) } }
+  row 91..96 "a window (2 feet by 4 feet, up to 2 feet deep) for a vertical surface you can reach"
+  row 97..100 "a Portable Ram" item@portable_ram
+}
+treasure silver_coffer "Silver Coffer" { cost 500 gp; weight 5 }
+
+rod rod_of_absorption "Rod of Absorption" {
+  rarity very_rare; attunement; slot main_hand; focus arcane; weight 3
+  charges 1d10 max 50
+  vars absorbed = 0
+  reaction absorb "Absorb a Spell" {
+    trigger cast as target when targets_only_me && cast_by != self && absorbed + cast_slot <= 50
+    use { cancel(wasted: true); absorbed += cast_slot; gain_charges(item, cast_slot) }
+  }
+  free_action convert "Convert Stored Energy into a Spell Slot" {
+    requires item.charges > 0 && highest_slot() > 0 "no_energy_or_no_spell_slots"
+    use {
+      let level = pick_number(1, min(item.charges, min(5, highest_slot())), "slot_level")
+      use_charges(item, level)
+      gain_slot(level)
+      if absorbed >= 50 && item.charges == 0 { turn_mundane(item) }
+    }
+  }
+}
+
+rod rod_of_alertness "Rod of Alertness" {
+  rarity very_rare; attunement; slot main_hand; focus arcane; weight 3
+  advantage check.perception
+  advantage init
+  casts detect_evil_and_good
+  casts detect_magic
+  casts detect_poison_and_disease
+  casts see_invisibility
+  action plant "Protective Aura" {
+    magic; uses 1 per dawn; target point ground; range 5
+    use { create_zone(planted_rod, at: point, dur: 10 minutes) }
+  }
+}
+zone planted_rod "Protective Aura" {
+  area sphere 60; light 60 60; affects allies
+  inside { bonus ac 1; bonus save 1 }
+  text "You and your allies sense the location of any Invisible creature in the Bright Light."
+  action pull_out "Pull the Rod from the Ground" { magic; use { end_zone(zone) } }
+}
+
+rod rod_of_lordly_might "Rod of Lordly Might" {
+  rarity legendary; attunement; slot main_hand; focus arcane; weight 3
+  base [mace]; magic_bonus 3; slot main_hand
+  vars button = 6
+  on begin when button == 1 { apply(self, fiery_blade, free: true) }
+  on end { remove(self, fiery_blade) }
+  bonus_action press_button "Press a Button" {
+    use {
+      remove(self, fiery_blade)
+      choose "button" {
+        "flaming_longsword" { button = 1; reshape(item, longsword); apply(self, fiery_blade, free: true) }
+        "flaming_shortsword" { button = 1; reshape(item, shortsword); apply(self, fiery_blade, free: true) }
+        "battleaxe" { button = 2; reshape(item, battleaxe) }
+        "spear" { button = 3; reshape(item, spear) }
+        "climbing_pole" { button = 4; reshape(item, mace); narrate("The rod becomes a climbing pole up to 50 feet long that bears up to 4,000 pounds.") }
+        "battering_ram" { button = 5; reshape(item, mace) }
+        "normal" { button = 6; reshape(item, mace); narrate("The rod indicates magnetic north and your approximate depth or height.") }
+      }
+    }
+  }
+  bonus attack -3 when weapon == item && button == 1 // the fiery blade is magic, but without the +3 bonus
+  bonus damage -3 when is_attack && weapon == item && button == 1
+  on damage_roll when is_attack && hit && weapon == item && button == 1 { add_damage(2d6 fire) }
+  bonus check.athletics 10 when button == 5 && task == break_down
+  on attack_done once dawn ask "drain_life" when hit && melee && weapon == item && target.hp > 0 {
+    if !save(target, con, 17) { heal(self, damage(target, 4d6 necrotic) / 2) }
+  }
+  on attack_done once dawn ask "paralyze" when hit && melee && weapon == item && target.hp > 0 {
+    if !save(target, con, 17) { apply(target, held_by_the_rod, dc: 17, dur: 1 minute, free: true) }
+  }
+  action terrify "Terrify" {
+    magic; uses 1 per dawn; dc 17
+    use { each t in creatures_near(self, 30) where can_see(self, it) { if !save(t, wis) { apply(t, haunted, dur: 1 minute) } } }
+  }
+}
+effect fiery_blade "Fiery Blade" { duration dispelled; light 40 40 }
+effect held_by_the_rod "Paralyzed by the Rod" { conditions [paralyzed]; save_ends con }
+
+rod rod_of_resurrection "Rod of Resurrection" {
+  rarity legendary; attunement; slot main_hand; focus arcane; weight 3
+  charges 5; recharge 1 dawn; fragile
+  casts heal charges 1
+  casts resurrection charges 5
+}
+
+rod rod_of_rulership "Rod of Rulership" {
+  rarity rare; attunement; slot main_hand; focus arcane; weight 3
+  action command_obedience "Command Obedience" {
+    magic; uses 1 per dawn; dc 15
+    use {
+      each t in pick(creatures_near(self, 120) where can_see(self, it), 100, "rod_of_rulership", optional: true) {
+        if !save(t, wis) { apply(t, charmed_until_harmed, dur: 8 hours) }
+      }
+    }
+  }
+}
+
+rod rod_of_security "Rod of Security" {
+  rarity very_rare; slot main_hand; focus arcane; weight 3
+  action activate "Enter the Demiplane" {
+    magic; cooldown 10 days
+    use {
+      let guests = both(self, pick(creatures_near(self, 1000000) where can_see(self, it) && is_ally(self, it), 199, "guests", optional: true))
+      let days = 200 / count(guests)
+      each t in guests { apply(t, in_the_demiplane, dur: days * 1 day, free: true) }
+    }
+  }
+}
+effect in_the_demiplane "In a Demiplane" {
+  text "A place of your choosing with enough food and water, whose environment can't harm its visitors. Nobody ages here."
+  tags [fasts_safely undispellable]
+  on begin { vanish(self) }
+  on end { come_back(self) }
+  on hour { heal(self, dice(1, hit_die()) + mod(con)) }
+  action leave "Leave the Demiplane" {
+    magic; requires self == source "only_the_owner_of_the_rod"
+    use { each t in creatures_with(in_the_demiplane, self) { remove(t, in_the_demiplane) } }
+  }
+}
+
+wondrous rope_of_climbing "Rope of Climbing" {
+  rarity uncommon
+  weight 3; slot carried
+  vars knotted = 0
+  advantage check.athletics when knotted == 1 && task == climb
+  advantage check.acrobatics when knotted == 1 && task == climb
+  text "60 feet long, holds up to 3,000 pounds; AC 20, HP 20."
+  action command "Command the Rope" {
+    magic
+    use {
+      choose "rope_of_climbing" {
+        "move" { narrate("The free end of the rope moves 10 feet each turn toward a destination within 60 feet.") }
+        "fasten" { narrate("The rope fastens itself to an object or unfastens itself.") }
+        "knot" { knotted = 1 - knotted }
+        "coil" { knotted = 0; narrate("The rope coils itself for carrying.") }
+      }
+    }
+  }
+}
+
+wondrous rope_of_entanglement "Rope of Entanglement" {
+  rarity rare
+  weight 3
+  action entangle "Entangle a Creature" {
+    magic; dc 15; requires count(creatures_with(entangled_by_rope, self)) == 0 "rope_is_in_use"
+    target creature other seen; range 20
+    use { if !save(target, dex) { apply(target, entangled_by_rope, free: true) } }
+  }
+  bonus_action release "Release the Rope" {
+    requires count(creatures_with(entangled_by_rope, self)) > 0 "nobody_is_entangled"
+    use { each t in creatures_with(entangled_by_rope, self) { remove(t, entangled_by_rope) } }
+  }
+}
+effect entangled_by_rope "Rope of Entanglement" {
+  duration dispelled
+  while restrained
+  action break_free "Escape from the Rope" { use { if check(self, best_skill(self, athletics, acrobatics), 15) { remove(self, entangled_by_rope) } } }
+}

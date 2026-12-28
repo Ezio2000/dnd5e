@@ -1,0 +1,750 @@
+// SRD 5.2.1, Gameplay Toolbox: curses, contagions, environmental effects, mental stress, poisons, traps.
+//
+// Contact with any of them is {"op": "expose", "target": ID, "effect": "sewer_plague"}. Optional: "level" for
+// traps and the like, "dc" to replace the usual DC, "actor" for the creature it came from. {"op": "apply"} skips
+// the saving throw. Weather, temperature and traps are zones:
+//   {"op": "zone", "zone": "extreme_cold", "at": [0, 0, 0, MAP]}
+//   {"op": "zone", "zone": "hidden_pit", "at": [12, 7], "level": 5}
+
+// --- custom backgrounds ----------------------------------------------------------------------------------------------
+background custom "Custom Background" {
+  text "Any three abilities, an Origin feat, two skills, a tool, and 50 GP to spend."
+  abilities [str dex con int wis cha]
+  choose feat 1 category origin
+  choose skill 2
+  choose tool 1
+  equipment a { gp 50 }
+}
+
+// --- curses ----------------------------------------------------------------------------------------------------------
+curse demonic_possession "Demonic Possession" {
+  text "Whenever the creature rolls a 1 on a D20 Test, the demonic entity takes control of it."
+  duration dispelled
+  tags [ended_by_dispel_evil]
+  save_ends cha long_rest dc 15
+  exposure { if !save(self, cha, 15) { apply(self, demonic_possession, free: true) } }
+  on d20_rolled when d20 == 1 && !has(self, demon_in_control) { apply(self, demon_in_control, linked: true) }
+}
+effect demon_in_control "Controlled by a Demon" {
+  duration dispelled
+  flag controlled
+  vars began = now
+  on turn_end when now > began { if save(self, cha, 15) { end } }
+}
+
+// --- magical contagions ----------------------------------------------------------------------------------------------
+action recuperate "Rest and Recuperation" {
+  universal
+  requires tagged(self, "contagious") "not_infected"
+  time 3 days
+  use { if save(self, con, 15) { apply(self, recuperated, dur: 1 day, free: true) } }
+}
+effect recuperated "Recuperated" { text "Advantage on saving throws to fight off a magical contagion." }
+fn fights_off(dc: int) -> bool = save(self, con, dc, adv: has(self, recuperated) ? 1 : 0)
+
+contagion cackle_fever "Cackle Fever" {
+  text "Affects Humanoids other than gnomes, 1d4 days after infection."
+  duration dispelled
+  tags [contagious]
+  vars wins = 0, since = now + roll(1d4) * 1 day
+  exposure {
+    if self.type == humanoid && !is_species(self, gnome) && !has(self, cackle_fever) &&
+       !immunized(self, "cackle_fever") && !immunized(self, "cackle_fever", from: self) {
+      if save(self, con, 10) { immunize(self, "cackle_fever") } else { apply(self, cackle_fever, free: true) }
+    }
+  }
+  on begin { create_zone(cackling_company, on: self) }
+  on hour when now >= since && !has(self, cackling) { apply(self, cackling, linked: true) }
+  on long_rest { if fights_off(13) { wins += 1; if wins >= 3 { immunize(self, "cackle_fever", 365 days, from: self); end } } }
+}
+effect cackling "Fever and Uncontrollable Laughter" {
+  duration dispelled
+  tags [keeps_exhaustion]
+  on begin { exhaust(self) }
+  on end { exhaust(self, -1) }
+  on damaged when self.exhaustion > 0 && amount > taken_type(psychic) && !has(self, helpless_with_laughter) {
+    if !save(self, con, 13) { damage(self, 1d10 psychic); apply(self, helpless_with_laughter, dur: 1 minute, dc: 13, free: true) }
+  }
+}
+effect helpless_with_laughter "Helpless with Laughter" { conditions [incapacitated]; save_ends con }
+zone cackling_company "Near Somebody with Cackle Fever" {
+  area emanation 10; affects any when who != zone.host
+  on start_inside { expose(who, cackle_fever, by: zone.host) }
+}
+
+contagion sewer_plague "Sewer Plague" {
+  text "Strikes Humanoids 1d4 days after infection. A daily save at dawn worsens or eases the fatigue."
+  duration dispelled
+  tags [contagious]
+  vars since = now + roll(1d4) * 1 day
+  exposure { if self.type == humanoid && !has(self, sewer_plague) && !save(self, con, 11) { apply(self, sewer_plague, free: true) } }
+  on hour when now >= since && !has(self, plague_ridden) { exhaust(self); apply(self, plague_ridden, linked: true) }
+  on dawn when has(self, plague_ridden) {
+    if self.exhaustion == 0 { end }
+    if fights_off(11) { exhaust(self, -1); if self.exhaustion == 0 { end } } else { exhaust(self) }
+  }
+}
+effect plague_ridden "Weakness and Restlessness" {
+  duration dispelled
+  tags [restless]
+  mult hit_die_healing 1/2
+}
+
+contagion sight_rot "Sight Rot" {
+  text "Caught from tainted water or by touch. An ointment made with an Herbalism Kit suppresses it for 24 hours; three doses cure it."
+  duration dispelled
+  tags [contagious ended_by_lesser_restoration ended_by_heal]
+  vars doses = 0, relief = 0
+  exposure {
+    if self.type in [beast humanoid] && !has(self, sight_rot) && !immunized(self, "sight_rot") {
+      if save(self, con, 15) { immunize(self, "sight_rot") } else { apply(self, sight_rot, free: true) }
+    }
+  }
+  on begin { apply(self, rotting_eyes, linked: true) }
+  on hour when relief > 0 && now >= relief {
+    relief = 0
+    if doses >= 3 { end }
+    apply(self, rotting_eyes, linked: true)
+  }
+}
+effect rotting_eyes "Rotting Eyes" { duration dispelled; conditions [blinded] }
+item eye_ointment "Eye Ointment" {
+  cost 1 gp; weight 0; consumable
+  action treat "Treat Sight Rot" {
+    utilize; target creature with_self where has(it, sight_rot); range touch
+    use {
+      let rot = effect_on(target, sight_rot)
+      let doses: int = get_var(rot, 0)
+      set_var(rot, 0, doses + 1)
+      set_var(rot, 1, now + 24 hours)
+      remove(target, rotting_eyes)
+    }
+  }
+}
+action brew_ointment "Make Eye Ointment" {
+  universal
+  requires owns(self, herbalism_kit) != none && proficient_with(self, herbalism_kit) "needs_an_herbalism_kit_and_proficiency"
+  time 1 hour
+  use { give(self, eye_ointment) }
+}
+
+// --- sentient magic items --------------------------------------------------------------------------------------------
+// Give the item's Charisma into the DC: {"op": "expose", "effect": "sentient_item_conflict", "dc": 12 + modifier}.
+table sentient_item_alignment "Sentient Item's Alignment" {
+  dice 1d100
+  row 1..15 "Lawful Good"
+  row 16..35 "Neutral Good"
+  row 36..50 "Chaotic Good"
+  row 51..63 "Lawful Neutral"
+  row 64..73 "Neutral"
+  row 74..85 "Chaotic Neutral"
+  row 86..89 "Lawful Evil"
+  row 90..96 "Neutral Evil"
+  row 97..100 "Chaotic Evil"
+}
+table sentient_item_communication "Sentient Item's Communication" {
+  dice 1d10
+  row 1..6 "Transmits emotion to the creature carrying or wielding it."
+  row 7..9 "Speaks one or more languages."
+  row 10 "Speaks one or more languages and communicates telepathically with any creature that carries or wields it."
+}
+table sentient_item_senses "Sentient Item's Senses" {
+  dice 1d4
+  row 1 "Hearing and standard vision out to 30 feet"
+  row 2 "Hearing and standard vision out to 60 feet"
+  row 3 "Hearing and standard vision out to 120 feet"
+  row 4 "Hearing and Darkvision out to 120 feet"
+}
+table sentient_item_purpose "Sentient Item's Special Purpose" {
+  dice 1d10
+  row 1 "Aligned: seeks to defeat or destroy those of a diametrically opposed alignment. Never Neutral."
+  row 2 "Bane: seeks to thwart or destroy creatures of a particular type."
+  row 3 "Creator Seeker: seeks its creator and wants to understand why it was created."
+  row 4 "Destiny Seeker: believes it and its bearer have key roles to play in future events."
+  row 5 "Destroyer: craves destruction and goads its user to fight arbitrarily."
+  row 6 "Glory Seeker: seeks renown as the greatest magic item in the world."
+  row 7 "Lore Seeker: craves knowledge or is determined to solve a mystery."
+  row 8 "Protector: seeks to defend a particular kind of creature."
+  row 9 "Soulmate Seeker: seeks another sentient magic item, perhaps one similar to itself."
+  row 10 "Templar: seeks to defend the servants and interests of a particular deity."
+}
+table sentient_item_demand "Demand of a Sentient Item" {
+  dice 1d4
+  row 1 "Chase My Dreams: pursue the item's goals to the exclusion of all other goals."
+  row 2 "Get Rid of It: dispose of anything the item finds repugnant."
+  row 3 "It's Time for a Change: the item demands to be given to someone else."
+  row 4 "Keep Me Close: the item insists on being carried or worn at all times."
+}
+hazard sentient_item_conflict "Conflict with a Sentient Item" {
+  text "The bearer acted against the item's alignment or purpose. On a failed save the item makes a demand."
+  exposure { if !save(self, cha, dc > 0 ? dc : 12) { roll_on(sentient_item_demand) } }
+}
+hazard sentient_item_control "Controlled by a Sentient Item" {
+  text "The bearer must try to follow the item's commands. The item can't try again until the next dawn."
+  while charmed
+  save_ends cha damaged
+  exposure {
+    let hard = dc > 0 ? dc : 12
+    if !save(self, cha, hard) { apply(self, sentient_item_control, dur: roll(1d12) * 1 hour, dc: hard, free: true) }
+  }
+}
+
+// --- environmental effects -------------------------------------------------------------------------------------------
+zone extreme_cold "Extreme Cold" {
+  text "0 degrees Fahrenheit or lower."
+  area map; affects any
+  inside { on hour when !resists(self, cold) && !tagged(self, "withstands_cold") { if !save(self, con, 10) { exhaust(self) } } }
+}
+zone extreme_heat "Extreme Heat" {
+  text "100 degrees Fahrenheit or higher. Water at hand (a Waterskin) keeps a creature safe."
+  area map; affects any
+  inside {
+    vars hours = 0
+    on hour {
+      hours += 1
+      if !resists(self, fire) && owns(self, waterskin) == none {
+        if !save(self, con, 4 + hours, adv: self.armor >= 2 ? -1 : 0) { exhaust(self) }
+      }
+    }
+  }
+}
+zone high_altitude "High Altitude" {
+  text "10,000 feet or higher: every hour of travel counts as two. Creatures acclimate after 30 days below 20,000 feet."
+  area map; affects any
+  inside {
+    active !immunized(self, "high_altitude")
+    tags [thin_air]
+    vars days = 0
+    on day { days += 1; if days >= 30 { immunize(self, "high_altitude", 36500 days) } }
+  }
+}
+zone deep_water "Deep Water" {
+  text "More than 100 feet deep."
+  area map; affects any
+  inside { on hour when self.in_water && speed_by(swim) == 0 { if !save(self, con, 10) { exhaust(self) } } }
+}
+zone frigid_water "Frigid Water" {
+  text "A creature can stand it for as many minutes as its Constitution score."
+  area map; affects any
+  inside {
+    vars due = now + self.con * 1 minute
+    on turn_end|ten_minutes|hour {
+      if !self.in_water { due = now + self.con * 1 minute }
+      while now >= due && !self.dead {
+        due += 1 minute
+        if !resists(self, cold) && !tagged(self, "withstands_cold") { if !save(self, con, 10) { exhaust(self) } }
+      }
+    }
+  }
+}
+zone heavy_snowfall "Heavy Snowfall" { area map; affects any; obscured light; inside { disadvantage check.perception } }
+zone sandstorm "Sandstorm" { area map; affects any; inside { disadvantage check.perception } }
+zone thin_ice "Thin Ice" {
+  text "Breaks when the total weight on a 10-foot square exceeds 3d10 x 10 pounds; below lies frigid water."
+  area cube 10; affects any
+  vars limit = roll(3d10) * 10
+  on begin|enter|start_inside {
+    let load = 0
+    each t in creatures_in(zone) where !it.flying { load += weight_of(t) }
+    if load > limit {
+      note("ice_breaks", load)
+      set_terrain(zone.point, 10, deep_water)
+      create_zone(broken_ice, at: zone.point)
+      end
+    }
+  }
+}
+zone broken_ice "Broken Ice" {
+  area cube 10; affects any
+  inside {
+    vars due = now + self.con * 1 minute
+    on turn_end|ten_minutes {
+      while now >= due && !self.dead { due += 1 minute; if !resists(self, cold) && !save(self, con, 10) { exhaust(self) } }
+    }
+  }
+}
+// The rules give no weights for creatures; these are typical for their size, plus what they carry.
+fn weight_of(t: ent) -> int =
+  t.load + (t.size == tiny ? 5 : t.size == small ? 40 : t.size == medium ? 170 : t.size == large ? 1200 : t.size == huge ? 9000 : 60000)
+
+// --- fear and mental stress ------------------------------------------------------------------------------------------
+// Levels 1 to 3: a harmless apparition, a manifestation of one's worst fears, a portal to the Abyss.
+hazard supernatural_fear "Supernatural Fear" {
+  while frightened
+  save_ends wis
+  exposure {
+    let hard = dc > 0 ? dc : 5 + 5 * min(slot, 3)
+    if !save(self, wis, hard) { apply(self, supernatural_fear, dur: 1 minute, dc: hard, free: true) }
+  }
+}
+// Levels 1 to 3: a hallucinogen, a fiendish idol, a glimpse of the Far Realm.
+hazard mental_stress "Mental Stress" {
+  exposure {
+    let level = min(slot, 3)
+    if !save(self, wis, dc > 0 ? dc : 5 + 5 * level) { damage(self, typed(dice(level == 1 ? 1 : level == 2 ? 3 : 9, 6), psychic)) }
+  }
+}
+hazard short_term_stress "Short-Term Mental Effect" {
+  text "Frightened, Incapacitated or Stunned for 1d10 minutes. Calm Emotions suppresses it."
+  tags [ended_by_lesser_restoration]
+  exposure {
+    let minutes = roll(1d10)
+    let r = roll(1d3)
+    apply(self, short_term_stress, dur: minutes * 1 minute, free: true)
+    let whole = effect_on(self, short_term_stress)
+    if r == 1 { apply(self, frightened, tied_to: whole, dur: minutes * 1 minute, free: true) }
+    else if r == 2 { apply(self, incapacitated, tied_to: whole, dur: minutes * 1 minute, free: true) }
+    else { apply(self, stunned, tied_to: whole, dur: minutes * 1 minute, free: true) }
+  }
+}
+hazard long_term_stress "Long-Term Mental Effect" {
+  text "Disadvantage on ability checks for 1d10 x 10 hours. Calm Emotions suppresses it."
+  tags [ended_by_lesser_restoration]
+  disadvantage check
+  exposure { apply(self, long_term_stress, dur: roll(1d10) * 10 hours, free: true) }
+}
+hazard indefinite_stress "Indefinite Mental Effect" {
+  text "Disadvantage on ability checks until Greater Restoration removes it. Calm Emotions suppresses it."
+  duration dispelled
+  tags [ended_by_greater_restoration]
+  disadvantage check
+}
+
+// --- mixing potions --------------------------------------------------------------------------------------------------
+table potion_miscibility "Potion Miscibility" {
+  dice 1d100
+  row 1 "Both potions lose their effects, and the mixture creates a magical explosion."
+  row 2..8 "Both potions lose their effects, and the mixture becomes an ingested poison."
+  row 9..15 "Both potions lose their effects."
+  row 16..25 "One potion loses its effect."
+  row 26..35 "Both potions work, but with their numerical effects and durations halved."
+  row 36..90 "Both potions work normally."
+  row 91..99 "Both potions work, but the numerical effects and duration of one potion are doubled."
+  row 100 "Only one potion works, but its effects are permanent."
+}
+effect lasting_vigor "Lasting Vigor" { duration dispelled; multi; vars extra = 0; bonus max_hp extra }
+bonus_action mix_potions "Mix and Drink Two Potions" {
+  universal
+  requires carried(self, 6) >= 2 "needs_two_potions"
+  use {
+    let first = pick_item(6)
+    let second = pick_item(6, except: first)
+    let r = roll_on(potion_miscibility)
+    if r <= 15 {
+      consume(first)
+      consume(second)
+      if r == 1 { damage_all(creatures_at(self.point, 5), 4d10 force) }
+      else if r <= 8 {
+        choose "mixture" {
+          "assassins_blood" { give(self, assassins_blood) }
+          "midnight_tears" { give(self, midnight_tears) }
+          "pale_tincture" { give(self, pale_tincture) }
+          "torpor" { give(self, torpor) }
+          "truth_serum" { give(self, truth_serum) }
+        }
+      }
+    }
+    else if r <= 25 {
+      let good = roll(1d2) == 1 ? first : second
+      drink(good)
+      consume(good == first ? second : first)
+    }
+    else if r <= 35 { drink(first, 1); drink(second, 1) }
+    else if r <= 90 { drink(first); drink(second) }
+    else {
+      let best = first
+      choose "enhanced_potion" { "first" { best = first } "second" { best = second } }
+      let other = best == first ? second : first
+      if r == 100 { drink(best, 255); consume(other) } else { drink(best, 4); drink(other) }
+    }
+  }
+}
+
+// --- poisons ---------------------------------------------------------------------------------------------------------
+// Contact poisons work through `expose`; ingested, inhaled and injury poisons have actions of their own.
+effect coated_weapon "Poisoned Weapon" (blade) {
+  text "Lasts until it is delivered through a wound or washed off."
+  duration dispelled
+  multi
+  vars kind = 0
+  on attack_done when weapon == blade || ammo == blade {
+    if hit && !target.is_object && (dealt_type(piercing) > 0 || dealt_type(slashing) > 0) { expose(target, kind); end }
+    if ammo == blade { end } // the arrow is gone
+  }
+}
+fn coat_weapon(kind: effect) {
+  let blade = pick_item(7)
+  if blade == none { refuse("no_weapon_to_coat") }
+  set_var(apply(self, coated_weapon, var: blade, free: true), 1, kind)
+}
+
+poison assassins_blood "Assassin's Blood" {
+  exposure {
+    if save(self, con, 10) { damage(self, half(1d12 poison)) }
+    else { damage(self, 1d12 poison); apply(self, poisoned, dur: 24 hours, free: true) }
+  }
+}
+item assassins_blood "Assassin's Blood" {
+  text "Ingested poison"; cost 150 gp; weight 0; consumable
+  action slip "Slip into Food or Drink" { utilize; target creature; range 5; use { expose(target, assassins_blood) } }
+}
+poison burnt_othur_fumes "Burnt Othur Fumes" {
+  duration dispelled
+  vars wins = 0
+  exposure { if !save(self, con, 13) { damage(self, 3d6 poison); apply(self, burnt_othur_fumes, free: true) } }
+  on turn_start { if save(self, con, 13) { wins += 1; if wins >= 3 { end } } else { damage(self, 1d6 poison) } }
+}
+item burnt_othur_fumes "Burnt Othur Fumes" {
+  text "Inhaled poison"; cost 500 gp; weight 0; consumable
+  action release "Release the Fumes" { utilize; target point; range 5; use { each t in creatures_in_cube(point, 5) { expose(t, burnt_othur_fumes) } } }
+}
+poison crawler_mucus "Crawler Mucus" {
+  while poisoned
+  conditions [paralyzed]
+  save_ends con dc 13
+  exposure { if !save(self, con, 13) { apply(self, crawler_mucus, dur: 1 minute, free: true) } }
+}
+item crawler_mucus "Crawler Mucus" {
+  text "Contact poison"; cost 200 gp; weight 0; consumable
+  action smear "Smear on an Object" { utilize; use { narrate("Whoever touches the object with exposed skin is exposed to Crawler Mucus.") } }
+}
+poison essence_of_ether "Essence of Ether" {
+  while poisoned
+  conditions [unconscious]
+  tags [shaken_awake]
+  exposure { if !save(self, con, 15) { apply(self, essence_of_ether, dur: 8 hours, free: true) } }
+  on damaged { end }
+}
+item essence_of_ether "Essence of Ether" {
+  text "Inhaled poison"; cost 300 gp; weight 0; consumable
+  action release "Release the Ether" { utilize; target point; range 5; use { each t in creatures_in_cube(point, 5) { expose(t, essence_of_ether) } } }
+}
+poison malice "Malice" {
+  while poisoned
+  conditions [blinded]
+  exposure { if !save(self, con, 15) { apply(self, malice, dur: 1 hour, free: true) } }
+}
+item malice "Malice" {
+  text "Inhaled poison"; cost 250 gp; weight 0; consumable
+  action release "Release the Powder" { utilize; target point; range 5; use { each t in creatures_in_cube(point, 5) { expose(t, malice) } } }
+}
+poison midnight_tears "Midnight Tears" {
+  text "No effect until the stroke of midnight. Anything that ends the Poisoned condition neutralizes it."
+  duration dispelled
+  tags [silent_poison]
+  exposure { apply(self, midnight_tears, free: true) }
+  on midnight { save_half(self, con, 9d6 poison, 17); end }
+}
+item midnight_tears "Midnight Tears" {
+  text "Ingested poison"; cost 1500 gp; weight 0; consumable
+  action slip "Slip into Food or Drink" { utilize; target creature; range 5; use { expose(target, midnight_tears) } }
+}
+poison oil_of_taggit "Oil of Taggit" {
+  while poisoned
+  conditions [unconscious]
+  exposure { if !save(self, con, 13) { apply(self, oil_of_taggit, dur: 24 hours, free: true) } }
+  on damaged { end }
+}
+item oil_of_taggit "Oil of Taggit" {
+  text "Contact poison"; cost 400 gp; weight 0; consumable
+  action smear "Smear on an Object" { utilize; use { narrate("Whoever touches the object with exposed skin is exposed to Oil of Taggit.") } }
+}
+poison pale_tincture "Pale Tincture" {
+  text "The damage can't be healed while the creature is Poisoned. Seven successful saves end the poison."
+  duration dispelled
+  while poisoned
+  vars wins = 0, harm = 0, due = now + 24 hours
+  exposure { if !save(self, con, 16) { apply(self, pale_tincture, free: true) } }
+  on begin { harm += damage(self, 1d6 poison) }
+  on hour when now >= due {
+    due += 24 hours
+    if save(self, con, 16) { wins += 1; if wins >= 7 { end } } else { harm += damage(self, 1d6 poison) }
+  }
+  on heal { set_healing(max(0, min(amount, self.max_hp - harm - self.hp))) }
+}
+item pale_tincture "Pale Tincture" {
+  text "Ingested poison"; cost 250 gp; weight 0; consumable
+  action slip "Slip into Food or Drink" { utilize; target creature; range 5; use { expose(target, pale_tincture) } }
+}
+poison purple_worm_poison "Purple Worm Poison" { exposure { save_half(self, con, 10d6 poison, 21) } }
+item purple_worm_poison "Purple Worm Poison" {
+  text "Injury poison"; cost 2000 gp; weight 0; consumable
+  bonus_action coat "Coat a Weapon" { use { coat_weapon(purple_worm_poison) } }
+}
+poison serpent_venom "Serpent Venom" { exposure { save_half(self, con, 3d6 poison, 11) } }
+item serpent_venom "Serpent Venom" {
+  text "Injury poison"; cost 200 gp; weight 0; consumable
+  bonus_action coat "Coat a Weapon" { use { coat_weapon(serpent_venom) } }
+}
+poison spiders_sting "Spider's Sting" {
+  while poisoned
+  exposure {
+    let margin = save_margin(self, con, 13)
+    if margin < 0 {
+      let sting = apply(self, spiders_sting, dur: 1 hour, free: true)
+      if margin <= -5 { apply(self, spider_slumber, tied_to: sting, dur: 1 hour, free: true) }
+    }
+  }
+}
+effect spider_slumber "Unconscious from Spider's Sting" { conditions [unconscious]; tags [shaken_awake]; on damaged { end } }
+item spiders_sting "Spider's Sting" {
+  text "Injury poison"; cost 200 gp; weight 0; consumable
+  bonus_action coat "Coat a Weapon" { use { coat_weapon(spiders_sting) } }
+}
+poison torpor "Torpor" {
+  while poisoned
+  mult speed 1/2
+  exposure { if !save(self, con, 15) { apply(self, torpor, dur: roll(4d6) * 1 hour, free: true) } }
+}
+item torpor "Torpor" {
+  text "Ingested poison"; cost 600 gp; weight 0; consumable
+  action slip "Slip into Food or Drink" { utilize; target creature; range 5; use { expose(target, torpor) } }
+}
+poison truth_serum "Truth Serum" {
+  text "The Poisoned creature can't knowingly communicate a lie."
+  while poisoned
+  exposure { if !save(self, con, 11) { apply(self, truth_serum, dur: 1 hour, free: true) } }
+}
+item truth_serum "Truth Serum" {
+  text "Ingested poison"; cost 150 gp; weight 0; consumable
+  action slip "Slip into Food or Drink" { utilize; target creature; range 5; use { expose(target, truth_serum) } }
+}
+poison wyvern_poison "Wyvern Poison" { exposure { save_half(self, con, 7d6 poison, 14) } }
+item wyvern_poison "Wyvern Poison" {
+  text "Injury poison"; cost 1200 gp; weight 0; consumable
+  bonus_action coat "Coat a Weapon" { use { coat_weapon(wyvern_poison) } }
+}
+
+fn venom_of(t: ent) -> itemdef =
+  t.stat_block in [monster@giant_venomous_snake monster@swarm_of_venomous_snakes monster@venomous_snake monster@flying_snake] ? item@serpent_venom
+  : t.stat_block in [monster@spider monster@giant_spider monster@giant_wolf_spider] ? item@spiders_sting
+  : t.stat_block == wyvern ? item@wyvern_poison
+  : t.stat_block == purple_worm ? item@purple_worm_poison : none
+fn harvest_from(t: ent, kind: effect) {
+  let total = check_total(self, nature)
+  if total >= 20 { give(self, venom_of(t)); immunize(t, "harvested", 36500 days, from: t) }
+  else if total <= 15 { expose(self, kind) }
+}
+fn harvest(t: ent) {
+  let what = venom_of(t)
+  if what == item@serpent_venom { harvest_from(t, serpent_venom) }
+  else if what == item@spiders_sting { harvest_from(t, spiders_sting) }
+  else if what == item@wyvern_poison { harvest_from(t, wyvern_poison) }
+  else { harvest_from(t, purple_worm_poison) }
+}
+action harvest_poison "Harvest Poison" {
+  universal
+  text "From a venomous creature that is dead. Takes 1d6 minutes and a Poisoner's Kit; a check failed by 5 or more poisons the harvester."
+  requires owns(self, poisoners_kit) != none "needs_a_poisoners_kit"
+  time 6 minutes
+  target corpse where venom_of(it) != none && !immunized(it, "harvested", from: it)
+  range 5
+  use { harvest(target) }
+}
+action milk_venom "Harvest Poison from a Helpless Creature" {
+  universal
+  requires owns(self, poisoners_kit) != none "needs_a_poisoners_kit"
+  time 6 minutes
+  target creature other where venom_of(it) != none && has(it, incapacitated) && !immunized(it, "harvested", from: it)
+  range 5
+  use { harvest(target) }
+}
+
+// --- traps -----------------------------------------------------------------------------------------------------------
+// A trap is a hidden zone. A Search or Study action within 10 feet may discover it; then anybody next to it can
+// disarm it. The zone's level (the party's) scales it: 1-4, 5-10, 11-16, 17-20.
+fn tier_of(level: int) -> int = level >= 17 ? 4 : level >= 11 ? 3 : level >= 5 ? 2 : 1
+fn by_tier(level: int, a: int, b: int, c: int, d: int) -> int =
+  tier_of(level) == 1 ? a : tier_of(level) == 2 ? b : tier_of(level) == 3 ? c : d
+
+zone collapsing_roof "Collapsing Roof" {
+  text "Deadly trap: a trip wire brings down an unstable section of ceiling."
+  tags [trap]; secret; detect perception 11
+  area cube 10; affects any
+  on enter when zone.secret && !who.flying {
+    note("trap_sprung")
+    save_half(creatures_in(zone), dex, typed(dice(by_tier(zone.level, 2, 4, 10, 18), 10), bludgeoning), by_tier(zone.level, 13, 15, 17, 19))
+    create_zone(fallen_rubble, at: zone.point)
+    end
+  }
+  action cut_wire "Cut the Trip Wire" { offered; utilize; use { end_zone(zone) } }
+}
+zone fallen_rubble "Rubble" { area cube 10; affects any; difficult }
+
+zone falling_net "Falling Net" {
+  text "Nuisance trap: a trip wire drops a weighted Net on whoever crosses it."
+  tags [trap]; secret; detect perception 11
+  area cube 10; affects any
+  on enter when zone.secret && !who.flying {
+    note("trap_sprung")
+    let dc = by_tier(zone.level, 10, 12, 14, 16)
+    if who.size < huge && !save(who, dex, dc) { apply(who, netted, dc: dc, free: true) }
+    end
+  }
+  action cut_wire "Cut the Trip Wire" { offered; utilize; use { end_zone(zone) } }
+}
+action set_falling_net "Set a Falling Net Trap" {
+  universal
+  requires owns(self, thieves_tools) != none && owns(self, net) != none "needs_thieves_tools_and_a_net"
+  time 10 minutes
+  target point ground
+  range 5
+  use { if check(self, sleight_of_hand, 13) { create_zone(falling_net, at: point); consume(owns(self, net)) } }
+}
+
+zone fire_casting_statue "Fire-Casting Statue" {
+  text "Deadly trap: a pressure plate makes a statue exhale flames. The Cone starts at the plate and points where the zone points."
+  tags [trap]; secret; detect perception 15
+  area cube 5; affects any; once_per_turn
+  on begin { create_zone(glyph, at: zone.point) }
+  on enter|start_inside when !who.flying {
+    note("trap_sprung")
+    reveal_zone(zone)
+    let flames = create_zone(statue_flames, at: zone.point, facing: zone, size: by_tier(zone.level, 15, 30, 60, 120))
+    let hurt = both(who, creatures_in(flames))
+    end_zone(flames)
+    save_half(hurt, dex, typed(dice(by_tier(zone.level, 2, 4, 10, 18), 10), fire), 15)
+  }
+  zone glyph "Glyph on the Statue" {
+    text "A tiny glyph on the statue. Studying it (Arcana, DC 15) tells that it means fire; defacing it with a sharp tool disarms the trap."
+    secret; detect perception 10
+    area cube 5; affects any
+    action study_glyph "Study the Glyph" { offered; use { if check(self, arcana, 15) { note("glyph_means_fire") } } }
+    action deface_glyph "Deface the Glyph" {
+      offered; utilize
+      use { let trap = nearest_zone(fire_casting_statue, 10); if trap != none { end_zone(trap) }; end_zone(zone) }
+    }
+  }
+  action wedge_plate "Wedge the Pressure Plate" {
+    offered; utilize; requires owns(self, iron_spikes) != none "needs_an_iron_spike"
+    use { end_zone(zone) }
+  }
+}
+zone statue_flames "Magical Flames" { area cone 15; affects any }
+
+zone hidden_pit "Hidden Pit" {
+  text "Nuisance trap: a hinged lid swings open under whoever steps on it."
+  tags [trap]; secret; detect investigation 15
+  area cube 10; affects any
+  on enter when (zone.secret || forced) && !who.flying {
+    note("trap_sprung")
+    set_terrain(zone.point, 10, smooth_pit)
+    dig(zone.point, 10, by_tier(zone.level, 10, 30, 60, 120))
+    end
+  }
+  action wedge_lid "Wedge the Lid Shut" {
+    offered; utilize; requires owns(self, iron_spikes) != none "needs_an_iron_spike"
+    use { end_zone(zone) }
+  }
+}
+zone spiked_pit "Spiked Pit" {
+  text "Deadly trap: a hidden pit with sharpened spikes at the bottom."
+  tags [trap]; secret; detect investigation 15
+  area cube 10; affects any
+  on enter when (zone.secret || forced) && !who.flying {
+    note("trap_sprung")
+    let falling = creatures_in(zone) where !it.flying
+    set_terrain(zone.point, 10, smooth_pit)
+    dig(zone.point, 10, by_tier(zone.level, 10, 30, 60, 120))
+    each t in falling { damage(t, typed(dice(by_tier(zone.level, 2, 3, 8, 13), 8), piercing)) }
+    end
+  }
+  action wedge_lid "Wedge the Lid Shut" {
+    offered; utilize; requires owns(self, iron_spikes) != none "needs_an_iron_spike"
+    use { end_zone(zone) }
+  }
+}
+
+zone poisoned_darts "Poisoned Darts" {
+  text "Deadly trap: darts fly across a pressure plate, up to three times. Their path is a Line through the plate where the zone points."
+  tags [trap]; secret; detect perception 15
+  area cube 5; affects any; once_per_turn
+  vars volleys = 0
+  on enter when !who.flying {
+    volleys += 1
+    note("trap_sprung", volleys)
+    let path = create_zone(dart_path, at: zone.point, facing: zone)
+    let hit = both(who, creatures_in(path))
+    end_zone(path)
+    each t in hit {
+      if !save(t, dex, 13) { damage(t, typed(dice(roll(1d3) * by_tier(zone.level, 1, 2, 4, 7), 6), poison)) }
+    }
+    if volleys >= 3 { end }
+  }
+  action plug_holes "Plug the Holes" { offered; utilize; use { end_zone(zone) } }
+  action wedge_plate "Wedge the Pressure Plate" {
+    offered; utilize; requires owns(self, iron_spikes) != none "needs_an_iron_spike"
+    use { end_zone(zone) }
+  }
+}
+zone dart_path "Path of the Darts" { area line 30 5; affects any }
+
+// {"op": "expose", "target": ID, "effect": "poisoned_needle", "level": N} when a lock is opened without its key.
+hazard poisoned_needle "Poisoned Needle" {
+  text "Nuisance trap in a lock: found with DC 15 Perception, disarmed with DC 15 Sleight of Hand; failing springs it."
+  exposure {
+    let dc = by_tier(slot, 11, 13, 15, 17)
+    let n = by_tier(slot, 1, 2, 4, 10)
+    if save(self, con, dc) { damage(self, half(typed(dice(n, 10), poison))) }
+    else { damage(self, typed(dice(n, 10), poison)); apply(self, poisoned, dur: 1 hour, free: true) }
+  }
+}
+
+zone rolling_stone_trap "Rolling Stone" {
+  text "A pressure plate releases an orb of solid stone, which rolls where the zone points until it hits a wall."
+  tags [trap]; secret; detect investigation 15
+  area cube 5; affects any
+  on enter when !who.flying {
+    note("trap_sprung")
+    let stone = summon(rolling_stone, at: zone.point)
+    apply(stone, rolling, var: facing(zone), free: true)
+    join_combat(stone)
+    end
+  }
+  action wedge_plate "Wedge the Pressure Plate" {
+    offered; utilize; requires owns(self, iron_spikes) != none "needs_an_iron_spike"
+    use { end_zone(zone) }
+  }
+}
+monster rolling_stone "Rolling Stone" {
+  text "A 5-foot-radius orb of solid stone."
+  size large; type construct; alignment unaligned
+  ac 17; init +8; hp 100; threshold 10
+  speed 60
+  abilities 20 1 10 1 1 1
+  immune [poison psychic]
+  immune_condition [blinded charmed deafened exhaustion frightened grappled incapacitated paralyzed petrified poisoned prone restrained stunned unconscious]
+  senses passive 1
+  languages none
+  cr 0 xp 0 pb 2
+  trait heavy_orb "Solid Stone" { flags [shared_space cant_be_moved cant_attack no_reaction] }
+}
+effect rolling "Rolling" (dir) {
+  duration dispelled
+  vars slowed = 0
+  on begin { create_zone(crushing_path, on: self) }
+  on turn_start {
+    let left = 60 - slowed
+    if left <= 0 { note("stone_stops"); end }
+    while left > 0 {
+      if !step(self, dir) { note("stone_stops"); end }
+      left -= 5
+    }
+  }
+}
+zone crushing_path "Under the Rolling Stone" {
+  area emanation 0; affects any when who != zone.host; once_per_turn; difficult
+  on enter { if !save(who, dex, 15) { damage(who, 10d10 bludgeoning); apply(who, prone, free: true) } }
+}
+action slow_the_stone "Slow the Rolling Stone" {
+  universal
+  target creature other where has(it, rolling)
+  range touch
+  use {
+    if check(self, athletics, 20) {
+      let r = effect_on(target, rolling)
+      let slowed: int = get_var(r, 1)
+      set_var(r, 1, slowed + 15)
+    }
+  }
+}

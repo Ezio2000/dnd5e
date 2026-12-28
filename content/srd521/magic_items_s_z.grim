@@ -1,0 +1,812 @@
+// SRD 5.2.1 magic items: Magic items, S to Z.
+
+wondrous scarab_of_protection "Scarab of Protection" {
+  rarity legendary; attunement; slot neck
+  weight 0; slot carried; charges 12; used_up
+  bonus ac 1
+  advantage save when vs_spell
+  reaction preserve "Turn a Failed Save into a Success" {
+    charges 1
+    trigger save_rolled when !success && ((vs_spell && cast_spell != none && cast_spell.school == necromancy) || (opponent != none && opponent.type == undead))
+    use { succeed() }
+  }
+}
+
+weapon scimitar_of_speed "Scimitar of Speed" {
+  rarity very_rare; attunement; base [scimitar]; slot main_hand
+  magic_bonus 2
+  bonus_action quick_strike "Attack with the Scimitar of Speed" {
+    target any other; range touch
+    use { strike(self, target, with: item) }
+  }
+}
+
+wondrous sending_stones "Sending Stones" {
+  rarity uncommon
+  weight 0; slot carried
+  text "Created in pairs: the target of the spell is the bearer of the other stone."
+  casts sending uses 1 per dawn
+}
+
+armor sentinel_shield "Sentinel Shield" {
+  rarity uncommon; base shield; slot off_hand
+  advantage init
+  advantage check.perception
+}
+
+armor shield_1 "+1 Shield" {
+  rarity uncommon; base shield; slot off_hand
+  magic_bonus 1
+}
+
+armor shield_2 "+2 Shield" {
+  rarity rare; base shield; slot off_hand
+  magic_bonus 2
+}
+
+armor shield_3 "+3 Shield" {
+  rarity very_rare; base shield; slot off_hand
+  magic_bonus 3
+}
+
+armor shield_of_missile_attraction "Shield of Missile Attraction" {
+  rarity rare; attunement; base shield; slot off_hand
+  cursed
+  resist all when is_attack && ranged && with_weapon
+  on begin { apply(self, missile_attraction, free: true) }
+}
+curse missile_attraction "Missile Attraction" {
+  text "Taking off the shield doesn't end the curse."
+  duration dispelled
+  on attack_declared as observer when ranged && with_weapon && target != self && distance(self, target) <= 10 { redirect_attack(self) }
+}
+
+armor shield_of_the_cavalier "Shield of the Cavalier" {
+  rarity very_rare; attunement; base shield; slot off_hand
+  magic_bonus 2
+  action forceful_bash "Forceful Bash" {
+    cost attack; to_hit self.pb + mod(str)
+    target any other; range 5
+    use {
+      if spell_attack(target, melee: true) {
+        damage(target, typed(2d6 + 2 + mod(str), force))
+        if !target.is_object {
+          if confirm("push_with_shield", target) { push(target, 10) }
+          if target.size <= self.size && confirm("knock_down", target) { apply(target, prone) }
+        }
+      }
+    }
+  }
+  reaction protective_field "Protective Field" {
+    uses 1 per dawn
+    trigger attack_declared as target | attack_declared as observer when is_ally(self, target) && target != self && distance(self, target) <= 5 && can_see(self, target)
+    use { put_up_the_field(); cancel() }
+  }
+  reaction field_against_area "Protective Field against an Area of Effect" {
+    shares protective_field
+    trigger save_rolled when by_area | save_rolled as observer when by_area && is_ally(self, roller) && roller != self && distance(self, roller) <= 5 && can_see(self, roller)
+    use { protect(both(self, creatures_near(self, 5) where it.size <= medium)); put_up_the_field(); succeed() }
+  }
+}
+fn put_up_the_field() {
+  concentrate(1 minute)
+  create_zone(protective_field, at: self.point)
+}
+zone protective_field "Protective Field" { area sphere 5; affects any; blocks_move; confines; expels; blocks_line; wards_spells 9 }
+
+wondrous slippers_of_spider_climbing "Slippers of Spider Climbing" {
+  rarity uncommon; attunement; slot feet
+  speed_equal climb
+  flag spider_climb
+  text "Doesn't work on slippery surfaces such as ice or oil."
+}
+
+wondrous sovereign_glue "Sovereign Glue" {
+  rarity legendary
+  weight 1; charges 1d6 + 1; used_up
+  action apply_glue "Apply an Ounce of Glue" {
+    utilize; charges 1
+    use { narrate("The glue covers 1 square foot and sets in 1 minute. Only Universal Solvent, Oil of Etherealness or a Wish can break the bond.") }
+  }
+}
+
+armor spellguard_shield "Spellguard Shield" {
+  rarity very_rare; attunement; base shield; slot off_hand
+  advantage save when vs_spell || vs_magic
+  disadvantage attack as target when with_spell
+}
+
+wondrous sphere_of_annihilation "Sphere of Annihilation" {
+  rarity legendary
+  weight 0
+  action place "Bring the Sphere into Play" { magic; target point; range 60; use { create_zone(annihilation_sphere, at: point); consume(item) } }
+}
+tag control_sphere "Controlling a Sphere of Annihilation"
+zone annihilation_sphere "Sphere of Annihilation" {
+  text "A 2-foot-diameter hole in the multiverse that obliterates all matter. Contact with a planar portal or an extradimensional space has unpredictable results."
+  area cube 5; affects any
+  on appear|enter|step_inside { if !save(who, dex, 19) { obliterate(who) } }
+}
+fn obliterate(t: ent) {
+  damage(t, 8d10 force)
+  if t.hp == 0 { destroy(t) }
+}
+fn control_check(z: zone) -> bool {
+  if z.source != none && z.source != self { remove(z.source, controls_the_sphere) }
+  return check(self, arcana, 25, task: control_sphere)
+}
+action control_the_sphere "Control the Sphere of Annihilation" {
+  universal; magic
+  requires nearest_zone(annihilation_sphere, 60) != none "no_sphere_nearby"
+  use {
+    let z = nearest_zone(annihilation_sphere, 60)
+    if control_check(z) { take_over(z, self); apply(self, controls_the_sphere, until: start_of(self), free: true) }
+    else { pull_zone(z, self.point, 10) }
+  }
+}
+effect controls_the_sphere "Controls a Sphere of Annihilation" {
+  on end { if my_zone(annihilation_sphere) != none { take_over(my_zone(annihilation_sphere), none) } }
+  bonus_action move_sphere "Move the Sphere of Annihilation" {
+    use {
+      let dir = pick_direction()
+      let steps = pick_number(1, max(1, mod(int)), "steps_of_5_feet")
+      for i in 1..steps { shift_zone(my_zone(annihilation_sphere), 5, dir) }
+    }
+  }
+  action steer_with_talisman "Move the Sphere with the Talisman" {
+    magic; requires wears(self, talisman_of_the_sphere) "needs_the_talisman"
+    use { for i in 1..(2 + 2 * max(0, mod(int))) { if confirm("move_5_feet") { shift_zone(my_zone(annihilation_sphere), 5, pick_direction()) } else { break } } }
+  }
+}
+table sphere_interactions "Sphere of Annihilation and Portals" {
+  dice 1d100
+  row 1..50 "The sphere is destroyed."
+  row 51..85 "The sphere moves through the portal or into the extradimensional space."
+  row 86..100 "A spatial rift sends the sphere and each creature and object within 180 feet of it to a random plane of existence."
+}
+
+staff staff_of_charming "Staff of Charming" {
+  rarity rare; attunement when level_in(bard) > 0 || level_in(cleric) > 0 || level_in(druid) > 0 || level_in(sorcerer) > 0 || level_in(warlock) > 0 || level_in(wizard) > 0 "by a Bard, Cleric, Druid, Sorcerer, Warlock, or Wizard"; slot main_hand; base [quarterstaff]; focus arcane; weight 4
+  charges 10; recharge 1d8+2 dawn; fragile
+  casts charm_person charges 1
+  casts command charges 1
+  casts comprehend_languages charges 1
+  reaction reflect "Reflect Enchantment" {
+    charges 1
+    trigger save_rolled when success && vs_spell && cast_spell != none && cast_spell.school == enchantment && targets_only_me && cast_by != self
+    use { bounce(cast_by) }
+  }
+  on save_rolled once dawn ask "resist_enchantment" when !success && vs_spell && cast_spell != none && cast_spell.school == enchantment && targets_only_me { succeed() }
+}
+
+staff staff_of_fire "Staff of Fire" {
+  rarity very_rare; attunement when level_in(druid) > 0 || level_in(sorcerer) > 0 || level_in(warlock) > 0 || level_in(wizard) > 0 "by a Druid, Sorcerer, Warlock, or Wizard"; slot main_hand; base [quarterstaff]; focus arcane; weight 4
+  charges 10; recharge 1d6+4 dawn; fragile
+  resist [fire]
+  casts burning_hands charges 1
+  casts fireball charges 3
+  casts wall_of_fire charges 4
+}
+
+staff staff_of_frost "Staff of Frost" {
+  rarity very_rare; attunement when level_in(druid) > 0 || level_in(sorcerer) > 0 || level_in(warlock) > 0 || level_in(wizard) > 0 "by a Druid, Sorcerer, Warlock, or Wizard"; slot main_hand; base [quarterstaff]; focus arcane; weight 4
+  charges 10; recharge 1d6+4 dawn; fragile
+  resist [cold]
+  casts cone_of_cold charges 5
+  casts fog_cloud charges 1
+  casts ice_storm charges 4
+  casts wall_of_ice charges 4
+}
+
+staff staff_of_healing "Staff of Healing" {
+  rarity rare; attunement when level_in(bard) > 0 || level_in(cleric) > 0 || level_in(druid) > 0 "by a Bard, Cleric, or Druid"; slot main_hand; base [quarterstaff]; focus arcane; weight 4
+  charges 10; recharge 1d6+4 dawn; fragile
+  casts cure_wounds charges 1 per_level 1 max 4
+  casts lesser_restoration charges 2
+  casts mass_cure_wounds charges 5
+}
+
+staff staff_of_power "Staff of Power" {
+  rarity very_rare; attunement when level_in(sorcerer) > 0 || level_in(warlock) > 0 || level_in(wizard) > 0 "by a Sorcerer, Warlock, or Wizard"; slot main_hand; base [quarterstaff]; focus arcane; weight 4
+  magic_bonus 2; charges 20; recharge 2d8+4 dawn
+  on_empty {
+    let r = roll(1d20)
+    if r == 1 { note("loses_its_magic"); turn_into(item, weapon_2) }
+    if r == 20 { gain_charges(item, roll(1d8) + 2) }
+  }
+  bonus ac 2
+  bonus save 2
+  bonus spell_attack 2
+  casts cone_of_cold charges 5
+  casts fireball level 5 charges 5
+  casts globe_of_invulnerability charges 6
+  casts hold_monster charges 5
+  casts levitate charges 2
+  casts lightning_bolt level 5 charges 5
+  casts magic_missile charges 1
+  casts ray_of_enfeeblement charges 1
+  casts wall_of_force charges 5
+  action retributive_strike "Retributive Strike" { magic; use { break_staff(item, 4) } }
+}
+fn break_staff(staff: item, per_charge: int) {
+  let n = staff.charges
+  let near = creatures_near(self, 30)
+  consume(staff)
+  if roll(1d100) <= 50 { send_away(self) } else { damage(self, typed(dice(0, 1) + 16 * n, force)) }
+  save_half(near, dex, typed(dice(0, 1) + per_charge * n, force), 17)
+}
+
+staff staff_of_striking "Staff of Striking" {
+  rarity very_rare; attunement; slot main_hand; base [quarterstaff]; focus arcane; weight 4
+  magic_bonus 3; charges 10; recharge 1d6+4 dawn
+  on_empty { if roll(1d20) == 1 { turn_mundane(item) } }
+  on damage_roll ask "staff_of_striking" when is_attack && hit && melee && weapon == item && item.charges > 0 {
+    let n = pick_number(1, min(3, item.charges), "charges")
+    if use_charges(item, n) { add_damage((n)d6 force) }
+  }
+}
+
+staff staff_of_swarming_insects "Staff of Swarming Insects" {
+  rarity rare; attunement when level_in(bard) > 0 || level_in(cleric) > 0 || level_in(druid) > 0 || level_in(sorcerer) > 0 || level_in(warlock) > 0 || level_in(wizard) > 0 "by a Bard, Cleric, Druid, Sorcerer, Warlock, or Wizard"; slot main_hand; base [quarterstaff]; focus arcane; weight 4
+  charges 10; recharge 1d6+4 dawn; fragile
+  casts giant_insect charges 4
+  casts insect_plague charges 5
+  action insect_cloud "Insect Cloud" { magic; charges 1; use { create_zone(insect_cloud, on: self, dur: 10 minutes) } }
+}
+zone insect_cloud "Cloud of Insects" { tags [wind_disperses]; area emanation 30; affects others; obscured heavy }
+
+staff staff_of_the_magi "Staff of the Magi" {
+  rarity legendary; attunement when level_in(sorcerer) > 0 || level_in(warlock) > 0 || level_in(wizard) > 0 "by a Sorcerer, Warlock, or Wizard"; slot main_hand; base [quarterstaff]; focus arcane; weight 4
+  magic_bonus 2; charges 50; recharge 4d6+2 dawn
+  on_empty { if roll(1d20) == 20 { gain_charges(item, roll(1d12) + 1) } }
+  bonus spell_attack 2
+  advantage save when vs_spell
+  reaction absorb "Absorb a Spell" {
+    trigger cast as target when targets_only_me && cast_by != self
+    use {
+      cancel(wasted: true)
+      if item.charges + cast_slot > 50 { break_staff(item, 6) } else { gain_charges(item, cast_slot) }
+    }
+  }
+  casts arcane_lock
+  casts conjure_elemental charges 7
+  casts detect_magic
+  casts dispel_magic charges 3
+  casts enlarge_reduce
+  casts fireball level 7 charges 7
+  casts flaming_sphere charges 2
+  casts ice_storm charges 4
+  casts invisibility charges 2
+  casts knock charges 2
+  casts light
+  casts lightning_bolt level 7 charges 7
+  casts mage_hand
+  casts passwall charges 5
+  casts plane_shift charges 7
+  casts protection_from_evil_and_good
+  casts telekinesis charges 5
+  casts wall_of_fire charges 4
+  casts web charges 2
+  action retributive_strike "Retributive Strike" { magic; use { break_staff(item, 6) } }
+}
+
+staff staff_of_the_python "Staff of the Python" {
+  rarity uncommon; attunement; slot main_hand; base [quarterstaff]; focus arcane; weight 4
+  action become_snake "Throw the Staff" {
+    magic; cooldown 0; target point ground; range 10
+    requires count(summons_of(self) where has(it, staff_snake)) == 0 "already_a_snake"
+    use { apply(summon(giant_constrictor_snake, at: point), staff_snake, free: true) }
+  }
+  bonus_action become_staff "Turn the Snake Back into a Staff" {
+    requires count(summons_of(self) where has(it, staff_snake)) > 0 "not_a_snake"
+    use {
+      each t in summons_of(self) where has(it, staff_snake) { dismiss(t) }
+      cool_down(staff_of_the_python.become_snake, 1 hour)
+    }
+  }
+}
+effect staff_snake "Staff of the Python" { duration dispelled; on zero_hp { note("staff_shatters", 0, source); consume(item) } }
+
+staff staff_of_the_woodlands "Staff of the Woodlands" {
+  rarity rare; attunement when level_in(druid) > 0 "by a Druid"; slot main_hand; base [quarterstaff]; focus arcane; weight 4
+  magic_bonus 2; charges 6; recharge 1d6 dawn
+  on_empty { if roll(1d20) == 1 { turn_mundane(item) } }
+  bonus spell_attack 2
+  casts animal_friendship charges 1
+  casts awaken charges 5
+  casts barkskin charges 2
+  casts locate_animals_or_plants charges 2
+  casts pass_without_trace charges 2
+  casts speak_with_animals charges 1
+  casts speak_with_plants charges 3
+  casts wall_of_thorns charges 6
+  action tree_form "Tree Form" {
+    magic; charges 1; target point ground; range 5
+    use { hand_over(item, summon(woodland_tree, at: point)) } // the tree is the staff
+  }
+}
+object woodland_tree "Staff of the Woodlands (Tree)" {
+  text "A healthy tree, 60 feet tall with a trunk 5 feet in diameter. It radiates a faint aura of Transmutation magic."
+  size medium; ac 15; hp 60; speed 0; abilities 1 1 10 1 1 1
+  action revert "Return the Staff to Its Normal Form" {
+    magic
+    use { hand_over(owns(thing, staff_of_the_woodlands), self); dismiss(thing) }
+  }
+}
+
+staff staff_of_thunder_and_lightning "Staff of Thunder and Lightning" {
+  rarity very_rare; attunement; slot main_hand; base [quarterstaff]; focus arcane; weight 4
+  magic_bonus 2
+  on damage_roll once dawn ask "lightning" when is_attack && hit && melee && weapon == item { add_damage(2d6 lightning) }
+  on attack_done once dawn ask "thunder" when hit && melee && weapon == item && target.hp > 0 {
+    if !save(target, con, 17) { apply(target, stunned, until: end_of(self)) }
+  }
+  bonus_action thunder_and_lightning "Thunder and Lightning" {
+    uses 1 per dawn
+    trigger attack_done when hit && melee && weapon == item && target.hp > 0
+    use { damage(target, 2d6 lightning); if !save(target, con, 17) { apply(target, stunned, until: end_of(self)) } }
+  }
+  action lightning_strike "Lightning Strike" {
+    magic; uses 1 per dawn; dc 17
+    area line 120 5
+    use { save_half(targets, dex, 9d6 lightning) }
+  }
+  action thunderclap "Thunderclap" {
+    magic; uses 1 per dawn; dc 17
+    area emanation 60
+    use { each t in save_half(targets, con, 2d6 thunder) { apply(t, deafened, dur: 1 minute) } }
+  }
+}
+
+staff staff_of_withering "Staff of Withering" {
+  rarity rare; attunement; slot main_hand; base [quarterstaff]; focus arcane; weight 4
+  charges 3; recharge 1d3 dawn
+  on damage_roll ask "withering" when is_attack && hit && melee && weapon == item && item.charges > 0 {
+    if use_charges(item) {
+      add_damage(2d10 necrotic)
+      if !save(target, con, 15) { apply(target, withered, dur: 1 hour, free: true) }
+    }
+  }
+}
+effect withered "Withered" { disadvantage check.str; disadvantage check.con; disadvantage save.str; disadvantage save.con }
+
+wondrous stone_of_controlling_earth_elementals "Stone of Controlling Earth Elementals" {
+  rarity rare
+  weight 5
+  action summon_elemental "Summon an Earth Elemental" {
+    magic; uses 1 per dawn; target point; range 30
+    use { call_creature(earth_elemental, point, 1 hour, 1) }
+  }
+}
+
+wondrous stone_of_good_luck "Stone of Good Luck (Luckstone)" {
+  rarity uncommon; attunement
+  weight 0; slot carried
+  bonus check 1
+  bonus save 1
+}
+
+weapon sun_blade "Sun Blade" {
+  rarity rare; attunement; base [longsword]; slot main_hand
+  magic_bonus 2; props [finesse]
+  vars shining = 0, reach_of_light = 15
+  bonus_action toggle_blade "Blade of Radiance On or Off" {
+    use { shining = 1 - shining; if shining == 1 { apply(self, blade_of_sunlight, var: reach_of_light, free: true) } else { remove(self, blade_of_sunlight) } }
+  }
+  action adjust_light "Adjust the Sunlight" {
+    magic; requires shining == 1 "blade_is_off"
+    use {
+      choose "sun_blade" {
+        "brighter" when reach_of_light < 30 { reach_of_light += 5 }
+        "dimmer" when reach_of_light > 10 { reach_of_light -= 5 }
+      }
+      apply(self, blade_of_sunlight, var: reach_of_light, free: true)
+    }
+  }
+  on begin when shining == 1 { apply(self, blade_of_sunlight, var: reach_of_light, free: true) }
+  on end { remove(self, blade_of_sunlight) }
+  on attack_declared when weapon == item && shining == 0 { cancel() } // a hilt without a blade
+  on damage_roll when is_attack && hit && weapon == item {
+    set_damage_type(radiant)
+    if target.type == undead { add_damage(1d8 radiant) }
+  }
+}
+effect blade_of_sunlight "Blade of Sunlight" (feet) { duration dispelled; tags [sunlight]; light feet feet }
+
+weapon sword_of_life_stealing "Sword of Life Stealing" {
+  rarity rare; attunement; base [glaive greatsword longsword rapier scimitar shortsword]; slot main_hand
+  on damage_roll when is_attack && hit && weapon == item && attack_die == 20 && !(target.type in [construct undead]) {
+    add_damage(typed(dice(0, 1) + 15, necrotic))
+  }
+  on attack_done when hit && weapon == item && attack_die == 20 && dealt_type(necrotic) > 0 { temp_hp(self, dealt_type(necrotic)) }
+}
+
+weapon sword_of_sharpness "Sword of Sharpness" {
+  rarity very_rare; attunement; base [glaive greatsword longsword scimitar]; slot main_hand
+  on damage_roll when is_attack && hit && weapon == item && target.is_object { maximize() }
+  on damage_roll when is_attack && hit && weapon == item && attack_die == 20 && !target.is_object { add_damage(typed(dice(0, 1) + 14, slashing)) }
+  on attack_done when hit && weapon == item && attack_die == 20 && !target.is_object { exhaust(target) }
+}
+
+weapon sword_of_wounding "Sword of Wounding" {
+  rarity rare; attunement; base [glaive greatsword longsword rapier scimitar shortsword]; slot main_hand
+  on damage_roll when is_attack && hit && weapon == item && !target.is_object { add_damage(2d6 necrotic) }
+  on attack_done when hit && weapon == item && !target.is_object && target.hp > 0 {
+    if !save(target, con, 15) { apply(target, wounded_beyond_healing, dc: 15, dur: 1 hour, free: true) }
+  }
+}
+effect wounded_beyond_healing "Wound That Won't Heal" { flag no_heal; save_ends con }
+
+wondrous talisman_of_pure_good "Talisman of Pure Good" {
+  rarity legendary; attunement when level_in(cleric) > 0 || level_in(paladin) > 0 "by a Cleric or Paladin"; slot neck
+  charges 7; used_up; focus holy
+  bonus spell_attack 2
+  while_carried { on begin|turn_end when self.type in [fiend undead] { damage(self, 8d6 radiant) } }
+  action pure_rebuke "Pure Rebuke" {
+    magic; charges 1; dc 20
+    target creature other seen where !it.flying; range 120
+    use { fissure_swallows(target, target.type in [fiend undead]) }
+  }
+}
+fn fissure_swallows(t: ent, worse: bool) {
+  if save(t, dex, 20, worse ? -1 : 0) { damage(t, 4d6 psychic) } else { destroy(t) }
+}
+
+wondrous talisman_of_the_sphere "Talisman of the Sphere" {
+  rarity legendary; attunement; slot neck
+  text "Advantage on Intelligence (Arcana) checks to control a Sphere of Annihilation, and a Magic action to move it 10 feet plus 10 times your Intelligence modifier, not necessarily in a straight line."
+  advantage check.arcana when task == control_sphere
+}
+
+wondrous talisman_of_ultimate_evil "Talisman of Ultimate Evil" {
+  rarity legendary; attunement; slot neck
+  charges 6; used_up; focus holy
+  bonus spell_attack 2
+  while_carried { on begin|turn_end when !(self.type in [fiend undead]) { damage(self, 8d6 necrotic) } }
+  action ultimate_end "Ultimate End" {
+    magic; charges 1; dc 20
+    target creature other seen where !it.flying; range 120
+    use { fissure_swallows(target, target.type == celestial) }
+  }
+}
+
+weapon thunderous_greatclub "Thunderous Greatclub" {
+  rarity very_rare; attunement; base [greatclub]; slot main_hand
+  floor ability.str 20
+  on damage_roll when is_attack && hit && weapon == item { add_damage(typed(target.is_object ? 3d8 : 1d8, thunder)) }
+  action clap_of_thunder "Clap of Thunder" {
+    magic; dc 15
+    area cone 30
+    text "Audible out to 300 feet."
+    use { each t in targets { if t.is_object { damage(t, 3d8 thunder) } else if !save(t, str) { apply(t, prone) } } }
+  }
+  action earthquake "Earthquake" {
+    magic; uses 1 per dawn; dc 20
+    use {
+      note("structures_take_damage", 50)
+      each t in creatures_near(self, 50) where !it.flying {
+        if !save(t, dex) { apply(t, prone) }
+        if t.concentrating && !save(t, con) { end_concentration(t) }
+      }
+      if confirm("open_a_fissure") {
+        each t in creatures_at(pick_point(50), 5) where !it.flying { if !save(t, dex) { fall(t, 30) } }
+      }
+    }
+  }
+}
+
+wondrous tome_of_clear_thought "Tome of Clear Thought" {
+  rarity very_rare
+  weight 5
+  action study "Study the Tome" { time 48 hours; use { raise_ability(self, int, 2, 30); consume(item) } }
+}
+
+wondrous tome_of_leadership_and_influence "Tome of Leadership and Influence" {
+  rarity very_rare
+  weight 5
+  action study "Study the Tome" { time 48 hours; use { raise_ability(self, cha, 2, 30); consume(item) } }
+}
+
+wondrous tome_of_understanding "Tome of Understanding" {
+  rarity very_rare
+  weight 5
+  action study "Study the Tome" { time 48 hours; use { raise_ability(self, wis, 2, 30); consume(item) } }
+}
+
+weapon trident_of_fish_command "Trident of Fish Command" {
+  rarity uncommon; attunement; base [trident]; slot main_hand
+  charges 3; recharge 1d3 dawn
+  casts dominate_beast dc 15 charges 1 where speed_by(swim, it) > 0
+}
+
+wondrous universal_solvent "Universal Solvent" {
+  rarity legendary
+  weight 1; charges 1d6 + 1; used_up
+  action pour "Pour Universal Solvent" {
+    utilize; charges 1 up_to 7
+    use { note("square_feet_of_adhesive_dissolved", charges_spent) }
+  }
+}
+
+weapon vicious_weapon "Vicious Weapon" {
+  rarity rare; base weapon any; slot main_hand
+  on damage_roll when is_attack && hit && weapon == item && !target.is_object { add_damage(typed(2d6, weapon_type)) }
+}
+
+weapon vorpal_sword "Vorpal Sword" {
+  rarity legendary; attunement; base [glaive greatsword longsword scimitar]; slot main_hand
+  magic_bonus 3
+  ignore_resist slashing when is_attack && weapon == item
+  on attack_done when hit && weapon == item && attack_die == 20 && !target.is_object && target.hp > 0 { behead(target) }
+}
+fn behead(t: ent) {
+  if immune_to(t, slashing) || tagged(t, "no_head") || t.size >= gargantuan { damage(t, typed(dice(0, 1) + 30, slashing)) }
+  else if tagged(t, "legendary_resistance") && confirm("resist_beheading", t) { damage(t, typed(dice(0, 1) + 30, slashing)) }
+  else { kill(t) }
+}
+
+wand wand_of_binding "Wand of Binding" {
+  rarity rare; attunement; slot main_hand; focus arcane; weight 1
+  charges 7; recharge 1d6+1 dawn; fragile
+  casts hold_monster dc 17 charges 5
+  casts hold_person dc 17 charges 2
+}
+
+wand wand_of_enemy_detection "Wand of Enemy Detection" {
+  rarity rare; attunement; slot main_hand; focus arcane; weight 1
+  charges 7; recharge 1d6+1 dawn; fragile
+  action detect "Detect Enemies" { magic; charges 1; use { apply(self, detecting_enemies, dur: 1 minute) } }
+  on end { remove(self, detecting_enemies) }
+}
+effect detecting_enemies "Enemy Detection" {
+  text "You know the direction of the nearest Hostile creature within 60 feet, even if it is Invisible, ethereal, disguised or hidden."
+  on begin|turn_start { note("hostile_creatures_within_60_feet", count(enemies_near(self, 60))) }
+}
+
+wand wand_of_fear "Wand of Fear" {
+  rarity rare; attunement; slot main_hand; focus arcane; weight 1
+  charges 7; recharge 1d6+1 dawn; fragile
+  text "Command can only be used to order a creature to flee or grovel."
+  casts command dc 15 charges 1
+  casts fear dc 15 charges 3 area 60
+}
+
+wand wand_of_fireballs "Wand of Fireballs" {
+  rarity rare; attunement when casts_spells(self) "by a Spellcaster"; slot main_hand; focus arcane; weight 1
+  charges 7; recharge 1d6+1 dawn; fragile
+  casts fireball dc 15 charges 1 per_level 1 max 5
+}
+
+wand wand_of_lightning_bolts "Wand of Lightning Bolts" {
+  rarity rare; attunement when casts_spells(self) "by a Spellcaster"; slot main_hand; focus arcane; weight 1
+  charges 7; recharge 1d6+1 dawn; fragile
+  casts lightning_bolt dc 15 charges 1 per_level 1 max 5
+}
+
+wand wand_of_magic_detection "Wand of Magic Detection" {
+  rarity uncommon; slot main_hand; focus arcane; weight 1
+  charges 3; recharge 1d3 dawn
+  casts detect_magic charges 1
+}
+
+wand wand_of_magic_missiles "Wand of Magic Missiles" {
+  rarity uncommon; slot main_hand; focus arcane; weight 1
+  charges 7; recharge 1d6+1 dawn; fragile
+  casts magic_missile charges 1 per_level 1 max 3
+}
+
+wand wand_of_paralysis "Wand of Paralysis" {
+  rarity rare; attunement when casts_spells(self) "by a Spellcaster"; slot main_hand; focus arcane; weight 1
+  charges 7; recharge 1d6+1 dawn; fragile
+  action paralyze "Paralyzing Ray" {
+    magic; charges 1; dc 15
+    target creature other seen; range 60
+    use { if !save(target, con) { apply(target, held_by_the_rod, dc: 15, dur: 1 minute) } }
+  }
+}
+
+wand wand_of_polymorph "Wand of Polymorph" {
+  rarity very_rare; attunement when casts_spells(self) "by a Spellcaster"; slot main_hand; focus arcane; weight 1
+  charges 7; recharge 1d6+1 dawn; fragile
+  casts polymorph dc 15 charges 1
+}
+
+wand wand_of_secrets "Wand of Secrets" {
+  rarity uncommon; slot main_hand; focus arcane; weight 1
+  charges 3; recharge 1d3 dawn
+  action point_out "Find a Secret Door or Trap" {
+    magic; charges 1
+    use { narrate("If a secret door or trap is within 60 feet, the wand pulses and points at the nearest one.") }
+  }
+}
+
+wand wand_of_the_war_mage_1 "+1 Wand of the War Mage" {
+  rarity uncommon; attunement when casts_spells(self) "by a Spellcaster"; slot main_hand; focus arcane; weight 1
+  bonus spell_attack 1
+  on attack_declared when with_spell { ignore_cover(1) }
+}
+
+wand wand_of_the_war_mage_2 "+2 Wand of the War Mage" {
+  rarity rare; attunement when casts_spells(self) "by a Spellcaster"; slot main_hand; focus arcane; weight 1
+  bonus spell_attack 2
+  on attack_declared when with_spell { ignore_cover(1) }
+}
+
+wand wand_of_the_war_mage_3 "+3 Wand of the War Mage" {
+  rarity very_rare; attunement when casts_spells(self) "by a Spellcaster"; slot main_hand; focus arcane; weight 1
+  bonus spell_attack 3
+  on attack_declared when with_spell { ignore_cover(1) }
+}
+
+wand wand_of_web "Wand of Web" {
+  rarity uncommon; attunement when casts_spells(self) "by a Spellcaster"; slot main_hand; focus arcane; weight 1
+  charges 7; recharge 1d6+1 dawn; fragile
+  casts web dc 13 charges 1
+}
+
+wand wand_of_wonder "Wand of Wonder" {
+  rarity rare; attunement; slot main_hand; focus arcane; weight 1
+  charges 7; recharge 1d6+1 dawn; fragile
+  action wonder "Release a Random Effect" {
+    magic; charges 1; dc 15
+    target point; range 120
+    use { roll_on(wonders) }
+  }
+}
+fn nearest_to(p: point) -> ent {
+  let best: ent = none
+  each t in both(self, creatures_near(self, 1000000)) { if best == none || distance_to(t, p) < distance_to(best, p) { best = t } }
+  return best
+}
+table wonders "Wand of Wonder Effects" {
+  dice 1d100
+  row 1..20 "a spell originating from the chosen point" {
+    let r = roll(1d10)
+    if r <= 2 { cast(darkness, 0, none, point) }
+    else if r <= 4 { cast(faerie_fire, 0, none, point) }
+    else if r <= 6 { cast(fireball, 0, none, point) }
+    else if r <= 8 { cast(slow, 0, none, point) }
+    else { cast(stinking_cloud, 0, none, point) }
+  }
+  row 21..25 "you believe something awesome just happened" { apply(self, stunned, until: start_of(self)) }
+  row 26..30 "a Gust of Wind blows from you toward the point" { cast(gust_of_wind, 0, none, point) }
+  row 31..35 "a stab of pain" { damage(self, 1d6 psychic) }
+  row 36..40 "heavy rain falls for 1 minute" { create_zone(sudden_rain, at: point, dur: 1 minute) }
+  row 41..45 "a cloud of 600 oversized butterflies" { create_zone(butterfly_cloud, at: point, dur: 10 minutes) }
+  row 46..50 "a Lightning Bolt strikes from you toward the point" { cast(lightning_bolt, 0, none, point) }
+  row 51..55 "the nearest creature is enlarged" {
+    let t = nearest_to(point)
+    if t == self || is_ally(self, t) || !save(t, con, 15) { concentrate(1 minute); apply(t, enlarge_reduce.enlarged, dur: 1 minute) }
+  }
+  row 56..60 "a creature appears that isn't under your control" {
+    let r = roll(1d4)
+    let m: monster = r == 1 ? monster@rhinoceros : r == 2 ? monster@elephant : monster@rat
+    set_side(call_creature(m, point, 1 hour), none)
+  }
+  row 61..64 "grass covers a 60-foot-radius circle" { create_zone(wild_grass, at: point, dur: 1 minute) }
+  row 65..68 "an object near the point disappears into the Ethereal Plane"
+  row 69..72 "you shrink for 1 minute" { apply(self, enlarge_reduce.reduced, dur: 1 minute) }
+  row 73..77 "leaves grow from the nearest creature for 24 hours" { apply(nearest_to(point), leafy, dur: 1 day, free: true) }
+  row 78..82 "a burst of shimmering light" {
+    each t in creatures_near(self, 30) { if !save(t, con, 15) { apply(t, dazzled_by_gem, dc: 15, dur: 1 minute) } }
+  }
+  row 83..87 "you turn Invisible" { cast(invisibility, 0, self) }
+  row 88..92 "a stream of gems, each worth 1 GP" {
+    let gems = roll(1d4) * 10
+    let hit = creatures_in_line(self, point, 30)
+    let n = max(1, count(hit))
+    each t in hit { damage(t, typed(dice(0, 1) + gems / n, bludgeoning)) }
+    note("gems_worth_1_gp", gems)
+  }
+  row 93..97 "the nearest creature is polymorphed" {
+    let t = nearest_to(point)
+    let r = roll(1d4)
+    if is_ally(self, t) || t == self || !save(t, wis, 15) {
+      concentrate(1 hour)
+      apply(t, polymorph.new_shape, var: r == 1 ? monster@black_bear : r == 2 ? monster@giant_wasp : monster@frog, dur: 1 hour)
+    }
+  }
+  row 98..100 "the nearest creature begins to turn to stone" {
+    let t = nearest_to(point)
+    if !save(t, con, 15) { apply(t, slowly_petrifying, dc: 15, free: true) }
+  }
+}
+zone sudden_rain "Heavy Rain" { area cylinder 60 120; obscured light }
+zone butterfly_cloud "Cloud of Butterflies" { area cylinder 30 60; obscured heavy }
+zone wild_grass "Overgrown Grass" { area cylinder 60 5; text "Grass grows to ten times its normal size." }
+effect leafy "Covered with Leaves" { text "The leaves turn brown and fall off after 24 hours unless they are picked off." }
+effect slowly_petrifying "Turning to Stone" {
+  duration dispelled
+  vars turns = 0
+  while restrained
+  on turn_end {
+    turns += 1
+    if save(self, con, dc) { end } else if turns >= 1 { apply(self, petrified, free: true); end }
+  }
+}
+
+weapon weapon_1 "+1 Weapon" {
+  rarity uncommon; base weapon any; slot main_hand
+  magic_bonus 1
+}
+
+weapon weapon_2 "+2 Weapon" {
+  rarity rare; base weapon any; slot main_hand
+  magic_bonus 2
+}
+
+weapon weapon_3 "+3 Weapon" {
+  rarity very_rare; base weapon any; slot main_hand
+  magic_bonus 3
+}
+
+weapon weapon_of_warning "Weapon of Warning" {
+  rarity uncommon; attunement; base weapon any
+  slot carried
+  on begin { create_zone(warning, on: self) }
+}
+zone warning "Weapon of Warning" {
+  area emanation 30; affects allies
+  inside {
+    advantage init
+    on combat_start when has(self, unconscious) && tagged(self, "natural_sleep") { remove_tagged(self, "natural_sleep") }
+  }
+}
+
+wondrous well_of_many_worlds "Well of Many Worlds" {
+  rarity legendary
+  weight 0
+  action unfold "Open a Portal" {
+    magic; target point ground; range 5
+    requires nearest_zone(portal_to_another_world, 1000000) == none "already_open"
+    cooldown roll(1d8) * 1 hour
+    use { create_zone(portal_to_another_world, at: point) }
+  }
+  action fold_up "Close the Portal" {
+    magic; requires nearest_zone(portal_to_another_world, 5) != none "no_portal_nearby"
+    use { end_zone(nearest_zone(portal_to_another_world, 5)) }
+  }
+}
+zone portal_to_another_world "Well of Many Worlds" {
+  text "A two-way portal, 6 feet in diameter, to another world or plane of existence chosen by the game master."
+  area cube 5; affects any
+  on enter { send_away(who) }
+}
+
+wondrous wind_fan "Wind Fan" {
+  rarity uncommon
+  weight 0; slot main_hand
+  vars used = 0
+  action fan "Gust of Wind" {
+    magic; dc 13
+    use {
+      if used > 0 && roll(1d100) <= 20 * used { note("tears_into_tatters"); consume(item) }
+      else { used += 1; cast(gust_of_wind) }
+    }
+  }
+  on dawn { used = 0 }
+}
+
+wondrous winged_boots "Winged Boots" {
+  rarity uncommon; attunement; slot feet
+  charges 4; recharge 1d4 dawn
+  action take_wing "Sprout Wings" { magic; charges 1; use { apply(self, winged_boots_, dur: 1 hour) } }
+}
+effect winged_boots_ "Winged Boots" {
+  floor speed.fly 30
+  on end { if self.flying { apply(self, feather_fall.drifting, dur: 1 minute, free: true) } } // 30 feet per round
+}
+
+wondrous wings_of_flying "Wings of Flying" {
+  rarity rare; attunement; slot cloak
+  action spread_wings "Turn the Cloak into Wings" {
+    magic; cooldown 0; requires !has(self, cloak_wings) "already_has_wings"
+    use { apply(self, cloak_wings, dur: 1 hour) }
+  }
+  on end { remove(self, cloak_wings) }
+}
+effect cloak_wings "Wings of Flying" {
+  floor speed.fly 60
+  action fold_wings "Turn the Wings Back into a Cloak" { magic; use { remove(self, cloak_wings) } }
+  on end { cool_down(wings_of_flying.spread_wings, roll(1d12) * 1 hour) }
+}

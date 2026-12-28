@@ -1,0 +1,164 @@
+# Spells from M to R: the parts of their scripts that no other file reaches.
+| monster caster "Caster" {
+|   size medium; type humanoid; alignment "Neutral"
+|   ac 12; init +2; hp 200 16d8+128
+|   speed 30
+|   abilities 10 14 18 20 12 10
+|   senses passive 11
+|   languages [common]
+|   cr 12 xp 8400 pb 4
+|   action everything "Everything" {
+|     casting int dc 17 attack 9
+|     spells at_will [magic_circle magic_jar magic_weapon mass_heal mirror_image mislead phantasmal_force planar_binding
+|       prismatic_spray prismatic_wall ray_of_enfeeblement]
+|   }
+| }
+seed 8
+{"op":"map","map":1,"width":80,"height":40,"terrain":"floor","light":"bright"}
+{"op":"option","option":"strict_hands","value":0}
+{"op":"option","option":"strict_materials","value":0}
+@c {"op":"spawn","monster":"caster","at":[10,10],"team":1,"name":"Caster"}
+@ogre {"op":"spawn","monster":"ogre","at":[20,10],"team":2,"name":"Ogre"}
+@guard {"op":"spawn","monster":"guard","at":[9,10],"team":1,"name":"Guard"}
+mark
+
+# --- Magic Circle: such creatures stay out, strike at a disadvantage and frighten nobody inside; or they stay in
+back
+@imp {"op":"spawn","monster":"imp","at":[14,10],"team":2,"name":"Imp"}
+{"op":"cast","actor":"$c","spell":"magic_circle","at":[10,10],"choices":{"magic_circle":"keep_out","creature_types":["fiend","undead"]}}
+{"op":"move","actor":"$imp","to":[12,10]}
+= {"status":"!ok"}
+{"op":"place","actor":"$imp","at":[13,10]}
+{"op":"place","actor":"$guard","at":[12,10]}
+{"op":"use","actor":"$imp","action":"imp.sting","target":"$guard"}
++ d20_test {"kind":"attack","advantage":-1}
+{"op":"apply","target":"$guard","effect":"frightened","actor":"$imp","seconds":60}
+- effect_gained {"effect":"frightened"}
+{"op":"apply","target":"$guard","effect":"frightened","actor":"$ogre","seconds":60}
++ effect_gained {"effect":"frightened"}
+back
+@imp {"op":"spawn","monster":"imp","at":[14,10],"team":2,"name":"Imp"}
+{"op":"cast","actor":"$c","spell":"magic_circle","at":[12,10],"choices":{"magic_circle":"keep_in","creature_types":["fiend"]}}
+{"op":"move","actor":"$imp","to":[17,10]}
+= {"status":"!ok"}
+{"op":"place","actor":"$guard","at":[15,10]}
+{"op":"use","actor":"$imp","action":"imp.sting","target":"$guard"}
++ d20_test {"kind":"attack","advantage":-1}
+
+# --- Magic Jar: into a Humanoid's body, or refused for a day; when that body dies, its guest may die as well
+back
+@victim {"op":"spawn","monster":"commoner","at":[14,10],"team":2,"name":"Victim"}
+{"op":"cast","actor":"$c","spell":"magic_jar"}
+dice 20
+{"op":"use","actor":"$c","action":"magic_jar.disembodied.possess","target":"$victim"}
++ effect_gained {"who":"$victim","effect":"magic_jar.unyielding"}
+{"op":"use","actor":"$c","action":"magic_jar.disembodied.possess","target":"$victim"}
+= {"status":"invalid_target"}
+dice 2
+{"op":"use","actor":"$c","action":"magic_jar.disembodied.possess","target":"$guard","choices":{"fail_save":"yes"}}
++ effect_gained {"who":"$guard","effect":"magic_jar.possessed"}
+dice 1
+{"op":"kill","target":"$guard"}
++ died {"who":"$c"}
+
+# --- Magic Weapon: only for an hour
+back
+@sword {"op":"give_item","target":"$guard","item":"longsword"}
+{"op":"cast","actor":"$c","spell":"magic_weapon","target":"$guard","choices":{"item":"longsword"}}
++ effect_gained {"effect":"magic_weapon.honing"}
+{"op":"advance_time","seconds":3600}
++ effect_lost {"effect":"magic_weapon.honing"}
+
+# --- Mass Heal: 700 Hit Points to share out, and three conditions end
+back
+{"op":"damage","target":"$c","dice":"150","type":"fire"}
+{"op":"damage","target":"$guard","dice":"8","type":"fire"}
+{"op":"apply","target":"$guard","effect":"poisoned","seconds":600}
+{"op":"cast","actor":"$c","spell":"mass_heal","targets":["$c","$guard"],"choices":{"mass_heal":[["150"],["8"]]}}
++ healing {"target":"$c","amount":150}
++ healing {"target":"$guard","amount":8}
++ effect_lost {"who":"$guard","effect":"poisoned"}
+
+# --- Mirror Image: a hit destroys a duplicate if any of the dice shows 3 or more
+back
+{"op":"cast","actor":"$c","spell":"mirror_image"}
+{"op":"place","actor":"$ogre","at":[11,10]}
+dice 15 1 2 3
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$c"}
++ note {"key":"duplicate_destroyed","value":2}
+- damage {"target":"$c"}
+dice 15 2 2
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$c"}
++ damage {"target":"$c"}
+
+# --- Mislead: Invisible until the first attack
+back
+{"op":"cast","actor":"$c","spell":"mislead"}
++ condition {"who":"$c","condition":"invisible","active":true}
+{"op":"place","actor":"$ogre","at":[11,10]}
+{"op":"attack","actor":"$c","target":"$ogre"}
++ effect_lost {"who":"$c","effect":"mislead.slipped_away"}
+
+# --- Phantasmal Force hurts at the start of the caster's turns, until an Investigation check sees through it
+back
+dice 2
+{"op":"cast","actor":"$c","spell":"phantasmal_force","target":"$ogre","choices":{"phantasmal_force":"dangerous"}}
++ effect_gained {"who":"$ogre","effect":"phantasmal_force.phantasm"}
+dice 20 1 8 8
+{"op":"start_combat","targets":["$c","$ogre"]}
++ damage {"target":"$ogre","damage_type":"psychic","amount":16}
+{"op":"end_turn"}
+dice 20
+{"op":"use","actor":"$ogre","action":"phantasmal_force.phantasm.examine"}
++ effect_lost {"who":"$ogre","effect":"phantasmal_force.phantasm"}
+
+# --- Planar Binding: a fiend that fails its save serves for a day
+back
+@imp {"op":"spawn","monster":"imp","at":[14,10],"team":2,"name":"Imp"}
+dice 2 2
+{"op":"cast","actor":"$c","spell":"planar_binding","target":"$imp"}
++ effect_gained {"who":"$imp","effect":"planar_binding.in_service"}
+
+# --- Prismatic Spray: one ray each, two for an 8
+back
+{"op":"place","actor":"$ogre","at":[14,10]}
+dice 2 8 8 3 6 6 6 6 6 6 6 6 6 6 6 6 6
+{"op":"cast","actor":"$c","spell":"prismatic_spray","direction":[1,0]}
++ damage {"target":"$ogre","damage_type":"lightning","amount":72}
+back
+{"op":"place","actor":"$ogre","at":[14,10]}
+dice 2 6
+{"op":"cast","actor":"$c","spell":"prismatic_spray","direction":[1,0]}
++ effect_gained {"who":"$ogre","effect":"prismatic_spray.indigo"}
+{"op":"start_combat","targets":["$ogre","$c"]}
+
+# --- Prismatic Wall: seven layers for whoever goes through, none for those named
+back
+{"op":"cast","actor":"$c","spell":"prismatic_wall","at":[15,4],"direction":[0,1],"choices":{"wall_shape":"wall","who_may_pass":["$guard"]}}
++ zone_added {"zone_type":"prismatic_wall.wall"}
+{"op":"move","actor":"$guard","to":[17,10]}
+- damage {"target":"$guard"}
+- effect_gained {"who":"$guard","effect":"blinded"}
+{"op":"apply","target":"$ogre","effect":"blinded","seconds":600}
+{"op":"place","actor":"$ogre","at":[17,14]}
+dice 20 1 1 1 1 1 1 1 1 1 1 1 1 20 1 1 1 1 1 1 1 1 1 1 1 1 20 1 1 1 1 1 1 1 1 1 1 1 1 20 1 1 1 1 1 1 1 1 1 1 1 1 20 1 1 1 1 1 1 1 1 1 1 1 1 20 20
+{"op":"move","actor":"$ogre","path":[[16,14],[15,14]]}
++ damage {"target":"$ogre","damage_type":"fire","amount":6}
++ damage {"target":"$ogre","damage_type":"cold"}
+{"op":"use","actor":"$c","action":"prismatic_wall.wall.lose_layer"}
+
+# --- Ray of Enfeeblement: Disadvantage once on a successful save, weakness until the next one on a failed save
+back
+{"op":"place","actor":"$ogre","at":[11,10]}
+dice 20
+{"op":"cast","actor":"$c","spell":"ray_of_enfeeblement","target":"$ogre"}
++ effect_gained {"who":"$ogre","effect":"ray_of_enfeeblement.faltering"}
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$c"}
++ d20_test {"kind":"attack","advantage":-1}
+dice 2
+{"op":"cast","actor":"$c","spell":"ray_of_enfeeblement","target":"$ogre"}
++ effect_gained {"who":"$ogre","effect":"ray_of_enfeeblement.enfeebled"}
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$c"}
++ d20_test {"kind":"attack","advantage":-1}
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$c"}
++ d20_test {"kind":"attack","advantage":-1}

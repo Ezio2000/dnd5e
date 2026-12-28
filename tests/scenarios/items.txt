@@ -1,0 +1,110 @@
+# Inventory, equipping, armor training, consumables, light, money, attunement.
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"dark"}
+@hero auto {"op":"create_character","class":"rogue","name":"Hero","at":[5,5,0,1],"team":1,"choices":{"species":"human","background":"criminal","ability_method":"manual","abilities.str":10,"abilities.dex":16,"abilities.con":14,"abilities.int":10,"abilities.wis":10,"abilities.cha":10,"increase_by_two":"dex","increase_by_one":"con","class_equipment":"b","background_equipment":"b"}}
+# Leather armor: 11 + Dexterity modifier; putting it on takes a minute.
+@leather {"op":"give_item","target":"$hero","item":"leather_armor"}
+{"op":"equip","actor":"$hero","item":"$leather"}
++ time_passed {"seconds":60}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"ac":15}}
+# A shield without training protects nobody and hampers its bearer.
+@shield {"op":"give_item","target":"$hero","item":"shield"}
+{"op":"equip","actor":"$hero","item":"$shield"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"ac":15}}
+{"op":"unequip","actor":"$hero","item":"$shield"}
+# Heavy armor without training: disadvantage on Strength and Dexterity tests, no spells; plate needs Strength 15.
+@plate {"op":"give_item","target":"$hero","item":"plate_armor"}
+{"op":"equip","actor":"$hero","item":"$plate"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"ac":18,"speeds":{"walk":20}}}
+{"op":"save","actor":"$hero","ability":"dex","dc":10}
++ d20_test {"advantage":-1}
+{"op":"equip","actor":"$hero","item":"$leather"}
+# A Potion of Healing: a Bonus Action, 2d4 + 2
+@potion {"op":"give_item","target":"$hero","item":"healing_potion","quantity":2}
+{"op":"damage","target":"$hero","dice":"8","type":"fire"}
+dice 3 1
+{"op":"use","actor":"$hero","action":"healing_potion.drink","item":"$potion","target":"$hero"}
++ healing {"amount":6}
++ item_lost {"quantity":1}
+# A torch: bright light for 20 feet, dim for 20 more, for an hour
+@torch {"op":"give_item","target":"$hero","item":"torch"}
+{"op":"light_item","actor":"$hero","item":"$torch","on":1}
+{"op":"map_info","map":1}
+@goblin {"op":"spawn","monster":"commoner","at":[8,5,0,1],"team":2}
+@far {"op":"spawn","monster":"commoner","at":[20,5,0,1],"team":2}
+{"op":"can_see","actor":"$hero","target":"$goblin"}
+= {"visible":true}
+{"op":"can_see","actor":"$hero","target":"$far"}
+= {"visible":false}
+{"op":"advance_time","seconds":3700}
+{"op":"can_see","actor":"$hero","target":"$goblin"}
+= {"visible":false}
+# Buying and selling: half the price back
+{"op":"sheet","actor":"$hero"}
+{"op":"buy","actor":"$hero","item":"rope","quantity":1}
++ money {"change_cp":-100}
+{"op":"buy","actor":"$hero","item":"plate_armor","quantity":1}
+= {"status":"not_enough_money"}
+# Dropping and picking up
+{"op":"transfer","actor":"$hero","item":"$shield"}
+{"op":"state"}
+= {"ground_items":[{"item":"shield"}]}
+{"op":"pick_up","actor":"$hero","item":"$shield"}
+{"op":"state"}
+= {"ground_items":[]}
+# Alchemist's fire
+{"op":"set","map":1,"property":"light","value":3}
+@fire {"op":"give_item","target":"$hero","item":"alchemists_fire"}
+dice 2 5
+{"op":"use","actor":"$hero","action":"alchemists_fire.throw","item":"$fire","target":"$goblin"}
++ damage {"target":"$goblin","damage_type":"fire"}
++ effect_gained {"who":"$goblin","effect":"burning"}
+
+# Oil burns once: 5 extra Fire damage, which doesn't set the oil on fire again.
+seed 1
+{"op":"map","map":1,"width":20,"height":20,"terrain":"floor","light":"bright"}
+@guard {"op":"spawn","monster":"guard","at":[7,6,0,1],"team":1,"name":"Guard"}
+{"op":"apply","target":"$guard","effect":"oiled"}
+{"op":"damage","target":"$guard","dice":"2","type":"fire"}
++ damage {"amount":2,"damage_type":"fire"}
++ damage {"amount":5,"damage_type":"fire","hp":4}
++ effect_lost {"effect":"oiled"}
+{"op":"damage","target":"$guard","dice":"1","type":"fire"}
+- damage {"amount":5}
+
+# Attunement is a bond with one creature: whoever is handed the item gains nothing from it.
+seed 5
+{"op":"map","map":1,"width":60,"height":20,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"fighter","name":"Hero","at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","class_equipment":"c","background_equipment":"b"}}
+@pal auto {"op":"create_character","class":"fighter","name":"Pal","at":[6,5,0,1],"team":1,"choices":{"species":"dwarf","class_equipment":"c","background_equipment":"b"}}
+@ring {"op":"give_item","target":"$hero","item":"ring_of_protection"}
+{"op":"attune","actor":"$hero","item":"$ring","now":1}
+{"op":"equip","actor":"$hero","item":"$ring"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"ac":13}}
+{"op":"transfer","actor":"$hero","item":"$ring","target":"$pal"}
+{"op":"equip","actor":"$pal","item":"$ring"}
+{"op":"sheet","actor":"$pal"}
+= {"sheet":{"ac":12,"items":[{"item":"ring_of_protection","attuned":false}]}}
+# back with its owner it works at once
+{"op":"transfer","actor":"$pal","item":"$ring","target":"$hero"}
+{"op":"equip","actor":"$hero","item":"$ring"}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"ac":13}}
+# the bond takes one of three places even while the item is elsewhere, but not for longer than a day beyond 100 feet
+{"op":"transfer","actor":"$hero","item":"$ring","target":"$pal"}
+{"op":"place","actor":"$pal","at":[30,5,0,1]}
+{"op":"advance_time","seconds":80000}
+- item_attuned {}
+{"op":"advance_time","seconds":10000}
++ item_attuned {"who":"$hero","attuned":"$ring","active":false}
+# another creature's bond ends the first one
+{"op":"place","actor":"$pal","at":[6,5,0,1]}
+{"op":"transfer","actor":"$pal","item":"$ring","target":"$hero"}
+{"op":"attune","actor":"$hero","item":"$ring","now":1}
+{"op":"transfer","actor":"$hero","item":"$ring","target":"$pal"}
+{"op":"attune","actor":"$pal","item":"$ring","now":1}
++ item_attuned {"who":"$hero","active":false}
++ item_attuned {"who":"$pal","active":true}

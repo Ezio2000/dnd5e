@@ -1,0 +1,84 @@
+# Barbarian (Path of the Berserker): Rage, Reckless Attack, Frenzy, Extra Attack, Relentless Rage.
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"barbarian","level":5,"name":"Hero","at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","background":"criminal","ability_method":"manual","abilities.str":18,"abilities.dex":14,"abilities.con":14,"abilities.int":8,"abilities.wis":10,"abilities.cha":8,"increase_by_two":"dex","increase_by_one":"con","class_equipment":"b","background_equipment":"b","barbarian.asi.feat":"ability_score_improvement","ability_score_improvement.ability":"str,con"}}
+@axe {"op":"give_item","target":"$hero","item":"greataxe"}
+{"op":"equip","actor":"$hero","item":"$axe"}
+# Unarmored Defense: 10 + Dexterity 3 + Constitution 3; Fast Movement: 40 feet
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"ac":16,"level":5,"proficiency_bonus":3,"speeds":{"walk":40},"abilities":{"str":{"score":19},"con":{"score":16}},"resources":[{"resource":"barbarian.rage.rages","left":3,"maximum":3}]}}
+# 12 + 4 * 7 + 5 * 3 + 5 (Dwarven Toughness)
+= {"sheet":{"max_hp":60}}
+@ogre {"op":"spawn","monster":"ogre","at":[6,5,0,1],"team":2}
+dice 20 1
+{"op":"start_combat"}
+{"op":"use","actor":"$hero","action":"barbarian.rage.enter"}
++ effect_gained {"effect":"barbarian.rage.raging"}
++ resource {"resource":"barbarian.rage.rages","used":1}
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"resistances":["bludgeoning","piercing","slashing"]}}
+# Reckless: advantage; 1d12 + 4 + 2 (Rage) + 2d6 (Frenzy)
+dice 5 12 7 3 4
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$axe","choices":{"reckless_attack":"yes","cleave":"no"}}
++ d20_test {"kind":"attack","advantage":1}
++ damage {"amount":20}
+# Second attack of the Attack action: no Frenzy
+dice 5 12 7
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$axe"}
++ d20_test {"kind":"attack","advantage":1}
++ damage {"amount":13}
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$axe"}
+= {"error":{"reason":"action_already_used"}}
+{"op":"end_turn"}
+# Attacks against the reckless have advantage; Rage halves weapon damage.
+dice 3 15 6 6
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$hero"}
++ d20_test {"kind":"attack","advantage":1}
++ damage {"amount":8,"rolled":16,"resisted":true}
+{"op":"end_turn"}
+# The rage lasted because of the attack; without one it ends with this turn.
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"effects":[{"effect":"barbarian.rage.raging"}]}}
+{"op":"end_turn"}
++ effect_lost {"effect":"barbarian.rage.raging"}
+
+# Danger Sense and spellcasting
+{"op":"save","actor":"$hero","ability":"dex","dc":10}
++ d20_test {"advantage":1}
+
+# Relentless Rage (level 11): 0 Hit Points becomes twice the level with a DC 10 save.
+seed 1
+@hero auto {"op":"create_character","class":"barbarian","level":11,"name":"Hero","team":1,"choices":{"species":"dwarf","background":"criminal","ability_method":"manual","abilities.str":18,"abilities.dex":14,"abilities.con":14,"abilities.int":8,"abilities.wis":10,"abilities.cha":8,"class_equipment":"b"}}
+{"op":"use","actor":"$hero","action":"barbarian.rage.enter"}
+dice 15
+{"op":"damage","target":"$hero","dice":"200","type":"fire","choices":{"relentless_rage":"yes"}}
+- downed
+- died
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"hp":22}}
+dice 5
+{"op":"damage","target":"$hero","dice":"30","type":"fire","choices":{"relentless_rage":"yes"}}
++ d20_test {"target_number":15,"success":null}
++ downed {"who":"$hero"}
+
+# Rage can't be entered in heavy armor.
+seed 1
+@hero auto {"op":"create_character","class":"barbarian","name":"Hero","team":1}
+@plate {"op":"give_item","target":"$hero","item":"plate_armor"}
+{"op":"equip","actor":"$hero","item":"$plate"}
+{"op":"use","actor":"$hero","action":"barbarian.rage.enter"}
+= {"error":{"reason":"heavy_armor_or_already_raging"}}
+
+# --- Primal Knowledge makes Strength checks of some others, with all that this implies
+seed 77
+{"op":"map","map":1,"width":20,"height":20,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"barbarian","level":18,"name":"Hero","at":[5,5],"team":1}
+@foe {"op":"spawn","monster":"ogre","at":[15,5],"team":2,"name":"Foe"}
+{"op":"check","actor":"$hero","skill":"stealth","dc":15}
++ d20_test {"kind":"check","ability":"dex","advantage":0}
+{"op":"use","actor":"$hero","action":"barbarian.rage.enter"}
+dice 1 2
+{"op":"check","actor":"$hero","skill":"stealth","dc":15}
++ d20_test {"kind":"check","ability":"str","advantage":1}
++ check_result {"success":true}
+{"op":"check","actor":"$hero","skill":"arcana","dc":15}
++ d20_test {"kind":"check","ability":"int","advantage":0}

@@ -1,0 +1,152 @@
+# Odds and ends of the chapter "Playing the Game".
+# --- Heroic Inspiration: a second one goes to a friend who lacks it
+seed 1
+@ann auto {"op":"create_character","class":"cleric","name":"Ann","team":1,"choices":{"species":"dwarf"}}
+@bob auto {"op":"create_character","class":"fighter","name":"Bob","team":1,"choices":{"species":"dwarf"}}
+@cat auto {"op":"create_character","class":"rogue","name":"Cat","team":1,"choices":{"species":"dwarf"}}
+{"op":"inspire","target":"$ann"}
+{"op":"inspire","target":"$ann"}
+= {"status":"pending","decision":{"prompt":"pass_on_inspiration","options":[{"label":"Bob"},{"label":"Cat"},{"label":"decline"}]}}
+{"op":"answer","value":"Cat"}
++ note {"who":"$cat","key":"heroic_inspiration_gained"}
+{"op":"inspire","target":"$ann","choices":{"pass_on_inspiration":"decline"}}
+- note {"key":"heroic_inspiration_gained"}
+{"op":"inspire","target":"$bob"}
+{"op":"inspire","target":"$bob"}
+= {"error":{"reason":"already_inspired"}}
+# --- ... and it may reroll any die, if the table wants to be asked
+{"op":"option","option":"inspiration_on_any_die","value":1}
+{"op":"damage","target":"$ann","dice":"8","type":"fire"}
+dice 1 2 6
+{"op":"heal","target":"$ann","dice":"2d8","actor":"$ann"}
+= {"status":"pending","decision":{"prompt":"heroic_inspiration_die","entity":"$ann","options":[{"label":"1"},{"label":"2"},{"label":"keep"}]}}
+{"op":"answer","value":"1"}
++ healing {"amount":8}
+{"op":"sheet","actor":"$ann"}
+= {"sheet":{"inspired":false}}
+# --- choosing to fail a save: asked about an ally's harmless effect, always if the table wants it
+seed 2
+{"op":"map","map":1,"width":30,"height":20,"terrain":"floor","light":"bright"}
+@ann auto {"op":"create_character","class":"cleric","level":5,"name":"Ann","at":[5,5,0,1],"team":1,"choices":{"species":"dwarf"}}
+{"op":"prepare","actor":"$ann","class":"cleric","spells":["calm_emotions","hold_person","bless"]}
+{"op":"option","option":"strict_hands","value":0}
+@guard {"op":"spawn","monster":"guard","at":[8,5,0,1],"team":1,"name":"Guard"}
+@bandit {"op":"spawn","monster":"bandit","at":[16,5,0,1],"team":2,"name":"Bandit"}
+{"op":"cast","actor":"$ann","spell":"calm_emotions","at":[10,5,0,1],"level":2}
+= {"status":"pending","decision":{"prompt":"fail_save","entity":"$guard","kind":"confirm"}}
+{"op":"answer","value":true}
+= {"status":"pending","decision":{"prompt":"calm_emotions","entity":"$ann"}}
++ note {"who":"$guard","key":"failed_the_save_willingly"}
+- d20_test {"who":"$guard"}
+{"op":"answer","value":"soothe"}
++ effect_gained {"who":"$guard","effect":"calm_emotions.soothed"}
+{"op":"cast","actor":"$ann","spell":"hold_person","target":"$bandit","level":2}
++ d20_test {"who":"$bandit","kind":"save"}
+{"op":"option","option":"ask_to_fail_saves","value":2}
+{"op":"save","actor":"$bandit","ability":"wis","dc":1,"choices":{"fail_save":"yes"}}
++ check_result {"who":"$bandit","success":null}
+{"op":"option","option":"ask_to_fail_saves","value":0}
+{"op":"save","actor":"$bandit","ability":"wis","dc":1}
++ check_result {"who":"$bandit","success":true}
+# --- fixed damage that isn't rolled gains no ability modifier
+{"op":"give_item","target":"$bandit","item":"blowgun"}
+{"op":"attacks","actor":"$bandit"}
+= {"attacks":[{"weapon":"blowgun","flat":1,"dice":0},{"weapon":"unarmed_strike","flat":1}]}
+# --- a lowered Speed of 0 keeps one from dropping prone on purpose
+{"op":"apply","target":"$guard","effect":"grappled"}
+{"op":"drop_prone","actor":"$guard"}
+= {"error":{"reason":"speed_is_zero"}}
+{"op":"unapply","target":"$guard","effect":"grappled"}
+# --- diagonal steps don't cut the corner of a wall
+{"op":"terrain","terrain":"wall","cells":[[9,6,0,1]]}
+{"op":"path","actor":"$guard","to":[9,5]}
+= {"found":true,"cost":5}
+{"op":"place","actor":"$guard","at":[8,6,0,1]}
+{"op":"path","actor":"$guard","to":[9,5]}
+= {"found":true,"cost":10}
+# --- whoever ends a turn in somebody else's space falls prone, unless larger
+{"op":"terrain","terrain":"floor","cells":[[9,6,0,1]]}
+{"op":"place","actor":"$guard","at":[15,10,0,1]}
+{"op":"place","actor":"$bandit","at":[16,10,0,1]}
+{"op":"set","target":"$bandit","property":"team","value":1}
+{"op":"zone","zone":"set_hunting_trap","at":[16,10,0,1]}
+dice 20 1
+{"op":"start_combat","targets":["$guard","$bandit"]}
+dice 1 1
+{"op":"move","actor":"$guard","path":[[16,10],[17,10]]}
++ effect_gained {"who":"$guard","effect":"trapped_leg"}
+{"op":"distance","actor":"$guard","target":"$bandit"}
+= {"feet":0}
+{"op":"end_turn"}
++ condition {"who":"$guard","condition":"prone","active":true}
+{"op":"apply","target":"$bandit","effect":"enlarge_reduce.enlarged"}
+{"op":"end_turn"}
+- condition {"condition":"prone"}
+{"op":"end_combat"}
+# --- people settle ties: the creature named last acts first among equals; nobody loses or repeats a turn
+seed 3
+@a {"op":"spawn","monster":"guard","team":1,"name":"A"}
+@b {"op":"spawn","monster":"scout","team":1,"name":"B"}
+@c {"op":"spawn","monster":"ogre","team":2,"name":"C"}
+dice 15 10 5
+{"op":"start_combat"}
++ turn_started {"who":"$a"}
+{"op":"set","target":"$c","property":"initiative","value":12}
+{"op":"set","target":"$b","property":"initiative","value":12}
+{"op":"set","target":"$c","property":"initiative","value":12}
++ initiative {"who":"$c","total":12}
+{"op":"state"}
+= {"combat":{"turn":"$a","order":[{"entity":"$a"},{"entity":"$c","initiative":12},{"entity":"$b","initiative":12}]}}
+{"op":"end_turn"}
++ turn_started {"who":"$c"}
+# the creature whose turn it is keeps acting wherever it goes
+{"op":"set","target":"$c","property":"initiative","value":1}
+{"op":"state"}
+= {"combat":{"turn":"$c"}}
+{"op":"end_turn"}
++ round_started {"round":2}
++ turn_started {"who":"$a"}
+{"op":"end_combat"}
+{"op":"set","target":"$c","property":"initiative","value":1}
+= {"error":{"reason":"not_in_combat"}}
+# --- errors name the parameter at fault
+{"op":"attack","actor":"$a","targt":3}
+= {"status":"bad_argument","error":{"reason":"unknown_parameter","parameter":"targt"}}
+{"op":"spawn","monster":"no_such_beast"}
+= {"error":{"reason":"unknown_definition","parameter":"monster"}}
+
+# --- the interface takes what it describes and says what is wrong with anything else
+seed 3
+{"op":"map","map":1,"width":20,"height":20,"terrain":"floor","light":"bright"}
+@guard {"op":"spawn","monster":"guard","at":[5,5,0,1],"team":1,"name":"Guard"}
+@ogre {"op":"spawn","monster":"ogre","at":[9,5,0,1],"team":2,"name":"Ogre"}
+{"op":"cast","actor":"$guard"}
+= {"status":"bad_argument","error":{"reason":"missing_parameter","parameter":"spell"}}
+{"op":"move","actor":"$guard","to":[6,5],"mode":"teleport"}
+= {"error":{"reason":"unknown_word","parameter":"mode"}}
+{"op":"move","actor":"$guard","to":[6,5],"mode":["walk"]}
+= {"error":{"reason":"unknown_word","parameter":"mode"}}
+{"op":"damage","target":"$guard","dice":3}
+= {"error":{"reason":"expected_text","parameter":"dice"}}
+{"op":"sheet","actor":"guard"}
+= {"error":{"reason":"expected_an_id","parameter":"actor"}}
+{"op":"distance","actor":"$guard","target":"$ogre","unit":"feet"}
+= {"error":{"reason":"unknown_parameter","parameter":"unit"}}
+{"op":"attack","actor":"$guard","target":"$ogre","mode":["thrown","sideways"]}
+= {"error":{"reason":"unknown_word","parameter":"mode"}}
+{"op":"remove","target":null}
+= {"error":{"reason":"missing_parameter","parameter":"target"}}
+{"op":"dance","partner":1}
+= {"error":{"reason":"unknown_op"}}
+# a check that relies on hearing fails for whoever hears nothing
+{"op":"apply","target":"$guard","effect":"deafened"}
+{"op":"check","actor":"$guard","skill":"perception","dc":1,"hearing":true}
++ check_result {"who":"$guard"}
+- check_result {"success":true}
+{"op":"check","actor":"$guard","skill":"perception","dc":1,"sight":true}
++ check_result {"who":"$guard","success":true}
+# a place out of sight can't be searched by sight
+{"op":"terrain","terrain":"wall","map":1,"cells":[[7,0],[7,1],[7,2],[7,3],[7,4],[7,5],[7,6],[7,7],[7,8],[7,9],[7,10],[7,11],[7,12],[7,13],[7,14],[7,15],[7,16],[7,17],[7,18],[7,19]]}
+{"op":"check","actor":"$guard","skill":"perception","dc":1,"sight":true,"at":[9,5]}
++ check_result {"who":"$guard"}
+- check_result {"success":true}

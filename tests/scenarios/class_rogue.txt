@@ -1,0 +1,79 @@
+# Rogue (Thief): Sneak Attack, Cunning Action, Cunning Strike, Uncanny Dodge, Evasion, Reliable Talent.
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+@hero auto {"op":"create_character","class":"rogue","level":7,"name":"Hero","at":[5,5,0,1],"team":1,"choices":{"species":"dwarf","background":"criminal","ability_method":"manual","abilities.str":8,"abilities.dex":16,"abilities.con":14,"abilities.int":10,"abilities.wis":12,"abilities.cha":10,"increase_by_two":"dex","increase_by_one":"con","class_equipment":"b","rogue.skill":"acrobatics,athletics,perception,insight","rogue.expertise.expertise":"stealth,athletics","rogue.weapon_mastery.mastery":"dagger,longbow","rogue.asi.feat":"ability_score_improvement","ability_score_improvement.ability":"dex,dex"}}
+@sword {"op":"give_item","target":"$hero","item":"shortsword"}
+{"op":"equip","actor":"$hero","item":"$sword"}
+# Dexterity 20; Expertise doubles the proficiency bonus of 3.
+{"op":"sheet","actor":"$hero"}
+= {"sheet":{"skills":{"stealth":{"bonus":11,"expertise":true},"athletics":{"bonus":5}}}}
+@ogre {"op":"spawn","monster":"ogre","at":[6,5,0,1],"team":2}
+dice 20 1
+{"op":"start_combat"}
+# No advantage, no ally nearby: no Sneak Attack
+dice 15 4
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$sword"}
++ damage {"amount":9}
+{"op":"end_turn"}
+{"op":"end_turn"}
+# Steady Aim: advantage, but Speed 0. Sneak Attack 4d6, one die traded for tripping.
+{"op":"use","actor":"$hero","action":"rogue.steady_aim.aim"}
+{"op":"move","actor":"$hero","to":[5,6,0,1]}
+= {"status":"no_movement"}
+dice 15 3 4 5 5 5 1
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$sword","choices":{"sneak_attack":"yes","cunning_strike":"trip"}}
++ d20_test {"advantage":1}
++ damage {"amount":24}
++ d20_test {"kind":"save","ability":"dex","target_number":16,"success":null}
++ condition {"who":"$ogre","condition":"prone","active":true}
+{"op":"end_turn"}
+# Uncanny Dodge halves the damage of an attack.
+{"op":"stand","actor":"$ogre"}
+dice 15 5 5
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$hero","choices":{"react":"rogue.uncanny_dodge.dodge_blow"}}
++ damage {"amount":7,"rolled":14}
+{"op":"end_turn"}
+# Cunning Action: a Bonus Action to Dash, Disengage or Hide
+{"op":"use","actor":"$hero","action":"rogue.cunning_action.cunning_disengage"}
+{"op":"use","actor":"$hero","action":"rogue.cunning_action.cunning_dash"}
+= {"status":"no_bonus_action"}
+{"op":"move","actor":"$hero","to":[10,5,0,1]}
+- attack
+# An ally next to the target is enough for a ranged Sneak Attack.
+{"op":"end_turn"}
+@friend {"op":"spawn","monster":"commoner","at":[8,6,0,1],"team":1}
+{"op":"end_turn"}
+@bow {"op":"give_item","target":"$hero","item":"shortbow"}
+@arrows {"op":"give_item","target":"$hero","item":"arrow","quantity":10}
+dice 15 3 1 1 1 1
+{"op":"attack","actor":"$hero","target":"$ogre","item":"$bow","choices":{"sneak_attack":"yes","cunning_strike":"none"}}
++ damage {"amount":12}
+{"op":"end_combat"}
+# Evasion: no damage on a successful Dexterity save, half on a failed one.
+@mage {"op":"spawn","monster":"mage","at":[20,5,0,1],"team":2}
+{"op":"heal","target":"$hero","dice":"99"}
+dice 5 5 5 5 5 5 5 5 5 20 1
+{"op":"cast","actor":"$mage","spell":"fireball","at":[10,8,0,1]}
++ d20_test {"who":"$hero","kind":"save","success":true}
+- damage {"target":"$hero","amount":"!0"}
+# Reliable Talent: proficient checks never roll below 10.
+dice 2
+{"op":"check","actor":"$hero","skill":"stealth","dc":15}
++ d20_test {"total":21,"success":true}
+dice 2
+{"op":"check","actor":"$hero","skill":"arcana","dc":15}
++ d20_test {"total":2,"success":null}
+
+# --- two Devious Strikes at once: 9d6 less 5
+seed 6
+{"op":"map","map":1,"width":40,"height":20,"terrain":"floor","light":"bright"}
+{"op":"option","option":"ask_to_fail_saves","value":0}
+@rogue auto {"op":"create_character","class":"rogue","level":17,"name":"Rogue","at":[5,5],"team":1}
+@pal {"op":"spawn","monster":"guard","at":[7,6],"team":1,"name":"Pal"}
+@giant {"op":"spawn","monster":"hill_giant","at":[6,3],"team":2,"name":"Giant"}
+@blade {"op":"give_item","target":"$rogue","item":"rapier"}
+{"op":"equip","actor":"$rogue","item":"$blade"}
+dice 15 3 1 1 1 1 2 2
+{"op":"attack","actor":"$rogue","target":"$giant","item":"$blade","choices":{"sneak_attack":"yes","cunning_strike":[["daze"],["obscure"]]}}
++ damage {"target":"$giant","amount":9}
++ effect_gained {"who":"$giant","effect":"rogue.sneak_attack.dazed"}
++ condition {"who":"$giant","condition":"blinded","active":true}

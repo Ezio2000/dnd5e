@@ -1,0 +1,421 @@
+// SRD 5.2.1 character origins: species and backgrounds.
+
+// --- dragonborn ------------------------------------------------------------------------------------------------------
+species dragonborn "Dragonborn" {
+  size medium; speed 30; type humanoid
+  level 1 [draconic_ancestry breath_weapon darkvision_60]
+  level 5 [draconic_flight]
+}
+
+trait darkvision_60 "Darkvision" { sense darkvision 60 }
+trait darkvision_120 "Darkvision" { sense darkvision 120 }
+
+trait draconic_ancestry "Draconic Ancestry" {
+  choose option 1 from [black blue brass bronze copper gold green red silver white]
+  trait black "Black Dragon" { resist acid }
+  trait blue "Blue Dragon" { resist lightning }
+  trait brass "Brass Dragon" { resist fire }
+  trait bronze "Bronze Dragon" { resist lightning }
+  trait copper "Copper Dragon" { resist acid }
+  trait gold "Gold Dragon" { resist fire }
+  trait green "Green Dragon" { resist poison }
+  trait red "Red Dragon" { resist fire }
+  trait silver "Silver Dragon" { resist cold }
+  trait white "White Dragon" { resist cold }
+}
+
+fn ancestry_damage() -> damage =
+  has(self, draconic_ancestry.black) || has(self, draconic_ancestry.copper) ? acid
+  : has(self, draconic_ancestry.blue) || has(self, draconic_ancestry.bronze) ? lightning
+  : has(self, draconic_ancestry.silver) || has(self, draconic_ancestry.white) ? cold
+  : has(self, draconic_ancestry.green) ? poison : fire
+
+trait breath_weapon "Breath Weapon" {
+  action breath_cone "Breath Weapon (Cone)" {
+    cost attack
+    uses pb per long
+    area cone 15
+    dc 8 + mod(con) + pb
+    use { save_half(targets, dex, typed((tier)d10, ancestry_damage())) }
+  }
+  action breath_line "Breath Weapon (Line)" {
+    cost attack
+    shares breath_cone
+    area line 30 5
+    dc 8 + mod(con) + pb
+    use { save_half(targets, dex, typed((tier)d10, ancestry_damage())) }
+  }
+}
+
+trait draconic_flight "Draconic Flight" {
+  bonus_action spread_wings "Draconic Flight" {
+    uses 1 per long
+    use { apply(self, spectral_wings, dur: 10 minutes) }
+  }
+  effect spectral_wings "Spectral Wings" {
+    speed_equal fly
+    on gained when has(self, incapacitated) { end }
+    free_action retract "Retract the Wings" { use { remove(self, spectral_wings) } }
+  }
+}
+
+// --- dwarf -----------------------------------------------------------------------------------------------------------
+species dwarf "Dwarf" {
+  size medium; speed 30; type humanoid
+  level 1 [darkvision_120 dwarven_resilience dwarven_toughness stonecunning]
+}
+trait dwarven_resilience "Dwarven Resilience" {
+  resist poison
+  advantage save when against(poisoned)
+}
+trait dwarven_toughness "Dwarven Toughness" { bonus max_hp level }
+trait stonecunning "Stonecunning" {
+  bonus_action sense_stone "Stonecunning" {
+    uses pb per long
+    use { apply(self, stone_sense, dur: 10 minutes) }
+  }
+  effect stone_sense "Stonecunning" {
+    text "Works while you are on, or touching, a stone surface."
+    sense tremorsense 60
+  }
+}
+
+// --- elf -------------------------------------------------------------------------------------------------------------
+species elf "Elf" {
+  size medium; speed 30; type humanoid
+  level 1 [darkvision_60 elven_lineage fey_ancestry keen_senses trance]
+}
+trait elven_lineage "Elven Lineage" {
+  choose ability 1 from [int wis cha] amount 0
+  choose option 1 from [drow high_elf wood_elf]
+  trait drow "Drow" {
+    sense darkvision 120
+    grant_spell dancing_lights
+    grant_spell faerie_fire level 3 uses 1 per long
+    grant_spell darkness level 5 uses 1 per long
+  }
+  trait high_elf "High Elf" {
+    choose cantrip 1 list wizard first prestidigitation renew long_rest
+    grant_spell detect_magic level 3 uses 1 per long
+    grant_spell misty_step level 5 uses 1 per long
+  }
+  trait wood_elf "Wood Elf" {
+    bonus speed.walk 5
+    grant_spell druidcraft
+    grant_spell longstrider level 3 uses 1 per long
+    grant_spell pass_without_trace level 5 uses 1 per long
+  }
+}
+trait fey_ancestry "Fey Ancestry" { advantage save when against(charmed) }
+trait keen_senses "Keen Senses" { choose skill 1 from [insight perception survival] }
+trait trance "Trance" { tags [trance]; flag no_sleep } // a Long Rest takes 4 hours
+
+// --- gnome -----------------------------------------------------------------------------------------------------------
+species gnome "Gnome" {
+  size small; speed 30; type humanoid
+  level 1 [darkvision_60 gnomish_cunning gnomish_lineage]
+}
+trait gnomish_cunning "Gnomish Cunning" { advantage save[int wis cha] }
+trait gnomish_lineage "Gnomish Lineage" {
+  choose ability 1 from [int wis cha] amount 0
+  choose option 1 from [forest_gnome rock_gnome]
+  trait forest_gnome "Forest Gnome" {
+    grant_spell minor_illusion
+    grant_spell speak_with_animals uses pb per long
+  }
+  trait rock_gnome "Rock Gnome" {
+    grant_spell mending
+    grant_spell prestidigitation
+    action build_device "Build a Clockwork Device" {
+      time 10 minutes
+      requires count(sources_of(self, gnomish_lineage.rock_gnome.device)) < 3 "three_devices_exist"
+      narrative "Say which effect of Prestidigitation the device will produce."
+      use { apply(self, device, dur: 8 hours, var: give(self, clockwork_device)) }
+    }
+    effect device "Clockwork Device" (thing) { // falls apart after 8 hours
+      multi
+      on end { consume(thing) }
+      action dismantle "Dismantle a Clockwork Device" { utilize; use { end_effect(effect) } }
+    }
+  }
+}
+item clockwork_device "Clockwork Device" { // Tiny; AC 5, 1 Hit Point
+  weight 0
+  bonus_action activate "Activate the Clockwork Device" { narrative "The device produces its effect, chosen when it was built." }
+}
+
+// --- goliath ---------------------------------------------------------------------------------------------------------
+species goliath "Goliath" {
+  size medium; speed 35; type humanoid
+  level 1 [giant_ancestry powerful_build]
+  level 5 [large_form]
+}
+trait giant_ancestry "Giant Ancestry" {
+  resource boon "Giant Ancestry" { max pb }
+  choose option 1 from [clouds_jaunt fires_burn frosts_chill hills_tumble stones_endurance storms_thunder]
+  trait clouds_jaunt "Cloud's Jaunt" {
+    bonus_action jaunt "Cloud's Jaunt" {
+      spend giant_ancestry.boon
+      target point seen; range 30
+      use { teleport(self, point) }
+    }
+  }
+  trait fires_burn "Fire's Burn" {
+    on attack_done ask "fires_burn" when hit && amount > 0 && left(giant_ancestry.boon) > 0 {
+      if spend(giant_ancestry.boon) { damage(target, 1d10 fire) }
+    }
+  }
+  trait frosts_chill "Frost's Chill" {
+    on attack_done ask "frosts_chill" when hit && amount > 0 && left(giant_ancestry.boon) > 0 {
+      if spend(giant_ancestry.boon) {
+        damage(target, 1d6 cold)
+        apply(target, chilled, until: start_of(self))
+      }
+    }
+    effect chilled "Frost's Chill" { bonus speed -10 }
+  }
+  trait hills_tumble "Hill's Tumble" {
+    on attack_done ask "hills_tumble"
+      when hit && amount > 0 && target.size <= large && !target.is_object && left(giant_ancestry.boon) > 0 {
+      if spend(giant_ancestry.boon) { apply(target, prone) }
+    }
+  }
+  trait stones_endurance "Stone's Endurance" {
+    reaction endure "Stone's Endurance" {
+      trigger take_damage
+      spend giant_ancestry.boon
+      use { reduce(max(roll(1d12) + mod(con), 0)) }
+    }
+  }
+  trait storms_thunder "Storm's Thunder" {
+    reaction thunder "Storm's Thunder" {
+      trigger damaged when dealer != 0 && dealer != self && distance(self, dealer) <= 60
+      spend giant_ancestry.boon
+      use { damage(dealer, 1d8 thunder) }
+    }
+  }
+}
+trait large_form "Large Form" {
+  bonus_action grow "Large Form" {
+    uses 1 per long
+    requires self.size < large "already_large"
+    use { apply(self, grown, dur: 10 minutes) }
+  }
+  effect grown "Large Form" {
+    set size large
+    advantage check.str
+    bonus speed 10
+    free_action shrink "End Large Form" { use { remove(self, grown) } }
+  }
+}
+trait powerful_build "Powerful Build" {
+  tags [escape_artist] // Advantage on checks to end the Grappled condition
+  mult carry 2
+}
+
+// --- halfling --------------------------------------------------------------------------------------------------------
+species halfling "Halfling" {
+  size small; speed 30; type humanoid
+  level 1 [brave halfling_nimbleness luck naturally_stealthy]
+}
+trait brave "Brave" { advantage save when against(frightened) }
+trait halfling_nimbleness "Halfling Nimbleness" { tags [slips_past_larger] }
+trait luck "Luck" { on d20_rolled when d20 == 1 { reroll() } }
+trait naturally_stealthy "Naturally Stealthy" { tags [hides_behind_creatures] }
+
+// --- human -----------------------------------------------------------------------------------------------------------
+species human "Human" {
+  size [small medium]; speed 30; type humanoid
+  level 1 [resourceful skillful versatile]
+}
+trait resourceful "Resourceful" { on long_rest { inspire(self) } }
+trait skillful "Skillful" { choose skill 1 }
+trait versatile "Versatile" { choose feat 1 category origin }
+
+// --- orc -------------------------------------------------------------------------------------------------------------
+species orc "Orc" {
+  size medium; speed 30; type humanoid
+  level 1 [adrenaline_rush darkvision_120 relentless_endurance]
+}
+trait adrenaline_rush "Adrenaline Rush" {
+  bonus_action rush "Adrenaline Rush" {
+    uses pb per short
+    use { perform(dash); temp_hp(self, pb) }
+  }
+}
+trait relentless_endurance "Relentless Endurance" {
+  on zero_hp once long ask "relentless_endurance" { survive() }
+}
+
+// --- tiefling --------------------------------------------------------------------------------------------------------
+species tiefling "Tiefling" {
+  size [small medium]; speed 30; type humanoid
+  level 1 [darkvision_60 fiendish_legacy]
+}
+// Otherworldly Presence uses the ability chosen for the legacy, so both live in one trait.
+trait fiendish_legacy "Fiendish Legacy" {
+  choose ability 1 from [int wis cha] amount 0
+  choose option 1 from [abyssal chthonic infernal]
+  grant_spell thaumaturgy
+  trait abyssal "Abyssal Legacy" {
+    resist poison
+    grant_spell poison_spray
+    grant_spell ray_of_sickness level 3 uses 1 per long
+    grant_spell hold_person level 5 uses 1 per long
+  }
+  trait chthonic "Chthonic Legacy" {
+    resist necrotic
+    grant_spell chill_touch
+    grant_spell false_life level 3 uses 1 per long
+    grant_spell ray_of_enfeeblement level 5 uses 1 per long
+  }
+  trait infernal "Infernal Legacy" {
+    resist fire
+    grant_spell fire_bolt
+    grant_spell hellish_rebuke level 3 uses 1 per long
+    grant_spell darkness level 5 uses 1 per long
+  }
+}
+
+// --- backgrounds -----------------------------------------------------------------------------------------------------
+background acolyte "Acolyte" {
+  abilities [int wis cha]
+  feat magic_initiate_cleric
+  prof skill [insight religion]
+  tools calligraphers_supplies
+  equipment a { gp 8; items [calligraphers_supplies book holy_symbol_amulet parchment*10 robe] }
+  equipment b { gp 50 }
+}
+background criminal "Criminal" {
+  abilities [dex con int]
+  feat alert
+  prof skill [sleight_of_hand stealth]
+  tools thieves_tools
+  equipment a { gp 16; items [dagger*2 thieves_tools crowbar pouch*2 travelers_clothes] }
+  equipment b { gp 50 }
+}
+background sage "Sage" {
+  abilities [con int wis]
+  feat magic_initiate_wizard
+  prof skill [arcana history]
+  tools calligraphers_supplies
+  equipment a { gp 8; items [quarterstaff calligraphers_supplies book parchment*8 robe] }
+  equipment b { gp 50 }
+}
+background soldier "Soldier" {
+  abilities [str dex con]
+  feat savage_attacker
+  prof skill [athletics intimidation]
+  choose tool 1 group gaming_set
+  equipment a {
+    gp 14
+    items [spear shortbow arrow*20 healers_kit quiver travelers_clothes]
+    choice [dice_set dragonchess_set playing_cards three_dragon_ante]
+  }
+  equipment b { gp 50 }
+}
+
+// Everybody may roll once when making a character: {"op": "roll_table", "table": "trinkets"}.
+table trinkets "Trinkets" {
+  dice 1d100
+  row 1 "A mummified goblin hand"
+  row 2 "A crystal that faintly glows in moonlight"
+  row 3 "A gold coin minted in an unknown land"
+  row 4 "A diary written in a language you don't know"
+  row 5 "A brass ring that never tarnishes"
+  row 6 "An old chess piece made from glass"
+  row 7 "A pair of knucklebone dice, each with a skull symbol on the side that would normally show six pips"
+  row 8 "A small idol depicting a nightmarish creature that gives you unsettling dreams when you sleep near it"
+  row 9 "A lock of someone's hair"
+  row 10 "The deed for a parcel of land in a realm unknown to you"
+  row 11 "A 1-ounce block made from an unknown material"
+  row 12 "A small cloth doll skewered with needles"
+  row 13 "A tooth from an unknown beast"
+  row 14 "An enormous scale, perhaps from a dragon"
+  row 15 "A bright-green feather"
+  row 16 "An old divination card bearing your likeness"
+  row 17 "A glass orb filled with moving smoke"
+  row 18 "A 1-pound egg with a bright-red shell"
+  row 19 "A pipe that blows bubbles"
+  row 20 "A glass jar containing a bit of flesh floating in pickling fluid"
+  row 21 "A gnome-crafted music box that plays a song you dimly remember from your childhood"
+  row 22 "A wooden statuette of a smug halfling"
+  row 23 "A brass orb etched with strange runes"
+  row 24 "A multicolored stone disk"
+  row 25 "A silver icon of a raven"
+  row 26 "A bag containing forty-seven teeth, one of which is rotten"
+  row 27 "A shard of obsidian that always feels warm to the touch"
+  row 28 "A dragon's talon strung on a leather necklace"
+  row 29 "A pair of old socks"
+  row 30 "A blank book whose pages refuse to hold ink, chalk, graphite, or any other marking"
+  row 31 "A silver badge that is a five-pointed star"
+  row 32 "A knife that belonged to a relative"
+  row 33 "A glass vial filled with nail clippings"
+  row 34 "A rectangular metal device with two tiny metal cups on one end that throws sparks when wet"
+  row 35 "A white, sequined glove sized for a human"
+  row 36 "A vest with one hundred tiny pockets"
+  row 37 "A weightless stone"
+  row 38 "A sketch of a goblin"
+  row 39 "An empty glass vial that smells of perfume"
+  row 40 "A gemstone that looks like a lump of coal when examined by anyone but you"
+  row 41 "A scrap of cloth from an old banner"
+  row 42 "A rank insignia from a lost legionnaire"
+  row 43 "A silver bell without a clapper"
+  row 44 "A mechanical canary inside a lamp"
+  row 45 "A miniature chest carved to look like it has numerous feet on the bottom"
+  row 46 "A dead sprite inside a clear glass bottle"
+  row 47 "A metal can that has no opening but sounds as if it is filled with liquid, sand, spiders, or broken glass (your choice)"
+  row 48 "A glass orb filled with water, in which swims a clockwork goldfish"
+  row 49 "A silver spoon with an M engraved on the handle"
+  row 50 "A whistle made from gold-colored wood"
+  row 51 "A dead scarab beetle the size of your hand"
+  row 52 "Two toy soldiers, one missing a head"
+  row 53 "A small box filled with different-sized buttons"
+  row 54 "A candle that can't be lit"
+  row 55 "A miniature cage with no door"
+  row 56 "An old key"
+  row 57 "An indecipherable treasure map"
+  row 58 "A hilt from a broken sword"
+  row 59 "A rabbit's foot"
+  row 60 "A glass eye"
+  row 61 "A cameo of a hideous person"
+  row 62 "A silver skull the size of a coin"
+  row 63 "An alabaster mask"
+  row 64 "A cone of sticky black incense that stinks"
+  row 65 "A nightcap that gives you pleasant dreams when you wear it"
+  row 66 "A single caltrop made from bone"
+  row 67 "A gold monocle frame without the lens"
+  row 68 "A 1-inch cube, each side a different color"
+  row 69 "A crystal doorknob"
+  row 70 "A packet filled with pink dust"
+  row 71 "A fragment of a beautiful song, written as musical notes on two pieces of parchment"
+  row 72 "A silver teardrop earring containing a real teardrop"
+  row 73 "An eggshell painted with scenes of misery in disturbing detail"
+  row 74 "A fan that, when unfolded, shows a sleepy cat"
+  row 75 "A set of bone pipes"
+  row 76 "A four-leaf clover pressed inside a book discussing manners and etiquette"
+  row 77 "A sheet of parchment upon which is drawn a mechanical contraption"
+  row 78 "An ornate scabbard that fits no blade you have found"
+  row 79 "An invitation to a party where a murder happened"
+  row 80 "A bronze pentacle with an etching of a rat's head in its center"
+  row 81 "A purple handkerchief embroidered with the name of an archmage"
+  row 82 "Half a floor plan for a temple, a castle, or another structure"
+  row 83 "A bit of folded cloth that, when unfolded, turns into a stylish cap"
+  row 84 "A receipt of deposit at a bank in a far-off city"
+  row 85 "A diary with seven missing pages"
+  row 86 "An empty silver snuffbox bearing the inscription 'dreams' on its lid"
+  row 87 "An iron holy symbol devoted to an unknown god"
+  row 88 "A book about a legendary hero's rise and fall, with the last chapter missing"
+  row 89 "A vial of dragon blood"
+  row 90 "An ancient arrow of elven design"
+  row 91 "A needle that never bends"
+  row 92 "An ornate brooch of dwarven design"
+  row 93 "An empty wine bottle bearing a pretty label that says, 'The Wizard of Wines Winery, Red Dragon Crush, 331422-W'"
+  row 94 "A mosaic tile with a multicolored, glazed surface"
+  row 95 "A petrified mouse"
+  row 96 "A black pirate flag adorned with a dragon's skull and crossbones"
+  row 97 "A tiny mechanical crab or spider that moves about when it's not being observed"
+  row 98 "A glass jar containing lard with a label that reads, 'Griffon Grease'"
+  row 99 "A wooden box with a ceramic bottom that holds a living worm with a head on each end of its body"
+  row 100 "A metal urn containing the ashes of a hero"
+}

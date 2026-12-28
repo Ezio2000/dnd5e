@@ -1,0 +1,2651 @@
+// SRD 5.2.1 stat blocks: Monsters, P to Z.
+
+monster swarm_of_crawling_claws "Swarm of Crawling Claws" {
+  size medium; type undead [swarm]; alignment "Neutral Evil"
+  ac 12; init +2; hp 49 11d8
+  speed 30 climb 30
+  abilities 14 14 11 5 10 4
+  resist [bludgeoning piercing slashing]
+  immune [necrotic poison]
+  immune_condition [charmed exhaustion frightened grappled incapacitated paralyzed petrified poisoned prone restrained stunned]
+  senses blindsight 30 passive 10
+  languages understands [common]
+  cr 3 xp 700 pb 2
+  trait swarm
+  attack swarm_of_grasping_hands "Swarm of Grasping Hands" {
+    melee +4 reach 5
+    extra 2d8 + 2 necrotic when self.bloodied
+    extra 4d8 + 2 necrotic when !(self.bloodied)
+    on_hit { if target.size <= medium { apply(target, prone) } }
+  }
+}
+
+monster shrieker_fungus "Shrieker Fungus" {
+  size medium; type plant; alignment "Unaligned"
+  ac 5; init -5; hp 13 3d8
+  speed 5
+  abilities 1 1 10 1 3 1
+  immune_condition [blinded charmed deafened frightened]
+  senses blindsight 30 passive 6
+  languages none
+  cr 0 xp 0 pb 2
+  reaction shriek "Shriek" {
+    trigger moved as observer when distance(self, mover) <= 30 && !has(self, shrieking)
+    use { apply(self, shrieking, dur: 1 minute); note("shriek_audible_within_300_feet", 0, self) }
+  }
+  effect shrieking "Shrieking" { }
+}
+
+monster violet_fungus "Violet Fungus" {
+  size medium; type plant; alignment "Unaligned"
+  ac 5; init -5; hp 18 4d8
+  speed 5
+  abilities 3 1 10 1 3 1
+  immune_condition [blinded charmed deafened frightened]
+  senses blindsight 30 passive 6
+  languages none
+  cr 1/4 xp 50 pb 2
+  multi rotting_touch*2
+  attack rotting_touch "Rotting Touch" {
+    melee +2 reach 10
+    hit 1d8 necrotic
+  }
+}
+
+monster steam_mephit "Steam Mephit" {
+  size small; type elemental; alignment "Neutral Evil"
+  ac 10; init +0; hp 17 5d6
+  speed 30 fly 30
+  abilities 5 11 10 11 10 12
+  skills stealth 2
+  immune [fire poison]
+  immune_condition [exhaustion poisoned]
+  senses darkvision 60 passive 10
+  languages [primordial] note "Primordial (Aquan, Ignan)"
+  cr 1/4 xp 50 pb 2
+  trait blurred_form "Blurred Form" { disadvantage attack as target when !has(self, incapacitated) }
+  trait death_burst "Death Burst" { on death { save_half(creatures_near(self, 5), dex, 2d4 fire, 10) } }
+  attack claw "Claw" {
+    melee +2 reach 5
+    hit 1d4 slashing, 1d4 fire
+  }
+  action steam_breath "Steam Breath" {
+    tags [burns_underwater]
+    recharge 6
+    area cone 15
+    dc 10
+    use { each t in save_half(targets, con, 2d4 fire) { apply(t, slowed_by, until: end_of(self), var: 10) } }
+  }
+}
+
+monster pegasus "Pegasus" {
+  size large; type celestial; alignment "Chaotic Good"
+  ac 12; init +2; hp 59 7d10+21
+  speed 60 fly 90
+  abilities 18 15 16 10 15 13
+  saves dex 4 con 5 wis 4 cha 3
+  skills perception 6
+  senses passive 16
+  languages understands [celestial common elvish sylvan]
+  cr 2 xp 450 pb 2
+  attack hooves "Hooves" {
+    melee +6 reach 5
+    hit 1d6 + 4 bludgeoning, 2d4 radiant
+  }
+}
+
+monster phase_spider "Phase Spider" {
+  size large; type monstrosity; alignment "Unaligned"
+  ac 14; init +3; hp 45 7d10+7
+  speed 30 climb 30
+  abilities 15 16 12 6 10 6
+  skills stealth 7
+  senses darkvision 60 passive 10
+  languages none
+  cr 3 xp 700 pb 2
+  multi bite*2
+  trait ethereal_sight
+  trait spider_climb
+  trait web_walker
+  attack bite "Bite" { melee +5 reach 5; hit 1d10 + 3 piercing, 2d8 poison; on_hit { paralyze_the_fallen(target) } }
+  bonus_action ethereal_jaunt "Ethereal Jaunt" { use { if has(self, in_the_ether) { remove(self, in_the_ether) } else { apply(self, in_the_ether) } } }
+}
+
+monster pirate "Pirate" {
+  size medium or small; type humanoid; alignment "Neutral"
+  ac 14; init +5; hp 33 6d8+6
+  speed 30
+  abilities 10 16 12 8 12 14
+  saves dex 5 cha 4
+  senses passive 11
+  languages note "Common plus one other language"
+  cr 1 xp 200 pb 2
+  gear [dagger*6 leather_armor]
+  multi (dagger|enthralling_panache), dagger
+  attack dagger "Dagger" {
+    melee_or_ranged +5 reach 5 range 20 60
+    hit 1d4 + 3 piercing
+  }
+  action enthralling_panache "Enthralling Panache" {
+    target creature other seen
+    range 30
+    dc 12
+    use { each t in targets { if !save(t, wis) { apply(t, charmed, until: start_of(self)) } } }
+  }
+}
+
+monster pirate_captain "Pirate Captain" {
+  size medium or small; type humanoid; alignment "Neutral"
+  ac 17; init +7; hp 84 13d8+26
+  speed 30
+  abilities 10 18 14 10 14 17
+  saves str 3 dex 7 wis 5 cha 6
+  skills acrobatics 7 perception 5
+  senses passive 15
+  languages note "Common plus one other language"
+  cr 6 xp 2300 pb 3
+  gear [pistol rapier]
+  multi (rapier|pistol)*3
+  attack rapier "Rapier" { melee +7 reach 5; hit 2d8 + 4 piercing; on_hit { apply(self, emboldened, until: this_turn()) } }
+  attack pistol "Pistol" {
+    ranged +7 range 30 90
+    hit 2d10 + 4 piercing
+  }
+  bonus_action captains_charm "Captain's Charm" {
+    target creature other seen
+    range 30
+    dc 14
+    use { each t in targets { if !save(t, wis) { apply(t, charmed, until: start_of(self)) } } }
+  }
+  reaction riposte "Riposte" {
+    trigger attack_hit as target when melee && armed(self)
+    use { apply(self, parrying, var: 3); apply(self, riposting, var: attacker) }
+  }
+  effect riposting "Riposte" (foe) {
+    on attack_done as target when attacker == foe { let missed = !hit; end; if missed && distance(self, foe) <= 5 { perform(rapier, foe) } }
+  }
+}
+
+monster pit_fiend "Pit Fiend" {
+  size large; type fiend [devil]; alignment "Lawful Evil"
+  ac 21; init +14; hp 337 27d10+189
+  speed 30 fly 60
+  abilities 26 14 24 22 18 24
+  saves dex 8 wis 10
+  skills perception 10 persuasion 19
+  resist [cold]
+  immune [fire poison]
+  immune_condition [poisoned]
+  senses truesight 120 passive 20
+  languages [infernal] telepathy 120
+  cr 20 xp 25000 pb 6
+  multi bite, devilish_claw*2, fiery_mace
+  trait diabolical_restoration "Diabolical Restoration" {
+    text "If the fiend dies outside the Nine Hells, its body disappears in sulfurous smoke, and it gains a new body instantly, reviving with all its Hit Points somewhere in the Nine Hells."
+    on death { note("returns_elsewhere", 0, self) }
+  }
+  trait fear_aura "Fear Aura" {
+    on begin { create_zone(dread, on: self) }
+    zone dread "Fear Aura" {
+      area emanation 20
+      affects enemies when !has(zone.source, incapacitated) && !immunized(who, "fear_aura")
+      on start_inside { if save(who, wis, 21) { immunize(who, "fear_aura") } else { apply(who, frightened, until: start_of(who)) } }
+    }
+  }
+  trait legendary_resistance(4, 0)
+  trait magic_resistance
+  attack bite "Bite" {
+    melee +14 reach 10
+    hit 3d6 + 8 piercing
+    on_hit { if !target.is_object && !save(target, con, 21) { apply(target, hellish_venom, dc: 21) } }
+  }
+  effect hellish_venom "Hellish Venom" {
+    duration 1 minute
+    while poisoned
+    flag no_heal
+    on turn_start { damage(self, 6d6 poison) }
+    save_ends con
+  }
+  attack devilish_claw "Devilish Claw" {
+    melee +14 reach 10
+    hit 4d8 + 8 necrotic
+  }
+  attack fiery_mace "Fiery Mace" {
+    melee +14 reach 10
+    hit 4d6 + 8 force, 6d6 fire
+  }
+  action hellfire_spellcasting "Hellfire Spellcasting" {
+    recharge 4
+    casting cha dc 21
+    use {
+      cast(fireball, 5)
+      choose "hellfire" { "fireball" { cast(fireball, 5) } "hold_monster" { cast(hold_monster, 7) } "wall_of_fire" { cast(wall_of_fire) } }
+    }
+  }
+}
+
+monster planetar "Planetar" {
+  size large; type celestial [angel]; alignment "Lawful Good"
+  ac 19; init +10; hp 262 21d10+147
+  speed 40 fly 120 hover
+  abilities 24 20 24 19 22 25
+  saves str 12 con 12 wis 11 cha 12
+  skills perception 11
+  resist [radiant]
+  immune_condition [charmed exhaustion frightened]
+  senses truesight 120 passive 21
+  languages telepathy 120 note "All"
+  cr 16 xp 15000 pb 5
+  multi radiant_sword*3
+  multi holy_burst*2
+  trait divine_awareness "Divine Awareness" { text "The planetar knows if it hears a lie." }
+  trait exalted_restoration "Exalted Restoration" {
+    text "If the planetar dies outside Mount Celestia, its body disappears, and it gains a new body instantly, reviving with all its Hit Points somewhere in Mount Celestia."
+    on death { note("returns_elsewhere", 0, self) }
+  }
+  trait magic_resistance
+  attack radiant_sword "Radiant Sword" {
+    melee +12 reach 10
+    hit 2d6 + 7 slashing, 4d8 radiant
+  }
+  action holy_burst "Holy Burst" {
+    area sphere 20 enemies seen
+    range 120
+    dc 20
+    use { save_half(targets, dex, 7d6 radiant) }
+  }
+  action spellcasting "Spellcasting" {
+    casting cha dc 20
+    spells at_will [detect_evil_and_good]
+    spells 1 [commune, control_weather, dispel_evil_and_good, raise_dead]
+  }
+  bonus_action divine_aid "Divine Aid" {
+    uses 2 per day
+    magic
+    use {
+      choose "divine_aid" {
+        "cure_wounds" { cast(cure_wounds) }
+        "invisibility" { cast(invisibility) }
+        "lesser_restoration" { cast(lesser_restoration) }
+        "remove_curse" { cast(remove_curse) }
+      }
+    }
+  }
+}
+
+monster priest_acolyte "Priest Acolyte" {
+  size medium or small; type humanoid [cleric]; alignment "Neutral"
+  ac 13; init +0; hp 11 2d8+2
+  speed 30
+  abilities 14 10 12 10 14 11
+  skills medicine 4 religion 2
+  senses passive 12
+  languages [common]
+  cr 1/4 xp 50 pb 2
+  gear [chain_shirt holy_symbol_amulet mace]
+  attack mace "Mace" {
+    melee +4 reach 5
+    hit 1d6 + 2 bludgeoning, 1d4 radiant
+  }
+  attack radiant_flame "Radiant Flame" {
+    ranged +4 range 60
+    hit 2d6 radiant
+  }
+  action spellcasting "Spellcasting" {
+    casting wis
+    spells at_will [light, thaumaturgy]
+  }
+  bonus_action divine_aid "Divine Aid" {
+    uses 1 per day
+    magic
+    use {
+      choose "divine_aid" {
+        "bless" { cast(bless) }
+        "healing_word" { cast(healing_word) }
+        "sanctuary" { cast(sanctuary) }
+      }
+    }
+  }
+}
+
+monster priest "Priest" {
+  size medium or small; type humanoid [cleric]; alignment "Neutral"
+  ac 13; init +0; hp 38 7d8+7
+  speed 30
+  abilities 16 10 12 13 16 13
+  skills medicine 7 perception 5 religion 5
+  senses passive 15
+  languages note "Common plus one other language"
+  cr 2 xp 450 pb 2
+  gear [chain_shirt holy_symbol_amulet mace]
+  multi (mace|radiant_flame)*2
+  attack mace "Mace" {
+    melee +5 reach 5
+    hit 1d6 + 3 bludgeoning, 2d4 radiant
+  }
+  attack radiant_flame "Radiant Flame" {
+    ranged +5 range 60
+    hit 2d10 radiant
+  }
+  action spellcasting "Spellcasting" {
+    casting wis dc 13
+    spells at_will [light, thaumaturgy]
+    spells 1 [spirit_guardians]
+  }
+  bonus_action divine_aid "Divine Aid" {
+    uses 3 per day
+    magic
+    use {
+      choose "divine_aid" {
+        "bless" { cast(bless) }
+        "dispel_magic" { cast(dispel_magic) }
+        "healing_word" { cast(healing_word) }
+        "lesser_restoration" { cast(lesser_restoration) }
+      }
+    }
+  }
+}
+
+monster pseudodragon "Pseudodragon" {
+  size tiny; type dragon; alignment "Neutral Good"
+  ac 14; init +2; hp 10 3d4+3
+  speed 15 fly 60
+  abilities 6 15 13 10 12 10
+  skills perception 5 stealth 4
+  senses blindsight 10 darkvision 60 passive 15
+  languages understands [common draconic]
+  cr 1/4 xp 50 pb 2
+  multi bite*2
+  trait magic_resistance
+  attack bite "Bite" {
+    melee +4 reach 5
+    hit 1d4 + 2 piercing
+  }
+  action sting "Sting" {
+    target creature other seen
+    range 5
+    dc 12
+    use {
+      let margin = save_margin(target, con)
+      if margin < 0 {
+        damage(target, 2d4 poison)
+        if margin <= -5 { apply(target, drugged, dur: 1 hour) } else { apply(target, poisoned, dur: 1 hour) }
+      }
+    }
+  }
+}
+
+monster purple_worm "Purple Worm" {
+  size gargantuan; type monstrosity; alignment "Unaligned"
+  ac 18; init +3; hp 247 15d20+90
+  speed 50 burrow 50
+  abilities 28 7 22 1 8 4
+  saves con 11 wis 4
+  senses blindsight 30 tremorsense 60 passive 9
+  languages none
+  cr 15 xp 13000 pb 5
+  multi bite, tail_stinger
+  trait tunneler
+  attack bite "Bite" {
+    melee +14 reach 10
+    hit 3d8 + 9 piercing
+    on_hit { if target.size <= large { restrain_in_grapple(target, 19, 10) } }
+  }
+  attack tail_stinger "Tail Stinger" {
+    melee +14 reach 10
+    hit 2d6 + 9 piercing, 10d6 poison
+  }
+  bonus_action swallow "Swallow" {
+    requires swallowed_by(self) < 3 "already_full"
+    target creature max_size large where has(it, grappled, self)
+    range 10
+    dc 19
+    use { if !save(target, str) { swallow(target, swallowed, 30, 21, 20, 5d6 acid) } }
+  }
+}
+
+monster quasit "Quasit" {
+  size tiny; type fiend [demon]; alignment "Chaotic Evil"
+  ac 13; init +3; hp 25 10d4
+  speed 40
+  abilities 5 17 10 7 10 10
+  skills stealth 5
+  resist [cold fire lightning]
+  immune [poison]
+  immune_condition [poisoned]
+  senses darkvision 120 passive 10
+  languages [abyssal common]
+  cr 1 xp 200 pb 2
+  trait magic_resistance
+  attack rend "Rend" {
+    melee +5 reach 5
+    hit 1d4 + 3 slashing
+    on_hit { apply(target, poisoned, until: start_of(self)) }
+  }
+  action invisibility "Invisibility" {
+    casting cha no_components
+    use { cast(invisibility, 0, self) }
+  }
+  action scare "Scare" {
+    uses 1 per day
+    target creature other
+    range 20
+    dc 10
+    use { each t in targets { if !save(t, wis) { apply(t, lasting_fear) } } }
+  }
+  action shape_shift "Shape-Shift" {
+    use {
+      remove(self, guise)
+      choose "shape" { "true_form" { } "bat" { take_guise(10, 0, 0, 40) } "centipede" { take_guise(40, 40, 0, 0) } "toad" { take_guise(40, 0, 40, 0) } }
+    }
+  }
+}
+
+monster rakshasa "Rakshasa" {
+  size medium; type fiend; alignment "Lawful Evil"
+  ac 17; init +8; hp 221 26d8+104
+  speed 40
+  abilities 14 17 18 13 16 20
+  skills deception 10 insight 8 perception 8
+  immune_condition [charmed frightened]
+  senses truesight 60 passive 18
+  languages [common infernal]
+  cr 13 xp 10000 pb 5
+  trait blessed_weapons "Vulnerable to Blessed Weapons" {
+    on take_damage when is_attack && has_type(piercing) && has(attacker, bless.blessed) { scale_damage(2) }
+  }
+  multi cursed_touch*3
+  trait greater_magic_resistance "Greater Magic Resistance" {
+    auto_succeed save when vs_magic
+    auto_fail attack as target when with_spell
+    flag no_divination
+  }
+  trait fiendish_restoration "Fiendish Restoration" {
+    text "If the rakshasa dies outside the Nine Hells, its body turns to ichor, and it gains a new body instantly, reviving with all its Hit Points somewhere in the Nine Hells."
+    on death { note("returns_elsewhere", 0, self) }
+  }
+  attack cursed_touch "Cursed Touch" {
+    melee +10 reach 5
+    hit 2d6 + 5 slashing, 3d12 necrotic
+    on_hit { if !target.is_object { apply(target, sleepless_curse) } }
+  }
+  curse sleepless_curse "Rakshasa's Curse" { duration dispelled; tags [no_short_rest no_long_rest] }
+  action baleful_command "Baleful Command" {
+    recharge 5
+    area emanation 30 enemies
+    dc 18
+    use { each t in save_negates(targets, wis, 8d6 psychic) { apply(t, frightened, until: start_of(self)); apply(t, incapacitated, until: start_of(self)) } }
+  }
+  action spellcasting "Spellcasting" {
+    casting cha dc 18
+    spells at_will [detect_magic, detect_thoughts, disguise_self, mage_hand, minor_illusion]
+    spells 1 [fly, invisibility, major_image, plane_shift]
+  }
+}
+
+monster red_dragon_wyrmling "Red Dragon Wyrmling" {
+  size medium; type dragon [chromatic]; alignment "Chaotic Evil"
+  ac 17; init +2; hp 75 10d8+30
+  speed 30 climb 30 fly 60
+  abilities 19 10 17 12 11 15
+  saves dex 2 wis 2
+  skills perception 4 stealth 2
+  immune [fire]
+  senses blindsight 10 darkvision 60 passive 14
+  languages [draconic]
+  cr 4 xp 1100 pb 2
+  multi rend*2
+  attack rend "Rend" {
+    melee +6 reach 5
+    hit 1d10 + 4 slashing, 1d6 fire
+  }
+  action fire_breath "Fire Breath" {
+    recharge 5
+    area cone 15
+    dc 13
+    use { save_half(targets, dex, 7d6 fire) }
+  }
+}
+
+monster young_red_dragon "Young Red Dragon" {
+  size large; type dragon [chromatic]; alignment "Chaotic Evil"
+  ac 18; init +4; hp 178 17d10+85
+  speed 40 climb 40 fly 80
+  abilities 23 10 21 14 11 19
+  saves dex 4 wis 4
+  skills perception 8 stealth 4
+  immune [fire]
+  senses blindsight 30 darkvision 120 passive 18
+  languages [common draconic]
+  cr 10 xp 5900 pb 4
+  multi rend*3
+  attack rend "Rend" {
+    melee +10 reach 10
+    hit 2d6 + 6 slashing, 1d6 fire
+  }
+  action fire_breath "Fire Breath" {
+    recharge 5
+    area cone 30
+    dc 17
+    use { save_half(targets, dex, 16d6 fire) }
+  }
+}
+
+monster adult_red_dragon "Adult Red Dragon" {
+  size huge; type dragon [chromatic]; alignment "Chaotic Evil"
+  ac 19; init +12; hp 256 19d12+133
+  speed 40 climb 40 fly 80
+  abilities 27 10 25 16 13 23
+  saves dex 6 wis 7
+  skills perception 13 stealth 6
+  immune [fire]
+  senses blindsight 60 darkvision 120 passive 23
+  languages [common draconic]
+  cr 17 xp 18000 lair 20000 pb 6
+  legendary 3 lair 4
+  multi (rend|cast_scorching_ray), rend*2
+  trait legendary_resistance(3, 4)
+  attack rend "Rend" {
+    melee +14 reach 10
+    hit 1d10 + 8 slashing, 2d4 fire
+  }
+  action fire_breath "Fire Breath" {
+    recharge 5
+    area cone 60
+    dc 21
+    use { save_half(targets, dex, 17d6 fire) }
+  }
+  action spellcasting "Spellcasting" {
+    casting cha dc 20 attack 12
+    spells at_will [command level 2, detect_magic, scorching_ray]
+    spells 1 [fireball]
+  }
+  legendary_action commanding_presence "Commanding Presence" {
+    uses 1 per round
+    magic
+    casts command level 2
+  }
+  legendary_action fiery_rays "Fiery Rays" {
+    uses 1 per round
+    magic
+    casts scorching_ray
+  }
+  legendary_action pounce "Pounce" {
+    use { reposition(self.speed / 2); perform(rend) }
+  }
+  action cast_scorching_ray "Spellcasting: Scorching Ray" { magic; casts scorching_ray }
+}
+
+monster ancient_red_dragon "Ancient Red Dragon" {
+  size gargantuan; type dragon [chromatic]; alignment "Chaotic Evil"
+  ac 22; init +14; hp 507 26d20+234
+  speed 40 climb 40 fly 80
+  abilities 30 10 29 18 15 27
+  saves dex 7 wis 9
+  skills perception 16 stealth 7
+  immune [fire]
+  senses blindsight 60 darkvision 120 passive 26
+  languages [common draconic]
+  cr 24 xp 62000 lair 75000 pb 7
+  legendary 3 lair 4
+  multi (rend|cast_scorching_ray), rend*2
+  trait legendary_resistance(4, 5)
+  attack rend "Rend" {
+    melee +17 reach 15
+    hit 2d8 + 10 slashing, 3d6 fire
+  }
+  action fire_breath "Fire Breath" {
+    recharge 5
+    area cone 90
+    dc 24
+    use { save_half(targets, dex, 26d6 fire) }
+  }
+  action spellcasting "Spellcasting" {
+    casting cha dc 23 attack 15
+    spells at_will [command level 2, detect_magic, scorching_ray level 3]
+    spells 1 [fireball level 6, scrying]
+  }
+  legendary_action commanding_presence "Commanding Presence" {
+    uses 1 per round
+    magic
+    casts command level 2
+  }
+  legendary_action fiery_rays "Fiery Rays" {
+    uses 1 per round
+    magic
+    casts scorching_ray level 3
+  }
+  legendary_action pounce "Pounce" {
+    use { reposition(self.speed / 2); perform(rend) }
+  }
+  action cast_scorching_ray "Spellcasting: Scorching Ray" { magic; casts scorching_ray level 3 }
+}
+
+monster remorhaz "Remorhaz" {
+  size huge; type monstrosity; alignment "Unaligned"
+  ac 17; init +5; hp 195 17d12+85
+  speed 40 burrow 30
+  abilities 24 13 21 4 10 5
+  immune [cold fire]
+  senses darkvision 60 tremorsense 60 passive 10
+  languages none
+  cr 11 xp 7200 pb 4
+  trait fire_aura(5, 3, 10)
+  attack bite "Bite" {
+    melee +11 reach 10
+    hit 2d10 + 7 piercing, 4d6 fire
+    on_hit { if target.size <= large { restrain_in_grapple(target, 17, 10) } }
+  }
+  bonus_action swallow "Swallow" {
+    requires swallowed_by(self) < 2 "already_full"
+    target creature max_size large where has(it, grappled, self)
+    range 10
+    dc 19
+    use { if !save(target, str) { swallow(target, swallowed, 30, 15, 15, 3d6 acid, 3d6 fire) } }
+  }
+}
+
+monster roc "Roc" {
+  size gargantuan; type monstrosity; alignment "Unaligned"
+  ac 15; init +8; hp 248 16d20+80
+  speed 20 fly 120
+  abilities 28 10 20 3 10 9
+  saves dex 4 wis 4
+  skills perception 8
+  senses passive 18
+  languages none
+  cr 11 xp 7200 pb 4
+  multi (beak|talons), beak
+  attack beak "Beak" {
+    melee +13 reach 10
+    hit 3d12 + 9 piercing
+  }
+  attack talons "Talons" {
+    melee +13 reach 5
+    hit 4d6 + 9 slashing
+    on_hit { if target.size <= huge { restrain_in_grapple(target, 19, 5, limbs: 1) } }
+  }
+  bonus_action swoop "Swoop" {
+    recharge 5
+    requires count(grappled_by(self)) > 0 "nothing_held"
+    use {
+      let prey = pick_one(grappled_by(self), "swoop")
+      reposition(speed_by(fly) / 2, safely: true, by: fly)
+      remove(prey, grappled) // it falls from up there
+    }
+  }
+}
+
+monster roper "Roper" {
+  size large; type aberration; alignment "Neutral Evil"
+  ac 20; init +5; hp 93 11d10+33
+  speed 10 climb 20
+  abilities 18 8 17 7 16 6
+  skills perception 6 stealth 5
+  senses darkvision 60 passive 16
+  languages none
+  cr 5 xp 1800 pb 3
+  multi tentacle*2, reel, bite*2
+  trait spider_climb
+  attack bite "Bite" {
+    melee +7 reach 5
+    hit 3d8 + 4 piercing
+  }
+  attack tentacle "Tentacle" {
+    melee +7 reach 60
+    on_hit {
+      seize_with(target, 14, 60, weakened_by_roper, limbs: 6)
+      if has(target, weakened_by_roper, self) { let hold = effect_on(target, weakened_by_roper, self); set_var(hold, 1, 20); set_var(hold, 2, 10) }
+    }
+  }
+  effect weakened_by_roper "Held by a Tentacle" (cut, armor, holds) {
+    tags [breakable]
+    text "The tentacle has AC 20, 10 Hit Points and Immunity to Poison and Psychic damage. Hurting it doesn't hurt the roper."
+    conditions [poisoned]
+    on end when cut >= holds && has(self, grappled, source) { end_effect(effect_on(self, grappled, source)) }
+    action hack_free "Attack the Tentacle" { cost attack; use { strike_bond(self) } }
+  }
+  action reel "Reel" { use { each t in grappled_by(self) { pull(t, 30) } } }
+}
+
+monster rust_monster "Rust Monster" {
+  size medium; type monstrosity; alignment "Unaligned"
+  ac 14; init +1; hp 33 6d8+6
+  speed 40
+  abilities 13 12 13 2 13 6
+  senses darkvision 60 passive 11
+  languages none
+  cr 1/2 xp 100 pb 2
+  multi bite, antennae*2
+  trait iron_scent "Iron Scent" { text "The monster can pinpoint the location of ferrous metal within 30 feet of itself." }
+  attack bite "Bite" {
+    melee +3 reach 5
+    hit 1d8 + 1 piercing
+  }
+  action antennae "Antennae" {
+    target creature other
+    range 5
+    dc 11
+    use {
+      if !save(target, dex) {
+        choose "rusts" {
+          "armor" when metal_gear(target, true) { corrode_armor(target) }
+          "weapon" when metal_gear(target) { corrode_weapon(held(target)) }
+          "nothing" { }
+        }
+      }
+    }
+  }
+  action destroy_metal "Destroy Metal" { narrative "A touch destroys a 1-foot Cube of a nonmagical metal object that isn't worn or carried." }
+  reaction reflexive_antennae "Reflexive Antennae" {
+    trigger attack_hit as target
+    use { perform(antennae) }
+  }
+}
+
+monster sahuagin_warrior "Sahuagin Warrior" {
+  size medium; type fiend; alignment "Lawful Evil"
+  ac 12; init +0; hp 22 4d8+4
+  speed 30 swim 40
+  abilities 13 11 12 12 13 9
+  skills perception 5
+  resist [acid cold]
+  senses darkvision 120 passive 15
+  languages note "Sahuagin"
+  cr 1/2 xp 100 pb 2
+  multi claw*2
+  trait blood_frenzy "Blood Frenzy" { advantage attack when target.hp < target.max_hp }
+  trait limited_amphibiousness "Limited Amphibiousness" { // needs a dip every 4 hours
+    flag breathe_water
+    vars dry = 0
+    on hour { if self.underwater { dry = 0 } else { dry += 1; if dry >= 4 { apply(self, dried_out, free: true) } } }
+  }
+  effect dried_out "Dried Out" { duration dispelled; grants [suffocating]; on moved|turn_start|ten_minutes when self.underwater { end } }
+  trait shark_telepathy "Shark Telepathy" { text "The warrior can magically control sharks within 120 feet of itself, using a special telepathy." }
+  attack claw "Claw" {
+    melee +3 reach 5
+    hit 1d6 + 1 slashing
+  }
+  bonus_action aquatic_charge "Aquatic Charge" { requires self.in_water "only_in_water"; use { reposition(speed_by(swim), by: swim) } }
+}
+
+monster salamander "Salamander" {
+  size large; type elemental; alignment "Neutral Evil"
+  ac 15; init +2; hp 90 12d10+24
+  speed 30 climb 30
+  abilities 18 14 15 11 10 12
+  vulnerable [cold]
+  immune [fire]
+  senses darkvision 60 passive 10
+  languages [primordial] note "Primordial (Ignan)"
+  cr 5 xp 1800 pb 3
+  multi (flame_spear|constrict), flame_spear
+  trait chosen_fire_aura(5, 2, 6)
+  attack flame_spear "Flame Spear" {
+    melee_or_ranged +7 reach 5 range 20 60
+    hit 2d8 + 4 piercing, 2d6 fire
+  }
+  action constrict "Constrict" {
+    target creature other seen max_size large
+    range 10
+    dc 15
+    use { each t in save_negates(targets, str, [2d6 + 4 bludgeoning, 2d6 fire]) { restrain_in_grapple(t, 14, 10) } }
+  }
+}
+
+monster satyr "Satyr" {
+  size medium; type fey; alignment "Chaotic Neutral"
+  ac 13; init +3; hp 31 7d8
+  speed 40
+  abilities 12 16 11 12 10 14
+  skills perception 2 performance 6 stealth 5
+  senses passive 12
+  languages [common elvish sylvan]
+  cr 1/2 xp 100 pb 2
+  trait magic_resistance
+  attack hooves "Hooves" {
+    melee +5 reach 5
+    hit 1d4 + 3 bludgeoning
+    on_hit { if target.size <= medium { push(target, 10) } }
+  }
+  action mockery "Mockery" {
+    target creature other seen
+    range 90
+    dc 12
+    use { save_negates(targets, wis, 1d6 + 2 psychic) }
+  }
+}
+
+monster scout "Scout" {
+  size medium or small; type humanoid; alignment "Neutral"
+  ac 13; init +2; hp 16 3d8+3
+  speed 30
+  abilities 11 14 12 11 13 11
+  skills nature 4 perception 5 stealth 6 survival 5
+  senses passive 15
+  languages note "Common plus one other language"
+  cr 1/2 xp 100 pb 2
+  gear [leather_armor longbow shortsword]
+  multi (shortsword|longbow)*2
+  attack shortsword "Shortsword" {
+    melee +4 reach 5
+    hit 1d6 + 2 piercing
+  }
+  attack longbow "Longbow" {
+    ranged +4 range 150 600
+    hit 1d8 + 2 piercing
+  }
+}
+
+monster sea_hag "Sea Hag" {
+  size medium; type fey; alignment "Chaotic Evil"
+  ac 14; init +1; hp 52 7d8+21
+  speed 30 swim 40
+  abilities 16 13 16 12 12 13
+  senses darkvision 60 passive 11
+  languages [common giant primordial] note "Common, Giant, Primordial (Aquan)"
+  cr 2 xp 450 pb 2
+  trait hag "Hag" { tags [hag]; secret }
+  trait amphibious
+  trait coven_magic(11)
+  trait vile_appearance "Vile Appearance" {
+    on begin { create_zone(sight, on: self) }
+    zone sight "Vile Appearance" {
+      area emanation 30
+      affects others when who.type in [beast humanoid] && !immunized(who, "vile_appearance") && !has(zone.source, disguise_self.disguised)
+      on start_inside when can_see(who, self) {
+        if save(who, wis, 11) { immunize(who, "vile_appearance") } else { apply(who, frightened, until: start_of(who)) }
+      }
+    }
+  }
+  attack claw "Claw" {
+    melee +5 reach 5
+    hit 2d6 + 3 slashing
+  }
+  action death_glare "Death Glare" {
+    recharge 5
+    target creature other seen where has(it, frightened)
+    range 30
+    dc 11
+    use { if !save(target, wis) { if target.hp <= 20 { lose_hp(target, target.hp) } else { damage(target, 3d8 psychic) } } }
+  }
+  trait lasting_disguise
+  action illusory_appearance "Illusory Appearance" {
+    casting con dc 13
+    casts disguise_self
+  }
+}
+
+monster shadow "Shadow" {
+  size medium; type undead; alignment "Chaotic Evil"
+  ac 12; init +2; hp 27 5d8+5
+  speed 40
+  abilities 6 14 13 6 10 8
+  skills stealth 6
+  vulnerable [radiant]
+  resist [acid cold fire lightning thunder]
+  immune [necrotic poison]
+  immune_condition [exhaustion frightened grappled paralyzed petrified poisoned prone restrained unconscious]
+  senses darkvision 60 passive 10
+  languages none
+  cr 1/2 xp 100 pb 2
+  trait amorphous
+  trait sunlight_weakness "Sunlight Weakness" { disadvantage d20 when in_sunlight(self) }
+  attack draining_swipe "Draining Swipe" {
+    melee +4 reach 5
+    hit 1d6 + 2 necrotic
+    on_hit {
+      if !target.is_object {
+        apply(target, drained_strength, stacks: roll(1d4))
+        if score(str, target) <= 0 { kill(target) }
+        if target.hp == 0 && target.type == humanoid { apply(target, shadow_rising, dur: roll(1d4) * 1 hour, free: true) }
+      }
+    }
+  }
+  effect drained_strength "Drained Strength" { tags [ability_drain]; duration dispelled; max_stacks 30; bonus ability.str -effect.stacks }
+  effect shadow_rising "A Shadow Will Rise" { // out of the corpse, which stays where it is
+    tags [posthumous]
+    on end when self.dead { set_side(summon(shadow, at: self.point), source) }
+  }
+  bonus_action shadow_stealth "Shadow Stealth" { requires light_level(self) <= 2 && can_hide(self) "too_bright"; use { perform(hide) } }
+}
+
+monster shambling_mound "Shambling Mound" {
+  size large; type plant; alignment "Unaligned"
+  ac 15; init -1; hp 110 13d10+39
+  speed 30 swim 20
+  abilities 18 8 16 5 10 5
+  skills stealth 3
+  resist [cold fire]
+  immune [lightning]
+  immune_condition [deafened exhaustion]
+  senses blindsight 60 passive 10
+  languages none
+  cr 5 xp 1800 pb 3
+  multi (charged_tendril|engulf), charged_tendril*2
+  trait absorbs(lightning)
+  attack charged_tendril "Charged Tendril" {
+    melee +7 reach 10
+    hit 1d6 + 4 bludgeoning, 2d4 lightning
+    on_hit { if target.size <= medium { pull(target, 5) } }
+  }
+  action engulf "Engulf" {
+    requires count(carried_by(self)) == 0 "already_full"
+    target creature other max_size medium
+    range 5
+    dc 15
+    use { if !save(target, str) { seize_with(target, 14, 5, engulfed) } }
+  }
+  effect engulfed "Engulfed" {
+    conditions [blinded restrained]
+    on begin { carry(self, source) }
+    on end { set_down(self) }
+    on turn_start { damage(self, 3d6 lightning) }
+  }
+}
+
+monster shield_guardian "Shield Guardian" {
+  size large; type construct; alignment "Unaligned"
+  ac 17; init -1; hp 142 15d10+60
+  speed 30
+  abilities 18 8 18 7 10 3
+  immune [poison]
+  immune_condition [charmed exhaustion frightened paralyzed petrified poisoned]
+  senses blindsight 10 darkvision 60 passive 10
+  languages note "Understands commands given in any language but can't speak"
+  cr 7 xp 2900 pb 3
+  multi fist*2
+  trait bound "Bound" {
+    text "Apply the effect `amulet_wearer` to the creature that wears the guardian's amulet."
+    on take_damage as observer when has(target, amulet_wearer) && distance(self, target) <= 60 && amount > 1 {
+      let part = (amount + 1) / 2
+      let kind: damage = damage_types()[0]
+      scale_damage(1, 2)
+      damage(self, typed(part, kind))
+    }
+  }
+  trait regeneration(10)
+  trait spell_storing "Spell Storing" {
+    vars what = none, lv = 0, power = 0
+    text "The amulet's wearer stores a spell of level 4 or lower by casting it on the guardian, which can then cast it once."
+    on cast as target ask "store_the_spell" when has(cast_by, amulet_wearer) && cast_slot <= 4 && distance(self, cast_by) <= 5 {
+      what = cast_spell
+      lv = cast_slot
+      power = cast_by.spell_dc
+      cancel(true)
+    }
+    action cast_stored_spell "Cast the Stored Spell" {
+      dc power
+      magic
+      requires what != none "nothing_stored"
+      use { let s: spell = what; let l: int = lv; what = none; cast(s, l, bare: true) }
+    }
+  }
+  attack fist "Fist" {
+    melee +7 reach 10
+    hit 2d6 + 4 bludgeoning, 2d6 force
+  }
+  reaction protection "Protection" {
+    trigger attack_hit as observer when has(target, amulet_wearer) && distance(self, target) <= 5
+    use { apply(target, guarded_by_guardian, until: start_of(self)) }
+  }
+  effect guarded_by_guardian "Protected" { bonus ac 5 }
+}
+
+monster silver_dragon_wyrmling "Silver Dragon Wyrmling" {
+  size medium; type dragon [metallic]; alignment "Lawful Good"
+  ac 17; init +2; hp 45 6d8+18
+  speed 30 fly 60
+  abilities 19 10 17 12 11 15
+  saves dex 2 wis 2
+  skills perception 4 stealth 2
+  immune [cold]
+  senses blindsight 10 darkvision 60 passive 14
+  languages [draconic]
+  cr 2 xp 450 pb 2
+  multi rend*2
+  attack rend "Rend" {
+    melee +6 reach 5
+    hit 1d10 + 4 piercing
+  }
+  action cold_breath "Cold Breath" {
+    recharge 5
+    area cone 15
+    dc 13
+    use { save_half(targets, con, 4d8 cold) }
+  }
+  action paralyzing_breath "Paralyzing Breath" {
+    area cone 15
+    dc 13
+    use { each t in targets { if !save(t, con) { apply(t, stiffening) } } }
+  }
+}
+
+monster young_silver_dragon "Young Silver Dragon" {
+  size large; type dragon [metallic]; alignment "Lawful Good"
+  ac 18; init +4; hp 168 16d10+80
+  speed 40 fly 80
+  abilities 23 10 21 14 11 19
+  saves dex 4 wis 4
+  skills history 6 perception 8 stealth 4
+  immune [cold]
+  senses blindsight 30 darkvision 120 passive 18
+  languages [common draconic]
+  cr 9 xp 5000 pb 4
+  multi (rend|paralyzing_breath), rend*2
+  attack rend "Rend" {
+    melee +10 reach 10
+    hit 2d8 + 6 slashing
+  }
+  action cold_breath "Cold Breath" {
+    recharge 5
+    area cone 30
+    dc 17
+    use { save_half(targets, con, 11d8 cold) }
+  }
+  action paralyzing_breath "Paralyzing Breath" {
+    area cone 30
+    dc 17
+    use { each t in targets { if !save(t, con) { apply(t, stiffening) } } }
+  }
+}
+
+monster adult_silver_dragon "Adult Silver Dragon" {
+  size huge; type dragon [metallic]; alignment "Lawful Good"
+  ac 19; init +10; hp 216 16d12+112
+  speed 40 fly 80
+  abilities 27 10 25 16 13 22
+  saves dex 5 wis 6
+  skills history 8 perception 11 stealth 5
+  immune [cold]
+  senses blindsight 60 darkvision 120 passive 21
+  languages [common draconic]
+  cr 16 xp 15000 lair 18000 pb 5
+  legendary 3 lair 4
+  multi (rend|paralyzing_breath|cast_ice_knife), rend*2
+  trait legendary_resistance(3, 4)
+  attack rend "Rend" {
+    melee +13 reach 10
+    hit 2d8 + 8 slashing, 1d8 cold
+  }
+  action cold_breath "Cold Breath" {
+    recharge 5
+    area cone 60
+    dc 20
+    use { save_half(targets, con, 12d8 cold) }
+  }
+  action paralyzing_breath "Paralyzing Breath" {
+    area cone 60
+    dc 20
+    use { each t in targets { if !save(t, con) { apply(t, stiffening) } } }
+  }
+  action spellcasting "Spellcasting" {
+    casting cha dc 19 attack 11
+    spells at_will [detect_magic, hold_monster, ice_knife]
+    spells 1 [ice_storm level 5, zone_of_truth]
+  }
+  action humble_shape
+  legendary_action chill "Chill" {
+    uses 1 per round
+    magic
+    casts hold_monster
+  }
+  legendary_action cold_gale "Cold Gale" {
+    uses 1 per round
+    area line 60 10
+    dc 19
+    use { each t in save_half(targets, dex, 4d6 cold) { push(t, 30) } }
+  }
+  legendary_action pounce "Pounce" {
+    use { reposition(self.speed / 2); perform(rend) }
+  }
+  action cast_ice_knife "Spellcasting: Ice Knife" { magic; casts ice_knife }
+}
+
+monster ancient_silver_dragon "Ancient Silver Dragon" {
+  size gargantuan; type dragon [metallic]; alignment "Lawful Good"
+  ac 22; init +14; hp 468 24d20+216
+  speed 40 fly 80
+  abilities 30 10 29 18 15 26
+  saves dex 7 wis 9
+  skills history 11 perception 16 stealth 7
+  immune [cold]
+  senses blindsight 60 darkvision 120 passive 26
+  languages [common draconic]
+  cr 23 xp 50000 lair 62000 pb 7
+  legendary 3 lair 4
+  multi (rend|paralyzing_breath|cast_ice_knife), rend*2
+  trait legendary_resistance(4, 5)
+  attack rend "Rend" {
+    melee +17 reach 15
+    hit 2d8 + 10 slashing, 2d8 cold
+  }
+  action cold_breath "Cold Breath" {
+    recharge 5
+    area cone 90
+    dc 24
+    use { save_half(targets, con, 15d8 cold) }
+  }
+  action paralyzing_breath "Paralyzing Breath" {
+    area cone 90
+    dc 24
+    use { each t in targets { if !save(t, con) { apply(t, stiffening) } } }
+  }
+  action spellcasting "Spellcasting" {
+    casting cha dc 23 attack 15
+    spells at_will [detect_magic, hold_monster, ice_knife level 2]
+    spells 1 [control_weather, ice_storm level 7, teleport, zone_of_truth]
+  }
+  action humble_shape
+  legendary_action chill "Chill" {
+    uses 1 per round
+    magic
+    casts hold_monster
+  }
+  legendary_action cold_gale "Cold Gale" {
+    uses 1 per round
+    area line 60 10
+    dc 23
+    use { each t in save_half(targets, dex, 4d6 cold) { push(t, 30) } }
+  }
+  legendary_action pounce "Pounce" {
+    use { reposition(self.speed / 2); perform(rend) }
+  }
+  action cast_ice_knife "Spellcasting: Ice Knife" { magic; casts ice_knife level 2 }
+}
+
+monster skeleton "Skeleton" {
+  size medium; type undead; alignment "Lawful Evil"
+  ac 14; init +3; hp 13 2d8+4
+  speed 30
+  abilities 10 16 15 6 8 5
+  vulnerable [bludgeoning]
+  immune [poison]
+  immune_condition [exhaustion poisoned]
+  senses darkvision 60 passive 9
+  languages note "Understands Common plus one other language but can't speak"
+  cr 1/4 xp 50 pb 2
+  gear [shortbow shortsword]
+  attack shortsword "Shortsword" {
+    melee +5 reach 5
+    hit 1d6 + 3 piercing
+  }
+  attack shortbow "Shortbow" {
+    ranged +5 range 80 320
+    hit 1d6 + 3 piercing
+  }
+}
+
+monster warhorse_skeleton "Warhorse Skeleton" {
+  size large; type undead; alignment "Lawful Evil"
+  ac 13; init +1; hp 22 3d10+6
+  speed 60
+  abilities 18 12 15 2 8 5
+  vulnerable [bludgeoning]
+  immune [poison]
+  immune_condition [exhaustion poisoned]
+  senses darkvision 60 passive 9
+  languages none
+  cr 1/2 xp 100 pb 2
+  attack hooves "Hooves" {
+    melee +6 reach 5
+    hit 1d6 + 4 bludgeoning
+    on_hit { if charged(self) >= 20 && target.size <= large { apply(target, prone) } }
+  }
+}
+
+monster solar "Solar" {
+  size large; type celestial [angel]; alignment "Lawful Good"
+  ac 21; init +20; hp 297 22d10+176
+  speed 50 fly 150 hover
+  abilities 26 22 26 25 25 30
+  skills perception 14
+  immune [poison radiant]
+  immune_condition [charmed exhaustion frightened poisoned]
+  senses truesight 120 passive 24
+  languages telepathy 120 note "All"
+  cr 21 xp 33000 pb 7
+  legendary 3
+  multi (flying_sword|slaying_bow), flying_sword
+  trait divine_awareness "Divine Awareness" { text "The solar knows if it hears a lie." }
+  trait exalted_restoration "Exalted Restoration" {
+    text "If the solar dies outside Mount Celestia, its body disappears, and it gains a new body instantly, reviving with all its Hit Points somewhere in Mount Celestia."
+    on death { note("returns_elsewhere", 0, self) }
+  }
+  trait legendary_resistance(4, 0)
+  trait magic_resistance
+  attack flying_sword "Flying Sword" {
+    melee_or_ranged +15 reach 10 range 120
+    hit 4d6 + 8 slashing, 8d8 radiant
+  }
+  action slaying_bow "Slaying Bow" {
+    target creature other seen
+    range 600
+    dc 21
+    use { if !save(target, dex) { if target.hp <= 100 { kill(target) } else { damage(target, [4d8 + 6 piercing, 8d8 radiant]) } } }
+  }
+  action spellcasting "Spellcasting" {
+    casting cha dc 25
+    spells at_will [detect_evil_and_good]
+    spells 1 [commune, control_weather, dispel_evil_and_good, resurrection]
+  }
+  bonus_action divine_aid "Divine Aid" {
+    uses 3 per day
+    magic
+    use {
+      choose "divine_aid" {
+        "cure_wounds" { cast(cure_wounds, 2) }
+        "lesser_restoration" { cast(lesser_restoration) }
+        "remove_curse" { cast(remove_curse) }
+      }
+    }
+  }
+  legendary_action blinding_gaze "Blinding Gaze" {
+    uses 1 per round
+    target creature other seen
+    range 120
+    dc 25
+    use { each t in targets { if !save(t, con) { apply(t, blinded, dur: 1 minute) } } }
+  }
+  legendary_action radiant_teleport "Radiant Teleport" {
+    dc 25
+    use { teleport(self, pick_point(60)); save_half(creatures_near(self, 10), dex, 2d10 radiant) }
+  }
+}
+
+monster specter "Specter" {
+  size medium; type undead; alignment "Chaotic Evil"
+  ac 12; init +2; hp 22 5d8
+  speed 30 fly 50 hover
+  abilities 1 14 11 10 10 11
+  resist [acid bludgeoning cold fire lightning piercing slashing thunder]
+  immune [necrotic poison]
+  immune_condition [charmed exhaustion grappled paralyzed petrified poisoned prone restrained unconscious]
+  senses darkvision 60 passive 10
+  languages note "Understands Common plus one other language but can't speak"
+  cr 1 xp 200 pb 2
+  trait incorporeal_movement
+  trait sunlight_sensitivity
+  attack life_drain "Life Drain" {
+    melee +4 reach 5
+    hit 2d6 necrotic
+    on_hit { hurt_max_hp(target, amount) }
+  }
+}
+
+monster sphinx_of_wonder "Sphinx of Wonder" {
+  size tiny; type celestial; alignment "Lawful Good"
+  ac 13; init +3; hp 24 7d4+7
+  speed 20 fly 40
+  abilities 6 17 13 15 12 11
+  skills arcana 4 religion 4 stealth 5
+  resist [necrotic psychic radiant]
+  senses darkvision 60 passive 11
+  languages [celestial common]
+  cr 1 xp 200 pb 2
+  trait magic_resistance
+  attack rend "Rend" {
+    melee +5 reach 5
+    hit 1d4 + 3 slashing, 2d6 radiant
+  }
+  reaction burst_of_ingenuity "Burst of Ingenuity" {
+    uses 2 per day
+    trigger check_rolled when !success && target_number - total <= 2
+          | save_rolled when !success && target_number - total <= 2
+          | check_rolled as observer when !success && target_number - total <= 2 && distance(self, roller) <= 30
+          | save_rolled as observer when !success && target_number - total <= 2 && distance(self, roller) <= 30
+    use { bonus(2) }
+  }
+}
+
+monster sphinx_of_lore "Sphinx of Lore" {
+  size large; type celestial; alignment "Lawful Neutral"
+  ac 17; init +10; hp 170 20d10+60
+  speed 40 fly 60
+  abilities 18 15 16 18 18 18
+  skills arcana 12 history 12 perception 8 religion 12
+  resist [necrotic radiant]
+  immune [psychic]
+  immune_condition [charmed frightened]
+  senses truesight 120 passive 18
+  languages [celestial common]
+  cr 11 xp 7200 lair 8400 pb 4
+  legendary 3 lair 4
+  multi claw*3
+  trait inscrutable
+  trait legendary_resistance(3, 4)
+  attack claw "Claw" {
+    melee +8 reach 5
+    hit 3d6 + 4 slashing
+  }
+  action mind_rending_roar "Mind-Rending Roar" {
+    recharge 5
+    area emanation 300 enemies
+    dc 16
+    use { each t in save_negates(targets, wis, 10d6 psychic) { apply(t, incapacitated, until: start_of(self)) } }
+  }
+  action spellcasting "Spellcasting" {
+    casting int dc 16
+    spells at_will [detect_magic, identify, mage_hand, minor_illusion, prestidigitation]
+    spells 1 [dispel_magic, legend_lore, locate_object, plane_shift, remove_curse, tongues]
+  }
+  legendary_action arcane_prowl "Arcane Prowl" { use { teleport(self, pick_point(30)); perform(claw) } }
+  legendary_action weight_of_years "Weight of Years" {
+    uses 1 per round
+    target creature other seen
+    range 120
+    dc 16
+    use { if !save(target, con) { exhaust(target); note("appears_years_older", roll(3d10), target) } }
+  }
+}
+
+monster sphinx_of_valor "Sphinx of Valor" {
+  size large; type celestial; alignment "Lawful Neutral"
+  ac 17; init +12; hp 199 19d10+95
+  speed 40 fly 60
+  abilities 22 10 20 16 23 18
+  saves dex 6 con 11 int 9 wis 12
+  skills arcana 9 perception 12 religion 15
+  resist [necrotic radiant]
+  immune [psychic]
+  immune_condition [charmed frightened]
+  senses truesight 120 passive 22
+  languages [celestial common]
+  cr 17 xp 18000 lair 20000 pb 6
+  legendary 3 lair 4
+  multi claw*2, roar
+  trait inscrutable
+  trait legendary_resistance(3, 4)
+  attack claw "Claw" {
+    melee +12 reach 5
+    hit 4d6 + 6 slashing
+  }
+  action roar "Roar" {
+    uses 3 per day
+    area emanation 500 enemies
+    dc 20
+    use {
+      let n = uses_left(roar) // three, two, one uses before this one
+      if n >= 2 { each t in targets { if !save(t, wis) { apply(t, frightened, dur: 1 minute) } } }
+      else if n == 1 { each t in targets { if !save(t, wis) { apply(t, valor_paralysis, dur: 1 minute) } } }
+      else { each t in save_half(targets, con, 8d10 thunder) { apply(t, prone) } }
+    }
+  }
+  effect valor_paralysis "Paralyzed" { conditions [paralyzed]; save_ends wis }
+  action spellcasting "Spellcasting" {
+    casting wis dc 20
+    spells at_will [detect_evil_and_good, thaumaturgy]
+    spells 1 [detect_magic, dispel_magic, greater_restoration, heroes_feast, zone_of_truth]
+  }
+  legendary_action arcane_prowl "Arcane Prowl" { use { teleport(self, pick_point(30)); perform(claw) } }
+  legendary_action weight_of_years "Weight of Years" {
+    uses 1 per round
+    target creature other seen
+    range 120
+    dc 16
+    use { if !save(target, con) { exhaust(target); note("appears_years_older", roll(3d10), target) } }
+  }
+}
+
+monster spirit_naga "Spirit Naga" {
+  size large; type fiend; alignment "Chaotic Evil"
+  ac 17; init +3; hp 135 18d10+36
+  speed 40
+  abilities 18 17 14 16 15 16
+  saves dex 6 con 5 wis 5 cha 6
+  immune [poison]
+  immune_condition [charmed poisoned]
+  senses darkvision 60 passive 12
+  languages [abyssal common]
+  cr 8 xp 3900 pb 3
+  multi (bite|necrotic_ray)*3
+  trait fiendish_restoration "Fiendish Restoration" {
+    text "If it dies, the naga returns to life in 1d6 days and regains all its Hit Points. Only a Wish spell can prevent this trait from functioning."
+    on death { note("returns_elsewhere", 0, self) }
+  }
+  attack bite "Bite" {
+    melee +7 reach 10
+    hit 1d6 + 4 piercing, 4d6 poison
+  }
+  attack necrotic_ray "Necrotic Ray" {
+    ranged +6 range 60
+    hit 6d6 necrotic
+  }
+  action spellcasting "Spellcasting" {
+    casting int dc 14 no_components
+    spells at_will [detect_magic, mage_hand, minor_illusion, water_breathing]
+    spells 2 [detect_thoughts, dimension_door, hold_person level 3, lightning_bolt level 4]
+  }
+}
+
+monster sprite "Sprite" {
+  size tiny; type fey; alignment "Neutral Good"
+  ac 15; init +4; hp 10 4d4
+  speed 10 fly 40
+  abilities 3 18 10 14 13 11
+  skills perception 3 stealth 8
+  senses passive 13
+  languages [common elvish sylvan]
+  cr 1/4 xp 50 pb 2
+  attack needle_sword "Needle Sword" {
+    melee +6 reach 5
+    hit 1d4 + 4 piercing
+  }
+  attack enchanting_bow "Enchanting Bow" {
+    ranged +6 range 40 160
+    hit 1 piercing
+    on_hit { apply(target, charmed, until: start_of(self)) }
+  }
+  action heart_sight "Heart Sight" {
+    target creature other seen
+    range 5
+    dc 10
+    use { if target.type in [celestial fiend undead] || !save(target, cha) { note("emotions_and_alignment_revealed", 0, target) } }
+  }
+  action invisibility "Invisibility" {
+    casting cha no_components
+    use { cast(invisibility, 0, self) }
+  }
+}
+
+monster spy "Spy" {
+  size medium or small; type humanoid; alignment "Neutral"
+  ac 12; init +4; hp 27 6d8
+  speed 30 climb 30
+  abilities 10 15 10 12 14 16
+  skills deception 5 insight 4 investigation 5 perception 6 sleight_of_hand 4 stealth 6
+  senses passive 16
+  languages note "Common plus one other language"
+  cr 1 xp 200 pb 2
+  gear [hand_crossbow shortsword thieves_tools]
+  attack shortsword "Shortsword" {
+    melee +4 reach 5
+    hit 1d6 + 2 piercing, 2d6 poison
+  }
+  attack hand_crossbow "Hand Crossbow" {
+    ranged +4 range 30 120
+    hit 1d6 + 2 piercing, 2d6 poison
+  }
+  bonus_action cunning_dash
+}
+
+monster stirge "Stirge" {
+  size tiny; type monstrosity; alignment "Unaligned"
+  ac 13; init +3; hp 5 2d4
+  speed 10 fly 40
+  abilities 4 16 11 2 8 6
+  senses darkvision 60 passive 9
+  languages none
+  cr 1/8 xp 25 pb 2
+  attack proboscis "Proboscis" {
+    melee +5 reach 5
+    requires count(creatures_near(self, 5) where has(it, drained_by_stirge, self)) == 0 "already_attached"
+    hit 1d6 + 3 piercing
+    on_hit { cling_to(target, drained_by_stirge, 0) }
+  }
+  effect drained_by_stirge "Stirge Attached" {
+    tags [escapable]
+    duration dispelled
+    on turn_start as source { damage(self, 2d4 necrotic) }
+    on end { set_down(source) }
+    on death as observer when target == source { end }
+    action pull_off "Pull the Stirge Off" { use { remove(self, drained_by_stirge) } }
+  }
+  free_action let_go "Detach" {
+    cost move 5
+    use { each t in creatures_near(self, 5) where has(it, drained_by_stirge, self) { remove(t, drained_by_stirge) } }
+  }
+}
+
+monster stone_giant "Stone Giant" {
+  size huge; type giant; alignment "Neutral"
+  ac 17; init +5; hp 126 11d12+55
+  speed 40
+  abilities 23 15 20 10 12 9
+  saves dex 5 con 8 wis 4
+  skills athletics 12 perception 4 stealth 5
+  senses darkvision 60 passive 14
+  languages [giant]
+  cr 7 xp 2900 pb 3
+  multi (stone_club|boulder)*2
+  attack stone_club "Stone Club" {
+    melee +9 reach 15
+    hit 3d10 + 6 bludgeoning
+  }
+  attack boulder "Boulder" {
+    ranged +9 range 60 240
+    hit 2d8 + 6 bludgeoning
+    on_hit { if target.size <= large { apply(target, prone) } }
+  }
+  reaction deflect_missile "Deflect Missile" {
+    recharge 5
+    trigger take_damage when is_attack && ranged && (has_type(bludgeoning) || has_type(piercing) || has_type(slashing))
+    use {
+      let n = roll(1d10 + 6)
+      let left_over = amount - n
+      reduce(n)
+      if left_over <= 0 {
+        let foes = pick(creatures_near(self, 60) where can_see(self, it), 1, "redirect_missile", optional: true)
+        each t in foes { if !save(t, dex, 17) { damage(t, 1d10 + 6 force) } }
+      }
+    }
+  }
+}
+
+monster stone_golem "Stone Golem" {
+  size large; type construct; alignment "Unaligned"
+  ac 18; init +3; hp 220 21d10+105
+  speed 30
+  abilities 22 9 20 3 11 1
+  immune [poison psychic]
+  immune_condition [charmed exhaustion frightened paralyzed petrified poisoned]
+  senses darkvision 120 passive 10
+  languages note "Understands Common plus two other languages but can't speak"
+  cr 10 xp 5900 pb 4
+  multi (slam|force_bolt)*2
+  trait immutable_form
+  trait magic_resistance
+  attack slam "Slam" {
+    melee +10 reach 5
+    hit 2d8 + 6 bludgeoning, 2d8 force
+  }
+  attack force_bolt "Force Bolt" {
+    ranged +9 range 120
+    hit 4d10 force
+  }
+  bonus_action slow "Slow" {
+    recharge 5
+    casting con dc 17 no_components
+    casts slow
+  }
+}
+
+monster storm_giant "Storm Giant" {
+  size huge; type giant; alignment "Chaotic Good"
+  ac 16; init +7; hp 230 20d12+100
+  speed 50 fly 25 hover swim 50
+  abilities 29 14 20 16 20 18
+  saves str 14 con 10 wis 10 cha 9
+  skills arcana 8 athletics 14 history 8 perception 10
+  resist [cold]
+  immune [lightning thunder]
+  senses darkvision 120 truesight 30 passive 20
+  languages [common giant]
+  cr 13 xp 10000 pb 5
+  multi (storm_sword|thunderbolt)*2
+  trait amphibious
+  attack storm_sword "Storm Sword" {
+    melee +14 reach 10
+    hit 4d6 + 9 slashing, 3d8 lightning
+  }
+  attack thunderbolt "Thunderbolt" {
+    ranged +14 range 500
+    hit 2d12 + 9 lightning
+    on_hit { apply(target, blinded, until: start_of(self)); apply(target, deafened, until: start_of(self)) }
+  }
+  action lightning_storm "Lightning Storm" {
+    recharge 5
+    area cylinder 10 40 seen
+    range 500
+    dc 18
+    use { save_half(targets, dex, 10d10 lightning) }
+  }
+  action spellcasting "Spellcasting" {
+    casting wis dc 18
+    spells at_will [detect_magic, light]
+    spells 1 [control_weather]
+  }
+}
+
+monster succubus "Succubus" {
+  size medium; type fiend; alignment "Neutral Evil"
+  ac 15; init +3; hp 71 13d8+13
+  speed 30 fly 60
+  abilities 8 17 13 15 12 20
+  skills deception 9 insight 5 perception 5 persuasion 9 stealth 7
+  resist [cold fire poison psychic]
+  senses darkvision 60 passive 15
+  languages [abyssal common infernal] telepathy 60
+  cr 4 xp 1100 pb 2
+  multi fiendish_touch, (charm|draining_kiss)
+  trait incubus_form "Incubus Form" { on long_rest ask "incubus_form" { apply(self, as_incubus, free: true) } }
+  effect as_incubus "Incubus Form" { duration dispelled; on begin { transform(incubus) }; on long_rest ask "true_form" { end } }
+  attack fiendish_touch "Fiendish Touch" {
+    melee +7 reach 5
+    hit 2d10 + 5 psychic
+  }
+  action charm "Charm" {
+    casting cha dc 15 no_components
+    casts dominate_person level 8
+  }
+  action draining_kiss "Draining Kiss" {
+    target creature where has(it, charmed, self)
+    range 5
+    dc 15
+    use { let ok = save(target, con); hurt_max_hp(target, damage(target, ok ? half(3d8 psychic) : 3d8 psychic)) }
+  }
+  bonus_action shape_shift "Shape-Shift" {
+    use {
+      if has(self, humanoid_form) { remove(self, humanoid_form) }
+      else { choose "shape" { "medium_humanoid" { apply(self, humanoid_form, var: medium) } "small_humanoid" { apply(self, humanoid_form, var: small) } } }
+    }
+  }
+  effect humanoid_form "Humanoid Form" (s) { duration dispelled; set size s; cap speed.fly 0 }
+}
+
+monster tarrasque "Tarrasque" {
+  size gargantuan; type monstrosity [titan]; alignment "Unaligned"
+  ac 25; init +18; hp 697 34d20+340
+  speed 60 burrow 40 climb 60
+  abilities 30 11 30 3 11 11
+  saves dex 9 int 5 wis 9 cha 9
+  skills perception 9
+  resist [bludgeoning piercing slashing]
+  immune [fire poison]
+  immune_condition [charmed deafened frightened paralyzed poisoned]
+  senses blindsight 120 passive 19
+  languages none
+  cr 30 xp 155000 pb 9
+  legendary 3
+  multi bite, (claw|tail)*3
+  trait legendary_resistance(6, 0)
+  trait magic_resistance
+  trait reflective_carapace "Reflective Carapace" {
+    on attack_declared as target when with_spell && ranged {
+      if roll(1d6) == 6 { note("spell_reflected", 0, attacker); redirect_attack(attacker) } else { cancel() }
+    }
+    on take_damage when by_spell == magic_missile {
+      let darts = amount
+      negate()
+      if roll(1d6) == 6 { note("spell_reflected", 0, dealer); damage(dealer, typed(darts, force)) }
+    }
+  }
+  trait siege_monster
+  attack bite "Bite" {
+    melee +19 reach 15
+    hit 4d12 + 10 piercing
+    on_hit { seize_with(target, 20, 15, in_the_jaws) }
+  }
+  effect in_the_jaws "In the Tarrasque's Jaws" { conditions [restrained]; flag no_teleport }
+  attack claw "Claw" {
+    melee +19 reach 15
+    hit 4d8 + 10 slashing
+  }
+  attack tail "Tail" {
+    melee +19 reach 30
+    hit 3d8 + 10 bludgeoning
+    on_hit { if target.size <= huge { apply(target, prone) } }
+  }
+  action thunderous_bellow "Thunderous Bellow" {
+    recharge 5
+    area cone 150
+    dc 27
+    use {
+      each t in save_half(targets, con, 12d12 thunder) { apply(t, deafened, until: end_of(t)); apply(t, frightened, until: end_of(t)) }
+    }
+  }
+  bonus_action swallow "Swallow" {
+    requires swallowed_by(self) < 6 "already_full"
+    target creature max_size large where has(it, grappled, self)
+    range 15
+    dc 27
+    use { if !save(target, str) { swallow(target, in_the_tarrasque, 60, 20, 20, 16d6 acid) } }
+  }
+  effect in_the_tarrasque "Swallowed" extends swallowed { flag no_teleport }
+  legendary_action onslaught "Onslaught" {
+    use { reposition(self.speed / 2); choose "onslaught" { "claw" { perform(claw) } "tail" { perform(tail) } } }
+  }
+  legendary_action world_shaking_movement "World-Shaking Movement" {
+    uses 1 per round
+    use {
+      reposition(self.speed)
+      each t in creatures_near(self, 60) { end_concentration(t); if t.size <= medium { apply(t, prone) } }
+    }
+  }
+}
+
+monster tough "Tough" {
+  size medium or small; type humanoid; alignment "Neutral"
+  ac 12; init +1; hp 32 5d8+10
+  speed 30
+  abilities 15 12 14 10 10 11
+  senses passive 10
+  languages [common]
+  cr 1/2 xp 100 pb 2
+  gear [heavy_crossbow leather_armor mace]
+  trait pack_tactics
+  attack mace "Mace" {
+    melee +4 reach 5
+    hit 1d6 + 2 bludgeoning
+  }
+  attack heavy_crossbow "Heavy Crossbow" {
+    ranged +3 range 100 400
+    hit 1d10 + 1 piercing
+  }
+}
+
+monster tough_boss "Tough Boss" {
+  size medium or small; type humanoid; alignment "Neutral"
+  ac 16; init +2; hp 82 11d8+33
+  speed 30
+  abilities 17 14 16 11 10 11
+  saves str 5 con 5 cha 2
+  senses passive 10
+  languages note "Common plus one other language"
+  cr 4 xp 1100 pb 2
+  gear [chain_mail heavy_crossbow warhammer]
+  multi (warhammer|heavy_crossbow)*2
+  trait pack_tactics
+  attack warhammer "Warhammer" {
+    melee +5 reach 5
+    hit 2d8 + 3 bludgeoning
+    on_hit { if target.size <= large { push(target, 10) } }
+  }
+  attack heavy_crossbow "Heavy Crossbow" {
+    ranged +4 range 100 400
+    hit 2d10 + 2 piercing
+  }
+}
+
+monster treant "Treant" {
+  size huge; type plant; alignment "Chaotic Good"
+  ac 16; init +3; hp 138 12d12+60
+  speed 30
+  abilities 23 8 21 12 16 12
+  vulnerable [fire]
+  resist [bludgeoning piercing]
+  senses passive 13
+  languages [common druidic elvish sylvan]
+  cr 9 xp 5000 pb 4
+  multi slam*2
+  trait siege_monster
+  attack slam "Slam" {
+    melee +10 reach 5
+    hit 3d6 + 6 bludgeoning
+  }
+  attack hail_of_bark "Hail of Bark" {
+    ranged +10 range 180
+    hit 4d10 + 6 piercing
+  }
+  action animate_trees "Animate Trees" {
+    uses 1 per day
+    requires !tagged(self, "animated_tree") "only_a_true_treant"
+    use {
+      let awake = 0
+      for i in 1..2 {
+        let where_to = pick_point(60)
+        if terrain_near(where_to, tree, 0) {
+          set_terrain(where_to, 5, floor)
+          apply(summon(treant, at: where_to), animated_tree, dur: 1 day)
+          awake += 1
+        }
+      }
+      if awake == 0 { refuse("no_tree_there") }
+    }
+  }
+  effect animated_tree "Animated Tree" { // takes root again when it ends
+    tags [animated_tree]
+    cap ability.int 1
+    cap ability.cha 1
+    flag cant_speak
+    on moved|turn_end when distance(self, source) > 120 { end }
+    on moved as observer when mover == source && distance(self, source) > 120 { end }
+    on death as observer when target == source { end }
+    on end { set_terrain(self.point, 5, tree); dismiss(self) }
+  }
+}
+
+monster troll "Troll" {
+  size large; type giant; alignment "Chaotic Evil"
+  ac 15; init +1; hp 94 9d10+45
+  speed 30
+  abilities 18 13 20 7 9 7
+  skills perception 5
+  senses darkvision 60 passive 15
+  languages [giant]
+  cr 5 xp 1800 pb 3
+  multi rend*3
+  trait loathsome_limbs "Loathsome Limbs" {
+    vars slashed = 0, severed = 0, today = 0
+    on damaged when has_type(slashing) { slashed += taken_type(slashing) }
+    on turn_end|turn_end as observer {
+      let deep = slashed >= 15 && self.bloodied && !self.dead
+      slashed = 0
+      if deep && today < 4 { today += 1; severed += 1; exhaust(self); summon(troll_limb) }
+    }
+    on dawn|long_rest { today = 0 }
+    on healed when severed > 0 { exhaust(self, -severed); severed = 0 }
+  }
+  trait troll_regeneration(15)
+  attack rend "Rend" {
+    melee +7 reach 10
+    hit 2d6 + 4 slashing
+  }
+  bonus_action charge "Charge" { use { reposition(self.speed / 2) } }
+}
+
+monster troll_limb "Troll Limb" {
+  size small; type giant; alignment "Chaotic Evil"
+  ac 13; init +1; hp 14 4d6
+  speed 20
+  abilities 18 12 10 1 9 1
+  senses darkvision 60 passive 9
+  languages none
+  cr 1/2 xp 100 pb 2
+  trait troll_regeneration(5)
+  trait troll_spawn "Troll Spawn" { on day { if roll(1d12) == 12 { summon(troll); dismiss(self) } else { dismiss(self) } } }
+  attack rend "Rend" {
+    melee +6 reach 5
+    hit 2d4 + 4 slashing
+  }
+}
+
+monster unicorn "Unicorn" {
+  size large; type celestial; alignment "Lawful Good"
+  ac 12; init +8; hp 97 13d10+26
+  speed 50
+  abilities 18 14 15 11 17 16
+  immune [poison]
+  immune_condition [charmed paralyzed poisoned]
+  senses darkvision 60 passive 13
+  languages [celestial elvish sylvan] telepathy 120
+  cr 5 xp 1800 pb 3
+  legendary 3
+  multi hooves, radiant_horn
+  trait legendary_resistance(3, 0)
+  trait magic_resistance
+  attack hooves "Hooves" {
+    melee +7 reach 5
+    hit 2d6 + 4 bludgeoning
+  }
+  attack radiant_horn "Radiant Horn" {
+    melee +7 reach 5
+    hit 1d10 + 4 radiant
+  }
+  action spellcasting "Spellcasting" {
+    casting cha dc 14 no_components
+    spells at_will [detect_evil_and_good, druidcraft]
+    spells 1 [calm_emotions, dispel_evil_and_good, entangle, pass_without_trace, word_of_recall]
+  }
+  bonus_action unicorns_blessing "Unicorn's Blessing" {
+    uses 3 per day
+    target creature other
+    range 5
+    use { choose "unicorns_blessing" { "cure_wounds" { cast(cure_wounds, 1, target) } "lesser_restoration" { cast(lesser_restoration, 2, target) } } }
+  }
+  legendary_action charging_horn "Charging Horn" { use { reposition(self.speed / 2, safely: true); perform(radiant_horn) } }
+  legendary_action shimmering_shield "Shimmering Shield" {
+    uses 1 per round
+    target creature with_self seen
+    range 60
+    use { temp_hp(target, 3d6); apply(target, shimmering, until: end_of(self)) }
+  }
+  effect shimmering "Shimmering Shield" { bonus ac 2 }
+}
+
+monster vampire_familiar "Vampire Familiar" {
+  size medium or small; type humanoid; alignment "Neutral Evil"
+  ac 15; init +5; hp 65 10d8+20
+  speed 30 climb 30
+  abilities 17 16 15 10 10 14
+  saves dex 5 wis 2
+  skills perception 4 persuasion 4 stealth 7
+  resist [necrotic]
+  immune_condition [charmed]
+  senses darkvision 60 passive 14
+  languages note "Common plus one other language"
+  cr 3 xp 700 pb 2
+  gear [dagger*10]
+  multi umbral_dagger*2
+  trait vampiric_connection "Vampiric Connection" { text "While the familiar and its vampire master are on the same plane of existence, the familiar can communicate with the familiar telepathically, and the familiar can perceive through the familiar's senses." }
+  attack umbral_dagger "Umbral Dagger" {
+    melee_or_ranged +5 reach 5 range 20 60
+    hit 1d4 + 3 piercing, 3d4 necrotic
+    on_hit { paralyze_the_fallen(target) }
+  }
+  bonus_action deathless_agility
+}
+
+monster vampire_spawn "Vampire Spawn" {
+  size medium or small; type undead; alignment "Neutral Evil"
+  ac 16; init +3; hp 90 12d8+36
+  speed 30
+  abilities 16 16 16 11 10 12
+  saves dex 6 wis 3
+  skills perception 3 stealth 6
+  resist [necrotic]
+  senses darkvision 60 passive 13
+  languages note "Common plus one other language"
+  cr 5 xp 1800 pb 3
+  multi claw*2, bite
+  trait spider_climb
+  trait vampire_weakness
+  attack claw "Claw" {
+    melee +6 reach 5
+    hit 2d4 + 3 slashing
+    on_hit { if target.size <= medium { grapple(target, 13, 5, limbs: 2) } }
+  }
+  action bite "Bite" {
+    target creature other where helpless_before(it, self)
+    range 5
+    dc 14
+    use { if !save(target, con) { drain_blood(target, 1d4 + 3 piercing, 3d6 necrotic) } }
+  }
+  bonus_action deathless_agility
+}
+
+monster vampire "Vampire" {
+  size medium or small; type undead; alignment "Lawful Evil"
+  ac 16; init +14; hp 195 23d8+92
+  speed 40 climb 40
+  abilities 18 18 18 17 15 18
+  saves dex 9 con 9 wis 7 cha 9
+  skills perception 7 stealth 9
+  resist [necrotic]
+  senses darkvision 120 passive 17
+  languages note "Common plus two other languages"
+  cr 13 xp 10000 lair 11500 pb 5
+  legendary 3 lair 4
+  multi grave_strike*2, bite
+  trait legendary_resistance(3, 4)
+  trait misty_escape "Misty Escape" {
+    text "The game master marks the resting place with the area `vampire.resting_place`."
+    on zero_hp when !has(self, escaped_as_mist) && !tagged(self, "in_its_resting_place")
+                    && !in_sunlight(self) && !(self.in_water && on_terrain(self, running_water)) {
+      survive(1) // stands for the 0 Hit Points that the mist can't fall below
+      remove(self, bat_form)
+      remove(self, mist_form)
+      apply(self, escaped_as_mist, dur: 2 hours, free: true)
+      note("escapes_as_mist", 0, self)
+    }
+  }
+  // Where it returns to its form, Paralyzed until it regains Hit Points or an hour has passed.
+  zone resting_place "Vampire's Resting Place" {
+    area cube 10
+    inside { tags [in_its_resting_place] }
+    on appear|enter when has(who, escaped_as_mist) {
+      apply(who, recovering, dur: 1 hour, free: true)
+      remove(who, escaped_as_mist)
+    }
+  }
+  effect escaped_as_mist "Escaped as Mist" extends mist_form {
+    on end when !has(self, recovering) { destroy(self) } // too late
+  }
+  effect recovering "Recovering in its Resting Place" { conditions [paralyzed]; on healed { end } }
+  trait spider_climb
+  trait vampire_weakness
+  attack grave_strike "Grave Strike" {
+    melee +9 reach 5
+    hit 1d8 + 4 bludgeoning, 2d6 necrotic
+    requires !has(self, bat_form) && !has(self, mist_form) "not_in_this_form"
+    on_hit { if target.size <= large { grapple(target, 14, 5, limbs: 2) } }
+  }
+  action bite "Bite" {
+    requires !has(self, mist_form) "not_in_this_form"
+    target creature other where helpless_before(it, self) || has(it, charmed, self)
+    range 5
+    dc 17
+    use {
+      if !save(target, con) {
+        let spell = effect_on(target, enthralled, self)
+        if spell != none { set_var(spell, 0, true) } // the bite doesn't break it
+        drain_blood(target, 1d4 + 4 piercing, 3d8 necrotic)
+        if spell != none { set_var(spell, 0, false) }
+        if target.hp == 0 && target.type == humanoid { apply(target, drained_by_a_vampire, free: true) }
+      }
+    }
+  }
+  bonus_action charm "Charm" { recharge 5; casting cha dc 17 no_components; casts charm_person }
+  trait vampiric_charm "Vampiric Charm" {
+    text "Charm Person lasts 24 hours, and the vampire's Bite doesn't end it."
+    on after_cast when cast_spell == charm_person {
+      each t in creatures_with(charmed_until_harmed, self) { remove(t, charmed_until_harmed); apply(t, enthralled, dur: 24 hours, free: true) }
+    }
+  }
+  effect enthralled "Charmed by a Vampire" (biting) {
+    while charmed
+    on damaged when dealer != none && dealer != self && is_ally(source, dealer) && !biting { end }
+  }
+  bonus_action shape_shift "Shape-Shift" {
+    requires !in_sunlight(self) && !on_terrain(self, running_water) "not_in_sunlight_or_running_water"
+    use {
+      remove(self, bat_form)
+      remove(self, mist_form)
+      choose "shape" { "vampire" { } "bat" { apply(self, bat_form, free: true) } "mist" { apply(self, mist_form, free: true) } }
+    }
+  }
+  effect bat_form "Bat Form" {
+    duration dispelled
+    set size tiny
+    cap speed.walk 5
+    floor speed.fly 30
+    cap speed.climb 0
+    flag cant_speak
+  }
+  effect mist_form "Mist Form" {
+    duration dispelled
+    set size medium
+    cap speed.walk 5
+    floor speed.fly 20
+    cap speed.climb 0
+    flags [hover shared_space cant_speak no_action no_bonus_action]
+    resist [acid bludgeoning cold fire force lightning necrotic piercing poison psychic slashing thunder]
+    resist radiant when !in_sunlight(self)
+    free_action condense "Return to Vampire Form" { requires !has(self, escaped_as_mist) "too_weak"; use { remove(self, mist_form) } }
+  }
+  legendary_action beguile "Beguile" {
+    uses 1 per round
+    casting cha dc 17 no_components
+    casts command
+  }
+  legendary_action deathless_strike "Deathless Strike" { use { reposition(self.speed / 2); perform(grave_strike) } }
+}
+
+monster vrock "Vrock" {
+  size large; type fiend [demon]; alignment "Chaotic Evil"
+  ac 15; init +2; hp 152 16d10+64
+  speed 40 fly 60
+  abilities 17 15 18 8 13 8
+  saves dex 5 wis 4 cha 2
+  resist [cold fire lightning]
+  immune [poison]
+  immune_condition [poisoned]
+  senses darkvision 120 passive 11
+  languages [abyssal] telepathy 120
+  cr 6 xp 2300 pb 3
+  multi shred*2
+  trait demonic_restoration "Demonic Restoration" {
+    text "If the vrock dies outside the Abyss, its body dissolves into ichor, and it gains a new body instantly, reviving with all its Hit Points somewhere in the Abyss."
+    on death { note("returns_elsewhere", 0, self) }
+  }
+  trait magic_resistance
+  attack shred "Shred" {
+    melee +6 reach 5
+    hit 2d6 + 3 piercing, 3d6 poison
+  }
+  action spores "Spores" {
+    recharge 6
+    area emanation 20
+    dc 15
+    use { each t in targets { if !save(t, con) { apply(t, infested) } } }
+  }
+  effect infested "Vrock Spores" {
+    duration dispelled
+    tags [washed_off_by_holy_water]
+    while poisoned
+    on turn_start { damage(self, 1d10 poison) }
+    save_ends con
+  }
+  action stunning_screech "Stunning Screech" {
+    uses 1 per day
+    area emanation 20 where !is_kind(it, demon)
+    dc 15
+    use { each t in save_negates(targets, con, 3d6 thunder) { apply(t, stunned, until: end_of(self)) } }
+  }
+}
+
+monster warrior_infantry "Warrior Infantry" {
+  size medium or small; type humanoid; alignment "Neutral"
+  ac 13; init +0; hp 9 2d8
+  speed 30
+  abilities 13 11 11 8 11 8
+  senses passive 10
+  languages [common]
+  cr 1/8 xp 25 pb 2
+  gear [chain_shirt spear]
+  trait pack_tactics
+  attack spear "Spear" {
+    melee_or_ranged +3 reach 5 range 20 60
+    hit 1d6 + 1 piercing
+  }
+}
+
+monster warrior_veteran "Warrior Veteran" {
+  size medium or small; type humanoid; alignment "Neutral"
+  ac 17; init +3; hp 65 10d8+20
+  speed 30
+  abilities 16 13 14 10 11 10
+  skills athletics 5 perception 2
+  senses passive 12
+  languages note "Common plus one other language"
+  cr 3 xp 700 pb 2
+  gear [greatsword heavy_crossbow splint_armor]
+  multi (greatsword|heavy_crossbow)*2
+  attack greatsword "Greatsword" {
+    melee +5 reach 5
+    hit 2d6 + 3 slashing
+  }
+  attack heavy_crossbow "Heavy Crossbow" {
+    ranged +3 range 100 400
+    hit 2d10 + 1 piercing
+  }
+  reaction parry "Parry" { trigger attack_hit as target when melee && armed(self); use { apply(self, parrying, var: 2) } }
+}
+
+monster water_elemental "Water Elemental" {
+  size large; type elemental; alignment "Neutral"
+  ac 14; init +2; hp 114 12d10+48
+  speed 30 swim 90
+  abilities 18 14 18 5 10 8
+  resist [acid fire]
+  immune [poison]
+  immune_condition [exhaustion grappled paralyzed petrified poisoned prone restrained unconscious]
+  senses darkvision 60 passive 10
+  languages [primordial] note "Primordial (Aquan)"
+  cr 5 xp 1800 pb 3
+  multi slam*2
+  trait freeze "Freeze" { on damaged when has_type(cold) { apply(self, slowed_by, until: end_of(self), var: 20) } }
+  trait narrow_form
+  attack slam "Slam" {
+    melee +7 reach 5
+    hit 2d8 + 4 bludgeoning
+    on_hit { if target.size <= medium { apply(target, prone) } }
+  }
+  action whelm "Whelm" {
+    recharge 4
+    target creature any_number other where distance(self, it) == 0
+    range 5
+    dc 15
+    use {
+      each t in save_half(targets, str, 4d8 + 4 bludgeoning) {
+        // one Large creature or two smaller ones at a time
+        let held = grappled_by(self)
+        if t.size == large && count(held) == 0 || t.size <= medium && count(held where it.size == large) == 0 && count(held) < 2 {
+          seize_with(t, 14, 5, whelmed)
+        }
+      }
+    }
+  }
+  effect whelmed "Whelmed" {
+    tags [escapable]
+    conditions [restrained]
+    on begin when !flagged(self, "breathe_water") && !flagged(self, "no_breath") { apply(self, suffocating, linked: true, free: true) }
+    on turn_start as source { damage(self, 2d8 bludgeoning) }
+  }
+}
+
+monster werebear "Werebear" {
+  size medium or small; type monstrosity [lycanthrope]; alignment "Neutral Good"
+  ac 15; init +3; hp 135 18d8+54
+  speed 30
+  abilities 19 10 17 11 12 12
+  skills perception 7
+  senses darkvision 60 passive 17
+  languages [common] note "Common (can't speak in bear form)"
+  cr 5 xp 1800 pb 3
+  gear [handaxe*4]
+  trait form_speed "Beast Speed" { floor speed.walk 40 when has(self, beast_shape); floor speed.climb 30 when has(self, beast_shape) }
+  multi (handaxe|rend|bite), (handaxe|rend)
+  attack bite "Bite" {
+    melee +7 reach 5
+    hit 2d12 + 4 piercing
+    requires has(self, beast_shape) || has(self, hybrid_shape) "not_in_this_form"
+    on_hit { curse_of_lycanthropy(target, 14, werebear) }
+  }
+  attack handaxe "Handaxe" {
+    melee_or_ranged +7 reach 5 range 20 60
+    hit 3d6 + 4 slashing
+    requires !has(self, beast_shape) "not_in_this_form"
+  }
+  attack rend "Rend" {
+    melee +7 reach 5
+    hit 2d8 + 4 slashing
+    requires has(self, beast_shape) || has(self, hybrid_shape) "not_in_this_form"
+  }
+  bonus_action shape_shift "Shape-Shift" { use { change_lycanthrope_shape(large, large) } }
+}
+
+monster wereboar "Wereboar" {
+  size medium or small; type monstrosity [lycanthrope]; alignment "Neutral Evil"
+  ac 15; init +2; hp 97 15d8+30
+  speed 30
+  abilities 17 10 15 10 11 8
+  skills perception 2
+  senses passive 12
+  languages [common] note "Common (can't speak in boar form)"
+  cr 4 xp 1100 pb 2
+  gear [javelin*6]
+  trait form_speed "Beast Speed" { floor speed.walk 40 when has(self, beast_shape) }
+  multi (javelin|tusk|gore), (javelin|tusk)
+  attack gore "Gore" {
+    melee +5 reach 5
+    hit 2d8 + 3 piercing
+    requires has(self, beast_shape) || has(self, hybrid_shape) "not_in_this_form"
+    on_hit { curse_of_lycanthropy(target, 12, wereboar) }
+  }
+  attack javelin "Javelin" {
+    melee_or_ranged +5 reach 5 range 30 120
+    hit 3d6 + 3 piercing
+    requires !has(self, beast_shape) "not_in_this_form"
+  }
+  attack tusk "Tusk" {
+    melee +5 reach 5
+    hit 2d6 + 3 piercing
+    extra 2d6 piercing when charged(self) >= 20 && target.size <= medium
+    requires has(self, beast_shape) || has(self, hybrid_shape) "not_in_this_form"
+    on_hit { if charged(self) >= 20 && target.size <= medium { apply(target, prone) } }
+  }
+  bonus_action shape_shift "Shape-Shift" { use { change_lycanthrope_shape(small, medium) } }
+}
+
+monster wererat "Wererat" {
+  size medium or small; type monstrosity [lycanthrope]; alignment "Lawful Evil"
+  ac 13; init +3; hp 60 11d8+11
+  speed 30 climb 30
+  abilities 10 16 12 11 10 8
+  skills perception 4 stealth 5
+  senses darkvision 60 passive 14
+  languages [common] note "Common (can't speak in rat form)"
+  cr 2 xp 450 pb 2
+  gear [hand_crossbow]
+  multi (scratch|hand_crossbow|bite), (scratch|hand_crossbow)
+  attack bite "Bite" {
+    melee +5 reach 5
+    hit 2d4 + 3 piercing
+    requires has(self, beast_shape) || has(self, hybrid_shape) "not_in_this_form"
+    on_hit { curse_of_lycanthropy(target, 11, wererat) }
+  }
+  attack scratch "Scratch" {
+    melee +5 reach 5
+    hit 1d6 + 3 slashing
+  }
+  attack hand_crossbow "Hand Crossbow" {
+    ranged +5 range 30 120
+    hit 1d6 + 3 piercing
+    requires !has(self, beast_shape) "not_in_this_form"
+  }
+  bonus_action shape_shift "Shape-Shift" { use { change_lycanthrope_shape(small, medium) } }
+}
+
+monster weretiger "Weretiger" {
+  size medium or small; type monstrosity [lycanthrope]; alignment "Neutral"
+  ac 12; init +2; hp 120 16d8+48
+  speed 30
+  abilities 17 15 16 10 13 11
+  skills perception 5 stealth 4
+  senses darkvision 60 passive 15
+  languages [common] note "Common (can't speak in tiger form)"
+  cr 4 xp 1100 pb 2
+  gear [longbow]
+  trait form_speed "Beast Speed" { floor speed.walk 40 when has(self, beast_shape) }
+  multi (scratch|longbow|bite), (scratch|longbow)
+  attack bite "Bite" {
+    melee +5 reach 5
+    hit 2d8 + 3 piercing
+    requires has(self, beast_shape) || has(self, hybrid_shape) "not_in_this_form"
+    on_hit { curse_of_lycanthropy(target, 13, weretiger) }
+  }
+  attack scratch "Scratch" {
+    melee +5 reach 5
+    hit 2d6 + 3 slashing
+  }
+  attack longbow "Longbow" {
+    ranged +4 range 150 600
+    hit 2d8 + 2 piercing
+    requires !has(self, beast_shape) "not_in_this_form"
+  }
+  bonus_action prowl "Prowl" {
+    requires has(self, beast_shape) || has(self, hybrid_shape) "not_in_this_form"
+    use { reposition(self.speed, safely: true); if can_hide(self) { perform(hide) } }
+  }
+  bonus_action shape_shift "Shape-Shift" { use { change_lycanthrope_shape(large, large) } }
+}
+
+monster werewolf "Werewolf" {
+  size medium or small; type monstrosity [lycanthrope]; alignment "Chaotic Evil"
+  ac 15; init +4; hp 71 11d8+22
+  speed 30
+  abilities 16 14 14 10 11 10
+  skills perception 4 stealth 4
+  senses darkvision 60 passive 14
+  languages [common] note "Common (can't speak in wolf form)"
+  cr 3 xp 700 pb 2
+  gear [longbow]
+  trait form_speed "Beast Speed" { floor speed.walk 40 when has(self, beast_shape) }
+  multi (scratch|longbow|bite), (scratch|longbow)
+  trait pack_tactics
+  attack bite "Bite" {
+    melee +5 reach 5
+    hit 2d8 + 3 piercing
+    requires has(self, beast_shape) || has(self, hybrid_shape) "not_in_this_form"
+    on_hit { curse_of_lycanthropy(target, 12, werewolf) }
+  }
+  attack scratch "Scratch" {
+    melee +5 reach 5
+    hit 2d6 + 3 slashing
+  }
+  attack longbow "Longbow" {
+    ranged +4 range 150 600
+    hit 2d8 + 2 piercing
+    requires !has(self, beast_shape) "not_in_this_form"
+  }
+  bonus_action shape_shift "Shape-Shift" { use { change_lycanthrope_shape(medium, large) } }
+}
+
+monster white_dragon_wyrmling "White Dragon Wyrmling" {
+  size medium; type dragon [chromatic]; alignment "Chaotic Evil"
+  ac 16; init +2; hp 32 5d8+10
+  speed 30 burrow 15 fly 60 swim 30
+  abilities 14 10 14 5 10 11
+  saves dex 2 wis 2
+  skills perception 4 stealth 2
+  immune [cold]
+  senses blindsight 10 darkvision 60 passive 14
+  languages [draconic]
+  cr 2 xp 450 pb 2
+  multi rend*2
+  trait ice_walk
+  attack rend "Rend" {
+    melee +4 reach 5
+    hit 1d8 + 2 slashing, 1d4 cold
+  }
+  action cold_breath "Cold Breath" {
+    recharge 5
+    area cone 15
+    dc 12
+    use { save_half(targets, con, 5d8 cold) }
+  }
+}
+
+monster young_white_dragon "Young White Dragon" {
+  size large; type dragon [chromatic]; alignment "Chaotic Evil"
+  ac 17; init +3; hp 123 13d10+52
+  speed 40 burrow 20 fly 80 swim 40
+  abilities 18 10 18 6 11 12
+  saves dex 3 wis 3
+  skills perception 6 stealth 3
+  immune [cold]
+  senses blindsight 30 darkvision 120 passive 16
+  languages [common draconic]
+  cr 6 xp 2300 pb 3
+  multi rend*3
+  trait ice_walk
+  attack rend "Rend" {
+    melee +7 reach 10
+    hit 2d4 + 4 slashing, 1d4 cold
+  }
+  action cold_breath "Cold Breath" {
+    recharge 5
+    area cone 30
+    dc 15
+    use { save_half(targets, con, 9d8 cold) }
+  }
+}
+
+monster adult_white_dragon "Adult White Dragon" {
+  size huge; type dragon [chromatic]; alignment "Chaotic Evil"
+  ac 18; init +10; hp 200 16d12+96
+  speed 40 burrow 30 fly 80 swim 40
+  abilities 22 10 22 8 12 12
+  saves dex 5 wis 6
+  skills perception 11 stealth 5
+  immune [cold]
+  senses blindsight 60 darkvision 120 passive 21
+  languages [common draconic]
+  cr 13 xp 10000 lair 11500 pb 5
+  legendary 3 lair 4
+  multi rend*3
+  trait ice_walk
+  trait legendary_resistance(3, 4)
+  attack rend "Rend" {
+    melee +11 reach 10
+    hit 2d6 + 6 slashing, 1d8 cold
+  }
+  action cold_breath "Cold Breath" {
+    recharge 5
+    area cone 60
+    dc 19
+    use { save_half(targets, con, 12d8 cold) }
+  }
+  legendary_action freezing_burst "Freezing Burst" {
+    uses 1 per round
+    area sphere 30 seen
+    range 120
+    dc 14
+    use { each t in save_negates(targets, con, 2d6 cold) { apply(t, rooted, until: end_of(t)) } }
+  }
+  legendary_action frightful_presence "Frightful Presence" {
+    uses 1 per round
+    casting cha dc 14
+    casts fear
+  }
+  legendary_action pounce "Pounce" {
+    use { reposition(self.speed / 2); perform(rend) }
+  }
+}
+
+monster ancient_white_dragon "Ancient White Dragon" {
+  size gargantuan; type dragon [chromatic]; alignment "Chaotic Evil"
+  ac 20; init +12; hp 333 18d20+144
+  speed 40 burrow 40 fly 80 swim 40
+  abilities 26 10 26 10 13 18
+  saves dex 6 wis 7
+  skills perception 13 stealth 6
+  immune [cold]
+  senses blindsight 60 darkvision 120 passive 23
+  languages [common draconic]
+  cr 20 xp 25000 lair 33000 pb 6
+  legendary 3 lair 4
+  multi rend*3
+  trait ice_walk
+  trait legendary_resistance(4, 5)
+  attack rend "Rend" {
+    melee +14 reach 15
+    hit 2d8 + 8 slashing, 2d6 cold
+  }
+  action cold_breath "Cold Breath" {
+    recharge 5
+    area cone 90
+    dc 22
+    use { save_half(targets, con, 14d8 cold) }
+  }
+  legendary_action freezing_burst "Freezing Burst" {
+    uses 1 per round
+    area sphere 30 seen
+    range 120
+    dc 20
+    use { each t in save_negates(targets, con, 4d6 cold) { apply(t, rooted, until: end_of(t)) } }
+  }
+  legendary_action frightful_presence "Frightful Presence" {
+    uses 1 per round
+    casting cha dc 18
+    casts fear
+  }
+  legendary_action pounce "Pounce" {
+    use { reposition(self.speed / 2); perform(rend) }
+  }
+}
+
+monster wight "Wight" {
+  size medium; type undead; alignment "Neutral Evil"
+  ac 14; init +4; hp 82 11d8+33
+  speed 30
+  abilities 15 14 16 10 13 15
+  skills perception 3 stealth 4
+  resist [necrotic]
+  immune [poison]
+  immune_condition [exhaustion poisoned]
+  senses darkvision 60 passive 13
+  languages note "Common plus one other language"
+  cr 3 xp 700 pb 2
+  gear [studded_leather_armor]
+  multi (necrotic_sword|necrotic_bow|life_drain), (necrotic_sword|necrotic_bow)
+  trait sunlight_sensitivity
+  attack necrotic_sword "Necrotic Sword" {
+    melee +4 reach 5
+    hit 1d8 + 2 slashing, 1d8 necrotic
+  }
+  attack necrotic_bow "Necrotic Bow" {
+    ranged +4 range 150 600
+    hit 1d8 + 2 piercing, 1d8 necrotic
+  }
+  action life_drain "Life Drain" {
+    target creature other
+    range 5
+    dc 13
+    use {
+      if !save(target, con) {
+        hurt_max_hp(target, damage(target, 1d8 + 2 necrotic))
+        rises_later(target, zombie, 24 hours, 12)
+      }
+    }
+  }
+}
+
+monster will_o_wisp "Will-o'-Wisp" {
+  size tiny; type undead; alignment "Chaotic Evil"
+  ac 19; init +9; hp 27 11d4
+  speed 5 fly 50 hover
+  abilities 1 28 10 13 14 11
+  resist [acid bludgeoning cold fire necrotic piercing slashing]
+  immune [lightning poison]
+  immune_condition [exhaustion grappled paralyzed petrified poisoned prone restrained unconscious]
+  senses darkvision 120 passive 12
+  languages note "Common plus one other language"
+  cr 2 xp 450 pb 2
+  trait ephemeral "Ephemeral" { text "The wisp can't wear or carry anything." }
+  trait glow "Illumination" { active !has(self, vanished); light 20 20 }
+  trait incorporeal_movement
+  attack shock "Shock" {
+    melee +4 reach 5
+    hit 2d8 + 2 lightning
+  }
+  bonus_action consume_life "Consume Life" {
+    target creature other seen where it.hp == 0 && !(it.type in [construct undead])
+    range 5
+    dc 10
+    use { remove(self, vanished); if !save(target, con) { kill(target); heal(self, 3d6) } }
+  }
+  bonus_action vanish "Vanish" { use { concentrate(); apply(self, vanished) } }
+  effect vanished "Vanished" { conditions [invisible]; on attack_done { end } }
+}
+
+monster winter_wolf "Winter Wolf" {
+  size large; type monstrosity; alignment "Neutral Evil"
+  ac 13; init +1; hp 75 10d10+20
+  speed 50
+  abilities 18 13 14 7 12 8
+  skills perception 5 stealth 5
+  immune [cold]
+  senses passive 15
+  languages [common giant]
+  cr 3 xp 700 pb 2
+  trait pack_tactics
+  attack bite "Bite" {
+    melee +6 reach 5
+    hit 2d6 + 4 piercing
+    on_hit { if target.size <= large { apply(target, prone) } }
+  }
+  action cold_breath "Cold Breath" {
+    recharge 5
+    area cone 15
+    dc 12
+    use { save_half(targets, con, 4d8 cold) }
+  }
+}
+
+monster worg "Worg" {
+  size large; type fey; alignment "Neutral Evil"
+  ac 13; init +1; hp 26 4d10+4
+  speed 50
+  abilities 16 13 13 7 11 8
+  skills perception 4
+  senses darkvision 60 passive 14
+  languages [goblin] note "Goblin, Worg"
+  cr 1/2 xp 100 pb 2
+  attack bite "Bite" {
+    melee +5 reach 5
+    hit 1d8 + 3 piercing
+    on_hit { apply(target, exposed, until: start_of(self)) }
+  }
+}
+
+monster wraith "Wraith" {
+  size medium or small; type undead; alignment "Neutral Evil"
+  ac 13; init +3; hp 67 9d8+27
+  speed 5 fly 60 hover
+  abilities 6 16 16 12 14 15
+  resist [acid bludgeoning cold fire piercing slashing]
+  immune [necrotic poison]
+  immune_condition [charmed exhaustion grappled paralyzed petrified poisoned prone restrained unconscious]
+  senses darkvision 60 passive 12
+  languages note "Common plus two other languages"
+  cr 5 xp 1800 pb 3
+  trait incorporeal_movement
+  trait sunlight_sensitivity
+  attack life_drain "Life Drain" {
+    melee +6 reach 5
+    hit 4d8 + 3 necrotic
+    on_hit { hurt_max_hp(target, amount) }
+  }
+  action create_specter "Create Specter" {
+    target corpse where it.type == humanoid && dead_for(it) <= 1 minute && !immunized(it, "spirit_risen")
+    range 10
+    requires count(summons_of(self)) < 7 "too_many_specters"
+    use { immunize(target, "spirit_risen"); summon(specter, at: target.point) }
+  }
+}
+
+monster wyvern "Wyvern" {
+  size large; type dragon; alignment "Unaligned"
+  ac 14; init +0; hp 127 15d10+45
+  speed 30 fly 80
+  abilities 19 10 16 5 12 6
+  skills perception 4
+  senses darkvision 120 passive 14
+  languages none
+  cr 6 xp 2300 pb 3
+  multi bite, sting
+  attack bite "Bite" {
+    melee +7 reach 5
+    hit 2d8 + 4 piercing
+  }
+  attack sting "Sting" {
+    melee +7 reach 10
+    hit 2d6 + 4 piercing, 7d6 poison
+    on_hit { apply(target, poisoned, until: start_of(self)) }
+  }
+}
+
+monster xorn "Xorn" {
+  size medium; type elemental; alignment "Neutral"
+  ac 19; init +0; hp 84 8d8+48
+  speed 20 burrow 20
+  abilities 17 10 22 11 10 11
+  skills perception 6 stealth 6
+  immune [poison]
+  immune_condition [paralyzed petrified poisoned]
+  senses darkvision 60 tremorsense 60 passive 16
+  languages [primordial] note "Primordial (Terran)"
+  cr 5 xp 1800 pb 3
+  multi bite, claw*3
+  trait earth_glide
+  trait treasure_sense "Treasure Sense" { text "The xorn can pinpoint the location of precious metals and stones within 60 feet of itself." }
+  attack bite "Bite" {
+    melee +6 reach 5
+    hit 4d6 + 3 piercing
+  }
+  attack claw "Claw" {
+    melee +6 reach 5
+    hit 1d10 + 3 slashing
+  }
+  bonus_action charge "Charge" { use { reposition(self.speed) } }
+}
+
+monster zombie "Zombie" {
+  size medium; type undead; alignment "Neutral Evil"
+  ac 8; init -2; hp 15 2d8+6
+  speed 20
+  abilities 13 6 16 3 6 5
+  saves wis 0
+  immune [poison]
+  immune_condition [exhaustion poisoned]
+  senses darkvision 60 passive 8
+  languages note "Understands Common plus one other language but can't speak"
+  cr 1/4 xp 50 pb 2
+  trait undead_fortitude
+  attack slam "Slam" {
+    melee +3 reach 5
+    hit 1d8 + 1 bludgeoning
+  }
+}
