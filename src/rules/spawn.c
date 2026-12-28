@@ -61,6 +61,8 @@ status spawn(session *s, const spawn_args *a, ent_id *out)
         e->pos = nearest_free(s, e, a->at);
     for (u32 i = 0; i < m->traits.n; i++)
         TRY(grant_effect(s, who, m->traits.p[i].def, a->monster, m->traits.p[i].args, nullptr));
+    if (E(s, who)->kind == ENT_CREATURE)
+        TRY(grant_innate(s, who));
     item_id melee = 0, ranged = 0;
     for (u32 i = 0; i < m->gear.n; i++) {
         item_id got = 0;

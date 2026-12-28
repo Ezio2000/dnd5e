@@ -6,6 +6,7 @@
 
 void write_def(jw *w, const session *s, const char *key, def_id d); // omitted when 0
 void write_point(jw *w, const char *key, dnd_point p);
+void write_cells(jw *w, const dnd_run *runs, u32 n); // "cells": the ground that something covers
 bool point_param(const json *v, dnd_point *p);
 // Heights that were left out: the ground, or for somebody who moves the height at which it already is.
 void fill_level(session *s, const ent *who, bool moves, dnd_point *p);

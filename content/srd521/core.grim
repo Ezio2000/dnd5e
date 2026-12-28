@@ -113,6 +113,25 @@ option carrying_capacity = 1    // 0: nobody minds how much a creature carries
 option survival = 0             // 1: track food and water
 option sell_percent = 50        // resale value of equipment
 option long_rest_hours = 8
+option long_rest_wait = 16       // hours until the next one can begin
+option initiative_die = 20       // the die that is rolled for Initiative
+option shared_turns = 0          // 1: allies who follow each other in the order take their turns together, as they like
+option surprise_costs_a_turn = 0 // 1: whoever is surprised does nothing until its first turn is over
+option natural_checks = 0        // 1: a natural 1 or 20 decides ability checks and saving throws as well
+option cover = 1                 // 0: only Total Cover makes a difference
+option attunement = 1            // 0: magic items work for everybody at once
+option count_ammunition = 1      // 0: nobody runs out of ordinary arrows
+option free_weapon_swaps = 0     // 1: changing weapons and shields costs nothing
+option free_off_hand = 0         // 1: the attack with a second Light weapon needs no attack with the first one
+option one_slot_per_turn = 1     // 0: several spells of level 1 or higher in one turn
+option ritual_minutes = 10       // how much longer a ritual takes
+option open_scrolls = 0          // 1: anybody can cast from any Spell Scroll
+option massive_damage = 1        // 0: characters never die outright, however hard they are hit
+option short_rest_minutes = 60
+option short_rest_heals = 0      // > 0: a Short Rest restores this percentage of the maximum instead of spending Hit Dice
+option short_rests = 0           // > 0: how many of them there may be between two Long Rests
+option rest_supplies = 0         // > 0: supplies that each of a resting party's members needs for a full Long Rest
+option sight_cones = 0           // > 0: how many degrees in front of them creatures watch for those who hide
 
 // --- conditions ------------------------------------------------------------------------------------------------------
 condition blinded "Blinded" {

@@ -187,11 +187,16 @@ static status setup_weapon(session *s, const attack_req *r, ent *e, ent *t, atk_
             if (!(d->wprops & WP_TWO_HANDED) && free_hands(s, e) < 1 && option(s, "strict_hands") != 0)
                 return refuse(s, DND_E_HANDS, "needs_free_hand_to_load", a->item_def, r->attacker, 0);
             const item *ammo = pick_ammo(s, e, d->ammo, r->ammo);
-            if (ammo == nullptr)
+            const bool counts = option(s, "count_ammunition") != 0;
+            if (!counts && r->ammo == 0)
+                ammo = nullptr; // there is always an ordinary arrow; anything special has to be named
+            else if (ammo == nullptr)
                 return refuse(s, DND_E_AMMO, "no_ammunition", d->ammo, r->attacker, 0);
-            a->ammo = ammo->h.id;
-            a->ammo_def = ammo->def;
-            bonus += item_bonus(s, ammo);
+            if (ammo != nullptr) {
+                a->ammo = ammo->h.id;
+                a->ammo_def = ammo->def;
+                bonus += item_bonus(s, ammo);
+            }
         }
     } else { // Unarmed Strike
         a->unarmed = a->melee = true;
@@ -544,6 +549,8 @@ static status spend_ammunition(session *s, atk_ctx *a)
 
 status attack_resolve(session *s, atk_ctx *a)
 {
+    if (E(s, a->target) != nullptr)
+        turn_toward(s, a->attacker, E(s, a->target)->pos);
     ent *who = E(s, a->attacker);
     const def_id gear = who != nullptr && a->action != 0 ? gear_for(s, who, a->action) : 0;
     if (gear != 0)
@@ -632,6 +639,8 @@ static status pay_light_attack(session *s, ent *e, const item *w)
     const item *first = item_get(&s->w, t->light_weapon);
     if (!e->in_combat)
         return DND_OK;
+    if (option(s, "free_off_hand") != 0 && w->slot == SLOT_OFF) // it needn't come second
+        first = first == nullptr || first->h.id == w->h.id ? item_get(&s->w, equipped(s, e, SLOT_MAIN)) : first;
     if (first == nullptr || first->h.id == w->h.id || !(d->wprops & WP_LIGHT) || t->light_done)
         return refuse(s, DND_E_REQUIREMENT, "needs_another_light_weapon", def, e->h.id, 0);
     if (!t->nick_done && (has_nick(s, e, w) || has_nick(s, e, first))) {

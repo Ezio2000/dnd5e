@@ -644,6 +644,8 @@ bool effect_prop(cc *c, sv key, void *data)
         e->keep = true;
     } else if (sv_is(key, "secret")) {
         e->secret = true;
+    } else if (sv_is(key, "innate")) {
+        e->innate = true;
     } else if (sv_is(key, "repeatable")) {
         e->repeatable = true;
     } else if (sv_is(key, "duration")) {

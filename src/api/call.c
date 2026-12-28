@@ -378,6 +378,20 @@ void write_point(jw *w, const char *key, dnd_point p)
     jw_close(w, ']');
 }
 
+void write_cells(jw *w, const dnd_run *runs, u32 n) // [x, y, how many]
+{
+    jw_key(w, "cells");
+    jw_open(w, '[');
+    for (u32 i = 0; i < n; i++) {
+        jw_open(w, '[');
+        jw_int(w, runs[i].x);
+        jw_int(w, runs[i].y);
+        jw_int(w, runs[i].n);
+        jw_close(w, ']');
+    }
+    jw_close(w, ']');
+}
+
 // Field tables generated from the public event list.
 typedef struct event_field {
     const char *name;
@@ -499,6 +513,8 @@ static void write_event(jw *w, const session *s, const dnd_event *e)
             jw_int(w, e->rolls[i]);
         jw_close(w, ']');
     }
+    if (e->type == DND_EV_SURFACE)
+        write_cells(w, e->runs, e->run_count);
     jw_close(w, '}');
 }
 
@@ -591,6 +607,47 @@ static void write_error(jw *w, const session *s)
     jw_close(w, '}');
 }
 
+// What would come of another request.
+static status preview(session *s, const json *req)
+{
+    const sv op = req != nullptr && req->type == J_OBJ ? json_str(req, "op") : (sv){};
+    u32 cmd = 0;
+    for (u32 i = 1; i < DND_CMD_COUNT; i++)
+        if (op.n > 0 && sv_is(op, OPS[i]))
+            cmd = i;
+    if (cmd == 0)
+        return refuse_param(s, sv_from("command"), "expected_a_command");
+    if (s->running)
+        return refuse(s, DND_E_STATE, "decision_pending", 0, 0, 0);
+    TRY(check_request(s, req, op));
+    dnd_command c;
+    TRY(build_command(s, req, cmd, &c));
+    return dnd_preview(s, &c);
+}
+
+static void write_chances(jw *w, session *s)
+{
+    u32 n = 0;
+    const dnd_chance *all = dnd_chances(s, &n);
+    jw_key(w, "chances");
+    jw_open(w, '[');
+    for (u32 i = 0; i < n; i++) {
+        const dnd_chance *k = &all[i];
+        jw_open(w, '{');
+        JW_STR(w, "kind", k->kind);
+        JW_INT(w, "who", k->who);
+        if (k->against != 0)
+            JW_INT(w, "against", k->against);
+        JW_INT(w, "percent", k->percent);
+        JW_INT(w, "advantage", k->advantage);
+        JW_INT(w, "bonus", k->bonus);
+        JW_INT(w, "target_number", k->target_number);
+        write_def(w, s, "cause", k->cause);
+        jw_close(w, '}');
+    }
+    jw_close(w, ']');
+}
+
 // --- entry point -----------------------------------------------------------------------------------------------------
 const char *dnd_call(dnd_session *s, const char *request, size_t len)
 {
@@ -628,6 +685,9 @@ const char *dnd_call(dnd_session *s, const char *request, size_t len)
                 st = refuse(s, DND_E_ARG, "invalid_answer", d->def, d->entity, 0);
             else
                 st = dnd_answer(s, values, n);
+        } else if (sv_is(op, "preview")) {
+            command = true;
+            st = preview(s, json_get(req, "command"));
         } else if (sv_is(op, "cancel")) {
             st = dnd_cancel(s);
         } else if (cmd != 0) {
@@ -651,6 +711,8 @@ const char *dnd_call(dnd_session *s, const char *request, size_t len)
             write_events(&w, s);
             write_decision(&w, s);
         }
+        if (sv_is(op, "preview") && st == DND_OK)
+            write_chances(&w, s);
     }
     jw_close(&w, '}');
     arena_free(&mem);

@@ -54,11 +54,11 @@ status walker_open(session *s, ent *e, walker *w)
         const zone_def *d = db_zone(s->db, z->def);
         // Proof against planar travel: there is no way in or out through the Ethereal Plane either.
         const bool proof = d->bars_teleport && has_flag(s, e, FL_ETHEREAL);
-        if (proof || ((d->difficult > 1 || d->blocks_move || d->confines) && zone_affects(s, z, e))) {
+        if (proof || ((d->difficult > 1 || d->blocks_move || d->confines || d->hazard) && zone_affects(s, z, e))) {
             const area_inst a = zone_barrier(s, z);
             w->edges[w->n_edges++] = (zone_edge){.area = a, .difficult = proof ? 1 : d->difficult,
                                                  .blocks = proof || d->blocks_move, .confines = d->confines,
-                                                 .inside = area_has_entity(s, &a, e)};
+                                                 .inside = area_has_entity(s, &a, e), .perilous = d->hazard};
         }
     }
     FOR_ROWS(&s->w, TB_ENT, ent, o) {
@@ -82,12 +82,14 @@ static bool footprint_clear(session *s, const walker *w, point to, bool *difficu
         const terrain_def *t =
             c != nullptr ? DB_GET(s->db, terrain, s->db->enum_def[K_TERRAIN][c->terrain]) : nullptr;
         if (t == nullptr || (t->blocks_move && !w->ghost && !(t->earth && w->earth_glide)) ||
-            c->height > q.z + rim_room(w->grid, k))
+            c->height > q.z + rim_room(w->grid, k) || (t->bottomless && w->careful && k == 0 && q.z <= c->height))
             return false;
         for (u32 i = 0; i < w->n_edges; i++) {
             const zone_edge *z = &w->edges[i];
             if ((z->blocks || z->confines) && area_has_cell(s, &z->area, q) != z->inside &&
                 (z->inside ? z->confines : z->blocks))
+                return false;
+            if (z->perilous && w->wary && !z->inside && k < footing(w->grid, w->n) && area_has_cell(s, &z->area, q))
                 return false;
         }
     }
@@ -415,15 +417,16 @@ static bool on_a_map(session *s, const ent *e)
     return e->pos.map != 0 && e->pos.map != MAP_ELSEWHERE && map_cell(&s->w, e->pos.map, e->pos.x, e->pos.y) != nullptr;
 }
 
-static status search(session *s, ent *e, point dest, i32 within, enum move_mode mode, i32 feet, point *out, u32 cap,
-                     u32 *n, i32 *cost)
+static status search(session *s, ent *e, point dest, i32 within, enum move_mode mode, i32 feet, bool wary, point *out,
+                     u32 cap, u32 *n, i32 *cost)
 {
     *n = 0;
     *cost = 0;
     if (grid_of(&s->w, e->pos.map) == GRID_FREE)
-        return roam_search(s, e, dest, within, mode, feet, out, cap, n, cost);
+        return roam_search(s, e, dest, within, mode, feet, wary, out, cap, n, cost);
     survey v;
     TRY(survey_open(s, e, &dest, mode, feet, &v));
+    v.w.wary = wary;
     const goal g = {.at = dest, .within = within / STEP};
     const u32 end = explore(&v, &g, feet);
     if (end != v.nodes) {
@@ -450,6 +453,18 @@ static status search(session *s, ent *e, point dest, i32 within, enum move_mode 
     return DND_OK;
 }
 
+// Around fire and acid if there is a way around them, else right through.
+static status wary_search(session *s, ent *e, point dest, i32 within, enum move_mode mode, i32 feet, point *out,
+                          u32 cap, u32 *n, i32 *cost)
+{
+    bool hazards = false;
+    FOR_ROWS(&s->w, TB_ZONE, zone, z)
+        hazards |= db_zone(s->db, z->def)->hazard && z->pos.map == e->pos.map;
+    if (hazards)
+        TRY(search(s, e, dest, within, mode, feet, true, out, cap, n, cost));
+    return *n > 0 ? DND_OK : search(s, e, dest, within, mode, feet, false, out, cap, n, cost);
+}
+
 // The cheapest way to a place, or to within some feet of it. Left to itself (MM_ANY), a creature takes to the air where
 // its legs won't get it there; `mode` then says so.
 status find_path(session *s, ent *e, point dest, i32 within, enum move_mode *mode, i32 feet, point *out, u32 cap,
@@ -466,13 +481,13 @@ status find_path(session *s, ent *e, point dest, i32 within, enum move_mode *mod
     *mode = way_to(s, e, dest, *mode);
     if ((*mode == MM_FLY || *mode == MM_BURROW) && speed_of(s, e, *mode) == 0)
         return DND_OK; // these can't be done with one's legs
-    TRY(search(s, e, dest, within, *mode, feet, out, cap, n, cost));
+    TRY(wary_search(s, e, dest, within, *mode, feet, out, cap, n, cost));
     const bool counts = s->w.hdr->combat.active && e->in_combat && feet < 0;
     if (!free || *mode != MM_WALK || (*n > 0 && (!counts || *cost <= movement_left(s, e, MM_WALK))) ||
         speed_of(s, e, MM_FLY) <= (*n > 0 ? speed_of(s, e, MM_WALK) : 0))
         return DND_OK;
     *mode = MM_FLY;
-    return search(s, e, dest, within, MM_FLY, feet, out, cap, n, cost);
+    return wary_search(s, e, dest, within, MM_FLY, feet, out, cap, n, cost);
 }
 
 // The movement it takes to end up in each cell around the creature, at its own height or on the ground; -1 = out of

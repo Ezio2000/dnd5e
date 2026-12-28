@@ -169,7 +169,8 @@ static bool creature_sound(const checker *c, const ent *e)
         offsetof(ent, surprised), offsetof(ent, flying), offsetof(ent, climbing), offsetof(ent, no_body),
         offsetof(ent, extra_turn),
         offsetof(ent, independent), T(action_used), T(bonus_used), T(reaction_used), T(object_used), T(attack_open),
-        T(extra_haste), T(haste_attack), T(loaded_shot), T(light_done), T(nick_done), T(cleave_done)};
+        T(extra_haste), T(haste_attack), T(loaded_shot), T(light_done), T(nick_done), T(cleave_done),
+        T(shares)};
 #undef T
     if (!BOOLS(e, flags) || e->kind > ENT_OBJECT || e->name[NAME_LEN - 1] != '\0' || e->n_cls > MAX_CLASSES ||
         e->level > 20 || e->size > SZ_GARGANTUAN || !index_of(c, e->ctype, K_CTYPE) || e->alignment > 9 ||
@@ -227,6 +228,21 @@ static bool cast_sound(const checker *c, const cast_rec *k)
         refs += e->summon_cast == k->h.id;
     return BOOLS(k, flags) && of_kind(c, k->spell, K_SPELL) && k->action < c->db->defs.len && k->level <= 20 &&
            index_of(c, k->ability, K_ABILITY) && refs == k->refs && when(k->ends);
+}
+
+// Every surface has a number of its own, and no cell knows one that nobody has.
+static bool pools_sound(const checker *c)
+{
+    bool taken[UINT8_MAX + 1] = {true};
+    FOR_ROWS(c->w, TB_ZONE, zone, z) {
+        if ((z->pool != 0) != db_zone(c->db, z->def)->surface || (z->pool != 0 && taken[z->pool]))
+            return false;
+        taken[z->pool] = true;
+    }
+    for (u32 i = 0; i < length(c, TB_CELL); i++)
+        if (!taken[((const cell *)row_at(c->w, TB_CELL, i))->pool])
+            return false;
+    return true;
 }
 
 static bool zone_sound(const checker *c, const zone *z)
@@ -302,6 +318,8 @@ const char *world_fault(const world *w, const dnd_content *db)
     FOR_ROWS(w, TB_ZONE, zone, z)
         if (!zone_sound(c, z))
             return "zone";
+    if (!pools_sound(c))
+        return "surface";
     FOR_ROWS(w, TB_CAST, cast_rec, q)
         if (!cast_sound(c, q))
             return "spell in progress";

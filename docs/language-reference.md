@@ -451,8 +451,8 @@
 
 | 函数 | 说明 |
 |---|---|
-| `push(t:ent, feet:int, from:ent=0)` | Pushes straight away. |
-| `pull(t:ent, feet:int, from:ent=0)` | Pulls straight closer. |
+| `push(t:ent, feet:int, from:ent=0, off:point=0) -> int` | Pushes straight away from a creature or a point; returns how many feet it went. |
+| `pull(t:ent, feet:int, from:ent=0) -> int` | Pulls straight closer; returns how many feet it went. |
 | `teleport(t:ent, p:point)` | Teleports to a point. |
 | `bring_along(t:ent)` | Pulls a companion along to the actor's side without provoking. |
 | `teleport_near(t:ent, o:ent)` | Teleports next to a creature. |
@@ -460,6 +460,13 @@
 | `vanish(t:ent)` | Removes a creature to another plane for this effect's duration.（需要上下文：effect） |
 | `come_back(t:ent)` | Returns a creature removed by vanish().（需要上下文：effect） |
 | `add_movement(t:ent, feet:int)` | Extra movement this turn. |
+| `spend_movement(t:ent, feet:int) -> bool` | Uses up movement; false, and nothing is used up, if there isn't enough left. |
+| `lose_turn(t:ent)` | If it is the creature's turn, it can neither act nor move any more. |
+| `leap_range(t:ent, feet:int) -> int` | How far a jump of so many feet gets with everything that changes how far the creature jumps. |
+| `height_over(a:ent, b:ent) -> int` | Feet by which one stands higher than the other. |
+| `body_weight(t:ent) -> int` | Pounds that a creature or object weighs, with all it carries. |
+| `watches(viewer:ent, t:ent) -> int` | How well a creature could be made out, hidden or not: 0 not at all, 1 dimly, 2 clearly. With the option sight_cones only what lies in front of the viewer counts. |
+| `turn_to(t:ent, p:point)` | The creature looks toward a point. |
 | `walk_to(t:ent, p:point, feet:int=0)` | Moves on its own feet next to a point. On its turn this uses its movement, otherwise it is free, up to its Speed. |
 | `flee(t:ent, from:ent)` | Runs away by the same rules. |
 | `drive(t:ent, dir:int)` | Walks in a compass direction (0 north, clockwise to 7) by the same rules. |
@@ -503,6 +510,13 @@
 | `end_zones(p:point, feet:int, tag:str) -> bool` | Ends zones with a tag that reach into a sphere. |
 | `dispel_light(z:zone, level:int)` | Ends spells of light up to a level that touch the zone. |
 | `dispel_darkness(z:zone, level:int)` | Ends magical darkness up to a level that touches the zone. |
+| `strike_ground(p:point, what:str, feet:int=0, by:ent=0)` | The ground around a point, and clouds there, come into contact with fire, water, wind... and react to it. |
+| `strike_ground_under(t:ent, what:str, by:ent=0)` | The same for the ground on which a creature stands. |
+| `surface_at(p:point) -> zone` | What has been spilled there, burns or is frozen there. |
+| `surface_kind(p:point) -> zonedef` | Its kind; the water of a pond counts as well. |
+| `ground_is(p:point, what:str) -> bool` | The surface there is made of this element. |
+| `stands_in(t:ent, what:str) -> bool` | The creature has its feet in a surface made of this element. |
+| `clean_ground(p:point, feet:int=0)` | Takes surfaces off the ground within some feet of a point. |
 | `summon(m:monster, at:point=0, level:int=0) -> ent` | Brings in an allied creature. |
 | `dismiss(t:ent)` | Removes a summoned creature. |
 | `transform(m:monster, mind:bool=0, skills:bool=0, features:bool=0, speech:bool=0, cast:bool=0)` | This effect's bearer assumes a stat block, keeping the listed parts of itself.（需要上下文：effect） |

@@ -466,6 +466,7 @@ static status follow(session *s, ent_id who, const point *path, u32 n, enum move
             track_straight(&e->turn, c.grid, from, to);
         e->flying = fly;
         e->climbing = climb && to.z > height_at(s, to);
+        turn_toward(s, who, to);
         const i32 before = feet;
         add_up(&feet, &part, cost);
         tell_moved(s, who, from, to, feet - before, jump ? "jump" : names[pay]);
@@ -530,6 +531,13 @@ status move_to(session *s, ent_id who, point dest, enum move_mode mode)
     if (n == 0)
         return refuse(s, DND_E_BLOCKED, "no_path", 0, who, 0);
     return move_along(s, who, path, n, mode, false);
+}
+
+void turn_toward(session *s, ent_id who, point p)
+{
+    ent *e = E(s, who);
+    if (e != nullptr && e->pos.map == p.map && p.map != 0 && (e->pos.x != p.x || e->pos.y != p.y))
+        e->facing = (u16)angle_between(grid_of(&s->w, p.map), e->pos, p);
 }
 
 // --- forced movement -------------------------------------------------------------------------------------------------
@@ -686,8 +694,9 @@ status settle(session *s, ent_id who)
         return DND_OK;
     const i32 ground = height_at(s, e->pos);
     if (!in_the_air(s, e->pos)) {
+        bool lost = false;
         e->flying = e->climbing = false;
-        return DND_OK;
+        return lost_in_the_depths(s, who, &lost);
     }
     if (e->climbing && !has_flag(s, e, FL_CANT_ACT) && !has_flag(s, e, FL_CRAWL) && has_hold(s, e, e->pos))
         return DND_OK; // clings to the wall
@@ -705,8 +714,29 @@ status settle(session *s, ent_id who)
     if (!can_stand(s, e, to, false))
         to = nearest_free(s, e, to);
     EMIT(s, MOVED, moved, 0, .who = who, .from = pub(e->pos), .to = pub(to), .mode = "fall");
+    bool lost = false;
+    TRY(lost_in_the_depths(s, who, &lost));
+    if (lost)
+        return DND_OK;
     TRY(relocate(s, who, to, true));
     return fall(s, who, feet);
+}
+
+// Nobody comes back from a chasm without a bottom, dead or alive.
+status lost_in_the_depths(session *s, ent_id who, bool *lost)
+{
+    ent *e = E(s, who);
+    const terrain_def *t = e != nullptr ? terrain_at(s, e->pos) : nullptr;
+    *lost = t != nullptr && t->bottomless && !e->flying && e->carrier == 0;
+    if (!*lost)
+        return DND_OK;
+    note(s, who, "lost_in_the_depths", 0, 0);
+    TRY(kill_entity(s, who, 0, 0));
+    e = E(s, who);
+    if (e == nullptr)
+        return DND_OK;
+    e->no_body = e->dead;
+    return relocate(s, who, (point){.map = MAP_ELSEWHERE}, true);
 }
 
 status fall(session *s, ent_id who, i32 feet)

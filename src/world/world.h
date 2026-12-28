@@ -94,6 +94,7 @@ typedef struct turn_state {
     def_id multi;         // open Multiattack
     u8 multi_left[6];
     u8 magic_actions;
+    bool shares;          // its turn is under way together with those of allies
 } turn_state;
 
 enum ent_kind : u8 { ENT_CREATURE, ENT_OBJECT };
@@ -182,6 +183,8 @@ typedef struct ent {
     i16 food_today, water_today; // tenths of a pound / of a gallon
     u8 hungry_days, thirsty_days;
     u8 travel_hours;
+    u8 short_rests;    // since the last long one
+    u16 facing;        // where it looks: FULL_TURN is a full circle, clockwise from the east
     u64 told_conditions; // the conditions that events have reported so far
     i32 breath;       // seconds of air left, -1 = not holding breath
     // intrusive lists
@@ -311,6 +314,7 @@ typedef struct zone {
     u8 level;
     bool secret;     // nobody has noticed it yet
     bool ethereal;   // created on the Ethereal Plane
+    u8 pool;         // a surface: the number by which its cells know it, 0 = it has a shape instead
     i16 dc, atk;
     u8 n_gaps;
     opening gaps[ZONE_GAPS];
@@ -369,7 +373,7 @@ typedef struct cell {
     u8 terrain;      // registry index
     i8 height;       // ground elevation in 5-foot levels
     u8 light;        // 0 inherit, 1 dark, 2 dim, 3 bright
-    u8 flags;
+    u8 pool;         // the surface that covers it, see zone.pool; 0 = bare ground
 } cell;
 
 // What the cells of a map look like, see grid.h. Each map has its own kind.

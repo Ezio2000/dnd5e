@@ -74,6 +74,9 @@ static status make_map(session *s, const dnd_command *c)
     if (db_def(s->db, terrain)->kind != K_TERRAIN || c->a < 1 || c->b < 1 || c->a > 1'000 || c->b > 1'000 || c->d < 0 ||
         c->d >= GRID_COUNT)
         return refuse(s, DND_E_ARG, "bad_map", terrain, 0, 0);
+    FOR_ROWS(&s->w, TB_ZONE, zone, z) // what lies on the old one goes with it
+        if (z->pool != 0 && z->pos.map == id)
+            TRY(zone_remove(s, z->h.id));
     const status st = map_create(&s->w, id, (enum grid_kind)c->d, (u16)c->a, (u16)c->b, db_index(s->db, terrain),
                                  (u8)(c->c == 0 ? 3 : iclamp(c->c, 1, 3)));
     if (st == DND_E_CAPACITY)
@@ -149,6 +152,9 @@ static status set_terrain(session *s, const dnd_command *c)
     }
     for (u32 i = 0; c->c == 0 && i < c->path_count; i++)
         TRY(lay_cell(s, c, c->path[i], c->a, (i32)i));
+    for (u8 map = 1; map < MAX_MAPS; map++)
+        if (map_exists(s, map))
+            TRY(bare_walls(s, map));
     return tidy_ground(s);
 }
 
@@ -402,6 +408,24 @@ static status land(session *s, ent_id who)
     return n == 0 ? DND_OK : move_along(s, who, path, n, MM_FLY, false);
 }
 
+static status face_command(session *s, const dnd_command *c)
+{
+    ent *e;
+    TRY(need_entity(s, c->actor, &e));
+    if (e->pos.map == 0 || e->pos.map == MAP_ELSEWHERE)
+        return refuse(s, DND_E_STATE, "not_on_a_map", 0, c->actor, 0);
+    const enum grid_kind g = grid_of(&s->w, e->pos.map);
+    const spot way = bearing(g, c->dir_x, c->dir_y);
+    if (c->has_point)
+        turn_toward(s, c->actor, to_point(s, c->point, c->actor));
+    else if (c->dir_x != 0 || c->dir_y != 0)
+        e->facing = (u16)(g == GRID_HEX_FLAT ? angle_of(way.y * 577, way.x * 1'000)
+                          : is_hex(g)        ? angle_of(way.x * 1'000, way.y * 577)
+                                             : angle_of(way.x, way.y));
+    EMIT(s, TURNED, turned, 0, .who = c->actor, .degrees = e->facing * 360 / FULL_TURN);
+    return DND_OK;
+}
+
 // --- adjudication ----------------------------------------------------------------------------------------------------
 static status check_command(session *s, const dnd_command *c)
 {
@@ -577,6 +601,7 @@ static status release_grapple(session *s, const dnd_command *c)
 static status dispatch(session *s, const dnd_command *c)
 {
     ent *e = nullptr;
+    step_forward(s, c->actor);
     switch ((dnd_command_type)c->type) {
     case DND_CMD_MAP: return make_map(s, c);
     case DND_CMD_TERRAIN: return set_terrain(s, c);
@@ -620,7 +645,8 @@ static status dispatch(session *s, const dnd_command *c)
     case DND_CMD_JOIN_COMBAT:
         TRY(need_entity(s, c->target != 0 ? c->target : c->actor, &e));
         return join_combat(s, e->h.id);
-    case DND_CMD_END_TURN: return end_turn(s);
+    case DND_CMD_END_TURN: return end_turn(s, c->actor);
+    case DND_CMD_FACE: return face_command(s, c);
     case DND_CMD_MOVE: return move_command(s, c);
     case DND_CMD_ATTACK: return attack_command(s, c);
     case DND_CMD_USE: return use_action(s, c->actor, c->def, c);
@@ -736,8 +762,9 @@ status execute(session *s, const dnd_command *c)
         if (!s->w.hdr->combat.active || !e->in_combat)
             e->turn.reaction_used = false; // some time has passed since the last command
     TRY(dispatch(s, c));
+    TRY(react_now(s));
     TRY(watch_conditions(s));
     for (u32 i = 0; i < MAX_ORDER && turn_is_orphaned(s); i++)
-        TRY(end_turn(s));
+        TRY(end_turn(s, 0));
     return DND_OK;
 }

@@ -4,7 +4,7 @@
 area_inst zone_area(session *s, const zone *z)
 {
     area_inst a = {.shape = z->shape, .origin = z->pos, .dir_x = z->dir_x, .dir_y = z->dir_y,
-                   .size = z->size, .width = z->width, .thick = z->thick, .host = z->host};
+                   .size = z->size, .width = z->width, .thick = z->thick, .host = z->host, .pool = z->pool};
     if (z->shape == AREA_CUBE && !db_zone(s->db, z->def)->area.from_self)
         a.dir_x = a.dir_y = 0; // it surrounds its point; the direction is for scripts, see `facing`
     const ent *h = E(s, z->host);
@@ -273,6 +273,8 @@ static status settle_pair(session *s, zone_id id, ent_id who, bool was, bool now
     return DND_OK;
 }
 
+status zone_left(session *s, zone_id id, ent_id who) { return settle_pair(s, id, who, true, false, false); }
+
 // --- movement of creatures and zones ---------------------------------------------------------------------------------
 // Whether anything comes of somebody's stepping in or out.
 static bool minds_visitors(const zone_def *d)
@@ -346,7 +348,7 @@ status zones_after_crossing(session *s, ent_id who)
 status zone_move(session *s, zone_id id, point to)
 {
     zone *z = zone_get(&s->w, id);
-    if (z == nullptr)
+    if (z == nullptr || z->pool != 0) // what lies on the ground stays there
         return DND_OK;
     const area_inst before = zone_area(s, z);
     z->pos = to;
@@ -611,6 +613,7 @@ status change_ground(session *s, point p, i32 feet, i32 terrain, i32 depth)
     else
         change_cells(s, p, imax(feet / 5, 1), terrain, depth);
     TRY(tidy_ground(s));
+    TRY(bare_walls(s, p.map));
     if (depth <= 0)
         return DND_OK;
     FOR_ROWS(&s->w, TB_ENT, ent, e)
@@ -778,6 +781,8 @@ status zone_create(session *s, const zone_args *a, zone_id *out)
         z->level = a->by_zone->level;
         z->dc = a->by_zone->dc;
         z->atk = a->by_zone->atk;
+    } else {
+        z->dc = (i16)a->dc;
     }
     if (cast != 0) {
         cast_rec *k = cast_get(&s->w, cast);
@@ -786,10 +791,11 @@ status zone_create(session *s, const zone_args *a, zone_id *out)
             k->refs++;
         }
     }
-    const i64 seconds = a->seconds > 0 ? a->seconds
-                        : a->until != 0 ? 0
-                        : a->use != nullptr ? a->use->seconds
-                                            : 0;
+    const i64 meant = a->seconds > 0 ? a->seconds
+                      : a->until != 0 ? 0
+                      : a->use != nullptr ? a->use->seconds
+                                          : 0;
+    const i64 seconds = meant == 0 && a->until == 0 && z->cast == 0 ? d->lasts : meant;
     z->expires = seconds > 0                      ? s->w.hdr->time + seconds
                  : z->cast != 0 && a->until == 0 ? cast_get(&s->w, z->cast)->ends
                                                  : NEVER;
@@ -814,10 +820,23 @@ status zone_create(session *s, const zone_args *a, zone_id *out)
     const ent *h = E(s, z->host);
     if (h != nullptr)
         z->pos = h->pos;
+    if (d->surface) {
+        TRY(surface_lay(s, id, a->cells));
+        z = zone_get(&s->w, id);
+        if (z->pool == 0) { // nothing is left of it: whatever it met has reacted instead
+            cast = z->cast;
+            row_free(&s->w, TB_ZONE, id);
+            if (out != nullptr)
+                *out = 0;
+            TRY(cast_release(s, cast));
+            return react_now(s);
+        }
+    }
     EMIT(s, ZONE_ADDED, zone_added, a->use != nullptr ? a->use->spell : 0, .zone = (i32)id,
          .zone_type = a->def, .source = source,
          .at = {z->pos.x, z->pos.y, z->pos.z, z->pos.map, z->pos.corner}, .shape = shapes[z->shape],
          .size = size, .width = width, .dir_x = z->dir_x, .dir_y = z->dir_y);
+    TRY(surface_told(s, id));
     if (out != nullptr)
         *out = id;
     if (d->expels)
@@ -835,7 +854,9 @@ status zone_create(session *s, const zone_args *a, zone_id *out)
             TRY(trigger(s, id, EV_APPEAR, e->h.id));
         }
     }
-    return DND_OK;
+    if (!d->surface && d->element != 0)
+        TRY(expose_area(s, &area, d->element, source));
+    return react_now(s);
 }
 
 status zone_remove(session *s, zone_id id)
@@ -852,6 +873,7 @@ status zone_remove(session *s, zone_id id)
     FOR_ROWS(&s->w, TB_ENT, ent, e)
         if (e->section_of == id)
             TRY(remove_entity(s, e->h.id));
+    surface_dries(s, z = zone_get(&s->w, id));
     row_free(&s->w, TB_ZONE, id);
     EMIT(s, ZONE_REMOVED, zone_removed, def, .zone = (i32)id);
     FOR_ROWS(&s->w, TB_EFFECT, effect, f)

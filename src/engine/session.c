@@ -30,14 +30,17 @@ void emit_event(session *s, const dnd_event *ev)
     dnd_event e = *ev;
     e.serial = s->events.len + 1;
     // Breakdown and dice are copied; while the buffers may still move, pointers hold offsets.
-    const u32 term_at = s->terms.len, roll_at = s->rolls.len;
+    const u32 term_at = s->terms.len, roll_at = s->rolls.len, run_at = s->runs.len;
     for (u32 i = 0; i < ev->term_count; i++)
         if (vec_push(a, &s->terms, ev->terms[i]) != DND_OK)
             s->oom = true;
     for (u32 i = 0; i < ev->roll_count; i++)
         if (vec_push(a, &s->rolls, ev->rolls[i]) != DND_OK)
             s->oom = true;
-    const event_slot slot = {.ev = e, .term_at = term_at, .roll_at = roll_at};
+    for (u32 i = 0; i < ev->run_count; i++)
+        if (vec_push(a, &s->runs, ev->runs[i]) != DND_OK)
+            s->oom = true;
+    const event_slot slot = {.ev = e, .term_at = term_at, .roll_at = roll_at, .run_at = run_at};
     if (vec_push(a, &s->events, slot) != DND_OK)
         s->oom = true;
 }
@@ -136,6 +139,10 @@ static void begin_run(session *s)
     s->events.len = 0;
     s->terms.len = 0;
     s->rolls.len = 0;
+    s->runs.len = 0;
+    s->contacts.len = s->touched.len = 0;
+    s->reacting = false;
+    s->chances.len = 0;
     s->scratch_top = 0;
     refuel(s);
     s->has_pending = false;
@@ -179,7 +186,7 @@ static status run_command(session *s)
     }
 }
 
-dnd_status dnd_submit(dnd_session *s, const dnd_command *c)
+static status start_command(session *s, const dnd_command *c)
 {
     if (s == nullptr || c == nullptr || c->type == DND_CMD_NONE || c->type >= DND_CMD_COUNT)
         return DND_E_ARG;
@@ -195,6 +202,28 @@ dnd_status dnd_submit(dnd_session *s, const dnd_command *c)
     world_copy(&s->base, &s->w);
     s->error = run_command(s);
     return s->error;
+}
+
+dnd_status dnd_submit(dnd_session *s, const dnd_command *c) { return start_command(s, c); }
+
+dnd_status dnd_preview(dnd_session *s, const dnd_command *c)
+{
+    if (s == nullptr || c == nullptr)
+        return DND_E_ARG;
+    const bool idle = !s->running;
+    s->foresees = idle;
+    s->foreseer = c->actor;
+    const status st = start_command(s, c);
+    s->foresees = false;
+    if (idle && st == DND_OK)
+        world_copy(&s->w, &s->base); // as if nothing had happened
+    return st;
+}
+
+const dnd_chance *dnd_chances(const dnd_session *s, uint32_t *count)
+{
+    *count = s != nullptr ? s->chances.len : 0;
+    return *count > 0 ? s->chances.data : nullptr;
 }
 
 status resume_command(session *s, const dnd_command *c, const i64 *answers, u32 n_answers, const u32 *ends,
@@ -318,6 +347,7 @@ bool dnd_next_event(dnd_session *s, dnd_event *out)
     *out = e->ev;
     out->terms = e->ev.term_count > 0 ? &s->terms.data[e->term_at] : nullptr;
     out->rolls = e->ev.roll_count > 0 ? &s->rolls.data[e->roll_at] : nullptr;
+    out->runs = e->ev.run_count > 0 ? &s->runs.data[e->run_at] : nullptr;
     return true;
 }
 
@@ -470,6 +500,45 @@ u32 controller_of(session *s, const ent *e)
     return e->controller;
 }
 
+// Looking ahead, nobody can be asked: no to everything, the first of what has to be chosen, and staying put. Only
+// Opportunity Attacks are expected to be made.
+static void guess(const dnd_decision *d, i64 *answers, u32 cap, u32 *n)
+{
+    const bool declinable = d->kind == DND_DECIDE_OPTION && d->option_count > 0 &&
+                            sv_is(sv_from(d->options[d->option_count - 1].label), "decline") &&
+                            !sv_is(sv_from(d->prompt), "opportunity_attack");
+    *n = 1;
+    answers[0] = 0;
+    switch (d->kind) {
+    case DND_DECIDE_OPTION:
+    case DND_DECIDE_ENTITIES:
+        *n = umin((u32)imax(d->min, 0), cap);
+        for (u32 i = 0; i < *n; i++) {
+            const u32 k = declinable ? d->option_count - 1 : umin(i, umax(d->option_count, 1) - 1);
+            answers[i] = d->kind == DND_DECIDE_OPTION ? (i64)k : (i64)d->options[k].entity;
+        }
+        break;
+    case DND_DECIDE_NUMBER: answers[0] = d->min; break;
+    case DND_DECIDE_POINT:
+        *n = umin(3, cap);
+        answers[0] = d->origin.x;
+        answers[1] = d->origin.y;
+        answers[2] = d->origin.z;
+        break;
+    case DND_DECIDE_DIRECTION:
+        *n = umin(2, cap);
+        answers[0] = 1;
+        answers[1] = 0;
+        break;
+    case DND_DECIDE_DICE:
+        *n = umin((u32)imax(d->min, 0), cap);
+        for (u32 i = 0; i < *n; i++)
+            answers[i] = (d->max + 1) / 2;
+        break;
+    default: break;
+    }
+}
+
 status ask(session *s, const dnd_decision *q, i64 *answers, u32 cap, u32 *n)
 {
     dnd_decision d = *q;
@@ -487,7 +556,9 @@ status ask(session *s, const dnd_decision *q, i64 *answers, u32 cap, u32 *n)
         return DND_OK;
     }
     d.serial = no + 1;
-    if (prepared)
+    if (!prepared && s->foresees)
+        guess(&d, answers, cap, n);
+    if (prepared || s->foresees)
         return record_answer(s, answers, *n);
     if (s->decide != nullptr) {
         u32 got = 0;
@@ -651,6 +722,10 @@ void dnd_session_destroy(dnd_session *s)
     vec_free(&a, &s->answer_end);
     vec_free(&a, &s->options);
     vec_free(&a, &s->events);
+    vec_free(&a, &s->runs);
+    vec_free(&a, &s->contacts);
+    vec_free(&a, &s->chances);
+    vec_free(&a, &s->touched);
     vec_free(&a, &s->terms);
     vec_free(&a, &s->rolls);
     vec_free(&a, &s->json);

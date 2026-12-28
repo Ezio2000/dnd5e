@@ -2,7 +2,7 @@
 
 同一套能力有两种用法：结构化的 C 接口，和一个收发 JSON 文本的函数 `dnd_call()`。JavaScript 绑定建立在后者之上。
 
-- [概念](#概念)：[六边形地图](#六边形地图) · [自由地图](#自由地图)
+- [概念](#概念)：[预览](#预览) · [六边形地图](#六边形地图) · [自由地图](#自由地图)
 - [C 接口](#c-接口)
 - [JSON 接口](#json-接口)：[命令](#命令) · [查询](#查询) · [事件](#事件) · [问题](#问题) · [状态码](#状态码)
 - [可选规则](#可选规则)
@@ -27,6 +27,27 @@
 **问题。** 命令执行到需要决定时会停下提问（`pending`）。用 `answer` 继续，用 `cancel` 整个撤回。等待期间仍可查询、可存档。
 
 **谁来回答。** 问题带有 `controller`：该生物的 `controller` 编号，0 为主持人；被支配的生物归支配者。引擎不管理玩家身份，只如实转告。
+
+**地表。** 泼在地上的油和水、燃烧或结冰的地面是一种特殊的区域：没有形状，由它覆盖的格子组成（`state` 的 `zones[].cells` 与 `surface` 事件）。它会绕过墙壁流淌，同一格只有一种，后来的取代先前的，或者与之反应：油遇火燃成一片，水遇寒冷结冰、遇闪电带电、遇火化为蒸汽。伤害生物也会波及它脚下的地面，范围法术没有打中任何人同样如此；云雾也能起反应。有哪些地表、怎样反应由内容包决定，见[编写内容](content-authoring.md#地表)；SRD 自身没有定义反应。
+
+**共享回合。** 启用 `shared_turns` 后，先攻顺序中连续的盟友一起开始回合，`state` 的 `combat.sharing` 列出此刻可以行动的人。直接用他们的 `actor` 下命令即可，不必声明切换；每人各自 `end_turn`。
+
+### 预览
+
+`preview` 用来回答“如果我这么做会怎样”：鼠标悬停时显示命中率、法术波及谁、推下悬崖落在哪里、这条路会不会挨借机攻击。
+
+```json
+{"op": "preview", "command": {"op": "attack", "actor": 1, "target": 2}}
+```
+
+响应里的 `events` 就是命令真的执行时会有的事件，前提是一切对行动者一方有利：己方的攻击与检定成功，对方的豁免失败、攻击落空。骰子取平均值；问题按最简单的方式回答（不使用可选能力），可以用命令的 `choices` 指定；敌人总会借机攻击。`chances` 依次列出途中的每次掷骰，`percent` 是掷骰者成功的概率：
+
+```json
+{"status": "ok", "events": [...],
+ "chances": [{"kind": "attack", "who": 1, "against": 2, "percent": 65, "advantage": 0, "bonus": 5, "target_number": 13}]}
+```
+
+局面、骰子与存档都不受影响。C 接口是 `dnd_preview()` 与 `dnd_chances()`。
 
 ### 六边形地图
 
@@ -176,7 +197,8 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `start_combat` | targets：生物列表 | 为所有生物（或 `targets`）掷先攻，战斗开始。 |
 | `end_combat` | — | 结束战斗。 |
 | `join_combat` | **target**：生物 | 让新来者掷先攻加入。 |
-| `end_turn` | — | 结束当前回合，进入下一个。 |
+| `end_turn` | actor：生物 | 结束当前回合，进入下一个。启用共享回合时，`actor` 指明结束谁的回合。 |
+| `face` | **actor**：生物，at：位置，direction：方向 | 转身面向某处或某个方向。移动、攻击与施法时生物会自己转过去；朝向只在启用 `sight_cones` 时有意义。 |
 | `move` | **actor**：生物，to：位置，path：位置列表，mode：`walk` / `climb` / `swim` / `fly` / `burrow`，jump：布尔 | 沿最省的路线移动到 `to`，或沿指定的 `path`，或一次跳跃（`jump`）。不指明 `mode` 时由生物自行选择：通常步行；身在空中、目标在空中或步行到不了时飞行（须有飞行速度）；水下一律游动。 |
 | `attack` | **actor**：生物，target：生物，at：位置，item：物品，ammunition：物品，mode：`two_handed` / `thrown` / `light` / `improvised`（可为列表） | 用武器攻击；不写 `item` 即徒手打击。不写 `target` 而写 `at`，则攻击该处的一段墙（见“空间”）。`mode` 可以是列表，如 `["thrown","light"]`；`improvised` 表示不按武器本来的用法使用，如抡起弓打人。怪物数据卡上的攻击用 `use`。 |
 | `use` | **actor**：生物，**action**：`action`，target：生物，targets：生物列表，at：位置，direction：方向，item：物品，force：布尔 | 执行动作、附赠动作或自由动作，来源可以是生物自己、它的物品或周围环境。`force` 忽略缺失的触发条件。 |
@@ -271,6 +293,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 |---|---|---|
 | `answer` | **value**：任意 | 回答等待中的问题：`true`/`false`、选项名、序号、数字、`"#ID"`（代表该物品或生物的选项），或它们的列表。 |
 | `cancel` | — | 撤回正在提问的命令，连同它已做的一切。 |
+| `preview` | **command**：任意 | 预览另一条命令：假如对行动者一方来说一切顺利，会发生什么。局面不变，见[预览](#预览)。 |
 | `state` | — | 时间、战斗、所有生物、区域与地上的物品。`combat.turn` 是当前行动者；它若已被移除则没有这一项，用 `end_turn` 轮到下一个。 |
 | `map_info` | map：整数，light：布尔 | 网格 `grid`，每格的地形与海拔；`light` 为真时附光照。各格逐行排列。 |
 | `sheet` | **actor**：生物 | 一个生物的全部资料。 |
@@ -333,9 +356,11 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `teleported` | `who` `from` `to` | 传送 |
 | `pushed` | `who` `from` `to` | 被推、拉、抬升或挤开；推拉每 5 尺一个事件 |
 | `fell` | `who` `feet` | 坠落 |
+| `turned` | `who` `degrees` | 因 `face` 命令转身；角度自正东起顺时针 |
 | `zone_added` | `zone` `zone_type` `source` `at` `shape` `size` `width` `dir_x` `dir_y` | 区域出现 |
 | `zone_moved` | `zone` `at` `dir_x` `dir_y` | 区域移动或转向 |
 | `zone_removed` | `zone` | 区域消失 |
+| `surface` | `zone` `zone_type` `map`，另有 `cells` | 一片地表自此覆盖这些格子：`cells` 逐行列出 `[x, y, 连续格数]` |
 | `zone_breached` | `zone` `at` `size` | 区域缺了一块：自 `at` 起边长 `size` 尺的方块，如墙的一段被打穿；六边形地图上每格一个事件 |
 | `form_changed` | `who` `form` | 变形 |
 | `resource` | `who` `resource` `used` `maximum` | 资源使用量变化 |
@@ -421,6 +446,25 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `survival` | 0 | 1：记录饮食，缺乏时力竭 |
 | `sell_percent` | 50 | 装备的回收价百分比 |
 | `long_rest_hours` | 8 | 长休时长 |
+| `long_rest_wait` | 16 | 两次长休之间至少隔几小时 |
+| `initiative_die` | 20 | 先攻掷几面骰 |
+| `shared_turns` | 0 | 1：先攻顺序中相邻的盟友共享回合，可以任意先后、交替行动 |
+| `surprise_costs_a_turn` | 0 | 1：受突袭者在自己的第一个回合结束前什么都不能做，而不是先攻劣势 |
+| `natural_checks` | 0 | 1：属性检定与豁免掷出 1 必定失败，掷出 20 必定成功 |
+| `cover` | 1 | 0：只有完全掩护有意义，半身与四分之三掩护没有加值 |
+| `attunement` | 1 | 0：魔法物品不需要同调 |
+| `count_ammunition` | 1 | 0：普通箭矢取之不尽；魔法弹药用 `ammunition` 指明，仍会消耗 |
+| `free_weapon_swaps` | 0 | 1：更换武器与盾牌不花任何东西 |
+| `free_off_hand` | 0 | 1：副手武器的附赠攻击不必先用主手攻击 |
+| `one_slot_per_turn` | 1 | 0：一个回合里可以施放多个 1 环以上的法术 |
+| `ritual_minutes` | 10 | 仪式施法多花几分钟；0：战斗之外立即完成 |
+| `open_scrolls` | 0 | 1：任何人都能使用任何法术卷轴 |
+| `massive_damage` | 1 | 0：角色不会因伤害过大而当场死亡 |
+| `short_rest_minutes` | 60 | 短休时长 |
+| `short_rest_heals` | 0 | 大于 0：短休直接恢复最大生命值的这个百分比，不用生命骰 |
+| `short_rests` | 0 | 大于 0：两次长休之间最多短休几次 |
+| `rest_supplies` | 0 | 大于 0：长休时每人需要的营地补给，从背包中 `supplies` 不为零的物品里扣除；不够则只恢复一半 |
+| `sight_cones` | 0 | 大于 0：生物的视野有多少度，用于判断躲藏者是否被看见（脚本函数 `watches`） |
 
 ## 存档
 

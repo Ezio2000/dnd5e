@@ -234,6 +234,10 @@ static status rest_party(session *s, const dnd_command *c, ent_id *list, u32 *n)
 
 static status spend_hit_dice(session *s, ent_id who)
 {
+    const i32 share = iclamp(option(s, "short_rest_heals"), 0, 100); // instead of rolling
+    ent *tired = share > 0 ? E(s, who) : nullptr;
+    if (tired != nullptr)
+        return heal(s, who, who, max_hp(s, tired) * share / 100, 0, false, nullptr);
     for (;;) {
         ent *e = E(s, who);
         if (e == nullptr || e->hp >= max_hp(s, e))
@@ -310,13 +314,19 @@ status short_rest(session *s, const dnd_command *c)
     ent_id list[64];
     u32 n = 0;
     TRY(rest_party(s, c, list, &n));
+    const i32 most = option(s, "short_rests"), minutes = iclamp(option(s, "short_rest_minutes"), 0, 1'440);
+    for (u32 i = 0; i < n && most > 0; i++)
+        if (E(s, list[i])->short_rests >= most)
+            return refuse(s, DND_E_NO_USES, "no_short_rest_left", 0, list[i], most);
     for (u32 i = 0; i < n; i++)
         EMIT(s, REST, rest, 0, .who = list[i], .kind = "short");
-    TRY(pass_time(s, HOUR));
+    if (minutes > 0)
+        TRY(pass_time(s, (i64)minutes * 60));
     for (u32 i = 0; i < n; i++) {
         ent *e = E(s, list[i]);
         if (e == nullptr || e->dead)
             continue;
+        e->short_rests += e->short_rests < UINT8_MAX;
         TRY(rest_benefits(s, list[i]));
         if (c->b != 0) // review picks that may change now
             TRY(review_choices(s, list[i], true, RENEW_REST));
@@ -342,21 +352,69 @@ static status break_rest(session *s, ent *e, i32 slept)
     return slept >= HOUR ? rest_benefits(s, e->h.id) : DND_OK;
 }
 
+// A camp needs supplies. If those who rest carry enough between them, that much is used up, the least valuable first.
+static status make_camp(session *s, const ent_id *list, u32 n, bool *enough)
+{
+    i32 need = option(s, "rest_supplies") * (i32)n;
+    i64 have = 0;
+    *enough = true;
+    for (u32 i = 0; i < n && need > 0; i++)
+        for (item_id id = E(s, list[i])->item_first; id != 0; id = item_get(&s->w, id)->next)
+            have += (i64)item_get(&s->w, id)->qty * db_item(s->db, item_get(&s->w, id)->def)->supplies;
+    *enough = have >= need;
+    while (*enough && need > 0) {
+        const item *least = nullptr;
+        i32 worth = 0;
+        for (u32 i = 0; i < n; i++)
+            for (item_id id = E(s, list[i])->item_first; id != 0; id = item_get(&s->w, id)->next) {
+                const item *k = item_get(&s->w, id);
+                const i32 v = db_item(s->db, k->def)->supplies;
+                if (v > 0 && (least == nullptr || v < worth)) {
+                    least = k;
+                    worth = v;
+                }
+            }
+        const i32 taken = imin(least->qty, ceil_div(need, worth));
+        need -= taken * worth;
+        TRY(take_item(s, least->h.id, taken));
+    }
+    return DND_OK;
+}
+
+// Without supplies sleep restores half of everything at most.
+static status rest_badly(session *s, ent_id who)
+{
+    ent *e = E(s, who);
+    const i32 half = max_hp(s, e) / 2;
+    if (e->hp < half)
+        TRY(heal(s, who, who, half - e->hp, 0, false, nullptr));
+    e = E(s, who);
+    for (u32 lv = 1; lv < SPELL_LEVELS; lv++)
+        e->slots_used[lv] = (u8)imax(e->slots_used[lv] - slots_max(s, e, lv) / 2, 0);
+    e->last_short_rest = s->w.hdr->time;
+    e->pact_used = 0;
+    TRY(recharge_uses(s, e, PER_SHORT));
+    TRY(eff_expire_until(s, who, UNTIL_SHORT_REST));
+    TRY(fire_simple(s, EV_SHORT_REST, who));
+    EMIT(s, REST, rest, 0, .who = who, .kind = "partial", .finished = true);
+    return DND_OK;
+}
+
 status long_rest(session *s, const dnd_command *c)
 {
     ent_id list[64];
     u32 n = 0;
     TRY(rest_party(s, c, list, &n));
-    const i64 now = s->w.hdr->time;
+    const i64 now = s->w.hdr->time, wait = iclamp(option(s, "long_rest_wait"), 0, 1'000) * HOUR;
     const bool resumes = c->c != 0;
     i32 need = 0;
     for (u32 i = 0; i < n; i++) {
         ent *e = E(s, list[i]);
         if (resumes && (e->rest_left == 0 || now - e->rest_broken > HOUR))
             return refuse(s, DND_E_STATE, "no_rest_to_resume", 0, list[i], 0);
-        if (!resumes && e->last_long_rest > e->created && now - e->last_long_rest < 16 * HOUR)
+        if (!resumes && e->last_long_rest > e->created && now - e->last_long_rest < wait)
             return refuse(s, DND_E_STATE, "rested_too_recently", 0, list[i],
-                          (i32)((16 * HOUR - (now - e->last_long_rest)) / 60));
+                          (i32)((wait - (now - e->last_long_rest)) / 60));
         if (!resumes)
             e->rest_left = night(s, e);
         need = imax(need, e->rest_left);
@@ -364,6 +422,9 @@ status long_rest(session *s, const dnd_command *c)
     }
     const i32 slept = (i32)i64_min((i64)imax(c->a, 0) * HOUR, INT32_MAX);
     const bool broken = slept > 0 && slept < need;
+    bool fed = true;
+    if (!resumes && !broken)
+        TRY(make_camp(s, list, n, &fed));
     TRY(pass_time(s, broken ? slept : need));
     for (u32 i = 0; i < n; i++) {
         const ent_id who = list[i];
@@ -375,6 +436,11 @@ status long_rest(session *s, const dnd_command *c)
             continue;
         }
         e->rest_left = 0;
+        if (!fed) {
+            TRY(rest_badly(s, who));
+            continue;
+        }
+        e->short_rests = 0;
         if (has_tagged_effect(s, e, "no_long_rest")) {
             note(s, who, "rest_brings_no_relief", 0, 0);
             TRY(fire_simple(s, EV_BAD_REST, who));

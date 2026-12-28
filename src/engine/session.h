@@ -114,6 +114,7 @@ typedef struct test_ctx {
     i32 total;
     bool success;
     bool forced;            // outcome fixed after the roll (Legendary Resistance)
+    bool natural;           // a 1 or a 20 on the die decides it
     dnd_term terms[MAX_TERMS];
     u32 n_terms;
     u32 rerolls;
@@ -238,8 +239,16 @@ typedef struct cmd_store { // deep copy of the running command
 
 typedef struct event_slot {
     dnd_event ev;
-    u32 term_at, roll_at;
+    u32 term_at, roll_at, run_at;
 } event_slot;
+
+typedef struct contact {
+    u8 map;
+    str_id element;
+    ent_id by;     // who is to blame
+    zone_id cloud; // this one, or
+    u32 first, n;  // these cells
+} contact;
 
 struct dnd_session {
     dnd_allocator alloc;
@@ -264,8 +273,15 @@ struct dnd_session {
     vec(event_slot) events;
     u32 stretch_event;      // free maps: from this one on, news about a creature on its way may go on; 0 = none
     u32 stretch_decision;   // ... unless somebody has decided anything since
+    bool foresees;          // nothing of this really happens, see dnd_preview()
+    ent_id foreseer;        // ... and everything goes well for this creature and its side
+    vec(dnd_chance) chances;
+    vec(contact) contacts;  // surfaces and clouds still to react to something
+    vec(u32) touched;       // ... and the cells concerned, row by row
+    bool reacting;
     vec(dnd_term) terms;
     vec(u8) rolls;
+    vec(dnd_run) runs;
     u32 delivered;          // handed to the host already (across replays)
     // scratch
     i64 scratch[SCRATCH_SIZE];
@@ -458,6 +474,7 @@ typedef struct apply_args {
 [[nodiscard]] status eff_expire_until(session *s, ent_id who, enum until_kind k);
 [[nodiscard]] status eff_saves(session *s, ent_id who, enum save_timing when); // `save_ends`
 [[nodiscard]] i64 until_pack(enum until_kind k, ent_id who);
+[[nodiscard]] status grant_innate(session *s, ent_id who);
 [[nodiscard]] status grant_effect(session *s, ent_id who, def_id def, def_id origin,
                                   const i32 args[4], eff_id *out);
 [[nodiscard]] status add_exhaustion(session *s, ent_id who, i32 levels, def_id cause);
@@ -552,9 +569,11 @@ typedef struct area_shape_inst {
     i32 size, width, thick; // feet
     ent_id host;
     const zone *gaps;       // ... which are missing from it
+    u8 pool;                // a surface: the cells with this number, wherever they are
 } area_inst;
 [[nodiscard]] bool area_has_cell(session *s, const area_inst *a, point p);
 [[nodiscard]] bool area_has_entity(session *s, const area_inst *a, ent *e);
+[[nodiscard]] bool area_gets_to(session *s, const area_inst *a, point p); // no Total Cover from the point of origin
 [[nodiscard]] u32 area_entities(session *s, const area_inst *a, ent_id *out, u32 cap);
 
 // --- movement --------------------------------------------------------------------------------------------------------
@@ -596,6 +615,11 @@ void reach_free(session *s, reach_map *r);
 [[nodiscard]] status relocate(session *s, ent_id who, point to, bool forced); // no path, updates zones
 [[nodiscard]] status teleport(session *s, ent_id who, point to);
 [[nodiscard]] status push_entity(session *s, ent_id who, point from, i32 feet, bool toward);
+void turn_toward(session *s, ent_id who, point p); // looks there
+[[nodiscard]] i32 body_weight(session *s, ent *e); // pounds, with all it carries
+// How well somebody who watches out can make out a creature, hidden or not: 0 not at all, 1 dimly, 2 clearly.
+[[nodiscard]] i32 watches(session *s, ent *viewer, ent *t);
+[[nodiscard]] status lost_in_the_depths(session *s, ent_id who, bool *lost); // over a bottomless chasm
 [[nodiscard]] status fall(session *s, ent_id who, i32 feet);
 [[nodiscard]] status settle(session *s, ent_id who); // falls if nothing supports the creature
 [[nodiscard]] status ice_underfoot(session *s, ent_id who, bool turn_begins);
@@ -627,6 +651,8 @@ typedef struct zone_args {
     i32 size;     // 0 = from the definition
     ent_id source;
     i64 var;      // its first variable, 0 = as the definition says
+    i32 dc;       // if nothing else says so
+    const struct region *cells; // surfaces: just there instead of wherever it flows
 } zone_args;
 [[nodiscard]] status zone_create(session *s, const zone_args *a, zone_id *out);
 [[nodiscard]] status ask_wall_direction(session *s, use_ctx *u, def_id cause, i32 size, i32 width);
@@ -653,6 +679,24 @@ typedef struct zone_args {
 [[nodiscard]] status zone_exempt(session *s, zone_id id, ent_id who); // spares one creature
 [[nodiscard]] status zone_turn(session *s, zone_id id, i32 dir_x, i32 dir_y);
 [[nodiscard]] bool line_crosses(session *s, const zone *z, point a, point b);
+[[nodiscard]] status zone_left(session *s, zone_id id, ent_id who); // it has withdrawn from under somebody
+
+// surface.c: what lies on the ground
+[[nodiscard]] zone *surface_at(session *s, point p);         // nullptr: nothing has been spilled there
+[[nodiscard]] def_id surface_kind(session *s, point p);      // the water of a pond counts as well
+[[nodiscard]] u32 footing(enum grid_kind g, i32 n);          // those of the cells of a space that somebody stands on
+[[nodiscard]] status surface_lay(session *s, zone_id id, const struct region *chosen); // no pool: nothing of it is left
+[[nodiscard]] status surface_told(session *s, zone_id id);
+void surface_dries(session *s, const zone *z);
+[[nodiscard]] status surface_fades(session *s, zone_id id);  // what takes its place when its time is up
+[[nodiscard]] status wipe_ground(session *s, point at, i32 feet);
+[[nodiscard]] status bare_walls(session *s, u8 map); // after the terrain has changed
+[[nodiscard]] u32 surface_runs(session *s, const zone *z, dnd_run *out, u32 cap); // how many there are
+void count_cells(session *s, u8 map, u32 by_pool[UINT8_MAX + 1]);
+// Something comes into contact with fire, water, wind: what that sets off happens at the next react_now().
+[[nodiscard]] status expose_area(session *s, const area_inst *a, str_id what, ent_id by);
+[[nodiscard]] status expose_place(session *s, point at, i32 n, str_id what, ent_id by);
+[[nodiscard]] status react_now(session *s);
 [[nodiscard]] rctx ctx_for_zone(session *s, const zone *z);
 // Nothing the source does gets through: a sealed sphere, antimagic (for magic), or a ward against
 // spells of the given level (-1 = not a spell) cast from outside.
@@ -734,7 +778,8 @@ typedef struct attack_req {
 [[nodiscard]] status end_combat(session *s);
 [[nodiscard]] status join_combat(session *s, ent_id who);
 [[nodiscard]] status leave_combat(session *s, ent_id who);
-[[nodiscard]] status end_turn(session *s);
+[[nodiscard]] status end_turn(session *s, ent_id who); // 0: of whoever is acting
+void step_forward(session *s, ent_id who);
 [[nodiscard]] bool is_turn_of(const session *s, ent_id who);
 [[nodiscard]] ent_id current_turn(const session *s);
 [[nodiscard]] status set_initiative(session *s, ent_id who, i32 total);

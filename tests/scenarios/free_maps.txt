@@ -1,0 +1,95 @@
+# Maps without a grid: everything is measured in feet and in a straight line, bodies are round, the ground goes up and down.
+{"op":"map","map":1,"width":160,"height":80,"grid":"free"}
+{"op":"map_info","map":1}
+= {"grid":"free","width":160,"height":80}
+@a {"op":"spawn","monster":"knight","at":[20,20],"team":1}
+@b {"op":"spawn","monster":"ogre","at":[40,20],"team":2}
+# from edge to edge: 20 feet between the middles, less one and a half and three
+{"op":"distance","actor":"$a","target":"$b"}
+= {"feet":16}
+# nobody stands inside of somebody else, but closer than on squares
+{"op":"place","actor":"$b","at":[24,20]}
+= {"error":{"reason":"space_is_occupied"}}
+{"op":"place","actor":"$b","at":[25,20]}
+{"op":"distance","actor":"$a","target":"$b"}
+= {"feet":1}
+{"op":"place","actor":"$b","at":[40,20]}
+
+# --- straight on in any direction, told as a whole
+{"op":"path","actor":"$a","to":[33,41]}
+= {"found":true,"cost":25,"path":[[33,41,0]]}
+{"op":"move","actor":"$a","to":[33,41]}
++ moved {"who":"$a","from":[20,20,0,1],"to":[33,41,0,1],"cost":24}
+# along a way of one's own
+{"op":"move","actor":"$a","path":[[33,50],[20,50],[20,30]]}
++ moved {"from":[33,41,0,1],"to":[33,50,0,1]}
++ moved {"from":[33,50,0,1],"to":[20,50,0,1]}
++ moved {"from":[20,50,0,1],"to":[20,30,0,1]}
+# close enough to strike
+{"op":"path","actor":"$a","to":[40,20],"within":5}
+= {"found":true,"cost":"16..17"}
+
+# --- a wall, and a door that is five feet wide and opens as one
+{"op":"terrain","terrain":"wall","from":[60,0],"to":[60,79]}
+{"op":"terrain","terrain":"door_closed","from":[60,18],"to":[60,22]}
+{"op":"path","actor":"$a","to":[70,20]}
+= {"found":false}
+{"op":"place","actor":"$a","at":[56,20]}
+{"op":"use","actor":"$a","action":"open_door","at":[60,19]}
++ terrain_changed {"at":[60,18,0,1],"size":5,"was":"door_closed","terrain":"door_open"}
+{"op":"path","actor":"$a","to":[70,20]}
+= {"found":true,"cost":14}
+# too narrow for an ogre
+{"op":"path","actor":"$b","to":[70,20]}
+= {"found":false}
+
+# --- up a ramp onto a plateau, over the edge the short way
+{"op":"terrain","from":[81,0],"to":[99,79],"height":1,"rise":18,"direction":[1,0]}
+{"op":"terrain","from":[100,0],"to":[120,79],"height":20}
+{"op":"place","actor":"$a","at":[75,20]}
+{"op":"path","actor":"$a","to":[105,20]}
+= {"found":true,"cost":30,"path":[[105,20,20]]}
+{"op":"place","actor":"$a","at":[118,20,20]}
+{"op":"path","actor":"$a","to":[130,20],"mode":"walk"}
+= {"found":false}
+{"op":"path","actor":"$a","to":[130,20],"mode":"climb"}
+= {"found":true,"path":[[122,20,20],[122,20,0],[130,20,0]]}
+# pushed over it one flies on and falls twenty feet
+{"op":"place","actor":"$b","at":[113,20,20]}
+dice 1 1 1 1
+{"op":"push","target":"$a","actor":"$b","feet":10}
++ pushed {"who":"$a","from":[118,20,20,1],"to":[128,20,20,1]}
++ moved {"who":"$a","from":[128,20,20,1],"to":[128,20,0,1],"mode":"fall"}
++ fell {"who":"$a","feet":20}
+# up a slope one is pushed more slowly than one falls down it
+{"op":"place","actor":"$b","at":[75,40]}
+{"op":"place","actor":"$a","at":[81,40]}
+{"op":"push","target":"$a","actor":"$b","feet":10}
++ pushed {"who":"$a","to":[91,40,11,1]}
+- fell {}
+
+# --- a leap over a chasm, in an arc
+{"op":"terrain","terrain":"floor","from":[0,60],"to":[59,79],"height":0}
+{"op":"terrain","from":[30,60],"to":[36,79],"height":-60}
+{"op":"place","actor":"$a","at":[14,70]}
+{"op":"move","actor":"$a","to":[28,70]}
+{"op":"path","actor":"$a","to":[38,70]}
+= {"found":true}
+{"op":"move","actor":"$a","to":[38,70],"jump":true}
++ moved {"from":[28,70,0,1],"to":[38,70,0,1],"cost":10,"mode":"jump"}
+
+# --- Opportunity Attacks come the moment one is out of reach
+{"op":"place","actor":"$b","at":[20,20]}
+{"op":"place","actor":"$a","at":[25,20]}
+{"op":"start_combat","targets":["$a","$b"]}
+{"op":"set","target":"$a","property":"initiative","value":50}
+{"op":"end_turn"}
+{"op":"state"}
+= {"combat":{"active":true}}
+{"op":"end_turn"}
+{"op":"move","actor":"$a","to":[50,20]}
++ moved {"who":"$a","from":[25,20,0,1],"to":[29,20,0,1]}
+= {"decision":{"prompt":"opportunity_attack","entity":"$b"}}
+{"op":"answer","value":"decline"}
++ moved {"who":"$a","from":[29,20,0,1]}
+{"op":"end_combat"}

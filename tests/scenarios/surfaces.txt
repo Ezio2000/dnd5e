@@ -1,0 +1,198 @@
+# What lies on the ground: where it runs, who stands in it and what becomes of it when it meets fire, water, cold or lightning.
+| tag wind "Wind"
+| zone oil_spill "Oil" {
+|   surface; area sphere 10; element oil; difficult; lasts 10 rounds
+|   reacts fire -> burning_ground spreads for 2 rounds
+| }
+| zone burning_ground "Burning Ground" {
+|   surface; area sphere 10; element fire; hazard; lasts 3 rounds; leaves ashes
+|   reacts [water cold] -> none releases steam
+|   on appear|enter|start_inside { damage(who, 1 fire) }
+| }
+| zone ashes "Ashes" { surface; area sphere 10; element ash; lasts 2 rounds }
+| zone puddle "Puddle" {
+|   surface; area sphere 10; element water; lasts 10 rounds
+|   reacts lightning -> charged_water spreads for 1 round
+|   reacts cold -> ice_sheet
+|   reacts fire -> none releases steam
+|   reacts necrotic { note("the_water_turns_black") }
+| }
+| zone charged_water "Charged Water" {
+|   surface; area sphere 10; element charge; hazard; lasts 2 rounds; leaves puddle
+|   on appear|enter|start_inside { damage(who, 2 lightning) }
+| }
+| zone ice_sheet "Ice" { surface; area sphere 10; element ice; difficult; lasts 10 rounds; reacts fire -> puddle }
+| zone steam "Steam" { area sphere 10; element water; obscured heavy; lasts 2 rounds; reacts wind -> none; reacts lightning -> thunderhead }
+| zone thunderhead "Thunderhead" { area sphere 10; lasts 1 round; on appear { damage(who, 3 lightning) } }
+| zone black_powder "Black Powder" {
+|   surface; area sphere 5; element powder
+|   reacts fire -> none spreads { each t in creatures_in(zone) { damage(t, 10 fire) } }
+| }
+| zone pond "Pond" { surface; area sphere 5; element water; reacts lightning -> charged_water spreads for 1 round; reacts fire -> none releases steam }
+| terrain pool_of_water "Pool" { liquid; surface pond }
+| action pour_oil "Pour Oil" { universal; cost free; target point; range 120; use { create_zone(oil_spill, at: point) } }
+| action pour_water "Pour Water" { universal; cost free; target point; range 120; use { create_zone(puddle, at: point) } }
+| action pour_powder "Pour Powder" { universal; cost free; target point; range 120; use { create_zone(black_powder, at: point) } }
+| action set_fire "Set Fire" { universal; cost free; target point; range 120; use { strike_ground(point, "fire") } }
+| action raise_wind "Raise Wind" { universal; cost free; target point; range 120; use { strike_ground(point, "wind", 60) } }
+| action spark "Spark" { universal; cost free; target point; range 120; use { strike_ground(point, "lightning") } }
+| action chill "Chill" { universal; cost free; range 120; area sphere 5; use { damage_all(targets, 1 cold) } }
+| action blast "Blast" { universal; cost free; range 120; area sphere 5; use { damage_all(targets, 1 fire) } }
+| action zap "Zap" { universal; cost free; target creature; range 120; use { damage(target, 1 lightning) } }
+| action curse_water "Curse Water" { universal; cost free; target point; range 120; use { strike_ground(point, "necrotic") } }
+| action feel "Feel" { universal; cost free; target self; use { note("wet_feet", stands_in(self, "water")); note("on_fire", ground_is(self.point, "fire")) } }
+| action mop "Mop" { universal; cost free; target point; range 120; use { clean_ground(point, 5) } }
+
+{"op":"map","map":1,"width":24,"height":12}
+@a {"op":"spawn","monster":"commoner","at":[2,2],"team":1}
+@b {"op":"spawn","monster":"commoner","at":[12,5],"team":2}
+{"op":"set","target":"$a","property":"max_hp","value":100}
+{"op":"set","target":"$b","property":"max_hp","value":100}
+
+# --- spilled on the ground: a circle of 10 feet, told row by row
+{"op":"use","actor":"$a","action":"pour_oil","at":[12,5]}
++ zone_added {"zone_type":"oil_spill","source":"$a"}
++ surface {"zone_type":"oil_spill","map":1,"cells":[[12,3,1],[11,4,3],[10,5,5],[11,6,3],[12,7,1]]}
+{"op":"state"}
+= {"zones":[{"zone":"oil_spill","cells":[[12,3,1],[11,4,3],[10,5,5],[11,6,3],[12,7,1]],"seconds_left":60}]}
+# it is hard to walk on
+{"op":"path","actor":"$b","to":[14,5]}
+= {"cost":20}
+# fire takes hold of all of it at once, wherever it was lit, and burns whoever stands there
+{"op":"use","actor":"$a","action":"set_fire","at":[12,3]}
++ zone_added {"zone_type":"burning_ground"}
++ surface {"zone_type":"burning_ground","cells":[[12,3,1],[11,4,3],[10,5,5],[11,6,3],[12,7,1]]}
++ damage {"target":"$b","damage_type":"fire","amount":1}
++ zone_removed {"cause":"oil_spill"}
+- surface {"zone_type":"oil_spill"}
+{"op":"state"}
+= {"zones":[{"zone":"burning_ground","seconds_left":12}]}
+{"op":"use","actor":"$b","action":"feel"}
++ note {"key":"on_fire","value":1}
+# burnt out: ashes for a while, then nothing
+{"op":"advance_time","seconds":12}
++ zone_removed {"cause":"burning_ground"}
++ surface {"zone_type":"ashes","cells":[[12,3,1],[11,4,3],[10,5,5],[11,6,3],[12,7,1]]}
+{"op":"advance_time","seconds":12}
++ zone_removed {"cause":"ashes"}
+{"op":"state"}
+= {"zones":[]}
+
+# --- water puts it out and turns into steam; no water is left where that happens
+{"op":"use","actor":"$a","action":"pour_oil","at":[12,5]}
+{"op":"use","actor":"$a","action":"set_fire","at":[12,5]}
+{"op":"use","actor":"$a","action":"pour_water","at":[14,5]}
++ zone_added {"zone_type":"steam"}
++ surface {"zone_type":"puddle","cells":[[14,3,1],[14,4,2],[15,5,2],[14,6,2],[14,7,1]]}
++ surface {"zone_type":"burning_ground","cells":[[12,3,1],[11,4,2],[10,5,2],[11,6,2],[12,7,1]]}
+# what is left of the fire goes on burning, and nobody walks through it who can go around
+{"op":"path","actor":"$b","to":[9,5]}
+= {"found":true}
+{"op":"advance_time","seconds":60}
+{"op":"advance_time","seconds":60}
+
+# --- lightning runs through all the water that hangs together, whoever spilled it, and afterwards it is water again
+{"op":"use","actor":"$a","action":"pour_water","at":[10,5]}
+{"op":"use","actor":"$a","action":"pour_water","at":[14,5]}
+{"op":"use","actor":"$a","action":"spark","at":[8,5]}
++ zone_added {"zone_type":"charged_water"}
++ damage {"target":"$b","damage_type":"lightning","amount":2}
++ surface {"zone_type":"charged_water","cells":[[10,3,1],[14,3,1],[9,4,3],[13,4,3],[8,5,9],[9,6,3],[13,6,3],[10,7,1],[14,7,1]]}
+{"op":"advance_time","seconds":6}
++ surface {"zone_type":"puddle","cells":[[10,3,1],[14,3,1],[9,4,3],[13,4,3],[8,5,9],[9,6,3],[13,6,3],[10,7,1],[14,7,1]]}
+# somebody hit by lightning while standing in it does the same
+{"op":"use","actor":"$a","action":"zap","target":"$b"}
++ surface {"zone_type":"charged_water"}
+{"op":"advance_time","seconds":6}
+# cold freezes it only where it is cold, and an area does so even where nobody stands
+{"op":"use","actor":"$a","action":"chill","at":[9,5]}
++ surface {"zone_type":"ice_sheet","cells":[[9,4,1],[8,5,3],[9,6,1]]}
++ surface {"zone_type":"puddle","cells":[[10,3,1],[14,3,1],[10,4,2],[13,4,3],[11,5,6],[10,6,2],[13,6,3],[10,7,1],[14,7,1]]}
+# fire melts it
+{"op":"use","actor":"$a","action":"blast","at":[8,5]}
++ surface {"zone_type":"ice_sheet","cells":[[9,4,1],[9,6,1]]}
+# nothing changes, but something happens
+{"op":"use","actor":"$a","action":"curse_water","at":[14,5]}
++ note {"key":"the_water_turns_black"}
+- surface {}
+{"op":"use","actor":"$b","action":"feel"}
++ note {"key":"wet_feet","value":1}
+{"op":"use","actor":"$a","action":"mop","at":[12,5]}
++ surface {"zone_type":"puddle"}
+{"op":"use","actor":"$b","action":"feel"}
++ note {"key":"wet_feet","value":0}
+{"op":"advance_time","seconds":60}
+
+# --- a chain: powder blows up, sets fire to the oil beside it, and that to more powder at the other end
+{"op":"use","actor":"$a","action":"pour_powder","at":[6,5]}
+{"op":"use","actor":"$a","action":"pour_oil","at":[12,5]}
+{"op":"use","actor":"$a","action":"pour_powder","at":[15,5]}
+{"op":"place","actor":"$b","at":[8,8]}
+{"op":"use","actor":"$a","action":"set_fire","at":[12,5]}
++ zone_added {"zone_type":"burning_ground"}
+{"op":"state"}
+= {"zones":[{"zone":"black_powder"},{"zone":"burning_ground"},{"zone":"black_powder"}]}
+# fire spilled onto powder
+{"op":"place","actor":"$b","at":[6,5]}
+{"op":"use","actor":"$a","action":"set_fire","at":[6,4]}
++ damage {"target":"$b","damage_type":"fire","amount":10}
++ zone_removed {"cause":"black_powder"}
+{"op":"advance_time","seconds":60}
+{"op":"advance_time","seconds":60}
+
+# --- walls hold it back
+{"op":"terrain","terrain":"wall","cells":[[13,1],[13,2],[13,3],[13,4],[13,5],[13,6],[13,7],[13,8]]}
+{"op":"use","actor":"$a","action":"pour_oil","at":[12,5]}
++ surface {"zone_type":"oil_spill","cells":[[12,3,1],[11,4,2],[10,5,3],[11,6,2],[12,7,1]]}
+{"op":"terrain","terrain":"wall","cells":[[12,3],[12,4]]}
++ surface {"zone_type":"oil_spill","cells":[[11,4,1],[10,5,3],[11,6,2],[12,7,1]]}
+{"op":"advance_time","seconds":60}
+
+{"op":"terrain","terrain":"floor","from":[12,1],"to":[13,8]}
+
+# --- water that lies there by nature reacts as well and stays what it is
+{"op":"terrain","terrain":"pool_of_water","cells":[[2,8],[3,8],[4,8],[5,8],[7,8]]}
+{"op":"place","actor":"$b","at":[5,8]}
+{"op":"use","actor":"$b","action":"feel"}
++ note {"key":"wet_feet","value":1}
+{"op":"use","actor":"$a","action":"spark","at":[2,8]}
++ surface {"zone_type":"charged_water","cells":[[2,8,4]]}
++ damage {"target":"$b","damage_type":"lightning"}
+{"op":"advance_time","seconds":6}
++ zone_removed {"cause":"charged_water"}
+- surface {}
+{"op":"use","actor":"$a","action":"pour_oil","at":[4,8]}
+{"op":"use","actor":"$a","action":"set_fire","at":[4,8]}
+{"op":"advance_time","seconds":60}
+{"op":"advance_time","seconds":60}
+
+# --- clouds react as a whole
+{"op":"zone","zone":"steam","at":[14,9]}
+{"op":"place","actor":"$b","at":[15,9]}
+{"op":"use","actor":"$a","action":"spark","at":[14,8]}
++ zone_removed {"cause":"steam"}
++ zone_added {"zone_type":"thunderhead"}
++ damage {"target":"$b","damage_type":"lightning","amount":3}
+{"op":"zone","zone":"steam","at":[14,9]}
+{"op":"use","actor":"$a","action":"raise_wind","at":[14,8]}
++ zone_removed {"cause":"steam"}
+# the weather does the same
+{"op":"use","actor":"$a","action":"pour_oil","at":[17,5]}
+{"op":"use","actor":"$a","action":"set_fire","at":[17,5]}
+{"op":"set","property":"heavy_rain","value":1}
++ zone_removed {"cause":"burning_ground"}
+{"op":"set","property":"heavy_rain","value":0}
+
+# --- high above the ground none of that matters
+@bird {"op":"spawn","monster":"giant_eagle","at":[17,9,2]}
+{"op":"use","actor":"$a","action":"pour_powder","at":[17,9]}
+{"op":"use","actor":"$a","action":"set_fire","at":[17,9]}
+- damage {"target":"$bird"}
+
+# --- saved and loaded
+{"op":"use","actor":"$a","action":"pour_oil","at":[17,9]}
+reload
+{"op":"state"}
+= {"zones":[{"zone":"oil_spill"}]}
+{"op":"use","actor":"$a","action":"set_fire","at":[17,9]}
++ zone_added {"zone_type":"burning_ground"}

@@ -329,3 +329,12 @@ i32 angle_of(i32 x, i32 y)
     const i32 quarter = ay > ax ? FULL_TURN / 4 - a : a, half = x < 0 ? FULL_TURN / 2 - quarter : quarter;
     return y < 0 ? (FULL_TURN - half) % FULL_TURN : half;
 }
+
+i32 angle_between(enum grid_kind g, point a, point b)
+{
+    const spot v = from_to(spot_of(g, a), spot_of(g, b));
+    if (!is_hex(g))
+        return angle_of(v.x, v.y);
+    const i32 x = v.x * 1'000, y = v.y * 577; // a unit across the rows is shorter by the root of three
+    return g == GRID_HEX ? angle_of(x, y) : angle_of(y, x);
+}

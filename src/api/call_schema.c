@@ -45,7 +45,8 @@ static const op_doc COMMANDS[] = {
     {"start_combat", "targets:creatures", "Rolls Initiative for everybody, or for these."},
     {"end_combat", "", "Ends the fight."},
     {"join_combat", "target:creature!", "Rolls Initiative for a newcomer."},
-    {"end_turn", "", "Ends the current turn and starts the next."},
+    {"end_turn", "actor:creature", "Ends the current turn and starts the next. With shared turns, `actor` says whose."},
+    {"face", "actor:creature! at:point direction:direction", "Looks toward a point or in a direction."},
     {"move", "actor:creature! to:point path:points mode:walk|climb|swim|fly|burrow jump:bool",
      "Moves along the cheapest path, along a given one, or in a single jump. Without a mode a creature goes on foot, or "
      "flies if it is in the air, wants to be there or won't get there on foot; under water it swims."},
@@ -142,6 +143,10 @@ static const op_doc QUERIES[] = {
     {"answer", "value:any!",
      "Answers the pending decision: true/false, a label, an index, a number, \"#ID\", or a list of them."},
     {"cancel", "", "Takes back the command that asks, with everything it did so far."},
+    {"preview", "command:any!",
+     "What would come of a command if all went well for its actor: the events and, in `chances`, how likely each roll "
+     "is to succeed. Nothing happens. Dice show their average, questions get the simplest answer unless `choices` has "
+     "one."},
     {"state", "", "Clock, combat, creatures, areas and items on the ground."},
     {"map_info", "map:int light:bool", "Grid, terrain, elevation and, on request, light of every cell."},
     {"sheet", "actor:creature!", "Everything about a creature."},

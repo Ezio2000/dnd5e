@@ -734,6 +734,10 @@ static status pay_usage(session *s, use_ctx *u)
 
 static status emit_use(session *s, const use_ctx *u)
 {
+    if (u->has_point)
+        turn_toward(s, u->actor, u->point);
+    else if (u->n > 0 && E(s, u->targets[0]) != nullptr)
+        turn_toward(s, u->actor, E(s, u->targets[0])->pos);
     static const char *const costs[] = {"action", "bonus", "reaction", "free", "attack",
                                         "legendary", "movement", "time", "lair", "object"};
     if (u->spell != 0) {
@@ -804,6 +808,20 @@ status declare_use(session *s, use_ctx *u)
     return announce(s, u, EV_DECLARE, nullptr);
 }
 
+// A ball of fire sets what lies on the ground alight even if it hits nobody.
+static status sweep_ground(session *s, const use_ctx *u)
+{
+    const action_def *a = u->act;
+    if (a->elements != 0 && a->tgt.kind == TGT_AREA && u->has_point && s->db->reactive) {
+        const area_inst area = {.shape = a->tgt.area.shape, .origin = u->point, .dir_x = u->dir_x, .dir_y = u->dir_y,
+                                .size = u->area_size, .width = u->area_width, .thick = a->tgt.area.thick,
+                                .host = a->tgt.area.shape == AREA_EMANATION ? u->actor : 0};
+        FOR_BITS(t, a->elements)
+            TRY(expose_area(s, &area, db_def(s->db, s->db->enum_def[K_DAMAGE][t])->id, u->actor));
+    }
+    return react_now(s);
+}
+
 static status run_use(session *s, use_ctx *u, const dnd_command *cmd)
 {
     ent *e = E(s, u->actor);
@@ -856,6 +874,7 @@ static status run_use(session *s, use_ctx *u, const dnd_command *cmd)
         return DND_OK;
     u->mark = s->w.hdr->births;
     TRY(resolve(s, u));
+    TRY(sweep_ground(s, u));
     if ((db_def(s->db, u->spell != 0 ? u->spell : u->action)->flags & DEFF_NARRATIVE) != 0) {
         const def_id what = u->spell != 0 ? u->spell : u->action;
         // What the game master describes is sustained like anything else: it takes Concentration and its time runs out.
@@ -1009,7 +1028,11 @@ status use_action(session *s, ent_id actor, def_id action, const dnd_command *cm
     if (a->triggers.n > 0 && (cmd == nullptr || cmd->c == 0))
         return refuse(s, DND_E_REQUIREMENT, "needs_its_trigger", action, actor, 0);
     TRY(action_ready(s, e, &src));
-    use_ctx u = {.actor = actor, .action = action, .act = a, .via = src.via, .item = src.item,
+    const item *what = src.item == 0 && cmd != nullptr ? item_get(&s->w, cmd->item) : nullptr; // to be thrown, say
+    if (src.item == 0 && cmd != nullptr && cmd->item != 0 && (what == nullptr || what->owner != actor))
+        return refuse(s, DND_E_NOT_FOUND, "no_such_item", action, actor, 0);
+    use_ctx u = {.actor = actor, .action = action, .act = a, .via = src.via,
+                 .item = what != nullptr ? cmd->item : src.item,
                  .via_zone = src.zone, .object = src.object, .ability = a->cast_ability, .cost = a->cost,
                  .from_item = src.item != 0 && src.via == 0};
     inherit_numbers(s, e, &u);

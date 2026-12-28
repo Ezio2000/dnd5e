@@ -140,6 +140,7 @@ typedef struct effect_def {
     bool endures;   // a spell sustained for its full duration goes on until it is dispelled
     bool fleeting;  // its own scripts may end it
     bool secret;    // not shown to players
+    bool innate;    // every creature has it: a rule of the world rather than a feature
     u8 save_when;   // save_timing bits
     u8 save_abilities;
     u8 save_needed;  // successes needed to end (default 1)
@@ -271,6 +272,7 @@ typedef struct action_def {
     code_ref requires;
     str_id requires_text;
     code_ref use;
+    u64 elements;      // types of damage its script names: what they do to the ground, whoever is hit
     // attacks
     enum attack_form form;
     num atk;           // attack bonus; absent = from ability and proficiency
@@ -306,6 +308,17 @@ typedef struct spell_def {
     action_def act;
 } spell_def;
 
+// What becomes of a surface or a cloud when something comes into contact with it.
+typedef struct reaction {
+    str_id element;   // fire, cold, water...
+    bool stays;       // it doesn't change, only the script runs
+    bool spreads;     // all of it that hangs together reacts, not only where it was touched
+    def_id becomes;   // takes its place; 0 = nothing does
+    def_id releases;  // rises above it
+    i32 lasts;        // seconds; 0 = as long as what comes of it does by itself
+    code_ref code;
+} reaction;
+
 typedef struct zone_def {
     area_spec area;
     enum relation rel;
@@ -339,6 +352,12 @@ typedef struct zone_def {
     code_ref var_init[EFFECT_VARS];
     var_decl vars[EFFECT_VARS];
     SLICE(def_id) actions; // actions the creator gains while it exists
+    bool surface;          // covers the ground, wherever it has been spilled, instead of having a shape
+    bool hazard;           // whoever looks for a way on its own keeps out of it
+    str_id element;        // what it is made of, as far as others react to that
+    i32 lasts;             // seconds, unless whoever makes it says something else
+    def_id leaves;         // takes its place when its time is up
+    SLICE(reaction) reactions;
     def_id section;        // a wall that can be breached: the object that stands for each of its sections
     u8 section_cells;      // ... and how many cells wide they are
     bool endures;          // a spell sustained for its full duration leaves it standing for good
@@ -372,6 +391,7 @@ typedef struct monster_def {
     num hp_fixed;     // absent = roll or average `hp`
     dice_t hp;
     i16 hp_avg;
+    i32 weight;       // pounds; 0 = as usual for its size
     i8 init_bonus;
     i8 init_score_bonus;
     bool hover;
@@ -426,6 +446,7 @@ typedef struct item_def {
     bool consumable;
     bool stackable;
     bool two_items;  // pairs
+    u8 supplies;     // what it is worth when a party makes camp, see the option rest_supplies
     bool focus_arcane, focus_druid, focus_holy, component_pouch;
     code_ref attune_req;
     str_id attune_text;
@@ -570,6 +591,8 @@ typedef struct terrain_def {
     i16 light;       // -1 inherits the map's ambient light
     def_id breaks;   // the object to strike in its place, 0 = nothing can break it
     u8 leaves;       // ... and the terrain that remains
+    def_id surface;  // what lies there by nature: the water of a pond
+    bool bottomless; // whoever falls in there is gone
 } terrain_def;
 
 typedef struct biome_def {
@@ -710,6 +733,8 @@ struct dnd_content {
     map64 symbols;          // (kind, str_id) -> def_id
     vec(def_id) by_kind[K_COUNT];
     vec(def_id) universal;  // actions every creature can take
+    vec(def_id) innate;     // ... and effects every creature has
+    bool reactive;          // there are surfaces or clouds that react to something
     def_id enum_def[K_COUNT][64]; // registry index -> definition, for enum kinds
     def_id conditions[64];  // condition index -> definition
     u32 n_conditions;

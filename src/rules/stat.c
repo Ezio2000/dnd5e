@@ -42,7 +42,8 @@ const effect_def *eff_next(eff_iter *it, effect **f, def_id *def)
             continue;
         const ent *owner = ent_get(&s->w, e->owner);
         if (owner != nullptr && owner->form != 0 &&
-            ((e->state & EFS_ITEM) || ((e->state & EFS_PERMANENT) && !(owner->form_keep & FORM_KEEP_FEATURES))))
+            ((e->state & EFS_ITEM) || ((e->state & EFS_PERMANENT) && !(owner->form_keep & FORM_KEEP_FEATURES))) &&
+            !db_effect(s->db, e->def)->innate)
             continue; // another shape: gear melds into it, features stay behind unless kept
         const effect_def *d = db_effect(s->db, e->def);
         if (it->stat >= 0 && !(d->stats.w[it->stat / 64] & bit64((u32)it->stat % 64)))

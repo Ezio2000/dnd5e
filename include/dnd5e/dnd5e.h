@@ -140,7 +140,8 @@ typedef struct dnd_point {
     X(START_COMBAT, "start_combat")     /* targets=participants, presets: surprised */             \
     X(END_COMBAT, "end_combat")                                                                    \
     X(JOIN_COMBAT, "join_combat")       /* target */                                               \
-    X(END_TURN, "end_turn")                                                                        \
+    X(END_TURN, "end_turn")             /* actor, if several creatures share their turns */        \
+    X(FACE, "face")                     /* actor, point or dir */                                  \
     X(MOVE, "move")                     /* actor, point or path, a=mode (dnd_find_path), b=jump */ \
     X(ATTACK, "attack")                 /* actor, target, item or def, b=ammo item, a=mode         \
                                            bits: 1 two-handed 2 thrown 4 light 8 improvised */     \
@@ -342,11 +343,14 @@ typedef enum dnd_area_shape {
     X(TELEPORTED, teleported, DND_E(who) DND_P(from) DND_P(to))                                    \
     X(PUSHED, pushed, DND_E(who) DND_P(from) DND_P(to))                                            \
     X(FELL, fell, DND_E(who) DND_N(feet))                                                          \
+    X(TURNED, turned, DND_E(who) DND_N(degrees)) /* looks there: clockwise from the east */        \
     X(ZONE_ADDED, zone_added, DND_N(zone) DND_D(zone_type) DND_E(source) DND_P(at) DND_S(shape)    \
       DND_N(size) DND_N(width) DND_N(dir_x) DND_N(dir_y))                                          \
     X(ZONE_MOVED, zone_moved, DND_N(zone) DND_P(at) DND_N(dir_x) DND_N(dir_y))                     \
     X(ZONE_REMOVED, zone_removed, DND_N(zone))                                                     \
     X(ZONE_BREACHED, zone_breached, DND_N(zone) DND_P(at) DND_N(size))                             \
+    X(SURFACE, surface, DND_N(zone) DND_D(zone_type) DND_N(map))                                   \
+        /* a zone that lies on the ground: `runs` are all the cells it covers from now on */       \
     X(FORM_CHANGED, form_changed, DND_E(who) DND_D(form))                                          \
     X(RESOURCE, resource, DND_E(who) DND_D(resource) DND_N(used) DND_N(maximum))                   \
     X(SPELL_SLOT, spell_slot, DND_E(who) DND_N(level) DND_N(left) DND_B(pact))                     \
@@ -414,6 +418,10 @@ DND_EVENT_LIST(X)
 #undef DND_P
 #undef DND_I
 
+typedef struct dnd_run {     // n cells side by side in a row
+    int16_t x, y, n;
+} dnd_run;
+
 typedef struct dnd_event {
     uint32_t type;           // dnd_event_type
     uint32_t serial;         // position within the command
@@ -422,6 +430,8 @@ typedef struct dnd_event {
     uint32_t term_count;
     const uint8_t *rolls;    // individual die results
     uint32_t roll_count;
+    const dnd_run *runs;     // the ground that something covers
+    uint32_t run_count;
     union {
 #define X(upper, lower, fields) dnd_ev_##lower lower;
         DND_EVENT_LIST(X)
@@ -483,6 +493,20 @@ DND_API dnd_status dnd_submit(dnd_session *s, const dnd_command *c);
 DND_API const dnd_decision *dnd_pending(const dnd_session *s); // NULL when nothing is pending
 DND_API dnd_status dnd_answer(dnd_session *s, const int64_t *values, uint32_t count);
 DND_API dnd_status dnd_cancel(dnd_session *s); // abandons the pending command, undoing all of it
+
+// What would come of a command: nothing happens, but dnd_next_event() tells what would if everything went well for its
+// actor and that side. Dice show their average, questions get the simplest answer, and enemies take every Opportunity
+// Attack. dnd_chances() tells how likely each roll on the way is to turn out like that.
+typedef struct dnd_chance {
+    const char *kind;     // attack, save, check, ...
+    dnd_id who, against;
+    dnd_def cause;
+    int32_t percent;      // of a success for whoever rolls
+    int32_t advantage;    // 1, 0 or -1
+    int32_t bonus, target_number;
+} dnd_chance;
+DND_API dnd_status dnd_preview(dnd_session *s, const dnd_command *command);
+DND_API const dnd_chance *dnd_chances(const dnd_session *s, uint32_t *count); // valid until the next call
 
 // Next event not handed out yet; events stay valid until the following submit/answer/cancel.
 DND_API bool dnd_next_event(dnd_session *s, dnd_event *out);

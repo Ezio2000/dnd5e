@@ -840,6 +840,7 @@ static vtype parse_postfix(cc *c, vtype want)
                 emit(c, OP_DICE, -1, 0);
             emit_push(c, db_index(c->db, type));
             emit(c, OP_TYPE, 0, -1);
+            c->types |= bit64(db_index(c->db, type));
             t = VT_DMG;
         } else {
             break;
@@ -1316,6 +1317,7 @@ static void begin_code(cc *c, u32 cx)
     c->ret = VT_VOID;
     c->in_loop = c->in_apply = c->is_fn = false;
     c->calls = 0;
+    c->types = 0;
     c->applied.len = c->saves.len = 0;
     truncate_code(c, 0);
 }

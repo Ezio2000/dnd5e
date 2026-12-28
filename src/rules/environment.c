@@ -23,6 +23,11 @@ status weather_sweep(session *s, u32 map)
 {
     if (map == 0 || map >= MAX_MAPS || !stormy(s, map))
         return DND_OK;
+    const area_inst everywhere = {.shape = AREA_MAP, .origin.map = (u8)map};
+    if (map_info(&s->w, map)->heavy_rain)
+        TRY(expose_area(s, &everywhere, str_find(&s->db->strings, SV("water")), 0));
+    if (map_info(&s->w, map)->strong_wind)
+        TRY(expose_area(s, &everywhere, str_find(&s->db->strings, SV("wind")), 0));
     const str_id flame = str_find(&s->db->strings, SV("open_flame"));
     const str_id fog = map_info(&s->w, map)->strong_wind ? str_find(&s->db->strings, SV("wind_disperses")) : 0;
     FOR_ROWS(&s->w, TB_ITEM, item, i) {

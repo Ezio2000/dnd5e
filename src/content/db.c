@@ -416,6 +416,37 @@ static void index_stats(dnd_content *db)
         db->wprop_name[k] = str_find(&db->strings, sv_from(names[k]));
 }
 
+// Whether anything can come into contact with something by that name: rain and wind, a type of damage, what some area is
+// made of, or a tag that scripts strike the ground with.
+static bool is_element(const dnd_content *db, str_id what)
+{
+    if (sv_is(sv_from(db_str(db, what)), "water") || sv_is(sv_from(db_str(db, what)), "wind") ||
+        db_lookup(db, K_DAMAGE, what) != 0 || db_lookup(db, K_TAG, what) != 0)
+        return true;
+    for (u32 i = 0; i < db->by_kind[K_ZONE].len; i++)
+        if (db_zone(db, db->by_kind[K_ZONE].data[i])->element == what)
+            return true;
+    return false;
+}
+
+static status link_surfaces(dnd_content *db)
+{
+    for (u32 i = 0; i < db->by_kind[K_ZONE].len; i++) {
+        const zone_def *z = db_zone(db, db->by_kind[K_ZONE].data[i]);
+        db->reactive |= z->reactions.n > 0;
+        for (u32 k = 0; k < z->reactions.n; k++)
+            if (!is_element(db, z->reactions.p[k].element))
+                TRY(link_error(db, "an area reacts to something that doesn't exist: ",
+                               db_str(db, z->reactions.p[k].element)));
+    }
+    for (u32 i = 0; i < db->by_kind[K_TERRAIN].len; i++) {
+        const def_id lies = DB_GET(db, terrain, db->by_kind[K_TERRAIN].data[i])->surface;
+        if (lies != 0 && !db_zone(db, lies)->surface)
+            TRY(link_error(db, "this can't lie on the ground, it isn't a surface: ", db_id(db, lies)));
+    }
+    return DND_OK;
+}
+
 status db_link(dnd_content *db)
 {
     if (db->linked)
@@ -432,10 +463,14 @@ status db_link(dnd_content *db)
         if (db_action(db, id)->flags & AF_UNIVERSAL)
             TRY(vec_push(&db->alloc, &db->universal, id));
     }
+    for (u32 i = 0; i < db->by_kind[K_EFFECT].len; i++)
+        if (db_effect(db, db->by_kind[K_EFFECT].data[i])->innate)
+            TRY(vec_push(&db->alloc, &db->innate, db->by_kind[K_EFFECT].data[i]));
     if (db->oom)
         return DND_E_NOMEM;
     if (db->errors > 0)
         return DND_E_LINK; // missing definitions would only be consequences
+    TRY(link_surfaces(db));
 #define X(kind, id)                                                                                \
     db->wk.id = db_find(db, K_##kind, #id);                                                        \
     if (db->wk.id == 0)                                                                            \

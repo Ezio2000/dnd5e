@@ -11,7 +11,7 @@ const item_def *weapon_of(session *s, const item *i, def_id *def)
 bool item_works(session *s, const item *i)
 {
     const item_def *d = db_item(s->db, i->def);
-    if (d->attune && !is_attuned(i))
+    if (d->attune && !is_attuned(i) && option(s, "attunement") != 0)
         return false;
     return d->slot == SLOT_NONE || d->slot == SLOT_CARRIED || i->slot != SLOT_NONE;
 }
@@ -22,7 +22,7 @@ i32 item_bonus(session *s, const item *i)
     const ent *e = E(s, i->owner);
     if (e != nullptr && e->null_magic > 0)
         return 0; // antimagic
-    return i->bonus + (d->attune && !is_attuned(i) ? 0 : d->bonus);
+    return i->bonus + (d->attune && !is_attuned(i) && option(s, "attunement") != 0 ? 0 : d->bonus);
 }
 
 item_id equipped(session *s, const ent *e, enum item_slot slot)
@@ -504,6 +504,8 @@ static status swap_cost(session *s, ent *e, const item_def *d, bool on)
         return refuse(s, DND_E_STATE, "takes_too_long_in_combat", 0, e->h.id, 0);
     if (!is_turn_of(s, e->h.id))
         return refuse(s, DND_E_NOT_TURN, "not_your_turn", 0, e->h.id, 0);
+    if (option(s, "free_weapon_swaps") != 0)
+        return DND_OK;
     if (d->armor != ARMOR_SHIELD) {
         if (!t->object_used) {
             t->object_used = true;

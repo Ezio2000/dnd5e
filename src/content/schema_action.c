@@ -324,6 +324,7 @@ bool action_prop(cc *c, sv key, void *data)
     } else if (sv_is(key, "use")) {
         a->use = cc_block_code(c, cx);
         a->flags |= c->calls & (AF_SAVES | AF_DAMAGES | AF_STRIKES);
+        a->elements = (c->calls & AF_DAMAGES) != 0 ? c->types : 0;
     } else if (sv_is(key, "melee")) {
         parse_attack_line(c, a, ATKF_MELEE);
     } else if (sv_is(key, "ranged")) {
@@ -394,6 +395,44 @@ bool may_change(const dnd_content *db, code_ref code)
         i += op == OP_PUSH32 ? 1 : op == OP_PUSH64 ? 2 : 0;
     }
     return false;
+}
+
+// reacts fire -> burning_ground [spreads] [for 2 rounds] [releases smoke] [{ script }]
+static void parse_reaction(cc *c, zone_def *z)
+{
+    str_id elements[8];
+    u32 n = 0;
+    if (cc_accept(c, '[')) {
+        while (!cc_is(c, ']') && c->tok.kind != TK_EOF && n < countof(elements)) {
+            elements[n++] = cc_ident_id(c);
+            (void)cc_accept(c, ',');
+        }
+        cc_expect(c, ']');
+    } else {
+        elements[n++] = cc_ident_id(c);
+    }
+    reaction r = {.stays = !cc_accept(c, OP2('-', '>'))};
+    if (!r.stays && !cc_accept_id(c, "none"))
+        r.becomes = cc_ref(c, K_ZONE);
+    while (!cc_at_end(c)) {
+        if (cc_accept_id(c, "spreads")) {
+            r.spreads = true;
+        } else if (cc_accept_id(c, "for")) {
+            r.lasts = cc_range(c, 1, INT32_MAX);
+        } else if (cc_accept_id(c, "releases")) {
+            r.releases = cc_ref(c, K_ZONE);
+        } else if (cc_is(c, '{')) {
+            r.code = cc_block_code(c, CX_ZONE);
+            break;
+        } else {
+            cc_error(c, "unexpected '%v'", c->tok.text);
+            break;
+        }
+    }
+    for (u32 i = 0; i < n; i++) {
+        r.element = elements[i];
+        slice_push(c, &z->reactions, &r);
+    }
 }
 
 bool zone_prop(cc *c, sv key, void *data)
@@ -489,6 +528,18 @@ bool zone_prop(cc *c, sv key, void *data)
         z->section = cc_ref(c, K_MONSTER);
     } else if (sv_is(key, "endures")) {
         z->endures = true;
+    } else if (sv_is(key, "surface")) {
+        z->surface = true;
+    } else if (sv_is(key, "hazard")) {
+        z->hazard = true;
+    } else if (sv_is(key, "element")) {
+        z->element = cc_ident_id(c);
+    } else if (sv_is(key, "lasts")) {
+        z->lasts = cc_range(c, 1, INT32_MAX);
+    } else if (sv_is(key, "leaves")) {
+        z->leaves = cc_ref(c, K_ZONE);
+    } else if (sv_is(key, "reacts")) {
+        parse_reaction(c, z);
     } else if (sv_is(key, "action") || sv_is(key, "bonus_action") || sv_is(key, "free_action") ||
                sv_is(key, "reaction")) {
         const def_id id = parse_def_or_ref(c, K_ACTION, nullptr);

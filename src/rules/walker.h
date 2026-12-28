@@ -1,5 +1,5 @@
-// What it takes to get from one place to the next: shared by those who look for a way (path.c on maps of cells, roam.c on
-// free ones) and by whoever is on it (move.c).
+// What it takes to get from one place to the next: shared by those who look for a way (path.c on maps of cells, roam.c
+// on free ones) and by whoever is on it (move.c).
 #pragma once
 
 #include "engine/session.h"
@@ -16,6 +16,7 @@ typedef struct zone_edge {
     area_inst area;
     i32 difficult;
     bool blocks, confines, inside;
+    bool perilous; // like above
 } zone_edge;
 typedef struct walker {
     enum grid_kind grid;
@@ -24,6 +25,7 @@ typedef struct walker {
     bool ghost, water_walk, fast_climb, sure_footed, crawls, ice_walk, earth_glide;
     bool swims, climbs;
     bool careful; // looks for a way on its own
+    bool wary;    // ... and around fire, acid and the like
     bool drags;   // a creature held in a grapple: every foot costs one more
     obstacle *obst;
     zone_edge *edges;
@@ -34,8 +36,8 @@ typedef struct walker {
 
 [[nodiscard]] status walker_open(session *s, ent *e, walker *w);
 void walker_close(session *s, walker *w);
-// `mode` is how the creature wants to move; the step may have to be paid with another speed. On free maps a step leads to
-// a cell a foot further on, and `length` says by how much it makes the way longer.
+// `mode` is how the creature wants to move; the step may have to be paid with another speed. On free maps a step leads
+// to a cell a foot further on, and `length` says by how much it makes the way longer.
 [[nodiscard]] step_info step_cost(session *s, const walker *w, point from, point to, enum move_mode mode, i32 length);
 
 // Places still to be looked at, in the order of what the way over them costs at least.
@@ -59,6 +61,6 @@ typedef struct stretch {
 [[nodiscard]] point stretch_at(const stretch *t, i32 i);  // after so many steps
 [[nodiscard]] i32 stretch_step(const stretch *t, i32 i);  // what the i-th one adds to the length
 
-[[nodiscard]] status roam_search(session *s, ent *e, point dest, i32 within, enum move_mode mode, i32 feet, point *out,
-                                 u32 cap, u32 *n, i32 *cost);
+[[nodiscard]] status roam_search(session *s, ent *e, point dest, i32 within, enum move_mode mode, i32 feet, bool wary,
+                                 point *out, u32 cap, u32 *n, i32 *cost);
 [[nodiscard]] status roam_reach(session *s, ent *e, enum move_mode mode, i32 feet, reach_map *out);

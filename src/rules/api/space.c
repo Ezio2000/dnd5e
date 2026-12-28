@@ -13,8 +13,20 @@ static point origin_of(rctx *c, i64 id)
         return own_use(c)->point;
     return e != nullptr ? e->pos : (point){};
 }
-FN(push) { return push_entity(c->s, (ent_id)a[0], origin_of(c, a[2]), (i32)a[1], false); }
-FN(pull) { return push_entity(c->s, (ent_id)a[0], origin_of(c, a[2]), (i32)a[1], true); }
+static status shove(rctx *c, ent_id id, point from, i32 feet, bool toward, i64 *gone)
+{
+    const ent *e = E(c->s, id);
+    const point was = e != nullptr ? e->pos : (point){};
+    TRY(push_entity(c->s, id, from, feet, toward));
+    if ((e = E(c->s, id)) != nullptr && e->pos.map == was.map && was.map != 0) {
+        point flat = e->pos;
+        flat.z = was.z; // how far it fell is another matter
+        *gone = point_distance(c->s, was, flat);
+    }
+    return DND_OK;
+}
+FN(push) { return shove(c, (ent_id)a[0], a[3] != 0 ? point_unpack(a[3]) : origin_of(c, a[2]), (i32)a[1], false, ret); }
+FN(pull) { return shove(c, (ent_id)a[0], origin_of(c, a[2]), (i32)a[1], true, ret); }
 FN(teleport_) { return teleport(c->s, (ent_id)a[0], point_unpack(a[1])); }
 FN(bring_along) // the creature moves with the actor without provoking
 {
@@ -160,6 +172,52 @@ static i16 next_height(session *s, const stride *k, point p)
     const i32 ground = height_at(s, p);
     return (i16)(k->gait == MM_WALK ? ground : imax(p.z, ground));
 }
+
+FN(spend_movement) // all or nothing
+{
+    ent *e = who(c, a[0]);
+    if (e == nullptr || !e->in_combat || !c->s->w.hdr->combat.active) {
+        *ret = e != nullptr;
+        return DND_OK;
+    }
+    *ret = movement_left(c->s, e, e->flying ? MM_FLY : MM_WALK) >= a[1];
+    if (*ret)
+        e->turn.moved = (i16)(e->turn.moved + a[1]);
+    return DND_OK;
+}
+FN(lose_turn) // nothing left to do or to walk this turn
+{
+    ent *e = who(c, a[0]);
+    if (e == nullptr || !e->in_combat || !is_turn_of(c->s, e->h.id))
+        return DND_OK;
+    turn_state *t = &e->turn;
+    t->action_used = t->bonus_used = t->object_used = true;
+    t->attack_open = t->extra_haste = false;
+    t->attacks_left = t->extra_any = t->extra_surge = 0;
+    t->moved = INT16_MAX / 2;
+    return DND_OK;
+}
+FN(leap_range) // what a jump of so many feet comes to with everything that lengthens or shortens it
+{
+    ent *e = who(c, a[0]);
+    *ret = e != nullptr ? stat_value(c->s, e, ST_JUMP, 0, (i32)a[1], nullptr, nullptr) : 0;
+    return DND_OK;
+}
+FN(height_over)
+{
+    const ent *e = who(c, a[0]), *o = who(c, a[1]);
+    if (on_grid(e) && on_grid(o) && same_map(e, o))
+        *ret = (e->pos.z - o->pos.z) * cell_ft(grid_at(c->s, e->pos));
+    return DND_OK;
+}
+FN(body_weight_) { *ret = who(c, a[0]) != nullptr ? body_weight(c->s, who(c, a[0])) : 0; return DND_OK; }
+FN(watches_)
+{
+    ent *e = who(c, a[0]), *t = who(c, a[1]);
+    *ret = e != nullptr && t != nullptr ? watches(c->s, e, t) : 0;
+    return DND_OK;
+}
+FN(turn_to) { turn_toward(c->s, (ent_id)a[0], point_unpack(a[1])); return DND_OK; }
 
 FN(walk_to) // moves with the creature's own legs, provoking as usual: Command, Dissonant Whispers...
 {
@@ -828,6 +886,50 @@ FN(dispel_darkness)
             TRY(end_zone_or_spell(s, z));
     return DND_OK;
 }
+
+// --- surfaces --------------------------------------------------------------------------------------------------------
+FN(strike_ground) // the ground around a point and whatever hangs in the air there
+{
+    const point p = point_unpack(a[0]);
+    const area_inst area = {.shape = AREA_SPHERE, .origin = p, .size = (i32)iclamp(sat_i32(a[2]), 0, 1'000)};
+    const ent_id by = a[3] != 0 ? (ent_id)a[3] : actor_of(c);
+    TRY(a[2] > 0 ? expose_area(c->s, &area, (str_id)a[1], by) : expose_place(c->s, p, 1, (str_id)a[1], by));
+    return react_now(c->s);
+}
+FN(strike_ground_under)
+{
+    ent *e = who(c, a[0]);
+    if (e == nullptr)
+        return DND_OK;
+    TRY(expose_place(c->s, e->pos, space_of(c->s, e), (str_id)a[1], a[2] != 0 ? (ent_id)a[2] : actor_of(c)));
+    return react_now(c->s);
+}
+FN(surface_at_)
+{
+    const zone *z = surface_at(c->s, point_unpack(a[0]));
+    *ret = z != nullptr ? z->h.id : 0;
+    return DND_OK;
+}
+FN(surface_kind_) { *ret = surface_kind(c->s, point_unpack(a[0])); return DND_OK; }
+static bool made_of(session *s, point p, str_id what)
+{
+    const def_id kind = surface_kind(s, p);
+    return kind != 0 && what != 0 && db_zone(s->db, kind)->element == what;
+}
+FN(ground_is) { *ret = made_of(c->s, point_unpack(a[0]), (str_id)a[1]); return DND_OK; }
+FN(stands_in)
+{
+    session *s = c->s;
+    ent *e = who(c, a[0]);
+    if (!on_grid(e) || e->flying || in_the_air(s, e->pos))
+        return DND_OK;
+    const enum grid_kind g = grid_at(s, e->pos);
+    for (u32 i = 0; i < footing(g, space_of(s, e)) && *ret == 0; i++)
+        *ret = made_of(s, space_cell(g, e->pos, space_of(s, e), i), (str_id)a[1]);
+    return DND_OK;
+}
+FN(clean_ground) { return wipe_ground(c->s, point_unpack(a[0]), (i32)iclamp(sat_i32(a[1]), 0, 1'000)); }
+
 FN(set_zone_size)
 {
     zone *z = zone_get(&c->s->w, (zone_id)a[0]);
@@ -955,8 +1057,9 @@ FN(restore_team)
 // --- table -----------------------------------------------------------------------------------------------------------
 static const builtin TABLE[] = {
     // movement
-    {"push", 0, "t:ent, feet:int, from:ent=0", push, "Pushes straight away."},
-    {"pull", 0, "t:ent, feet:int, from:ent=0", pull, "Pulls straight closer."},
+    {"push", 0, "t:ent, feet:int, from:ent=0, off:point=0 -> int", push,
+     "Pushes straight away from a creature or a point; returns how many feet it went."},
+    {"pull", 0, "t:ent, feet:int, from:ent=0 -> int", pull, "Pulls straight closer; returns how many feet it went."},
     {"teleport", 0, "t:ent, p:point", teleport_, "Teleports to a point."},
     {"bring_along", 0, "t:ent", bring_along, "Pulls a companion along to the actor's side without provoking."},
     {"teleport_near", 0, "t:ent, o:ent", teleport_near, "Teleports next to a creature."},
@@ -964,6 +1067,17 @@ static const builtin TABLE[] = {
     {"vanish", CX_EFF, "t:ent", vanish, "Removes a creature to another plane for this effect's duration."},
     {"come_back", CX_EFF, "t:ent", come_back, "Returns a creature removed by vanish()."},
     {"add_movement", 0, "t:ent, feet:int", add_movement, "Extra movement this turn."},
+    {"spend_movement", 0, "t:ent, feet:int -> bool", spend_movement,
+     "Uses up movement; false, and nothing is used up, if there isn't enough left."},
+    {"lose_turn", 0, "t:ent", lose_turn, "If it is the creature's turn, it can neither act nor move any more."},
+    {"leap_range", 0, "t:ent, feet:int -> int", leap_range,
+     "How far a jump of so many feet gets with everything that changes how far the creature jumps."},
+    {"height_over", 0, "a:ent, b:ent -> int", height_over, "Feet by which one stands higher than the other."},
+    {"body_weight", 0, "t:ent -> int", body_weight_, "Pounds that a creature or object weighs, with all it carries."},
+    {"watches", 0, "viewer:ent, t:ent -> int", watches_,
+     "How well a creature could be made out, hidden or not: 0 not at all, 1 dimly, 2 clearly. With the option "
+     "sight_cones only what lies in front of the viewer counts."},
+    {"turn_to", 0, "t:ent, p:point", turn_to, "The creature looks toward a point."},
     {"walk_to", 0, "t:ent, p:point, feet:int=0", walk_to,
      "Moves on its own feet next to a point. On its turn this uses its movement, otherwise it is free, up to its Speed."},
     {"flee", 0, "t:ent, from:ent", flee, "Runs away by the same rules."},
@@ -1024,6 +1138,17 @@ static const builtin TABLE[] = {
     {"dispel_light", 0, "z:zone, level:int", dispel_light, "Ends spells of light up to a level that touch the zone."},
     {"dispel_darkness", 0, "z:zone, level:int", dispel_darkness,
      "Ends magical darkness up to a level that touches the zone."},
+    {"strike_ground", 0, "p:point, what:str, feet:int=0, by:ent=0", strike_ground,
+     "The ground around a point, and clouds there, come into contact with fire, water, wind... and react to it."},
+    {"strike_ground_under", 0, "t:ent, what:str, by:ent=0", strike_ground_under,
+     "The same for the ground on which a creature stands."},
+    {"surface_at", 0, "p:point -> zone", surface_at_, "What has been spilled there, burns or is frozen there."},
+    {"surface_kind", 0, "p:point -> zonedef", surface_kind_, "Its kind; the water of a pond counts as well."},
+    {"ground_is", 0, "p:point, what:str -> bool", ground_is, "The surface there is made of this element."},
+    {"stands_in", 0, "t:ent, what:str -> bool", stands_in,
+     "The creature has its feet in a surface made of this element."},
+    {"clean_ground", 0, "p:point, feet:int=0", clean_ground,
+     "Takes surfaces off the ground within some feet of a point."},
     {"summon", 0, "m:monster, at:point=0, level:int=0 -> ent", summon, "Brings in an allied creature."},
     {"dismiss", 0, "t:ent", dismiss_, "Removes a summoned creature."},
     {"transform", CX_EFF,

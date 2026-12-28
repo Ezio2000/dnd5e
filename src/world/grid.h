@@ -131,6 +131,7 @@ typedef struct spot {
 [[nodiscard]] i32 sixths(spot v); // on hexagons: how many steps long it is, in sixths of a step
 constexpr i32 FULL_TURN = 65'536;
 [[nodiscard]] i32 angle_of(i32 x, i32 y); // on squares and free maps: where it points, clockwise from the east
+[[nodiscard]] i32 angle_between(enum grid_kind g, point a, point b); // where b lies as seen from a, on any map
 
 // With `d` a direction, dot(v, d)² / dot(d, d) is the square of how far `v` reaches along it, in units of which the
 // square of half a cell takes unit2(). cross(v, d)² / dot(d, d) is the square of its distance from the line, in half

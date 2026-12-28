@@ -132,7 +132,8 @@ static status drop_to_zero(session *s, dmg_ctx *d, ent_id target, i32 remainder)
     }
     e->hp = 0;
     mark_dirty(s, e);
-    const bool dies = !e->pc || remainder >= max_hp(s, e); // monsters, or massive damage
+    // monsters, or massive damage
+    const bool dies = !e->pc || (remainder >= max_hp(s, e) && option(s, "massive_damage") != 0);
     if (dies)
         return kill_entity(s, target, d->dealer, d->cause);
     e->death_ok = e->death_fail = 0;
@@ -160,7 +161,7 @@ static i32 flat_reduction(session *s, ent *e, u32 type)
     return stat_value(s, e, ST_REDUCE, type, 0, nullptr, nullptr);
 }
 
-status dmg_apply(session *s, dmg_ctx *d, ent_id target, i32 num_, i32 den_, use_ctx *use)
+static status suffer(session *s, dmg_ctx *d, ent_id target, i32 num_, i32 den_, use_ctx *use)
 {
     ent *e = E(s, target);
     d->dealt = 0;
@@ -279,6 +280,20 @@ status dmg_apply(session *s, dmg_ctx *d, ent_id target, i32 num_, i32 den_, use_
         if (!t.success)
             TRY(end_concentration(s, target));
     }
+    return DND_OK;
+}
+
+// The ground on which somebody is burned, frozen or shocked gets its share as well, whatever becomes of the creature.
+status dmg_apply(session *s, dmg_ctx *d, ent_id target, i32 num_, i32 den_, use_ctx *use)
+{
+    ent *e = E(s, target);
+    const point at = e != nullptr ? e->pos : (point){};
+    const i32 n = e != nullptr ? space_of(s, e) : 1;
+    memset(d->faced, 0, sizeof d->faced);
+    TRY(suffer(s, d, target, num_, den_, use));
+    for (u32 t = 0; t < s->db->by_kind[K_DAMAGE].len && s->db->reactive && at.map != 0; t++)
+        if (d->faced[t] > 0)
+            TRY(expose_place(s, at, n, db_def(s->db, s->db->enum_def[K_DAMAGE][t])->id, d->dealer));
     return DND_OK;
 }
 

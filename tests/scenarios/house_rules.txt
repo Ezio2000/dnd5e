@@ -1,0 +1,200 @@
+# Options that change how the game is played, looking ahead, looking around, and falling without end.
+| item trail_ration "Trail Ration" { cost 1 sp; weight 1; stackable; supplies 5 }
+| item feast "Feast" { cost 1 gp; weight 5; stackable; supplies 20 }
+| terrain chasm "Chasm" { bottomless }
+| action look_around "Look Around" {
+|   universal; cost free; target creature; range 300
+|   use { note("seen", watches(self, target)); note("higher", height_over(self, target)); note("pounds", body_weight(target)) }
+| }
+| action shove_far "Shove Far" { universal; cost free; target creature; range touch; use { note("went", push(target, 20)) } }
+| action hold_up "Hold Up" { universal; cost free; target self; use { if item == none { note("empty") } else { put_down(item, self.point) } } }
+| action hurry "Hurry" { universal; cost free; target self; use { note("paid", spend_movement(self, 20)) } }
+| action give_up "Give Up" { universal; cost free; target self; use { lose_turn(self) } }
+| effect second_nature "Second Nature" { innate; bonus check[athletics] 7 }
+
+{"op":"map","map":1,"width":30,"height":20}
+@a auto {"op":"create_character","class":"fighter","level":1,"name":"Ann","at":[3,3],"team":1,"choices":{"species":"dwarf","background":"soldier","ability_method":"manual","abilities.str":16,"abilities.dex":12,"abilities.con":14,"abilities.int":10,"abilities.wis":10,"abilities.cha":10,"increase_by_two":"con","increase_by_one":"dex"}}
+@ally {"op":"spawn","monster":"knight","at":[3,5],"team":1}
+@foe {"op":"spawn","monster":"ogre","at":[10,3],"team":2}
+
+# --- a rule of the world: everybody has it, whatever form they take
+dice 10
+{"op":"check","actor":"$foe","skill":"athletics","dc":10}
++ d20_test {"total":21}
+dice 10
+{"op":"check","actor":"$a","skill":"athletics","dc":10}
++ d20_test {"total":"20..30"}
+
+# --- natural 1 and 20
+dice 20
+{"op":"check","actor":"$a","skill":"arcana","dc":99}
+- d20_test {"success":true}
+{"op":"option","option":"natural_checks","value":1}
+dice 20
+{"op":"check","actor":"$a","skill":"arcana","dc":99}
++ d20_test {"success":true}
+dice 1
+{"op":"save","actor":"$foe","ability":"con","dc":1}
+- d20_test {"success":true}
+
+# --- Initiative with a small die, turns taken together
+{"op":"option","option":"initiative_die","value":4}
+{"op":"option","option":"shared_turns","value":1}
+dice 4 3 1
+{"op":"start_combat"}
++ initiative {"who":"$a","total":5}
++ turn_started {"who":"$a","round":1}
++ turn_started {"who":"$ally","round":1}
+- turn_started {"who":"$foe"}
+{"op":"state"}
+= {"combat":{"turn":"$a","sharing":["$a","$ally"]}}
+# in any order, and back and forth
+{"op":"move","actor":"$ally","to":[5,5]}
+{"op":"move","actor":"$a","to":[4,3]}
+{"op":"move","actor":"$ally","to":[6,5]}
+{"op":"state"}
+= {"combat":{"turn":"$ally"}}
+{"op":"move","actor":"$foe","to":[9,3]}
+= {"status":"not_your_turn"}
+{"op":"end_turn","actor":"$ally"}
++ turn_ended {"who":"$ally"}
+- turn_started {}
+{"op":"move","actor":"$ally","to":[7,5]}
+= {"status":"not_your_turn"}
+{"op":"end_turn","actor":"$foe"}
+= {"status":"not_your_turn"}
+{"op":"end_turn"}
++ turn_ended {"who":"$a"}
++ turn_started {"who":"$foe"}
+{"op":"state"}
+= {"combat":{"turn":"$foe","sharing":null}}
+{"op":"end_turn"}
++ round_started {"round":2}
++ turn_started {"who":"$ally","round":2}
+# what else a script can do to a turn
+{"op":"use","actor":"$a","action":"hurry"}
++ note {"key":"paid","value":1}
+{"op":"use","actor":"$a","action":"hurry"}
++ note {"key":"paid","value":0}
+{"op":"use","actor":"$a","action":"give_up"}
+{"op":"move","actor":"$a","to":[4,4]}
+= {"status":"no_movement"}
+{"op":"use","actor":"$a","action":"dash"}
+= {"error":{"reason":"action_already_used"}}
+{"op":"end_combat"}
+# surprised: nothing at all in the first turn
+{"op":"option","option":"surprise_costs_a_turn","value":1}
+{"op":"set","target":"$foe","property":"surprised","value":1}
+dice 1 1 4
+{"op":"start_combat"}
++ initiative {"who":"$foe","surprised":true}
++ turn_started {"who":"$foe"}
++ note {"who":"$foe","key":"surprised"}
+{"op":"move","actor":"$foe","to":[9,3]}
+= {"status":"no_movement"}
+{"op":"end_turn"}
+{"op":"end_turn"}
+{"op":"end_turn"}
++ turn_started {"who":"$foe","round":2}
+{"op":"move","actor":"$foe","to":[9,3]}
++ moved {"who":"$foe"}
+{"op":"end_combat"}
+{"op":"option","option":"shared_turns","value":0}
+
+# --- looking ahead: nothing happens, but one knows what would
+{"op":"place","actor":"$foe","at":[5,3]}
+dice 4 1 1
+{"op":"start_combat"}
++ turn_started {"who":"$a"}
+{"op":"preview","command":{"op":"move","actor":"$a","to":[2,8]}}
++ moved {"who":"$a","cost":5}
++ attack {"attacker":"$foe","target":"$a"}
++ moved {"who":"$a","to":[2,8,0,1]}
+= {"chances":[{"kind":"attack","who":"$foe","against":"$a","percent":"1..99"}]}
+{"op":"state"}
+= {"entities":[{"id":"$a","position":[4,3,0,1]}]}
+{"op":"preview","command":{"op":"attack","actor":"$foe","target":"$a"}}
+= {"status":"not_your_turn","chances":null}
+{"op":"preview","command":{"op":"use","actor":"$a","action":"shove_far","target":"$foe"}}
++ pushed {"who":"$foe"}
+{"op":"preview"}
+= {"error":{"reason":"missing_parameter"}}
+{"op":"preview","command":{"op":"state"}}
+= {"error":{"reason":"expected_a_command","parameter":"command"}}
+{"op":"end_combat"}
+
+# --- cover, arrows and attunement don't matter
+{"op":"place","actor":"$foe","at":[10,3]}
+{"op":"option","option":"count_ammunition","value":0}
+{"op":"option","option":"cover","value":0}
+{"op":"option","option":"attunement","value":0}
+{"op":"terrain","terrain":"low_wall","cells":[[10,3]]}
+@bow {"op":"give_item","target":"$a","item":"longbow"}
+{"op":"equip","actor":"$a","item":"$bow"}
+{"op":"attack","actor":"$a","target":"$foe","item":"$bow"}
++ attack {"cover":0}
+- item_lost {}
+{"op":"option","option":"count_ammunition","value":1}
+{"op":"attack","actor":"$a","target":"$foe","item":"$bow"}
++ item_lost {"item_type":"arrow"}
+{"op":"terrain","terrain":"floor","cells":[[10,3]]}
+
+# --- rests: half the Hit Points at once, twice a day; a camp needs supplies
+{"op":"option","option":"short_rest_heals","value":50}
+{"op":"option","option":"short_rests","value":2}
+{"op":"option","option":"short_rest_minutes","value":0}
+{"op":"set","target":"$a","property":"hp","value":1}
+{"op":"short_rest","targets":["$a"]}
++ healing {"target":"$a","amount":7}
+- time_passed {}
+{"op":"short_rest","targets":["$a"]}
+{"op":"short_rest","targets":["$a"]}
+= {"error":{"reason":"no_short_rest_left"}}
+{"op":"option","option":"rest_supplies","value":20}
+{"op":"option","option":"long_rest_wait","value":0}
+{"op":"set","target":"$a","property":"hp","value":1}
+{"op":"long_rest","targets":["$a"]}
++ rest {"kind":"partial","finished":true}
+{"op":"sheet","actor":"$a"}
+= {"sheet":{"hp":"5..9"}}
+{"op":"short_rest","targets":["$a"]}
+= {"error":{"reason":"no_short_rest_left"}}
+{"op":"give_item","target":"$a","item":"trail_ration","quantity":3}
+{"op":"give_item","target":"$a","item":"feast","quantity":2}
+auto {"op":"long_rest","targets":["$a"]}
++ rest {"kind":"long","finished":true}
++ item_lost {"item_type":"trail_ration","quantity":3}
++ item_lost {"item_type":"feast","quantity":1}
+{"op":"short_rest","targets":["$a"]}
+
+# --- where they look
+{"op":"use","actor":"$foe","action":"look_around","target":"$a"}
++ note {"key":"seen","value":2}
++ note {"key":"pounds","value":"160..400"}
+{"op":"option","option":"sight_cones","value":120}
+{"op":"face","actor":"$foe","at":[20,3]}
++ turned {"who":"$foe","degrees":0}
+{"op":"use","actor":"$foe","action":"look_around","target":"$a"}
++ note {"key":"seen","value":2}
+{"op":"face","actor":"$foe","direction":[0,1]}
++ turned {"degrees":90}
+{"op":"face","actor":"$a","direction":[-1,0]}
++ turned {"degrees":180}
+{"op":"state"}
+= {"entities":[{"id":"$a","facing":180}]}
+
+# --- things in the hand, and nowhere to stand
+{"op":"use","actor":"$a","action":"hold_up"}
++ note {"key":"empty"}
+{"op":"use","actor":"$a","action":"hold_up","item":"$bow"}
++ item_lost {"item_type":"longbow"}
+{"op":"use","actor":"$a","action":"hold_up","item":"$bow"}
+= {"error":{"reason":"no_such_item"}}
+{"op":"terrain","terrain":"chasm","from":[12,1],"to":[14,8],"height":-10}
+{"op":"path","actor":"$foe","to":[17,3]}
+= {"found":true}
+{"op":"place","actor":"$ally","at":[9,3]}
+{"op":"use","actor":"$ally","action":"shove_far","target":"$foe"}
++ pushed {"who":"$foe","to":[12,3,0,1]}
++ note {"who":"$foe","key":"lost_in_the_depths"}
++ died {"who":"$foe"}

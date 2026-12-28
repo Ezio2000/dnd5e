@@ -230,6 +230,8 @@ bool item_prop(cc *c, sv key, void *data)
         it->stackable = true;
     } else if (sv_is(key, "stackable")) {
         it->stackable = true;
+    } else if (sv_is(key, "supplies")) {
+        it->supplies = (u8)cc_range(c, 0, UINT8_MAX);
     } else if (sv_is(key, "consumable")) {
         it->consumable = it->stackable = true;
     } else if (sv_is(key, "slot")) {

@@ -220,7 +220,11 @@ bool terrain_prop(cc *c, sv key, void *data)
     } else if (sv_is(key, "breaks")) { // breaks OBJECT TERRAIN: what is struck, and what is left of it
         t->breaks = cc_ref(c, K_MONSTER);
         t->leaves = (u8)cc_enum(c, K_TERRAIN);
-    } else
+    } else if (sv_is(key, "surface")) { // surface ZONE: what lies there by nature and reacts as such
+        t->surface = cc_ref(c, K_ZONE);
+    } else if (sv_is(key, "bottomless"))
+        t->bottomless = true;
+    else
         return false;
     return true;
 }

@@ -991,6 +991,7 @@ status create_character(session *s, const dnd_command *c)
     } else {
         e->size = (u8)lowest_bit(sp->size_mask != 0 ? sp->size_mask : 1u << SZ_MEDIUM);
     }
+    TRY(grant_innate(s, who));
     TRY(ability_scores(s, who, cls));
     TRY(background_scores(s, who, bg));
     // Everyone speaks Common and two more languages.

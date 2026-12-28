@@ -553,6 +553,14 @@ status grant_effect(session *s, ent_id who, def_id def, def_id origin, const i32
     return eff_apply(s, who, &a, out);
 }
 
+// The rules of the world that every creature is subject to.
+status grant_innate(session *s, ent_id who)
+{
+    for (u32 i = 0; i < s->db->innate.len; i++)
+        TRY(grant_effect(s, who, s->db->innate.data[i], 0, nullptr, nullptr));
+    return DND_OK;
+}
+
 // --- ending ----------------------------------------------------------------------------------------------------------
 // Back from the Ethereal Plane: out of an occupied space into the nearest free one, which some magic makes painful.
 static status back_in_the_world(session *s, ent_id who, def_id from)
@@ -790,8 +798,11 @@ static status time_is_up(session *s, effect *f)
 
 static status zone_time_is_up(session *s, zone *z)
 {
-    if (!db_zone(s->db, z->def)->endures)
-        return zone_remove(s, z->h.id);
+    if (!db_zone(s->db, z->def)->endures) {
+        const zone_id id = z->h.id;
+        TRY(surface_fades(s, id));
+        return zone_remove(s, id);
+    }
     z->expires = NEVER; // from now on it just stands there
     z->until = UNTIL_NONE;
     const cast_id cast = z->cast;

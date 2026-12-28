@@ -55,6 +55,8 @@ static void entity_summary(jw *w, session *s, ent *e)
     if (e->summoner != 0)
         JW_INT(w, "summoner", e->summoner);
     write_point(w, "position", pub(e->pos));
+    if (option(s, "sight_cones") != 0 && e->pos.map != 0)
+        JW_INT(w, "facing", e->facing * 360 / FULL_TURN);
     ids_of_mask(w, s, "conditions", s->db->conditions, e->d.conditions);
     const cast_rec *k = cast_get(&s->w, e->concentration);
     if (k != nullptr)
@@ -71,6 +73,17 @@ static void combat_summary(jw *w, session *s)
         JW_INT(w, "round", c->round);
         if (dnd_current_turn(s) != 0)
             JW_INT(w, "turn", dnd_current_turn(s));
+        bool shared = false;
+        FOR_ROWS(&s->w, TB_ENT, ent, o)
+            shared |= o->turn.shares && !o->dead;
+        if (shared) { // all who may act now, in any order
+            jw_key(w, "sharing");
+            jw_open(w, '[');
+            FOR_ROWS(&s->w, TB_ENT, ent, o)
+                if (o->turn.shares && !o->dead)
+                    jw_int(w, o->h.id);
+            jw_close(w, ']');
+        }
         jw_key(w, "order");
         jw_open(w, '[');
         for (u32 i = 0; i < c->n; i++) {
@@ -134,6 +147,12 @@ static void zone_summary(jw *w, session *s, const zone *z)
                 write_gap(w, p, 5);
         }
         jw_close(w, ']');
+    }
+    if (z->pool != 0) {
+        const u32 n = surface_runs(s, z, nullptr, 0);
+        dnd_run *runs = arena_array(&s->tmp, dnd_run, n + 1);
+        if (runs != nullptr)
+            write_cells(w, runs, surface_runs(s, z, runs, n));
     }
     if (z->expires != NEVER)
         JW_INT(w, "seconds_left", z->expires - s->w.hdr->time);

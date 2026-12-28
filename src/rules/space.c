@@ -20,6 +20,14 @@ bool same_map(const ent *a, const ent *b)
     return a->pos.map == b->pos.map && a->pos.map != MAP_ELSEWHERE;
 }
 
+i32 body_weight(session *s, ent *e)
+{
+    static const i32 usual[] = {10, 40, 160, 900, 4'000, 16'000};
+    const monster_def *m = stat_block(s, e);
+    return (m != nullptr && m->weight > 0 ? m->weight : usual[iclamp(size_of(s, e), SZ_TINY, SZ_GARGANTUAN)]) +
+           (i32)(carried_weight(s, e) / 100);
+}
+
 i32 space_of(session *s, ent *e)
 {
     const i32 z = size_of(s, e);
@@ -447,7 +455,7 @@ u8 cover_between(session *s, point from, ent_id from_ent, ent *target)
                 best = d->cover;
         }
     }
-    if (target->section_of != 0 && best < 3)
+    if (best < 3 && (target->section_of != 0 || option(s, "cover") == 0))
         return 0; // the rest of the wall doesn't shelter a piece of it
     return best == 3 ? 3 : (u8)iclamp(stat_value(s, target, ST_COVER, 0, best, nullptr, nullptr), best, 2);
 }
@@ -457,6 +465,10 @@ u8 cover_between(session *s, point from, ent_id from_ent, ent *target)
 // within a sixth of a circle, counted in steps, and on free maps it ends in an arc.
 bool area_has_cell(session *s, const area_inst *a, point p)
 {
+    if (a->pool != 0) {
+        const cell *c = map_cell(&s->w, p.map, p.x, p.y);
+        return c != nullptr && c->pool == a->pool && a->origin.map == p.map && p.z <= c->height;
+    }
     if (a->shape == AREA_MAP)
         return a->origin.map == p.map;
     if (a->origin.map == 0 || a->origin.map != p.map)
@@ -521,15 +533,34 @@ bool area_has_cell(session *s, const area_inst *a, point p)
 }
 
 // Total Cover from the point of origin excludes a location.
-static bool area_gets_to(session *s, const area_inst *a, point p)
+bool area_gets_to(session *s, const area_inst *a, point p)
 {
-    return a->shape == AREA_WALL || a->shape == AREA_RING || line_clear(s, a->origin, p, false);
+    return a->shape == AREA_WALL || a->shape == AREA_RING || a->shape == AREA_MAP || a->pool != 0 ||
+           line_clear(s, a->origin, p, false);
+}
+
+// With both feet on the ground, and that in a surface.
+static bool stands_in(session *s, const area_inst *a, ent *e)
+{
+    const enum grid_kind g = grid_at(s, e->pos);
+    const i32 n = space_of(s, e);
+    if (e->flying || in_the_air(s, e->pos))
+        return false;
+    for (u32 i = 0; i < footing(g, n); i++) {
+        point p = space_cell(g, e->pos, n, i);
+        p.z = (i16)imin(p.z, height_at(s, p));
+        if (area_has_cell(s, a, p))
+            return true;
+    }
+    return false;
 }
 
 bool area_has_entity(session *s, const area_inst *a, ent *e)
 {
     if (e->pos.map != a->origin.map || e->pos.map == MAP_ELSEWHERE)
         return false;
+    if (a->pool != 0)
+        return stands_in(s, a, e);
     if (a->shape == AREA_MAP)
         return true;
     if (e->pos.map == 0) // areas without a grid: only what is attached to a creature is certain
@@ -778,6 +809,40 @@ bool can_see(session *s, ent *a, ent *b)
         !(has_flag(s, b, FL_REVEALED) && revealed_to(s, b, a->h.id)))
         return false;
     return sees_cell(s, a, b->pos, d);
+}
+
+static bool truly_invisible(session *s, ent *e) // not just because it hides
+{
+    const def_id unseen = db_find(s->db, K_EFFECT, "invisible");
+    effect *f;
+    def_id def;
+    for (eff_iter it = eff_begin(s, e); eff_next(&it, &f, &def) != nullptr;)
+        if (def == unseen && f->def != s->db->wk.hidden)
+            return true;
+    return false;
+}
+
+i32 watches(session *s, ent *viewer, ent *t)
+{
+    if (!same_map(viewer, t) || viewer->dead || has_flag(s, viewer, FL_UNAWARE) || has_flag(s, viewer, FL_CANT_ACT) ||
+        on_other_plane(s, viewer, t))
+        return 0;
+    const i32 d = distance_ft(s, viewer, t), cone = option(s, "sight_cones");
+    if (d <= sense_range(s, viewer, ST_BLINDSIGHT) || d <= sense_range(s, viewer, ST_TRUESIGHT))
+        return in_sight_line(s, viewer, t) ? 2 : 0;
+    if (cone > 0 && cone < 360 && d > 0) {
+        const i32 off = iabs(angle_between(grid_at(s, t->pos), viewer->pos, t->pos) - viewer->facing);
+        if (imin(off, FULL_TURN - off) > FULL_TURN / 720 * cone)
+            return 0; // behind its back
+    }
+    if (has_flag(s, viewer, FL_CANT_SEE) || !in_sight_line(s, viewer, t) ||
+        (truly_invisible(s, t) && !has_flag(s, viewer, FL_SEES_INVISIBLE)))
+        return 0;
+    const u8 fog = obscurement_at(s, t->pos), light = light_at(s, t->pos);
+    const bool in_the_dark = d <= sense_range(s, viewer, ST_DARKVISION);
+    if (fog == 2 || obscurement_at(s, viewer->pos) == 2 || light == 0 || (light == 1 && !in_the_dark))
+        return 0;
+    return fog == 1 || light == 1 || (light == 2 && !in_the_dark) ? 1 : 2;
 }
 
 bool can_see_point(session *s, ent *a, point p)

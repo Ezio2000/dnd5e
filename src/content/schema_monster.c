@@ -199,6 +199,10 @@ static void add_trait(cc *c, monster_def *m, const trait_ref *t)
 
 bool monster_prop(cc *c, sv key, void *data)
 {
+    if (sv_is(key, "weight")) {
+        ((monster_def *)data)->weight = cc_range(c, 1, 1'000'000);
+        return true;
+    }
     monster_def *m = data;
     if (monster_numbers(c, key, m))
         return true;

@@ -220,7 +220,8 @@ static status consume_components(session *s, const use_ctx *u)
 
 status check_slot(session *s, ent *e, const use_ctx *u)
 {
-    if (s->w.hdr->combat.active && e->in_combat && e->slot_turn == s->w.hdr->turn_no)
+    if (s->w.hdr->combat.active && e->in_combat && e->slot_turn == s->w.hdr->turn_no &&
+        option(s, "one_slot_per_turn") != 0)
         return refuse(s, DND_E_NO_SLOT, "one_spell_slot_per_turn", u->spell, e->h.id, 0);
     return DND_OK;
 }
@@ -391,7 +392,8 @@ static status cast_from_item(session *s, use_ctx *u, const dnd_command *cmd)
             u->atk = atk;
             return DND_OK;
         }
-        if (!on_spell_list(s, e, u->spell)) {
+        const bool anybody = option(s, "open_scrolls") != 0;
+        if (!anybody && !on_spell_list(s, e, u->spell)) {
             if (!has_tagged_effect(s, e, "use_magic_device"))
                 return refuse(s, DND_E_REQUIREMENT, "not_on_your_spell_list", u->spell, u->actor, 0);
             u->ability = 3; // a Thief relies on Intelligence
@@ -401,7 +403,7 @@ static status cast_from_item(session *s, use_ctx *u, const dnd_command *cmd)
         for (u32 k = 0; k < e->n_cls; k++)
             top = imax(top, max_spell_level(s, e, e->cls[k].cls));
         const bool hard = u->ability == 3 && !on_spell_list(s, e, u->spell) ? level > 1 : level > top;
-        if (hard && e->monster == 0) {
+        if (hard && !anybody && e->monster == 0) {
             bool ok = false;
             const u32 arcana = db_index(s->db, s->db->wk.arcana);
             const u32 skill = u->ability == 3 ? arcana : NO_INDEX;
@@ -460,10 +462,12 @@ static effect *begun_casting(session *s, const ent *e, def_id spell)
     return f != nullptr && f->vars[0] == spell ? f : nullptr;
 }
 
+static i32 ritual_minutes(session *s) { return iclamp(option(s, "ritual_minutes"), 0, 1'440); }
+
 static status keep_casting(session *s, ent *e, use_ctx *u, bool *done)
 {
     const ent_id who = e->h.id;
-    const i32 turns = (u->sp->act.minutes + (u->ritual ? 10 : 0)) * 10;
+    const i32 turns = (u->sp->act.minutes + (u->ritual ? ritual_minutes(s) : 0)) * 10;
     eff_id id = eff_find(s, e, s->db->wk.casting, 0);
     effect *f = begun_casting(s, e, u->spell);
     const bool goes_on = f != nullptr && f->vars[3] == u->ritual;
@@ -536,6 +540,11 @@ status cast_spell(session *s, ent_id actor, def_id spell, const dnd_command *cmd
                 return refuse(s, DND_E_REQUIREMENT, "not_a_ritual", spell, actor, 0);
             u.ritual = u.free = true;
             u.cost = COST_TIME;
+            if (sp->act.minutes == 0 && ritual_minutes(s) == 0) { // as quickly as any other spell, but not in a fight
+                if (s->w.hdr->combat.active && e->in_combat)
+                    return refuse(s, DND_E_STATE, "takes_too_long_in_combat", spell, actor, 0);
+                u.cost = COST_FREE;
+            }
         } else if (sp->level > 0 || a->ms != nullptr) {
             const effect *begun = begun_casting(s, e, spell);
             TRY(choose_slot(s, &u, a, begun != nullptr ? (i32)begun->vars[1] : cmd->a));
@@ -572,7 +581,7 @@ status cast_spell(session *s, ent_id actor, def_id spell, const dnd_command *cmd
         TRY(check_cost(s, e, u.cost, 1, u.cost == COST_ACTION, 0, 0));
     }
     if (u.cost == COST_TIME) {
-        i64 seconds = (i64)(sp->act.minutes + (u.ritual ? 10 : 0)) * 60;
+        i64 seconds = (i64)(sp->act.minutes + (u.ritual ? ritual_minutes(s) : 0)) * 60;
         const effect *begun = begun_casting(s, e, spell);
         if (begun != nullptr) { // the fight is over, the rest goes undisturbed
             seconds = begun->vars[2] * 6;

@@ -42,6 +42,11 @@ static status offer_reroll(session *s, ent_id who, const char *purpose, i32 n, i
 
 status roll_many(session *s, ent_id who, const char *purpose, i32 n, i32 sides, u8 *out)
 {
+    if (s->foresees) { // as much as they show on average
+        for (i32 i = 0; i < n; i++)
+            out[i] = (u8)((sides + 1 + (i & 1)) / 2);
+        return DND_OK;
+    }
     world_hdr *h = s->w.hdr;
     i32 done = 0;
     while (done < n && h->forced_n > 0) {
@@ -255,7 +260,7 @@ void settle_outcome(test_ctx *t, const atk_ctx *atk)
             t->success = false;
         return;
     }
-    t->success = t->total >= t->dc;
+    t->success = t->natural && (t->d20 == 1 || t->d20 == 20) ? t->d20 == 20 : t->total >= t->dc;
 }
 
 void report_test(session *s, const test_ctx *t, bool revised)
@@ -328,6 +333,48 @@ static status fire_test(session *s, test_ctx *t, atk_ctx *atk, use_ctx *use, eve
     return DND_OK;
 }
 
+// Of a hundred attempts, how many succeed; certain is only what is.
+static i32 percent_of(const test_ctx *t, const atk_ctx *atk, i32 sides)
+{
+    test_ctx probe = *t;
+    i64 good = 0;
+    for (i32 face = 1; face <= sides; face++) {
+        probe.d20 = imax(face, t->min_d20);
+        settle_outcome(&probe, atk);
+        good += probe.success;
+    }
+    const i64 bad = sides - good, all = (i64)sides * sides;
+    good = test_edge(t) > 0 ? all - bad * bad : test_edge(t) < 0 ? good * good : good * sides;
+    if (atk == nullptr && t->auto_fail != t->auto_succeed)
+        return t->auto_succeed ? 100 : 0;
+    return good == 0 ? 0 : good == all ? 100 : iclamp((i32)((good * 200 + all) / (2 * all)), 1, 99);
+}
+
+// Looking ahead: the chance is noted, and it turns out well for the side of whoever is acting.
+static status foresee(session *s, test_ctx *t, atk_ctx *atk, use_ctx *use, event_id generic, event_id specific)
+{
+    static const char *const kinds[] = {[TEST_ATTACK] = "attack", [TEST_SAVE] = "save", [TEST_CHECK] = "check",
+                                        [TEST_INIT] = "initiative", [TEST_DEATH] = "death_save"};
+    const i32 percent = percent_of(t, atk, t->kind == TEST_INIT ? option(s, "initiative_die") : 20);
+    const ent *who = E(s, t->roller), *actor = E(s, s->foreseer);
+    TRY(vec_push(&s->alloc, &s->chances,
+                 ((dnd_chance){.kind = kinds[t->kind], .who = t->roller, .against = t->opponent, .cause = t->cause,
+                               .percent = percent, .advantage = isign(test_edge(t)), .bonus = t->bonus,
+                               .target_number = t->dc})));
+    const bool ours = who == nullptr || actor == nullptr || who->team == actor->team;
+    t->success = percent == 100 || (ours && percent > 0);
+    t->d20 = 10;
+    t->total = t->success ? imax(t->d20 + t->bonus, t->dc) : imin(t->d20 + t->bonus, t->dc - 1);
+    t->rolled = t->forced = true;
+    const bool so = t->success;
+    fire_args a = {.role = {t->roller, t->opponent != t->roller ? t->opponent : 0},
+                   .ctx = {.s = s, .test = t, .atk = atk, .use = use}};
+    TRY(fire(s, generic, &a));
+    TRY(fire(s, specific, &a));
+    t->success = so;
+    return DND_OK;
+}
+
 status run_test(session *s, test_ctx *t, atk_ctx *atk, use_ctx *use)
 {
     static const struct {
@@ -339,9 +386,13 @@ status run_test(session *s, test_ctx *t, atk_ctx *atk, use_ctx *use)
         [TEST_INIT] = {EV_INIT_ROLL, EV_INIT_ROLLED},
         [TEST_DEATH] = {EV_DEATH_ROLL, EV_DEATH_ROLLED},
     };
+    const i32 die = t->kind == TEST_INIT ? iclamp(option(s, "initiative_die"), 1, 100) : 20;
+    t->natural = (t->kind == TEST_CHECK || t->kind == TEST_SAVE) && option(s, "natural_checks") != 0;
     weather_and_armor(s, t);
     TRY(collect_all(s, t, atk, use));
     TRY(fire_test(s, t, atk, use, EV_D20_ROLL, events[t->kind].roll));
+    if (s->foresees)
+        return foresee(s, t, atk, use, EV_D20_ROLLED, events[t->kind].rolled);
     if (t->auto_fail && !t->auto_succeed && atk == nullptr) {
         t->success = false;
         t->total = 0;
@@ -359,9 +410,9 @@ status run_test(session *s, test_ctx *t, atk_ctx *atk, use_ctx *use)
         report_test(s, t, false);
         return DND_OK;
     }
-    TRY(roll_die(s, t->roller, "d20", 20, &t->d20));
+    TRY(roll_die(s, t->roller, "d20", die, &t->d20));
     if (test_edge(t) != 0) {
-        TRY(roll_die(s, t->roller, "d20", 20, &t->other));
+        TRY(roll_die(s, t->roller, "d20", die, &t->other));
         if ((test_edge(t) > 0) == (t->other > t->d20)) {
             const i32 swap = t->d20;
             t->d20 = t->other;
@@ -372,7 +423,7 @@ status run_test(session *s, test_ctx *t, atk_ctx *atk, use_ctx *use)
     t->rolled = true;
     settle_outcome(t, atk);
     report_test(s, t, false);
-    const i32 before = t->total, die = t->d20;
+    const i32 before = t->total, shown = t->d20;
     const bool won = t->success;
     TRY(fire_test(s, t, atk, use, EV_D20_ROLLED, events[t->kind].rolled));
     ent *e = E(s, t->roller);
@@ -385,7 +436,7 @@ status run_test(session *s, test_ctx *t, atk_ctx *atk, use_ctx *use)
             settle_outcome(t, atk);
         }
     }
-    if (t->total != before || t->d20 != die || t->success != won)
+    if (t->total != before || t->d20 != shown || t->success != won)
         report_test(s, t, true);
     return DND_OK;
 }

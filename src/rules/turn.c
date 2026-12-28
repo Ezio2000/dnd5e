@@ -14,8 +14,23 @@ bool is_turn_of(const session *s, ent_id who)
         return false;
     if (cur == who)
         return true;
-    const ent *e = ent_get(&s->w, who); // a controlled mount acts on its rider's turn
-    return e != nullptr && e->rider == cur && !e->independent;
+    const ent *e = ent_get(&s->w, who);
+    if (e == nullptr || e->turn.shares)
+        return e != nullptr;
+    const ent *r = !e->independent ? ent_get(&s->w, e->rider) : nullptr; // a controlled mount acts on its rider's turn
+    return r != nullptr && (r->h.id == cur || r->turn.shares);
+}
+
+// Whoever does something is the one whose turn it is from now on, if several take theirs together.
+void step_forward(session *s, ent_id who)
+{
+    combat_state *c = &s->w.hdr->combat;
+    const ent *e = E(s, who);
+    if (e == nullptr || !c->active || !e->turn.shares)
+        return;
+    for (u32 i = 0; i < c->n; i++)
+        if (c->order[i] == who && !c->extra[i])
+            c->current = i;
 }
 
 void reset_turn(session *s, ent *e)
@@ -171,7 +186,7 @@ test_ctx initiative_test(session *s, ent *e)
         test_term(&t, e->monster, nullptr, db_monster(s->db, e->monster)->init_bonus, 0, 0);
     else
         test_term(&t, s->db->enum_def[K_ABILITY][1], nullptr, ability_mod(s, e, 1), 0, 0);
-    if (e->surprised)
+    if (e->surprised && option(s, "surprise_costs_a_turn") == 0)
         t.dis++;
     return t;
 }
@@ -287,7 +302,8 @@ static status insert_combatant(session *s, ent_id who, i32 total, ent_id right_a
     if (at <= c->current && c->n > 1 && c->round > 0)
         c->current++; // keep pointing at the same creature
     EMIT(s, INITIATIVE, initiative, 0, .who = who, .total = total, .surprised = e->surprised);
-    e->surprised = false;
+    e->turn.reaction_used |= e->surprised;
+    e->surprised = e->surprised && option(s, "surprise_costs_a_turn") != 0; // until its first turn is over
     return DND_OK;
 }
 
@@ -382,11 +398,16 @@ static status open_turn(session *s, ent_id who)
     return eff_saves(s, who, SAVE_TURN_START);
 }
 
-static status begin_turn(session *s, ent_id who)
+static status start_turn(session *s, ent_id who, bool shares)
 {
     ent *e = E(s, who);
-    s->w.hdr->turn_no++;
     reset_turn(s, e);
+    e->turn.shares = shares;
+    if (e->surprised) {
+        e->turn.action_used = e->turn.bonus_used = e->turn.reaction_used = e->turn.object_used = true;
+        e->turn.moved = INT16_MAX / 2;
+        note(s, who, "surprised", 0, 0);
+    }
     ent *m = steered_mount(s, e); // has its turn together with its rider
     if (m != nullptr) {
         reset_turn(s, m);
@@ -399,6 +420,31 @@ static status begin_turn(session *s, ent_id who)
     TRY(open_turn(s, who));
     m = steered_mount(s, E(s, who));
     return m != nullptr ? open_turn(s, m->h.id) : DND_OK;
+}
+
+// The turn of whoever comes next in the order. With shared turns that is everybody on the same side who follows without
+// an enemy in between.
+static status begin_turns(session *s)
+{
+    combat_state *c = &s->w.hdr->combat;
+    ent_id group[MAX_ORDER] = {c->order[c->current]};
+    u32 n = 1;
+    const ent *first = E(s, group[0]);
+    s->w.hdr->turn_no++;
+    for (u32 i = c->current + 1; i < c->n && option(s, "shared_turns") != 0 && !c->extra[c->current]; i++) {
+        const ent *e = E(s, c->order[i]);
+        if (e == nullptr || e->dead || !e->in_combat || is_steered(s, e) || e->acted_round == c->round)
+            continue; // no turn of its own, or not any more
+        if (c->extra[i] || e->team != first->team)
+            break;
+        group[n++] = c->order[i];
+    }
+    for (u32 i = 0; i < n && n > 1; i++)
+        E(s, group[i])->acted_round = c->round;
+    for (u32 i = 0; i < n; i++)
+        if (E(s, group[i]) != nullptr)
+            TRY(start_turn(s, group[i], n > 1));
+    return DND_OK;
 }
 
 static status crowded_space(session *s, ent_id who)
@@ -452,15 +498,6 @@ static status legendary_actions(session *s, ent_id after)
 static status next_turn(session *s)
 {
     combat_state *c = &s->w.hdr->combat;
-    ent *now = E(s, current_turn(s));
-    if (now != nullptr) {
-        now->extra_turn = now->extra_turns > 0 && !now->dead;
-        if (now->extra_turn) { // several turns in a row
-            now->extra_turns--;
-            return begin_turn(s, now->h.id);
-        }
-        now->extra_turns = 0;
-    }
     for (u32 tries = 0; tries <= 2 * c->n && c->active; tries++) {
         c->current++;
         if (c->current >= c->n) {
@@ -478,7 +515,7 @@ static status next_turn(session *s)
         const ent *e = E(s, c->order[c->current]);
         if (e != nullptr && !e->dead && e->in_combat && !is_steered(s, e) &&
             (e->acted_round != c->round || c->round == 0))
-            return begin_turn(s, e->h.id);
+            return begin_turns(s);
     }
     return DND_OK;
 }
@@ -497,6 +534,8 @@ static status close_turn(session *s, ent_id who)
     TRY(eff_expire_turn(s, who, false));
     e = E(s, who);
     if (e != nullptr) { // actions left open don't carry over
+        e->turn.reaction_used &= !e->surprised;
+        e->surprised = false;
         e->turn.attack_open = false;
         e->turn.attacks_left = 0;
         e->turn.multi = 0;
@@ -504,17 +543,40 @@ static status close_turn(session *s, ent_id who)
     return DND_OK;
 }
 
-status end_turn(session *s)
+status end_turn(session *s, ent_id who)
 {
-    const ent_id who = current_turn(s);
-    if (who == 0 && !s->w.hdr->combat.active)
+    combat_state *c = &s->w.hdr->combat;
+    if (!c->active)
         return refuse(s, DND_E_STATE, "not_in_combat", 0, 0, 0);
+    if (who != 0 && !is_turn_of(s, who))
+        return refuse(s, DND_E_NOT_TURN, "not_your_turn", 0, who, 0);
+    step_forward(s, who);
+    who = current_turn(s);
     const ent *m = steered_mount(s, E(s, who));
     if (m != nullptr && m->in_combat)
         TRY(close_turn(s, m->h.id));
     TRY(close_turn(s, who));
     EMIT(s, TURN_ENDED, turn_ended, 0, .who = who);
     TRY(legendary_actions(s, who));
+    ent *e = E(s, who);
+    if (e != nullptr) {
+        const bool shared = e->turn.shares;
+        e->turn.shares = false;
+        e->extra_turn = e->extra_turns > 0 && !e->dead;
+        if (e->extra_turn) { // several turns in a row
+            e->extra_turns--;
+            s->w.hdr->turn_no++;
+            return start_turn(s, who, shared);
+        }
+        e->extra_turns = 0;
+    }
+    for (u32 i = 0; i < c->n; i++) { // somebody else hasn't finished yet
+        const ent *o = E(s, c->order[i]);
+        if (o == nullptr || o->dead || !o->in_combat || !o->turn.shares)
+            continue;
+        c->current = i;
+        return DND_OK;
+    }
     return next_turn(s);
 }
 
@@ -594,7 +656,7 @@ status start_combat(session *s, const dnd_command *cmd)
     for (u32 i = 0; i < c->n; i++)
         TRY(fire_simple(s, EV_COMBAT_START, c->order[i]));
     second_turns(s);
-    return begin_turn(s, c->order[0]);
+    return begin_turns(s);
 }
 
 status end_combat(session *s)

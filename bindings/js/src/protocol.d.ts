@@ -223,9 +223,19 @@ export interface JoinCombatRequest {
   choices?: Choices;
 }
 
-/** Ends the current turn and starts the next. */
+/** Ends the current turn and starts the next. With shared turns, `actor` says whose. */
 export interface EndTurnRequest {
   op: 'end_turn';
+  actor?: EntityId;
+  choices?: Choices;
+}
+
+/** Looks toward a point or in a direction. */
+export interface FaceRequest {
+  op: 'face';
+  actor: EntityId;
+  at?: Point;
+  direction?: Direction;
   choices?: Choices;
 }
 
@@ -737,6 +747,7 @@ export type CommandRequest =
   | EndCombatRequest
   | JoinCombatRequest
   | EndTurnRequest
+  | FaceRequest
   | MoveRequest
   | AttackRequest
   | UseRequest
@@ -798,6 +809,12 @@ export interface AnswerRequest {
 /** Takes back the command that asks, with everything it did so far. */
 export interface CancelRequest {
   op: 'cancel';
+}
+
+/** What would come of a command if all went well for its actor: the events and, in `chances`, how likely each roll is to succeed. Nothing happens. Dice show their average, questions get the simplest answer unless `choices` has one. */
+export interface PreviewRequest {
+  op: 'preview';
+  command: Answer;
 }
 
 /** Clock, combat, creatures, areas and items on the ground. */
@@ -920,6 +937,7 @@ export interface SchemaRequest {
 export type QueryRequest =
   | AnswerRequest
   | CancelRequest
+  | PreviewRequest
   | StateRequest
   | MapInfoRequest
   | SheetRequest
@@ -1170,6 +1188,12 @@ export interface FellEvent extends EventBase {
   feet: number;
 }
 
+export interface TurnedEvent extends EventBase {
+  type: 'turned';
+  who?: EntityId;
+  degrees: number;
+}
+
 export interface ZoneAddedEvent extends EventBase {
   type: 'zone_added';
   zone: number;
@@ -1201,6 +1225,13 @@ export interface ZoneBreachedEvent extends EventBase {
   zone: number;
   at: Point;
   size: number;
+}
+
+export interface SurfaceEvent extends EventBase {
+  type: 'surface';
+  zone: number;
+  zone_type?: DefinitionId;
+  map: number;
 }
 
 export interface FormChangedEvent extends EventBase {
@@ -1450,10 +1481,12 @@ export type GameEvent =
   | TeleportedEvent
   | PushedEvent
   | FellEvent
+  | TurnedEvent
   | ZoneAddedEvent
   | ZoneMovedEvent
   | ZoneRemovedEvent
   | ZoneBreachedEvent
+  | SurfaceEvent
   | FormChangedEvent
   | ResourceEvent
   | SpellSlotEvent

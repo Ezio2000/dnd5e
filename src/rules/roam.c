@@ -103,7 +103,7 @@ static point place_of(const roam *v, u32 node)
     return node == v->start ? v->origin : grounded(v, p);
 }
 
-static status roam_open(session *s, ent *e, point origin, enum move_mode mode, i32 far, roam *v)
+static status roam_open(session *s, ent *e, point origin, enum move_mode mode, i32 far, bool wary, roam *v)
 {
     const map_rec *m = map_info(&s->w, origin.map);
     *v = (roam){.s = s, .e = e, .mode = mode, .origin = origin,
@@ -124,6 +124,7 @@ static status roam_open(session *s, ent *e, point origin, enum move_mode mode, i
         return opened;
     }
     v->w.careful = true;
+    v->w.wary = wary;
     v->cost = v->mem;
     v->next.rank = v->cost + v->nodes;
     v->bend = (u32 *)(void *)(v->next.rank + v->nodes);
@@ -242,7 +243,8 @@ typedef struct goal {
 
 static bool there(const roam *v, point p, const goal *g)
 {
-    return g->within > 0 ? steps_between(GRID_FREE, p, v->w.n, g->at, 0) <= g->within : p.x == g->at.x && p.y == g->at.y;
+    return g->within > 0 ? steps_between(GRID_FREE, p, v->w.n, g->at, 0) <= g->within
+                         : p.x == g->at.x && p.y == g->at.y;
 }
 
 static i32 still_to_go(const roam *v, point p, const goal *g) // at least
@@ -372,7 +374,7 @@ static void tighten(roam *v, trail *t)
 }
 
 // On foot or along walls. Somebody who hangs there may have to go down first.
-static status walk(session *s, ent *e, const goal *g, enum move_mode mode, i32 most, i32 far, trail *t)
+static status walk(session *s, ent *e, const goal *g, enum move_mode mode, i32 most, i32 far, bool wary, trail *t)
 {
     const i32 ground = height_at(s, g->at);
     point origin = e->pos;
@@ -380,7 +382,7 @@ static status walk(session *s, ent *e, const goal *g, enum move_mode mode, i32 m
     trail best = {};
     for (u32 pass = 0; pass < 2; pass++) {
         roam v;
-        TRY(roam_open(s, e, origin, mode, far, &v));
+        TRY(roam_open(s, e, origin, mode, far, wary, &v));
         *t = (trail){.at = {e->pos}, .n = 1};
         bool ok = true;
         if (pass > 0) {
@@ -409,14 +411,14 @@ static status walk(session *s, ent *e, const goal *g, enum move_mode mode, i32 m
 
 // Through the air or the water: straight there if possible; otherwise up, around whatever is in the way at one height,
 // and down again.
-static status glide(session *s, ent *e, const goal *g, enum move_mode mode, i32 most, i32 far, trail *t)
+static status glide(session *s, ent *e, const goal *g, enum move_mode mode, i32 most, i32 far, bool wary, trail *t)
 {
     i32 top = INT32_MIN;
     for (u32 pass = 0; pass < 3; pass++) {
         point origin = e->pos;
         origin.z = (i16)(pass == 0 ? e->pos.z : pass == 1 ? imax(e->pos.z, g->at.z) : top);
         roam v;
-        TRY(roam_open(s, e, origin, mode, far, &v));
+        TRY(roam_open(s, e, origin, mode, far, wary, &v));
         *t = (trail){.at = {e->pos}, .n = 1};
         bool ok = true;
         if (pass == 0) {
@@ -457,8 +459,8 @@ static status glide(session *s, ent *e, const goal *g, enum move_mode mode, i32 
     return DND_OK;
 }
 
-status roam_search(session *s, ent *e, point dest, i32 within, enum move_mode mode, i32 feet, point *out, u32 cap,
-                   u32 *n, i32 *cost)
+status roam_search(session *s, ent *e, point dest, i32 within, enum move_mode mode, i32 feet, bool wary, point *out,
+                   u32 cap, u32 *n, i32 *cost)
 {
     *n = 0;
     *cost = 0;
@@ -474,7 +476,7 @@ status roam_search(session *s, ent *e, point dest, i32 within, enum move_mode mo
         (within > 0 && steps_apart(GRID_FREE, e->pos, space_of(s, e), dest, 0) <= within))
         return DND_OK; // too far away, no room, or there already
     trail t;
-    TRY(afloat ? glide(s, e, &g, mode, most, far, &t) : walk(s, e, &g, mode, most, far, &t));
+    TRY(afloat ? glide(s, e, &g, mode, most, far, wary, &t) : walk(s, e, &g, mode, most, far, wary, &t));
     if (t.n < 2 || t.n - 1 > cap || t.cost > most)
         return DND_OK;
     copy_bytes(out, t.at + 1, (t.n - 1) * sizeof *out);
@@ -487,14 +489,16 @@ status roam_reach(session *s, ent *e, enum move_mode mode, i32 feet, reach_map *
 {
     roam v;
     feet = imin(feet, FARTHEST);
-    TRY(roam_open(s, e, e->pos, mode, feet >= 0 ? feet : INT16_MAX, &v));
+    TRY(roam_open(s, e, e->pos, mode, feet >= 0 ? feet : INT16_MAX, false, &v));
     v.rises = v.afloat;
     (void)explore(&v, nullptr, feet >= 0 ? feet * FINE : INT32_MAX / 2);
     *out = (reach_map){.x0 = v.x0, .y0 = v.y0, .wide = v.wide, .deep = v.deep, .bytes = v.nodes * sizeof(i32)};
     out->cost = mem_realloc(&s->alloc, nullptr, 0, out->bytes);
     const status st = out->cost != nullptr ? DND_OK : DND_E_NOMEM;
-    for (u32 i = 0; st == DND_OK && i < v.nodes; i++)
-        out->cost[i] = v.cost[i] != INT32_MAX && can_stand(s, e, place_of(&v, i), false) ? ceil_div(v.cost[i], FINE) : -1;
+    for (u32 i = 0; st == DND_OK && i < v.nodes; i++) {
+        const bool fits = v.cost[i] != INT32_MAX && can_stand(s, e, place_of(&v, i), false);
+        out->cost[i] = fits ? ceil_div(v.cost[i], FINE) : -1;
+    }
     roam_close(&v);
     return st;
 }

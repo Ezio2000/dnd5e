@@ -63,6 +63,7 @@ typedef struct cc {
     vec(u32) saves;  // OP_VS instructions whose range is still open
     bool in_apply;
     u32 calls;       // AF_SAVES, AF_DAMAGES, AF_STRIKES: what the code compiled last can do
+    u64 types;       // ... and the types of damage it names
     vtype elem;      // element type of a list argument, VT_VOID = from its first element
 } cc;
 

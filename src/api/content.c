@@ -65,6 +65,7 @@ void dnd_content_destroy(dnd_content *db)
     for (u32 k = 0; k < K_COUNT; k++)
         vec_free(&a, &db->by_kind[k]);
     vec_free(&a, &db->universal);
+    vec_free(&a, &db->innate);
     mem_free(&a, db, sizeof *db);
 }
 

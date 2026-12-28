@@ -214,6 +214,47 @@ zone acid_mist "Acid Mist" {
 
 在脚本中用 `create_zone(acid_mist, at: point)` 放置；`on: self` 让它跟随生物。`affects allies|enemies|others|chosen` 限定影响谁。区域也可以有动作、光照、墙体（`blocks_move`、`blocks_sight`、`cover total`）；加上 `expels`，区域出现时把只有一部分在内的生物推到外面，力场笼就是这样。墙可以打穿：`section 10 ice_wall_section` 说明每 10 尺一段由哪个物体（`object`，带有 AC、生命值、抗性）代表，它被摧毁时墙上留下缺口；脚本用 `breach(zone, point, 尺数)` 直接开口，如蛛网烧掉的一块。写了 `endures` 的区域在法术维持到时限后永久留存（石墙）。地形同理：`terrain door "Door" { blocks_move; cover total; breaks wooden_door floor }`，被打破后变成 `floor`。`create_zone(ward, var: 值)` 在区域生效之前就给它的第一个变量赋值，之后再改用 `set_zone_var`。陷阱是 `secret` 的区域，用 `detect perception 15` 说明如何发现。
 
+## 地表
+
+写了 `surface` 的区域铺在地面上：`area` 只说明它最多流多远，实际覆盖哪些格子由墙壁与地势决定。飞在空中的生物碰不到它。
+
+```grim
+zone oil_puddle "Oil" {
+  surface
+  area sphere 10
+  element oil                                            // 它是什么，供别的地表与之反应
+  difficult
+  lasts 10 rounds                                        // 没有另外指明时持续多久
+  reacts fire -> burning_puddle spreads                   // 一处着火，相连的整片都烧起来
+}
+zone burning_puddle "Burning Oil" {
+  surface; hazard                                        // hazard：自己找路的生物会绕开
+  area sphere 10; element fire; lasts 3 rounds
+  reacts [water cold] -> none releases steam_cloud       // 被扑灭，升起一团蒸汽
+  on appear|enter|start_inside { damage(who, 1d4 fire) }
+}
+zone steam_cloud "Steam" { area sphere 10; obscured heavy; lasts 2 rounds; reacts wind -> none }
+```
+
+- `reacts 元素 -> 区域` 说明碰到什么会变成什么：`none` 是消失，不写箭头则保持原样、只运行脚本。`spreads` 让相连的同种地表一起变；`for 2 rounds` 指定新地表的时长；`releases` 在上方留下一团云；最后可以加一段脚本，其中 `zone` 是新的区域，变为 `none` 时则是旧的。
+- 元素是伤害类型、`water` 与 `wind`（下雨与起风时引擎会用到）、某种区域的 `element`，或用 `tag wind "Wind"` 声明的词。受到伤害的生物脚下、伤害性范围效果之内的地面自动接触相应的元素；有 `element` 的普通区域（一堵火墙）出现时也一样。脚本用 `strike_ground(point, "wind", 尺数)` 直接触发。
+- 新的地表泼在旧的上面时，先看旧的对新的有没有反应，再看新的对旧的，都没有就取而代之。
+- `leaves 区域` 是时间到了以后留下的东西，如带电的水重新变回水。
+- 不是地表的区域（云雾）整个一起反应。
+- 地形也能参与：`terrain shallow_water "Shallow Water" { liquid; surface pond }` 让池塘像 `pond` 那样反应，而水永远在那里。`bottomless` 的地形是深渊，坠入者一去不返。
+- 脚本用 `surface_at`、`surface_kind`、`ground_is`、`stands_in` 查询，用 `clean_ground` 清除。
+
+## 世界的规矩
+
+写了 `innate` 的效果属于每一个生物，无论角色、怪物还是变形之后的模样，适合改变通则的房规：
+
+```grim
+effect high_ground "High Ground" {
+  innate
+  bonus attack 2 when height_over(self, target) >= 10
+}
+```
+
 ## 物品
 
 ```grim
