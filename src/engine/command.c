@@ -42,8 +42,8 @@ point to_point(session *s, dnd_point p, ent_id near)
 {
     const ent *e = E(s, near);
     const bool placed = e != nullptr && e->pos.map != 0 && e->pos.map != MAP_ELSEWHERE;
-    return (point){.x = p.x, .y = p.y, .z = p.z, .corner = p.corner,
-                   .map = p.map != 0 ? p.map : placed ? e->pos.map : 1};
+    const u8 map = p.map != 0 ? p.map : placed ? e->pos.map : 1;
+    return (point){.x = p.x, .y = p.y, .z = p.z, .map = map, .corner = corner_named(grid_of(&s->w, map), p.corner)};
 }
 
 static status need_map(session *s, point p)
@@ -71,9 +71,10 @@ static status make_map(session *s, const dnd_command *c)
 {
     const u8 id = c->point.map != 0 ? c->point.map : 1;
     const def_id terrain = c->def != 0 ? c->def : s->db->wk.floor;
-    if (db_def(s->db, terrain)->kind != K_TERRAIN || c->a < 1 || c->b < 1 || c->a > 1'000 || c->b > 1'000)
+    if (db_def(s->db, terrain)->kind != K_TERRAIN || c->a < 1 || c->b < 1 || c->a > 1'000 || c->b > 1'000 || c->d < 0 ||
+        c->d >= GRID_COUNT)
         return refuse(s, DND_E_ARG, "bad_map", terrain, 0, 0);
-    const status st = map_create(&s->w, id, (u16)c->a, (u16)c->b, db_index(s->db, terrain),
+    const status st = map_create(&s->w, id, (enum grid_kind)c->d, (u16)c->a, (u16)c->b, db_index(s->db, terrain),
                                  (u8)(c->c == 0 ? 3 : iclamp(c->c, 1, 3)));
     if (st == DND_E_CAPACITY)
         s->full_table = TB_CELL;
@@ -210,8 +211,8 @@ static status zone_command(session *s, const dnd_command *c)
 static status jump(session *s, ent *e, point dest)
 {
     dest.z = (i16)height_at(s, dest);
-    const i32 up = (dest.z - e->pos.z) * 5;
-    const i32 feet = imax(iabs(dest.x - e->pos.x), iabs(dest.y - e->pos.y)) * 5;
+    const enum grid_kind g = grid_of(&s->w, e->pos.map);
+    const i32 steps = cells_apart(g, e->pos, dest), feet = steps * 5, up = (dest.z - e->pos.z) * 5;
     const bool nimble = has_tagged_effect(s, e, "jumps_with_dexterity") &&
         ability_score(s, e, 1) > ability_score(s, e, 0);
     const u32 ability = nimble ? 1 : 0;
@@ -224,11 +225,8 @@ static status jump(session *s, ent *e, point dest)
         return refuse(s, DND_E_RANGE, "cannot_jump_that_high", 0, e->h.id, high);
     point path[64];
     u32 n = 0;
-    const i32 steps = imax(iabs(dest.x - e->pos.x), iabs(dest.y - e->pos.y));
     for (i32 i = 1; i <= steps && n < countof(path); i++) {
-        point p = e->pos;
-        p.x = (i16)(e->pos.x + (dest.x - e->pos.x) * i / steps);
-        p.y = (i16)(e->pos.y + (dest.y - e->pos.y) * i / steps);
+        point p = on_the_way(g, e->pos, dest, i, steps);
         if (i == steps)
             p.z = (i16)height_at(s, p);
         path[n++] = p;

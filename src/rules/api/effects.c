@@ -224,7 +224,7 @@ FN(dispel_at) // ... and on a place
     FOR_ROWS(&s->w, TB_ZONE, zone, z) {
         const cast_rec *k = cast_get(&s->w, z->cast);
         const area_inst area = zone_area(s, z);
-        if (k == nullptr || k->spell == 0 || !(area_has_cell(s, &area, p) || point_distance(z->pos, p) == 0))
+        if (k == nullptr || k->spell == 0 || !(area_has_cell(s, &area, p) || point_distance(s, z->pos, p) == 0))
             continue;
         bool ok = false;
         const cast_id id = z->cast;

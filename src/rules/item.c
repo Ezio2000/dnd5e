@@ -696,7 +696,7 @@ status bonds_fade(session *s)
         if (e == nullptr || holder == e)
             continue;
         const point there = holder != nullptr ? holder->pos : i->pos;
-        if (there.map == e->pos.map && point_distance(there, e->pos) <= 100)
+        if (there.map == e->pos.map && point_distance(s, there, e->pos) <= 100)
             i->parted = s->w.hdr->time;
         else if (s->w.hdr->time - i->parted >= 24 * 3'600)
             TRY(end_bond(s, i));

@@ -139,7 +139,7 @@ export interface ZoneSummary {
   size: number;
   width?: number;
   direction?: Direction;
-  /** Squares that are missing from it, such as breached sections of a wall. */
+  /** What is missing from it, such as breached sections of a wall: squares of cells, or single hexagons. */
   gaps?: Array<{ position: Point; size: number }>;
   seconds_left?: number;
 }
@@ -160,6 +160,8 @@ export interface StateResponse extends QueryResponse {
 }
 
 export interface MapInfoResponse extends QueryResponse {
+  /** Squares, hexagons in rows (odd ones shifted to the right), or in columns (odd ones shifted down). */
+  grid: 'square' | 'hex' | 'hex_flat';
   width: number;
   height: number;
   /** Names of the numbers in `terrain`. */

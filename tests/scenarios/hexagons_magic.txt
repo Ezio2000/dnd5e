@@ -1,0 +1,321 @@
+# Areas of effect on hexagons, what moves in a compass direction, walls with sections, pits, and hexagons that lie flat.
+# A direction [x, y] counts half cells and rows: [1,0] is east, [1,1] southeast along a row of cells, [0,1] due south between two.
+| monster dummy "Dummy" {
+|   size medium; type humanoid; alignment "Neutral"
+|   ac 10; init +0; hp 200 16d8+128
+|   speed 30
+|   abilities 10 10 10 10 10 10
+|   senses passive 10
+|   languages none
+|   cr 0 xp 0 pb 2
+| }
+| monster caster "Caster" {
+|   size medium; type humanoid; alignment "Neutral"
+|   ac 12; init +2; hp 200 16d8+128
+|   speed 30
+|   abilities 10 14 18 20 12 10
+|   senses passive 11
+|   languages [common]
+|   cr 12 xp 8400 pb 4
+|   action everything "Everything" {
+|     casting int dc 30 attack 9
+|     spells at_will [burning_hands thunderwave lightning_bolt fireball cone_of_cold wall_of_ice wall_of_fire wall_of_force web
+|       confusion cloudkill gust_of_wind passwall fire_bolt compulsion enlarge_reduce forcecage]
+|   }
+| }
+
+# --- a Cone of 15 feet: 7 cells toward a neighbor, 9 between two of them
+{"op":"map","map":1,"width":30,"height":24,"grid":"hex"}
+{"op":"option","option":"strict_hands","value":0}
+{"op":"option","option":"strict_materials","value":0}
+@c {"op":"spawn","monster":"caster","at":[10,10],"team":1,"name":"Caster"}
+@e {"op":"spawn","monster":"dummy","at":[11,10],"team":2,"name":"East"}
+@ne {"op":"spawn","monster":"dummy","at":[10,9],"team":2,"name":"Northeast"}
+@far {"op":"spawn","monster":"dummy","at":[13,10],"team":2,"name":"Far"}
+@rim {"op":"spawn","monster":"dummy","at":[11,9],"team":2,"name":"Rim"}
+@out {"op":"spawn","monster":"dummy","at":[14,10],"team":2,"name":"Outside"}
+{"op":"cast","actor":"$c","spell":"burning_hands","direction":[1,0]}
++ damage {"target":"$e"}
++ damage {"target":"$far"}
++ damage {"target":"$rim"}
+- damage {"target":"$ne"}
+- damage {"target":"$out"}
+{"op":"cast","actor":"$c","spell":"burning_hands","direction":[0,-1]}
++ damage {"target":"$ne"}
+- damage {"target":"$e"}
+- damage {"target":"$rim"}
+# aimed at a cell instead of a direction
+{"op":"cast","actor":"$c","spell":"burning_hands","at":[11,8]}
++ damage {"target":"$ne"}
++ damage {"target":"$rim"}
+- damage {"target":"$far"}
+
+# --- a Cube of 15 feet from the caster, who pushes those in it straight away
+{"op":"place","actor":"$ne","at":[11,11]}
+{"op":"cast","actor":"$c","spell":"thunderwave","direction":[1,0]}
++ damage {"target":"$e"}
++ damage {"target":"$rim"}
++ damage {"target":"$ne"}
++ damage {"target":"$far"}
+- damage {"target":"$out"}
+
+# --- a Line is a row of cells, or two and one in turn where it runs between them
+seed 1
+{"op":"map","map":1,"width":30,"height":24,"grid":"hex"}
+{"op":"option","option":"strict_materials","value":0}
+@c {"op":"spawn","monster":"caster","at":[10,2],"team":1,"name":"Caster"}
+@l {"op":"spawn","monster":"dummy","at":[9,3],"team":2}
+@r {"op":"spawn","monster":"dummy","at":[10,3],"team":2}
+@m {"op":"spawn","monster":"dummy","at":[10,4],"team":2}
+@o {"op":"spawn","monster":"dummy","at":[9,4],"team":2}
+{"op":"cast","actor":"$c","spell":"lightning_bolt","direction":[0,1]}
++ damage {"target":"$l"}
++ damage {"target":"$r"}
++ damage {"target":"$m"}
+- damage {"target":"$o"}
+{"op":"cast","actor":"$c","spell":"lightning_bolt","at":[8,6]}
++ damage {"target":"$l"}
++ damage {"target":"$o"}
+- damage {"target":"$r"}
+- damage {"target":"$m"}
+
+# --- a Sphere of 20 feet: four cells in each direction, 61 in all
+{"op":"place","actor":"$l","at":[16,12]}
+{"op":"place","actor":"$r","at":[17,12]}
+{"op":"place","actor":"$m","at":[12,16]}
+{"op":"place","actor":"$o","at":[12,17]}
+{"op":"cast","actor":"$c","spell":"fireball","at":[12,12]}
++ damage {"target":"$l"}
++ damage {"target":"$m"}
+- damage {"target":"$r"}
+- damage {"target":"$o"}
+
+# --- a Cube of 20 feet around a point: four rows of four cells
+{"op":"place","actor":"$c","at":[20,7]}
+{"op":"cast","actor":"$c","spell":"web","at":[20,12]}
+{"op":"place","actor":"$l","at":[19,11]}
++ d20_test {"kind":"save","who":"$l"}
+{"op":"place","actor":"$r","at":[22,14]}
++ d20_test {"kind":"save","who":"$r"}
+{"op":"place","actor":"$m","at":[18,12]}
+- d20_test {"kind":"save","who":"$m"}
+{"op":"place","actor":"$o","at":[20,15]}
+- d20_test {"kind":"save","who":"$o"}
+
+# --- a wall of ice due south: sections of 10 feet, reported cell by cell when they fall
+seed 4
+{"op":"map","map":1,"width":40,"height":20,"grid":"hex"}
+{"op":"option","option":"strict_materials","value":0}
+@c {"op":"spawn","monster":"caster","at":[10,10],"team":1,"name":"Caster"}
+@g {"op":"spawn","monster":"dummy","at":[14,10],"team":1,"name":"Guard"}
+@wall {"op":"cast","actor":"$c","spell":"wall_of_ice","at":[15,0],"direction":[0,1],"choices":{"wall_shape":"panels"}}
+{"op":"path","actor":"$g","to":[17,10]}
+= {"found":false}
+dice 12
+{"op":"attack","actor":"$g","at":[15,10]}
++ entity_added {"name":"Wall of Ice (10-Foot Section)","at":[15,10,0,1]}
++ damage {"amount":1,"hp":29}
+{"op":"damage","at":[14,11],"dice":"28","type":"force"}
++ damage {"hp":1}
+{"op":"damage","at":[15,12],"dice":"10","type":"force"}
++ damage {"hp":20}
+- zone_breached {}
+{"op":"damage","at":[15,11],"dice":"1","type":"force"}
++ zone_breached {"zone":"$wall","at":[15,10,0,1],"size":5}
++ zone_breached {"zone":"$wall","at":[14,11,0,1],"size":5}
++ zone_breached {"zone":"$wall","at":[15,11,0,1],"size":5}
+- zone_breached {"at":[15,12,0,1]}
+- zone_breached {"at":[15,9,0,1]}
+{"op":"state"}
+= {"zones":[{"zone":"wall_of_ice.barrier","gaps":[{"position":[15,10,0,1],"size":5},{"position":[14,11,0,1],"size":5},{"position":[15,11,0,1],"size":5}]}]}
+{"op":"path","actor":"$g","to":[17,10]}
+= {"found":true,"cost":15}
+{"op":"dismiss","actor":"$c","zone_id":"$wall"}
+# along a row two cells are 10 feet
+@wall {"op":"cast","actor":"$c","spell":"wall_of_ice","at":[15,5],"direction":[1,0],"choices":{"wall_shape":"panels"}}
+{"op":"damage","at":[18,5],"dice":"99","type":"force"}
++ zone_breached {"at":[17,5,0,1],"size":5}
++ zone_breached {"at":[18,5,0,1],"size":5}
+- zone_breached {"at":[16,5,0,1]}
+- zone_breached {"at":[19,5,0,1]}
+{"op":"dismiss","actor":"$c","zone_id":"$wall"}
+# a globe has six sections of two cells; nobody gets out of it but through a gap
+@globe {"op":"cast","actor":"$c","spell":"wall_of_ice","at":[25,10],"choices":{"wall_shape":"dome_or_globe"}}
+{"op":"place","actor":"$g","at":[25,10]}
+{"op":"path","actor":"$g","to":[29,10]}
+= {"found":false}
+{"op":"damage","at":[27,10],"dice":"99","type":"force"}
++ zone_breached {"at":[27,10,0,1],"size":5}
++ zone_breached {"at":[26,11,0,1],"size":5}
+- zone_breached {"at":[26,9,0,1]}
+{"op":"path","actor":"$g","to":[29,10]}
+= {"found":true,"cost":20}
+
+# --- a wall of fire: its hot side reaches 10 feet, the other one none
+seed 1
+{"op":"map","map":1,"width":40,"height":30,"grid":"hex"}
+{"op":"option","option":"strict_materials","value":0}
+@c {"op":"spawn","monster":"caster","at":[8,10],"team":1,"name":"Caster"}
+@near {"op":"spawn","monster":"dummy","at":[13,10],"team":2,"name":"Near"}
+@off {"op":"spawn","monster":"dummy","at":[12,10],"team":2,"name":"Off"}
+@behind {"op":"spawn","monster":"dummy","at":[16,10],"team":2,"name":"Behind"}
+{"op":"cast","actor":"$c","spell":"wall_of_fire","at":[15,4],"direction":[0,1],"choices":{"wall_shape":"straight","hot_side":"toward_you"}}
+dice 20 15 10 5
+{"op":"start_combat"}
+{"op":"end_turn"}
+{"op":"end_turn"}
++ damage {"target":"$near","damage_type":"fire"}
+{"op":"end_turn"}
+- damage {}
+{"op":"end_turn"}
+- damage {}
+
+# --- a forcecage of 4 x 4 cells: whoever is only partly inside is pushed out, whoever is inside stays there
+seed 1
+{"op":"map","map":1,"width":40,"height":30,"grid":"hex"}
+{"op":"option","option":"strict_materials","value":0}
+@c {"op":"spawn","monster":"caster","at":[10,10],"team":1,"name":"Caster"}
+@ogre {"op":"spawn","monster":"ogre","at":[20,10],"team":2,"name":"Ogre"}
+@half {"op":"spawn","monster":"ogre","at":[22,12],"team":2,"name":"Half"}
+{"op":"cast","actor":"$c","spell":"forcecage","at":[20,10],"choices":{"forcecage":"cage"}}
++ pushed {"who":"$half"}
+- pushed {"who":"$ogre"}
+{"op":"path","actor":"$ogre","to":[27,10]}
+= {"found":false}
+{"op":"path","actor":"$ogre","to":[21,11]}
+= {"found":true}
+{"op":"path","actor":"$half","to":[20,10]}
+= {"found":false}
+
+# --- a sphere of force rolls to the southeast, those inside exactly along with it
+seed 1
+{"op":"map","map":1,"width":40,"height":30,"grid":"hex"}
+@a {"op":"spawn","monster":"dummy","at":[10,10],"team":1}
+@b {"op":"spawn","monster":"dummy","at":[9,10],"team":1}
+{"op":"zone","zone":"force_bubble","at":[10,10]}
+{"op":"apply","target":"$a","effect":"in_a_force_bubble"}
+{"op":"use","actor":"$a","action":"in_a_force_bubble.roll_along","at":[11,13]}
++ zone_moved {"at":[11,13,0,1]}
++ pushed {"who":"$a","to":[11,13,0,1]}
++ pushed {"who":"$b","to":[10,13,0,1]}
+
+# --- a rolling stone keeps to its row of cells until a wall is in its way
+seed 1
+{"op":"map","map":1,"width":40,"height":30,"grid":"hex"}
+{"op":"terrain","terrain":"wall","cells":[[14,25],[15,25],[16,25],[17,25],[18,25]]}
+@a {"op":"spawn","monster":"dummy","at":[7,10],"team":1}
+@b {"op":"spawn","monster":"dummy","at":[13,18],"team":1}
+{"op":"zone","zone":"rolling_stone_trap","at":[8,10],"direction":[1,1]}
+@stone {"op":"move","actor":"$a","path":[[8,10]]}
++ entity_added {"name":"Rolling Stone","at":[8,9,0,1]}
+dice 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+{"op":"start_combat"}
++ moved {"who":"$stone","from":[8,9,0,1],"to":[9,10,0,1]}
++ moved {"who":"$stone","from":[12,16,0,1],"to":[12,17,0,1]}
++ damage {"target":"$b","damage_type":"bludgeoning"}
++ moved {"who":"$stone","to":[14,21,0,1]}
+- moved {"who":"$stone","to":[15,22,0,1]}
+{"op":"end_turn"}
+{"op":"end_turn"}
+{"op":"end_turn"}
++ moved {"who":"$stone","to":[15,23,0,1]}
++ note {"key":"stone_stops"}
+
+# --- cloudkill drifts away from its caster: along a row, or straight between two directions
+seed 1
+{"op":"map","map":1,"width":40,"height":40,"grid":"hex"}
+{"op":"option","option":"strict_materials","value":0}
+@c {"op":"spawn","monster":"caster","at":[5,5],"team":1,"name":"Caster"}
+{"op":"start_combat"}
+{"op":"cast","actor":"$c","spell":"cloudkill","at":[12,5]}
+{"op":"end_turn"}
++ zone_moved {"at":[14,5,0,1]}
+{"op":"cast","actor":"$c","spell":"cloudkill","at":[5,13]}
+{"op":"end_turn"}
++ zone_moved {"at":[5,15,0,1]}
+
+# --- north and south there is no neighbor: the way zigzags
+seed 1
+{"op":"map","map":1,"width":40,"height":40,"grid":"hex"}
+{"op":"option","option":"strict_materials","value":0}
+@c {"op":"spawn","monster":"caster","at":[5,5],"team":1,"name":"Caster"}
+@a {"op":"spawn","monster":"dummy","at":[15,15],"team":2}
+dice 20 1
+{"op":"start_combat"}
+{"op":"cast","actor":"$c","spell":"confusion","at":[15,15]}
+# a 1 on the d10: it walks, and a 1 on the d4 says north
+dice 1 1
+{"op":"end_turn"}
++ moved {"who":"$a","from":[15,15,0,1],"to":[15,14,0,1]}
++ moved {"who":"$a","from":[15,14,0,1],"to":[15,13,0,1]}
+{"op":"sheet","actor":"$a"}
+= {"sheet":{"position":[15,9,0,1]}}
+
+# --- a wind that turns: the compass has eight directions here as well
+seed 1
+{"op":"map","map":1,"width":40,"height":40,"grid":"hex"}
+{"op":"option","option":"strict_materials","value":0}
+@c {"op":"spawn","monster":"caster","at":[15,15],"team":1,"name":"Caster"}
+{"op":"start_combat"}
+@wind {"op":"cast","actor":"$c","spell":"gust_of_wind","direction":[1,0]}
+{"op":"end_turn"}
+{"op":"use","actor":"$c","action":"gust_of_wind.gust.turn_wind","choices":{"compass_direction":"southwest"}}
++ zone_moved {"zone":"$wind","dir_x":-1,"dir_y":1}
+
+# --- Passwall opens four cells in a row, also where they zigzag
+seed 1
+{"op":"map","map":1,"width":20,"height":20,"terrain":"wall","grid":"hex"}
+{"op":"option","option":"strict_materials","value":0}
+{"op":"terrain","terrain":"floor","cells":[[5,15],[5,10]]}
+@c {"op":"spawn","monster":"caster","at":[5,15],"team":1,"name":"Caster"}
+{"op":"cast","actor":"$c","spell":"passwall","at":[5,14],"choices":{"compass_direction":"north"}}
++ terrain_changed {"at":[5,14,0,1],"size":5,"terrain":"floor"}
++ terrain_changed {"at":[5,11,0,1],"size":5,"terrain":"floor"}
+{"op":"path","actor":"$c","to":[5,10]}
+= {"found":true,"cost":25}
+
+# --- a pit of 10 feet: the cells of the trap, each reported by itself
+seed 1
+{"op":"map","map":1,"width":20,"height":20,"grid":"hex"}
+@a {"op":"spawn","monster":"dummy","at":[5,8],"team":1}
+{"op":"zone","zone":"hidden_pit","at":[8,8],"level":1}
+auto {"op":"move","actor":"$a","path":[[6,8],[7,8],[8,8]]}
++ terrain_changed {"at":[8,8,0,1],"size":5}
++ terrain_changed {"at":[9,8,0,1],"size":5}
++ terrain_changed {"at":[8,9,0,1],"size":5}
++ terrain_changed {"at":[9,9,0,1],"size":5}
+- terrain_changed {"at":[7,8,0,1]}
++ fell {"who":"$a"}
+
+# --- hexagons that lie flat: neighbors to the north and south, columns instead of rows, odd ones shifted down
+seed 1
+{"op":"map","map":1,"width":30,"height":30,"grid":"hex_flat"}
+{"op":"option","option":"strict_materials","value":0}
+@c {"op":"spawn","monster":"caster","at":[10,10],"team":1,"name":"Caster"}
+{"op":"path","actor":"$c","to":[10,9]}
+= {"cost":5}
+{"op":"path","actor":"$c","to":[11,9]}
+= {"cost":5}
+{"op":"path","actor":"$c","to":[11,11]}
+= {"cost":10}
+{"op":"path","actor":"$c","to":[14,10]}
+= {"cost":20}
+@s {"op":"spawn","monster":"dummy","at":[10,13],"team":2}
+@sw {"op":"spawn","monster":"dummy","at":[9,10],"team":2}
+@rim {"op":"spawn","monster":"dummy","at":[11,11],"team":2}
+{"op":"cast","actor":"$c","spell":"burning_hands","direction":[0,1]}
++ damage {"target":"$s"}
++ damage {"target":"$rim"}
+- damage {"target":"$sw"}
+{"op":"cast","actor":"$c","spell":"burning_hands","direction":[-1,1]}
++ damage {"target":"$sw"}
+- damage {"target":"$s"}
+- damage {"target":"$rim"}
+@ogre {"op":"spawn","monster":"ogre","at":[20,20],"team":2,"name":"Ogre"}
+{"op":"place","actor":"$s","at":[20,21]}
+= {"error":{"reason":"space_is_occupied"}}
+{"op":"place","actor":"$s","at":[21,20]}
+= {"error":{"reason":"space_is_occupied"}}
+{"op":"place","actor":"$s","at":[21,21]}
+{"op":"distance","actor":"$s","target":"$ogre"}
+= {"feet":5}

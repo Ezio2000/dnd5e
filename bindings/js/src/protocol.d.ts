@@ -6,8 +6,16 @@ export type EffectId = number;
 export type ZoneId = number;
 /** Id of a rule element, such as 'fireball' or 'goblin_warrior'. */
 export type DefinitionId = string;
-/** Cell x, cell y, elevation in 5-foot steps, map. The last two may be left out where the engine can tell. */
+/**
+ * Column and row of a cell, elevation in 5-foot steps, map. The last two may be left out where the engine can tell.
+ * Areas may be centered on a corner of the cell: 1 is the low corner of a square or the upper one of a hexagon (the left
+ * one on a `hex_flat` map), 2 the lower (right) one of a hexagon.
+ */
 export type Point = [x: number, y: number, z?: number, map?: number, corner?: number];
+/**
+ * As one would point on the map; the length doesn't matter. On hexagons x counts half cells and y rows (columns and half
+ * cells on a `hex_flat` map): [1, 0], [1, 1], [-1, 1], [-1, 0], [-1, -1] and [1, -1] lead from a `hex` cell to its neighbors.
+ */
 export type Direction = [dx: number, dy: number];
 export type Answer = boolean | number | string | Array<number | string>;
 /**
@@ -96,7 +104,7 @@ export interface ZoneRequest {
   choices?: Choices;
 }
 
-/** Creates (or replaces) a map of 5-foot cells. Maps have numbers from 1. */
+/** Creates (or replaces) a map of 5-foot cells. Maps have numbers from 1, and each has a grid of its own: squares, hexagons in rows of which the odd ones are shifted to the right by half a cell (hex), or hexagons in columns of which the odd ones are shifted down (hex_flat). */
 export interface MapRequest {
   op: 'map';
   map: number;
@@ -104,6 +112,7 @@ export interface MapRequest {
   height: number;
   terrain?: DefinitionId;
   light?: 'dark' | 'dim' | 'bright';
+  grid?: 'square' | 'hex' | 'hex_flat';
   choices?: Choices;
 }
 
@@ -788,7 +797,7 @@ export interface StateRequest {
   op: 'state';
 }
 
-/** Terrain, elevation and, on request, light of every cell. */
+/** Grid, terrain, elevation and, on request, light of every cell. */
 export interface MapInfoRequest {
   op: 'map_info';
   map?: number;

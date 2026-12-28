@@ -114,6 +114,8 @@ static bool fatal(status st) { return st != DND_OK && !is_refusal(st); }
 
 static bool on_grid(const ent *e) { return e != nullptr && e->pos.map != 0 && e->pos.map != MAP_ELSEWHERE; }
 
+static enum grid_kind grid_at(const session *s, point p) { return grid_of(&s->w, p.map); }
+
 FN(walk_to) // moves with the creature's own legs, provoking as usual: Command, Dissonant Whispers...
 {
     session *s = c->s;
@@ -131,6 +133,15 @@ FN(walk_to) // moves with the creature's own legs, provoking as usual: Command, 
     end_stride(s, &k);
     return fatal(st) ? st : DND_OK;
 }
+// How far apart two places are; of those that are the same number of steps away the one is further in a direct line.
+static i32 remoteness(session *s, point a, point b)
+{
+    const enum grid_kind g = grid_at(s, a);
+    const spot v = from_to(spot_of(g, a), spot_of(g, b));
+    const i32 direct = g == GRID_SQUARE ? iabs(a.x - b.x) + iabs(a.y - b.y) : (i32)isqrt((u32)dot(g, v, v));
+    return point_distance(s, a, b) * 100 + direct;
+}
+
 FN(flee) // runs as far from a creature as its movement allows
 {
     session *s = c->s;
@@ -146,14 +157,13 @@ FN(flee) // runs as far from a creature as its movement allows
         o = who(c, a[1]);
         if (e == nullptr || e->dead || o == nullptr || !same_map(e, o))
             break;
-        point best = e->pos;
-        i32 score = point_distance(e->pos, o->pos) * 100 + iabs(e->pos.x - o->pos.x) + iabs(e->pos.y - o->pos.y);
-        for (i32 d = 0; d < 9; d++) {
-            point p = e->pos;
-            p.x = (i16)(p.x + d % 3 - 1);
-            p.y = (i16)(p.y + d / 3 - 1);
+        point best = e->pos, next[8];
+        i32 score = remoteness(s, best, o->pos);
+        const u32 ways = cells_around(grid_at(s, best), best, next);
+        for (u32 d = 0; d < ways; d++) {
+            point p = next[d];
             p.z = next_height(s, &k, p);
-            const i32 v = point_distance(p, o->pos) * 100 + iabs(p.x - o->pos.x) + iabs(p.y - o->pos.y);
+            const i32 v = remoteness(s, p, o->pos);
             if (v > score && can_stand(s, e, p, false)) {
                 score = v;
                 best = p;
@@ -166,7 +176,6 @@ FN(flee) // runs as far from a creature as its movement allows
     end_stride(s, &k);
     return fatal(st) ? st : DND_OK;
 }
-static const i8 COMPASS[8][2] = {{0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}};
 
 FN(drive) // walks in a compass direction as far as it can
 {
@@ -181,9 +190,7 @@ FN(drive) // walks in a compass direction as far as it can
         e = who(c, a[0]);
         if (e == nullptr || e->dead)
             break;
-        point p = e->pos;
-        p.x = (i16)(p.x + COMPASS[a[1] & 7][0]);
-        p.y = (i16)(p.y + COMPASS[a[1] & 7][1]);
+        point p = compass_step(grid_at(s, e->pos), e->pos, (i32)a[1], 1);
         p.z = next_height(s, &k, p);
         if (!can_stand(s, e, p, false))
             break;
@@ -201,11 +208,10 @@ FN(leap_to) // through the air in a straight line; the movement has been paid fo
         return DND_OK;
     point path[128];
     u32 n = 0;
-    const i32 steps = imax(iabs(to.x - e->pos.x), iabs(to.y - e->pos.y));
+    const enum grid_kind g = grid_at(s, to);
+    const i32 steps = cells_apart(g, e->pos, to);
     for (i32 i = 1; i <= steps && n < countof(path); i++) {
-        point p = e->pos;
-        p.x = (i16)(e->pos.x + (to.x - e->pos.x) * i / steps);
-        p.y = (i16)(e->pos.y + (to.y - e->pos.y) * i / steps);
+        point p = on_the_way(g, e->pos, to, i, steps);
         p.z = (i16)(i == steps ? height_at(s, p) : imax(p.z, height_at(s, p)));
         path[n++] = p;
     }
@@ -292,14 +298,13 @@ static status run_lines(rctx *c, ent_id id, i32 feet, enum move_mode mode)
         TRY(ask(s, &q, v, 4, &n));
         const point to = answer_point(s, &q, v, n);
         point path[128];
-        const i32 steps = imin(imax(iabs(to.x - from.x), iabs(to.y - from.y)), countof(path));
+        const enum grid_kind g = grid_at(s, from);
+        const i32 steps = imin(cells_apart(g, from, to), countof(path));
         if (steps == 0)
             return DND_OK;
         for (i32 i = 1; i <= steps; i++) {
             point *p = &path[i - 1];
-            *p = from;
-            p->x = (i16)(from.x + (to.x - from.x) * i / steps);
-            p->y = (i16)(from.y + (to.y - from.y) * i / steps);
+            *p = on_the_way(g, from, to, i, steps);
             p->z = (i16)(mode == MM_FLY || mode == MM_SWIM ? imax(from.z, height_at(s, *p)) : height_at(s, *p));
         }
         e = E(s, id);
@@ -452,15 +457,8 @@ FN(reveal_zone)
 FN(facing) // compass direction a zone points to
 {
     const zone *z = zone_get(&c->s->w, (zone_id)a[0]);
-    i32 best = INT32_MIN;
-    for (i32 d = 0; z != nullptr && d < 8; d++) {
-        // The best match by angle: diagonals are longer, so compare against their length.
-        const i32 dot = (COMPASS[d][0] * z->dir_x + COMPASS[d][1] * z->dir_y) * (d % 2 != 0 ? 70 : 99);
-        if (dot > best) {
-            best = dot;
-            *ret = d;
-        }
-    }
+    if (z != nullptr)
+        *ret = compass_of(grid_at(c->s, z->pos), z->dir_x, z->dir_y);
     return DND_OK;
 }
 FN(step_) // 5 feet in a compass direction, through creatures but not through walls
@@ -469,9 +467,7 @@ FN(step_) // 5 feet in a compass direction, through creatures but not through wa
     ent *e = who(c, a[0]);
     if (!on_grid(e))
         return DND_OK;
-    point p = e->pos;
-    p.x = (i16)(p.x + COMPASS[a[1] & 7][0]);
-    p.y = (i16)(p.y + COMPASS[a[1] & 7][1]);
+    point p = compass_step(grid_at(s, e->pos), e->pos, (i32)a[1], 1);
     p.z = (i16)height_at(s, p);
     if (!can_stand(s, e, p, true) || p.z > e->pos.z + 1)
         return DND_OK;
@@ -481,7 +477,7 @@ FN(step_) // 5 feet in a compass direction, through creatures but not through wa
          .to = {p.x, p.y, p.z, p.map, 0}, .cost = 5, .mode = "walk");
     return relocate(s, (ent_id)a[0], p, true);
 }
-// The square of cells around a point: one cell for 5 feet, 2 x 2 for 10.
+// The ground around a point: one cell for 5 feet, 2 x 2 for 10.
 FN(set_terrain) { return change_ground(c->s, point_unpack(a[0]), imax((i32)a[1] / 5, 1), (i32)a[2], 0); }
 FN(dig) { return change_ground(c->s, point_unpack(a[0]), imax((i32)a[1] / 5, 1), -1, (i32)a[2]); }
 FN(terrain_at_)
@@ -520,14 +516,13 @@ FN(take_over)
         z->source = (ent_id)a[1];
     return DND_OK;
 }
-// Moves a zone by some cells, with those in `inside` as far as they are no larger than `most`. A shell of force carries
-// them exactly along, from anything else they may find themselves next to where they were taken.
-static status sweep_along(rctx *c, zone_id id, i32 dx, i32 dy, const ent_id *inside, u32 n, i32 most, bool shell)
+// Moves a zone, with those in `inside` as far as they are no larger than `most`. A shell of force carries them exactly
+// along, from anything else they may find themselves next to where they were taken.
+static status sweep_along(rctx *c, zone_id id, point p, const ent_id *inside, u32 n, i32 most, bool shell)
 {
     session *s = c->s;
-    point p = zone_get(&s->w, id)->pos;
-    p.x = (i16)(p.x + dx);
-    p.y = (i16)(p.y + dy);
+    const enum grid_kind g = grid_at(s, p);
+    const point was = zone_get(&s->w, id)->pos;
     if (map_cell(&s->w, p.map, p.x, p.y) == nullptr)
         return DND_OK;
     TRY(zone_move(s, id, p));
@@ -536,9 +531,7 @@ static status sweep_along(rctx *c, zone_id id, i32 dx, i32 dy, const ent_id *ins
         if (t == nullptr || t->dead || size_of(s, t) > most || has_flag(s, t, FL_CANT_BE_MOVED))
             continue;
         const point from = t->pos;
-        point to = from;
-        to.x = (i16)(to.x + dx);
-        to.y = (i16)(to.y + dy);
+        point to = moved_alike(g, from, was, p);
         if (map_cell(&s->w, to.map, to.x, to.y) == nullptr)
             continue;
         to = shell ? to : nearest_free(s, t, to);
@@ -554,23 +547,26 @@ FN(drift_zone) // moves a zone away from its creator (Cloudkill), and those insi
     const ent *e = z != nullptr ? E(c->s, z->source) : nullptr;
     if (e == nullptr)
         return DND_OK;
-    i32 dx = isign(z->pos.x - e->pos.x), dy = isign(z->pos.y - e->pos.y);
-    const i32 cells = (i32)a[1] / 5;
+    const enum grid_kind g = grid_at(c->s, z->pos);
+    i32 dx, dy;
+    direction_to(g, e->pos, 1, z->pos, &dx, &dy);
     if (z->shape == AREA_WALL) { // broadside on
-        const i32 side = (z->pos.x - e->pos.x) * z->dir_y - (z->pos.y - e->pos.y) * z->dir_x;
-        dx = isign(z->dir_y) * (side < 0 ? -1 : 1);
-        dy = -isign(z->dir_x) * (side < 0 ? -1 : 1);
+        const i64 side = cross(bearing(g, dx, dy), bearing(g, z->dir_x, z->dir_y));
+        across(g, z->dir_x, z->dir_y, &dx, &dy);
+        dx = side < 0 ? -dx : dx;
+        dy = side < 0 ? -dy : dy;
     }
     if (dx == 0 && dy == 0)
         dx = 1;
     ent_id inside[128];
     const area_inst area = zone_area(c->s, z);
     const u32 n = a[2] != 0 ? area_entities(c->s, &area, inside, countof(inside)) : 0;
-    return sweep_along(c, (zone_id)a[0], dx * cells, dy * cells, inside, n, SZ_HUGE, false);
+    return sweep_along(c, (zone_id)a[0], ahead(g, z->pos, dx, dy, (i32)a[1] / 5), inside, n, SZ_HUGE, false);
 }
 // Could a shell with these creatures in it lie there? Not on anybody else, nor with them inside a wall.
-static bool shell_fits(session *s, const area_inst *shell, const ent_id *inside, u32 n, i32 dx, i32 dy)
+static bool shell_fits(session *s, const area_inst *shell, const ent_id *inside, u32 n, point was)
 {
+    const enum grid_kind g = grid_at(s, was);
     ent_id touched[128];
     const u32 k = area_entities(s, shell, touched, countof(touched));
     for (u32 i = 0; i < k; i++) {
@@ -583,10 +579,9 @@ static bool shell_fits(session *s, const area_inst *shell, const ent_id *inside,
     for (u32 i = 0; i < n; i++) {
         ent *t = E(s, inside[i]);
         const i32 wide = space_of(s, t);
-        for (i32 c = 0; c < wide * wide; c++) {
-            point q = t->pos;
-            q.x = (i16)(q.x + dx + c % wide);
-            q.y = (i16)(q.y + dy + c / wide);
+        const point to = moved_alike(g, t->pos, was, shell->origin);
+        for (u32 c = 0; c < space_size(g, wide); c++) {
+            const point q = space_cell(g, to, wide, c);
             const terrain_def *ground = terrain_at(s, q);
             if (ground == nullptr || ground->blocks_move || height_at(s, q) > q.z)
                 return false;
@@ -602,22 +597,21 @@ FN(roll_zone) // a hollow sphere rolls until something solid is in its way, whoe
     if (z == nullptr || z->pos.map != to.map)
         return DND_OK;
     const point from = z->pos;
+    const enum grid_kind g = grid_at(s, from);
     ent_id inside[128];
-    const area_inst area = zone_area(s, z);
+    area_inst area = zone_area(s, z);
     const u32 n = area_entities(s, &area, inside, countof(inside));
-    const i32 steps = imax(iabs(to.x - from.x), iabs(to.y - from.y));
-    i32 dx = 0, dy = 0;
+    const i32 steps = cells_apart(g, from, to);
+    point last = from;
     for (i32 i = 1; i <= steps; i++) {
-        const i32 x = (to.x - from.x) * i / steps, y = (to.y - from.y) * i / steps;
-        area_inst there = area;
-        there.origin.x = (i16)(from.x + x);
-        there.origin.y = (i16)(from.y + y);
-        if (!shell_fits(s, &there, inside, n, x, y))
+        area.origin = on_the_way(g, from, to, i, steps);
+        if (!shell_fits(s, &area, inside, n, from))
             break;
-        dx = x;
-        dy = y;
+        last = area.origin;
     }
-    return dx == 0 && dy == 0 ? DND_OK : sweep_along(c, (zone_id)a[0], dx, dy, inside, n, SZ_GARGANTUAN, true);
+    return last.x == from.x && last.y == from.y
+               ? DND_OK
+               : sweep_along(c, (zone_id)a[0], last, inside, n, SZ_GARGANTUAN, true);
 }
 FN(pull_zone) // step by step toward a point
 {
@@ -626,9 +620,10 @@ FN(pull_zone) // step by step toward a point
         const zone *z = zone_get(&c->s->w, (zone_id)a[0]);
         if (z == nullptr || z->pos.map != to.map)
             return DND_OK;
-        point p = z->pos;
-        p.x = (i16)(p.x + isign(to.x - p.x));
-        p.y = (i16)(p.y + isign(to.y - p.y));
+        const enum grid_kind g = grid_at(c->s, to);
+        i32 dx, dy;
+        direction_to(g, z->pos, 1, to, &dx, &dy);
+        const point p = ahead(g, z->pos, dx, dy, 1);
         if (p.x == z->pos.x && p.y == z->pos.y)
             return DND_OK;
         TRY(zone_move(c->s, (zone_id)a[0], p));
@@ -637,9 +632,8 @@ FN(pull_zone) // step by step toward a point
 }
 FN(beside)
 {
-    point p = point_unpack(a[0]);
-    p.x = (i16)(p.x + COMPASS[a[2] & 7][0] * a[1] / 5);
-    p.y = (i16)(p.y + COMPASS[a[2] & 7][1] * a[1] / 5);
+    const point from = point_unpack(a[0]);
+    const point p = compass_step(grid_at(c->s, from), from, (i32)a[2], (i32)(a[1] / 5));
     *ret = map_cell(&c->s->w, p.map, p.x, p.y) != nullptr ? point_pack(p) : a[0];
     return DND_OK;
 }
@@ -648,9 +642,7 @@ FN(shift_zone)
     const zone *z = zone_get(&c->s->w, (zone_id)a[0]);
     if (z == nullptr)
         return DND_OK;
-    point p = z->pos;
-    p.x = (i16)(p.x + COMPASS[a[2] & 7][0] * a[1] / 5);
-    p.y = (i16)(p.y + COMPASS[a[2] & 7][1] * a[1] / 5);
+    const point p = compass_step(grid_at(c->s, z->pos), z->pos, (i32)a[2], (i32)(a[1] / 5));
     return map_cell(&c->s->w, p.map, p.x, p.y) != nullptr ? zone_move(c->s, (zone_id)a[0], p) : DND_OK;
 }
 FN(turn_zone_) { return zone_turn(c->s, (zone_id)a[0], COMPASS[a[1] & 7][0], COMPASS[a[1] & 7][1]); }
@@ -676,9 +668,9 @@ FN(get_zone_var)
         *ret = z->vars[a[1]];
     return DND_OK;
 }
-static bool overlaps(const zone *z, i32 more, point p, i32 reach)
+static bool overlaps(session *s, const zone *z, i32 more, point p, i32 reach)
 {
-    return z->pos.map == p.map && point_distance(z->pos, p) <= reach + z->size + more;
+    return z->pos.map == p.map && point_distance(s, z->pos, p) <= reach + z->size + more;
 }
 static status end_zone_or_spell(session *s, const zone *z)
 {
@@ -705,7 +697,7 @@ FN(end_zones) // zones with a tag that reach into a sphere: wind disperses fog, 
 {
     const point p = point_unpack(a[0]);
     FOR_ROWS(&c->s->w, TB_ZONE, zone, z)
-        if (db_has_tag(c->s->db, z->def, (str_id)a[2]) && overlaps(z, 0, p, (i32)a[1])) {
+        if (db_has_tag(c->s->db, z->def, (str_id)a[2]) && overlaps(c->s, z, 0, p, (i32)a[1])) {
             TRY(end_zone_or_spell(c->s, z));
             *ret = true;
         }
@@ -723,7 +715,7 @@ FN(dispel_light) // light made by weaker spells that touches the zone
         const zone_def *d = db_zone(s->db, z->def);
         const i32 glow = d->light_bright + d->light_dim;
         if (z->cast != 0 && z->level <= a[1] && (glow > 0 || d->lit != 0) && z->h.id != (zone_id)a[0] &&
-            overlaps(z, glow, p, reach))
+            overlaps(s, z, glow, p, reach))
             TRY(cast_end(s, z->cast));
     }
     FOR_ROWS(&s->w, TB_EFFECT, effect, f) {
@@ -744,7 +736,7 @@ FN(dispel_darkness)
     const point p = light->pos;
     const i32 reach = light->size;
     FOR_ROWS(&s->w, TB_ZONE, zone, z)
-        if (db_zone(s->db, z->def)->magic_dark && z->level <= a[1] && overlaps(z, 0, p, reach))
+        if (db_zone(s->db, z->def)->magic_dark && z->level <= a[1] && overlaps(s, z, 0, p, reach))
             TRY(end_zone_or_spell(s, z));
     return DND_OK;
 }

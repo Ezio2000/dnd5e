@@ -273,9 +273,10 @@ static status make_room(session *s, ent_id who, def_id cause)
         return DND_OK;
     const point here = e->pos;
     point to = nearest_free(s, e, here);
+    const enum grid_kind g = grid_of(&s->w, here.map);
     const i32 n = space_of(s, e);
-    for (i32 i = n * n - 1; i >= 0; i--) {
-        const point p = {.x = (i16)(here.x - i % n), .y = (i16)(here.y - i / n), .z = here.z, .map = here.map};
+    for (u32 i = space_size(g, n); i-- > 0;) {
+        const point p = space_with(g, here, n, i);
         if (can_stand(s, e, p, false))
             to = p;
     }
@@ -559,7 +560,7 @@ static status back_in_the_world(session *s, ent_id who, def_id from)
         can_stand(s, e, e->pos, false))
         return DND_OK;
     const point here = e->pos, to = nearest_free(s, e, here);
-    const i32 feet = point_distance(here, to);
+    const i32 feet = point_distance(s, here, to);
     EMIT(s, TELEPORTED, teleported, from, .who = who, .from = {here.x, here.y, here.z, here.map, 0},
          .to = {to.x, to.y, to.z, to.map, 0});
     TRY(relocate(s, who, to, true));

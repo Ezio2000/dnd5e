@@ -65,7 +65,7 @@ static bool header_sound(const checker *c)
         return false;
     for (u32 i = 0; i < MAX_MAPS; i++) {
         const map_rec *m = &h->maps[i];
-        if (!BOOLS(m, map_bools) || m->light > 3 || m->used > 1 ||
+        if (!BOOLS(m, map_bools) || m->light > 3 || m->used > 1 || m->grid >= GRID_COUNT ||
             (m->used && (u64)m->first + (u64)m->w * m->h > length(c, TB_CELL)))
             return false;
     }

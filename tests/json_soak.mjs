@@ -148,7 +148,7 @@ function play(seed) {
     }
     return response;
   };
-  send({ op: 'map', map: 1, width: 24, height: 18, terrain: 'floor', light: pick(['dark', 'dim', 'bright']) });
+  send({ op: 'map', map: 1, width: 24, height: 18, terrain: 'floor', light: pick(['dark', 'dim', 'bright']), grid: pick(['square', 'hex', 'hex_flat']) });
   for (let i = 0; i < 2; i++) {
     run({ op: 'create_character', class: pick(classes), name: `Hero ${i + 1}`, at: [3, 4 + 5 * i, 0, 1], team: 1 });
     for (let l = below(6); l > 0; l--) run({ op: 'level_up', actor: i + 1, force: true });

@@ -9,6 +9,8 @@ for (const e of r.events) {
   if (e.type === 'damage') { const n: number = e.amount; void n; }
   if (e.type === 'd20_test' && e.success) console.log(e.total, e.terms?.[0]?.value);
 }
+session.call({ op: 'map', map: 2, width: 20, height: 12, grid: 'hex' });
+if (session.call({ op: 'map_info', map: 2 }).grid !== 'square') session.call({ op: 'cast', actor: 1, spell: 'light', direction: [-1, 1] });
 const sheet = session.call({ op: 'sheet', actor: 1 }).sheet;
 console.log(sheet.abilities['str']!.modifier, hp);
 const done = await session.resolve({ op: 'end_turn' }, async (d: Decision, _seen: GameEvent[]) => (d.kind === 'confirm' ? true : [0]));
@@ -19,4 +21,6 @@ session.call({ op: 'fly_to_the_moon' });
 session.call({ op: 'use', actor: 1 });
 // @ts-expect-error a wrong word
 session.call({ op: 'move', actor: 1, to: [1, 2], mode: 'teleport' });
+// @ts-expect-error no such grid
+session.call({ op: 'map', map: 1, width: 9, height: 9, grid: 'triangle' });
 try { await Engine.create({ srd: false }); } catch (e) { if (e instanceof ContentError) console.log(e.diagnostics[0]?.line); }

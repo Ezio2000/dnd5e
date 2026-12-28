@@ -2,7 +2,7 @@
 
 同一套能力有两种用法：结构化的 C 接口，和一个收发 JSON 文本的函数 `dnd_call()`。JavaScript 绑定建立在后者之上。
 
-- [概念](#概念)
+- [概念](#概念)：[六边形地图](#六边形地图)
 - [C 接口](#c-接口)
 - [JSON 接口](#json-接口)：[命令](#命令) · [查询](#查询) · [事件](#事件) · [问题](#问题) · [状态码](#状态码)
 - [可选规则](#可选规则)
@@ -14,7 +14,7 @@
 
 **id 与定义。** 生物、物品、效果、区域用数字 id 引用，0 表示“无”；失效的 id 永远不会指向别的东西。规则元素用名字引用：`"fireball"`、`"goblin_warrior"`，嵌套定义形如 `"knight.greatsword"`。
 
-**空间。** 地图由 5 尺格组成。位置是 `[x, y, z, 地图]`，`z` 以 5 尺为一级：省略 `z` 即地面，移动时则保持在空中或水中的现有高度；省略地图即该生物所在的地图，没有则为 1 号。体型大的生物以坐标最小的一格定位。距离按格计算，斜向同价。地图编号 0 表示不用网格（“剧场式”）：大家彼此相邻，攻击与法术照常进行。 范围以所给的点为中心：球与圆柱按半径，立方体按边长；边长为偶数格时，多出的一格在坐标较大的一侧。锥形、直线与从自身发出的立方体由施放者的位置沿 `direction` 展开。
+**空间。** 地图由 5 尺格组成，每张地图各自选择网格：方格，或尖顶、平顶的六边形（见[下文](#六边形地图)）。位置是 `[x, y, z, 地图]`，`z` 以 5 尺为一级：省略 `z` 即地面，移动时则保持在空中或水中的现有高度；省略地图即该生物所在的地图，没有则为 1 号。体型大的生物以坐标最小的一格定位。距离按格计算，斜向同价。地图编号 0 表示不用网格（“剧场式”）：大家彼此相邻，攻击与法术照常进行。范围以所给的点为中心：球与圆柱按半径，立方体按边长；边长为偶数格时，多出的一格在坐标较大的一侧。锥形、直线与从自身发出的立方体由施放者的位置沿 `direction` 展开。
 
 **墙与门。** `attack`、`cast`（可以物体为目标的法术）与 `damage` 可以用 `at` 指明一格墙、门、窗、铁栏、家具，引擎便在那里放一个代表它的物体（带有 AC 与生命值），此后也可以用它的编号攻击；它被摧毁时地形随之改变（`terrain_changed`）。门另有 `open_door`（每回合一次免费）与 `pick_door_lock` 两个动作，用 `at` 指明是哪一扇。
 
@@ -27,6 +27,28 @@
 **问题。** 命令执行到需要决定时会停下提问（`pending`）。用 `answer` 继续，用 `cancel` 整个撤回。等待期间仍可查询、可存档。
 
 **谁来回答。** 问题带有 `controller`：该生物的 `controller` 编号，0 为主持人；被支配的生物归支配者。引擎不管理玩家身份，只如实转告。
+
+### 六边形地图
+
+`map` 命令的 `grid` 决定这张地图的网格。各张地图互不影响，同一局里可以混用，生物也可以在它们之间传送。
+
+| `grid` | 格子 | 相邻的格子 |
+|---|---|---|
+| `square`（默认） | 方格 | 周围八格 |
+| `hex` | 尖顶六边形，排成横行，奇数行右移半格 | `[x±1, y]`；偶数行另有 `[x-1, y±1]` `[x, y±1]`，奇数行另有 `[x, y±1]` `[x+1, y±1]` |
+| `hex_flat` | 平顶六边形，排成竖列，奇数列下移半格 | `[x, y±1]`；偶数列另有 `[x±1, y-1]` `[x±1, y]`，奇数列另有 `[x±1, y]` `[x±1, y+1]` |
+
+位置仍是列与行，`width` × `height` 的地图仍是矩形，命令、查询与事件的格式不变。`hex_flat` 就是行列互换的 `hex`。与方格不同的是：
+
+- **移动与距离。** 六个方向每格都是 5 尺，没有斜向，也就没有斜穿墙角的问题。
+- **占位。** 大型占 3 格：所在格、右邻格与两者下方之间的一格（平顶：所在格、下邻格与两者右侧之间的一格）；超大型占 7 格：所在格与周围六格；巨型占 12 格：大型的三格与它们周围的一圈。
+- **掩护。** 从攻击者最有利的一角向目标的六个角连线，挡住一至三条是半身掩护，四条以上是四分之三掩护，全部挡住是完全掩护。视线恰好沿两格之间的边经过时，两侧都挡住才算挡住。
+- **方向。** `[dx, dy]` 照地图上的样子写：`hex` 上横向以半格、纵向以一行为单位，`[1,0]` `[1,1]` `[-1,1]` `[-1,0]` `[-1,-1]` `[1,-1]` 指向六个邻格，`[0,1]` 是正南，从两个邻格之间穿过；`hex_flat` 上横向以一列、纵向以半格为单位。从格 a 指向格 b，`hex` 上是 `[2(bx-ax) + (by&1) - (ay&1), by-ay]`，`hex_flat` 上是 `[bx-ax, 2(by-ay) + (bx&1) - (ax&1)]`。罗盘方位照旧是八个，没有邻格的两个方位沿锯齿形前进。
+- **范围。** 同样看格子中心是否在范围内：20 尺的球是 61 格，20 尺的立方体是 4×4 格（中心恰在边上的，只算坐标较大的一侧）。锥形张开 60°，长度按格计算。
+- **格角。** 范围也可以以格角为中心，这时在位置后补上第五个数：`[x, y, z, 地图, 角]`。方格只有 1，即坐标最小的一角；六边形有 1（上方的角，平顶为左方）与 2（下方的角，平顶为右方），其余的角属于相邻的格子。事件与 `state` 中的位置只有前四个数。
+- **逐格报告。** `terrain_changed`、`zone_breached` 与 `state` 的 `zones[].gaps` 不用方块，而是逐格列出，`size` 都是 5。
+
+以格宽为单位，格心在屏幕上的位置是 `(x + (y&1)/2, y·√3/2)`（`hex`）或 `(x·√3/2, y + (x&1)/2)`（`hex_flat`）。[`examples/shared/grid.js`](../examples/shared/grid.js) 有现成的换算：格心与角点、点选、占位、方向。
 
 ## C 接口
 
@@ -112,7 +134,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 
 | 命令 | 参数 | 作用 |
 |---|---|---|
-| `map` | **map**：整数，**width**：整数，**height**：整数，terrain：`terrain`，light：`dark` / `dim` / `bright` | 创建（或替换）一张由 5 尺格组成的地图，编号从 1 起。 |
+| `map` | **map**：整数，**width**：整数，**height**：整数，terrain：`terrain`，light：`dark` / `dim` / `bright`，grid：`square` / `hex` / `hex_flat` | 创建（或替换）一张由 5 尺格组成的地图，编号从 1 起。`grid` 是这张地图的网格：方格（默认）、尖顶六边形、平顶六边形，见“六边形地图”。 |
 | `terrain` | terrain：`terrain`，**cells**：位置列表，map：整数，height：整数，light：整数 | 修改格子的地形、海拔（5 尺为一级）与光照（0 随地图，1 黑暗，2 微光，3 明亮）。 |
 | `zone` | **zone**：`zone`，at：位置，direction：方向，target：生物，actor：生物，seconds：整数，dc：整数，level：整数 | 在世界中放置一个区域：陷阱、云雾、整张地图的天气。`target` 为它跟随的生物，`actor` 为归属者，`level` 供陷阱等按等级伸缩。 |
 | `spawn` | **monster**：`monster`，at：位置，name：文本，team：整数，controller：整数，level：整数 | 按数据卡放入一个生物或物件。`level` 供随法术环阶伸缩的召唤物使用。 |
@@ -226,7 +248,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `answer` | **value**：任意 | 回答等待中的问题：`true`/`false`、选项名、序号、数字、`"#ID"`（代表该物品或生物的选项），或它们的列表。 |
 | `cancel` | — | 撤回正在提问的命令，连同它已做的一切。 |
 | `state` | — | 时间、战斗、所有生物、区域与地上的物品。`combat.turn` 是当前行动者；它若已被移除则没有这一项，用 `end_turn` 轮到下一个。 |
-| `map_info` | map：整数，light：布尔 | 每格的地形与海拔；`light` 为真时附光照。 |
+| `map_info` | map：整数，light：布尔 | 网格 `grid`，每格的地形与海拔；`light` 为真时附光照。各格逐行排列。 |
 | `sheet` | **actor**：生物 | 一个生物的全部资料。 |
 | `actions` | **actor**：生物 | 现在能做什么，不能做的原因，以及行动经济。 |
 | `attacks` | **actor**：生物 | 每件武器的攻击加值与伤害。 |
@@ -290,7 +312,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `zone_added` | `zone` `zone_type` `source` `at` `shape` `size` `width` `dir_x` `dir_y` | 区域出现 |
 | `zone_moved` | `zone` `at` `dir_x` `dir_y` | 区域移动或转向 |
 | `zone_removed` | `zone` | 区域消失 |
-| `zone_breached` | `zone` `at` `size` | 区域缺了一块：自 `at` 起边长 `size` 尺的方块，如墙的一段被打穿 |
+| `zone_breached` | `zone` `at` `size` | 区域缺了一块：自 `at` 起边长 `size` 尺的方块，如墙的一段被打穿；六边形地图上每格一个事件 |
 | `form_changed` | `who` `form` | 变形 |
 | `resource` | `who` `resource` `used` `maximum` | 资源使用量变化 |
 | `spell_slot` | `who` `level` `left` `pact` | 法术位变化 |
@@ -315,7 +337,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `traveled` | `miles_tenths` `hours` `pace` `lost` | 旅行结果 |
 | `crafted` | `who` `item_type` `days` `cost_cp` | 制作完成 |
 | `discovered` | `who` `zone` `zone_type` | 发现隐藏的陷阱等区域 |
-| `terrain_changed` | `at` `size` `terrain` `depth` | 脚本改变了地形：自 `at` 起边长 `size` 尺的方块变为 `terrain`，或下沉 `depth` 尺 |
+| `terrain_changed` | `at` `size` `terrain` `depth` | 脚本改变了地形：自 `at` 起边长 `size` 尺的方块变为 `terrain`，或下沉 `depth` 尺；六边形地图上每格一个事件 |
 | `preset_ignored` | `who` `prompt` | `choices` 中的答案不合法，改为询问 |
 | `note` | `who` `key` `rule` `value` | 其他值得显示的信息，`key` 为稳定的标识 |
 | `narrative` | `who` `rule` `text` | 由主持人裁定的效果，`text` 为说明 |
@@ -340,7 +362,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `option` | 选项的序号、`label` 或 `"#ID"`；多选用列表 |
 | `entities` | 生物 id，或其列表 |
 | `point` | `[x, y]`、`[x, y, z]` |
-| `direction` | `[dx, dy]` |
+| `direction` | `[dx, dy]`，长度不限；六边形地图上的单位见“六边形地图” |
 | `number` | 数字 |
 | `dice` | 实体骰的结果列表（可选规则 `manual_dice`） |
 

@@ -526,20 +526,19 @@ static status pick_place(session *s, use_ctx *u, const dnd_command *cmd, bool di
     const def_id cause = u->spell != 0 ? u->spell : u->action;
     if (cmd != nullptr && cmd->has_point) {
         u->point = (point){.x = cmd->point.x, .y = cmd->point.y, .z = cmd->point.z,
-                           .map = cmd->point.map != 0 ? cmd->point.map : a->pos.map,
-                           .corner = cmd->point.corner};
+                           .map = cmd->point.map != 0 ? cmd->point.map : a->pos.map};
+        u->point.corner = corner_named(grid_of(&s->w, u->point.map), cmd->point.corner);
         u->has_point = true;
     }
     if (cmd != nullptr && (cmd->dir_x != 0 || cmd->dir_y != 0)) {
-        u->dir_x = cmd->dir_x;
-        u->dir_y = cmd->dir_y;
+        u->dir_x = iclamp(cmd->dir_x, INT16_MIN, INT16_MAX); // zones don't keep more
+        u->dir_y = iclamp(cmd->dir_y, INT16_MIN, INT16_MAX);
         u->has_dir = true;
     }
     const bool wall = g->area.shape == AREA_WALL; // its direction starts at the chosen point
     if (direction && !wall) {
         if (!u->has_dir && u->has_point) {
-            u->dir_x = 2 * u->point.x + 1 - (2 * a->pos.x + space_of(s, a));
-            u->dir_y = 2 * u->point.y + 1 - (2 * a->pos.y + space_of(s, a));
+            direction_to(grid_of(&s->w, a->pos.map), a->pos, space_of(s, a), u->point, &u->dir_x, &u->dir_y);
             u->has_dir = u->dir_x != 0 || u->dir_y != 0;
         }
         if (!u->has_dir && a->pos.map != 0) {
@@ -585,12 +584,13 @@ static status pick_place(session *s, use_ctx *u, const dnd_command *cmd, bool di
     // Placed beyond an obstruction, the origin comes into being on the near side. A door or a wall itself may be meant.
     const bool surface = g->kind == TGT_POINT && faces(s, a->pos, u->point, false);
     if (u->range != RANGE_UNLIMITED && !surface && !line_clear(s, a->pos, u->point, false)) {
-        const i32 steps = imax(iabs(u->point.x - a->pos.x), iabs(u->point.y - a->pos.y));
+        const enum grid_kind grid = grid_of(&s->w, a->pos.map);
+        const i32 steps = cells_apart(grid, a->pos, u->point);
         point last = a->pos;
         for (i32 i = 1; i <= steps; i++) {
-            point p = u->point;
-            p.x = (i16)(a->pos.x + (u->point.x - a->pos.x) * i / steps);
-            p.y = (i16)(a->pos.y + (u->point.y - a->pos.y) * i / steps);
+            point p = on_the_way(grid, a->pos, u->point, i, steps);
+            p.z = u->point.z;
+            p.corner = u->point.corner;
             const terrain_def *t = terrain_at(s, p);
             if (t == nullptr || t->blocks_move || !line_clear(s, a->pos, p, false))
                 break;

@@ -1,10 +1,10 @@
 // Two groups of monsters fight until one side is left. No rules here, only commands and events.
-//   node examples/node/arena.mjs [seed] [monster[,monster...]] [monster[,monster...]]
+//   node examples/node/arena.mjs [seed] [monster[,monster...]] [monster[,monster...]] [square|hex|hex_flat]
 import { Engine } from '../../bindings/js/src/index.js';
 import { narrate } from '../shared/narrator.js';
 import { playTurn } from '../shared/tactics.js';
 
-const [seed = '7', reds = 'knight,priest,scout', blues = 'ogre,bugbear_warrior,goblin_boss'] = process.argv.slice(2);
+const [seed = '7', reds = 'knight,priest,scout', blues = 'ogre,bugbear_warrior,goblin_boss', grid = 'square'] = process.argv.slice(2);
 const engine = await Engine.create();
 const session = engine.createSession({ seed: BigInt(seed) });
 const run = (request) => {
@@ -13,7 +13,7 @@ const run = (request) => {
   return response;
 };
 
-run({ op: 'map', map: 1, width: 24, height: 14, terrain: 'floor', light: 'bright' });
+run({ op: 'map', map: 1, width: 24, height: 14, terrain: 'floor', light: 'bright', grid });
 run({ op: 'terrain', terrain: 'low_wall', cells: [[11, 4, 0, 1], [11, 5, 0, 1], [11, 6, 0, 1], [12, 9, 0, 1]] });
 const names = new Map();
 [reds, blues].forEach((side, team) => side.split(',').forEach((monster, i) => {

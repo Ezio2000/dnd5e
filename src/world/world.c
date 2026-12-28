@@ -122,7 +122,7 @@ void row_free(world *w, enum table_id t, u32 id)
     s->live--;
 }
 
-status map_create(world *w, u8 map, u16 width, u16 height, u8 terrain, u8 light)
+status map_create(world *w, u8 map, enum grid_kind grid, u16 width, u16 height, u8 terrain, u8 light)
 {
     if (map == 0 || map >= MAX_MAPS || width == 0 || height == 0)
         return DND_E_ARG;
@@ -140,6 +140,7 @@ status map_create(world *w, u8 map, u16 width, u16 height, u8 terrain, u8 light)
     m->w = width;
     m->h = height;
     m->light = light;
+    m->grid = grid;
     m->used = 1;
     cell *cells = row_at(w, TB_CELL, m->first);
     for (u32 i = 0; i < n; i++)

@@ -87,6 +87,14 @@ static void combat_summary(jw *w, session *s)
     jw_close(w, '}');
 }
 
+static void write_gap(jw *w, point at, i32 feet)
+{
+    jw_open(w, '{');
+    write_point(w, "position", pub(at));
+    JW_INT(w, "size", feet);
+    jw_close(w, '}');
+}
+
 static void zone_summary(jw *w, session *s, const zone *z)
 {
     static const char *const shapes[] = {AREA_NAMES};
@@ -115,10 +123,14 @@ static void zone_summary(jw *w, session *s, const zone *z)
         jw_key(w, "gaps");
         jw_open(w, '[');
         for (u32 i = 0; i < z->n_gaps; i++) {
-            jw_open(w, '{');
-            write_point(w, "position", (dnd_point){z->gaps[i].x, z->gaps[i].y, z->pos.z, z->pos.map, 0});
-            JW_INT(w, "size", z->gaps[i].cells * 5);
-            jw_close(w, '}');
+            const opening g = z->gaps[i];
+            if (grid_of(&s->w, z->pos.map) == GRID_SQUARE) {
+                write_gap(w, (point){.x = g.x, .y = g.y, .z = z->pos.z, .map = z->pos.map}, g.cells * 5);
+                continue;
+            }
+            point p;
+            for (u32 k = 0; next_in_gap(s, z, g, &k, &p);)
+                write_gap(w, p, 5);
         }
         jw_close(w, ']');
     }
@@ -783,7 +795,9 @@ static status query_map(session *s, const json *req, jw *w)
     const u8 id = (u8)json_int(req, "map", 1);
     if (id == 0 || id >= MAX_MAPS || !s->w.hdr->maps[id].used)
         return refuse(s, DND_E_NOT_FOUND, "no_such_map", 0, 0, id);
+    static const char *const grids[] = {"square", "hex", "hex_flat"};
     const map_rec *m = &s->w.hdr->maps[id];
+    JW_STR(w, "grid", grids[m->grid]);
     JW_INT(w, "width", m->w);
     JW_INT(w, "height", m->h);
     jw_key(w, "terrain_names");

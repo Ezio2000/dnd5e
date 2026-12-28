@@ -1,0 +1,302 @@
+# Maps of hexagons: movement, distances, the spaces of creatures, sight, cover and being pushed around. Rows are straight, the
+# odd ones shifted to the right by half a cell: [5,5] lies between [4,5], [6,5], [5,4], [6,4], [5,6] and [6,6].
+| monster dummy "Dummy" {
+|   size medium; type humanoid; alignment "Neutral"
+|   ac 10; init +0; hp 200 16d8+128
+|   speed 30
+|   abilities 10 10 10 10 10 10
+|   senses passive 10
+|   languages none
+|   cr 0 xp 0 pb 2
+|   attack bolt "Bolt" { ranged +20 range 120; hit 1 piercing }
+|   attack poke "Poke" { melee +20 reach 5; hit 1 piercing }
+| }
+
+# --- every map has a grid of its own; without a word about it squares
+{"op":"map","map":1,"width":30,"height":20,"grid":"hex"}
+{"op":"map_info","map":1}
+= {"grid":"hex","width":30,"height":20}
+{"op":"map","map":2,"width":30,"height":20}
+{"op":"map_info","map":2}
+= {"grid":"square"}
+{"op":"map","map":3,"width":30,"height":20,"grid":"hex_flat"}
+{"op":"map_info","map":3}
+= {"grid":"hex_flat"}
+{"op":"map","map":4,"width":5,"height":5,"grid":"triangle"}
+= {"status":"bad_argument","error":{"reason":"unknown_word","parameter":"grid"}}
+@a {"op":"spawn","monster":"dummy","at":[5,5,0,1],"team":1}
+@b {"op":"spawn","monster":"dummy","at":[9,10,0,1],"team":2}
+{"op":"distance","actor":"$a","target":"$b"}
+= {"feet":30}
+# the same cells on squares
+{"op":"place","actor":"$a","at":[5,5,0,2]}
+{"op":"distance","actor":"$a","target":"$b"}
+= {"feet":2147483647}
+{"op":"teleport","target":"$b","to":[9,10,0,2]}
+{"op":"distance","actor":"$a","target":"$b"}
+= {"feet":25}
+# and on hexagons that lie flat
+{"op":"teleport","target":"$a","to":[5,5,0,3]}
+{"op":"teleport","target":"$b","to":[9,10,0,3]}
+{"op":"distance","actor":"$a","target":"$b"}
+= {"feet":35}
+reload
+{"op":"map_info","map":3}
+= {"grid":"hex_flat"}
+
+# --- six ways to go, none of them aslant
+seed 1
+{"op":"map","map":1,"width":30,"height":20,"grid":"hex"}
+@a {"op":"spawn","monster":"dummy","at":[5,5],"team":1}
+{"op":"path","actor":"$a","to":[6,4]}
+= {"cost":5}
+{"op":"path","actor":"$a","to":[4,4]}
+= {"cost":10}
+{"op":"move","actor":"$a","path":[[4,4]]}
+= {"status":"blocked","error":{"reason":"path_blocked"}}
+{"op":"move","actor":"$a","path":[[5,4],[4,3],[4,2]]}
++ moved {"from":[4,3,0,1],"to":[4,2,0,1],"cost":5}
+# all that 10 feet get one to: 6 cells one step away and 12 two steps away
+{"op":"place","actor":"$a","at":[5,5]}
+{"op":"reachable","actor":"$a","budget":10}
+= {"cells":[[4,5,5],[6,5,5],[5,4,5],[6,4,5],[5,6,5],[6,6,5],[3,5,10],[7,5,10],[4,4,10],[7,4,10],[4,6,10],[7,6,10],[4,3,10],[5,3,10],[6,3,10],[4,7,10],[5,7,10],[6,7,10]]}
+# of many ways that are equally long it takes the one along the direct line
+{"op":"path","actor":"$a","to":[5,11]}
+= {"cost":30,"path":[[5,7,0],[5,9,0],[5,11,0]]}
+# difficult terrain costs twice as much; a wall takes a way around it
+{"op":"terrain","terrain":"rubble","cells":[[6,5]]}
+{"op":"move","actor":"$a","path":[[6,5]]}
++ moved {"to":[6,5,0,1],"cost":10}
+{"op":"terrain","terrain":"wall","cells":[[8,5]]}
+{"op":"path","actor":"$a","to":[9,5]}
+= {"cost":20}
+# between two walls there is a way through if the cells share a side, as all neighbors do
+{"op":"place","actor":"$a","at":[14,9]}
+{"op":"terrain","terrain":"wall","cells":[[15,8],[15,10]]}
+{"op":"path","actor":"$a","to":[15,9]}
+= {"cost":5}
+
+# --- upwards at any angle: three cells away and three levels up are 15 feet
+@eagle {"op":"spawn","monster":"giant_eagle","at":[20,5],"team":1}
+{"op":"path","actor":"$eagle","to":[23,5,3]}
+= {"mode":"fly","cost":15}
+
+# --- large creatures take 3 cells, huge ones 7 and gargantuan ones 12
+seed 1
+{"op":"map","map":1,"width":40,"height":30,"grid":"hex"}
+@a {"op":"spawn","monster":"dummy","at":[1,1],"team":1}
+@ogre {"op":"spawn","monster":"ogre","at":[10,5],"team":2,"name":"Ogre"}
+{"op":"place","actor":"$a","at":[11,5]}
+= {"error":{"reason":"space_is_occupied"}}
+{"op":"place","actor":"$a","at":[11,6]}
+= {"error":{"reason":"space_is_occupied"}}
+{"op":"place","actor":"$a","at":[10,6]}
+{"op":"distance","actor":"$a","target":"$ogre"}
+= {"feet":5}
+{"op":"place","actor":"$a","at":[12,7]}
+{"op":"distance","actor":"$a","target":"$ogre"}
+= {"feet":10}
+@dragon {"op":"spawn","monster":"adult_red_dragon","at":[20,10],"team":2,"name":"Dragon"}
+{"op":"place","actor":"$a","at":[19,9]}
+= {"error":{"reason":"space_is_occupied"}}
+{"op":"place","actor":"$a","at":[20,11]}
+= {"error":{"reason":"space_is_occupied"}}
+{"op":"place","actor":"$a","at":[21,9]}
+{"op":"distance","actor":"$a","target":"$dragon"}
+= {"feet":5}
+{"op":"distance","actor":"$ogre","target":"$dragon"}
+= {"feet":50}
+@roc {"op":"spawn","monster":"roc","at":[30,20],"team":2,"name":"Roc"}
+{"op":"place","actor":"$a","at":[32,20]}
+= {"error":{"reason":"space_is_occupied"}}
+{"op":"place","actor":"$a","at":[31,22]}
+= {"error":{"reason":"space_is_occupied"}}
+{"op":"place","actor":"$a","at":[30,18]}
+{"op":"distance","actor":"$a","target":"$roc"}
+= {"feet":5}
+{"op":"place","actor":"$a","at":[33,20]}
+{"op":"distance","actor":"$a","target":"$roc"}
+= {"feet":5}
+# nobody has room at the very edge if it takes more than one cell
+{"op":"place","actor":"$dragon","at":[0,0]}
+= {"status":"blocked"}
+{"op":"place","actor":"$dragon","at":[1,1]}
+
+# --- a gap of one cell is wide enough for a man, not for an ogre
+seed 1
+{"op":"map","map":1,"width":20,"height":11,"grid":"hex"}
+{"op":"terrain","terrain":"wall","cells":[[10,0],[10,1],[10,2],[10,3],[10,4],[10,6],[10,7],[10,8],[10,9],[10,10]]}
+@a {"op":"spawn","monster":"dummy","at":[8,5],"team":1}
+@ogre {"op":"spawn","monster":"ogre","at":[5,5],"team":1,"name":"Ogre"}
+{"op":"path","actor":"$a","to":[13,5]}
+= {"found":true,"cost":25}
+{"op":"path","actor":"$ogre","to":[13,5]}
+= {"found":false}
+{"op":"terrain","terrain":"floor","cells":[[10,6]]}
+{"op":"path","actor":"$ogre","to":[13,5]}
+= {"found":true}
+
+# --- whoever leaves the reach of an enemy provokes it, whoever stays within it does not
+seed 1
+{"op":"map","map":1,"width":20,"height":20,"grid":"hex"}
+@a {"op":"spawn","monster":"dummy","at":[5,5],"team":1}
+@b {"op":"spawn","monster":"dummy","at":[6,5],"team":2}
+dice 20 1
+{"op":"start_combat"}
+{"op":"move","actor":"$a","path":[[6,4]]}
+= {"status":"ok"}
+{"op":"move","actor":"$a","path":[[6,3]]}
+= {"status":"pending","decision":{"prompt":"opportunity_attack","entity":"$b"}}
+{"op":"answer","value":false}
+
+# --- cover: a creature in between, or two side by side if the line runs between them
+seed 1
+{"op":"map","map":1,"width":30,"height":20,"grid":"hex"}
+@a {"op":"spawn","monster":"dummy","at":[5,5],"team":1}
+@b {"op":"spawn","monster":"dummy","at":[9,5],"team":2}
+{"op":"use","actor":"$a","action":"dummy.bolt","target":"$b"}
++ attack {"target":"$b","cover":0,"ac":10}
+@c {"op":"spawn","monster":"dummy","at":[7,5],"team":2}
+{"op":"use","actor":"$a","action":"dummy.bolt","target":"$b"}
++ attack {"target":"$b","cover":1,"ac":12}
+{"op":"place","actor":"$b","at":[5,7]}
+{"op":"place","actor":"$c","at":[5,6]}
+{"op":"use","actor":"$a","action":"dummy.bolt","target":"$b"}
++ attack {"target":"$b","cover":0}
+@d {"op":"spawn","monster":"dummy","at":[6,6],"team":2}
+{"op":"use","actor":"$a","action":"dummy.bolt","target":"$b"}
++ attack {"target":"$b","cover":1,"ac":12}
+# a wall: of the six lines from the best corner to those of the target it blocks five, two of them block all
+{"op":"remove","target":"$c"}
+{"op":"remove","target":"$d"}
+{"op":"place","actor":"$b","at":[9,5]}
+{"op":"terrain","terrain":"wall","cells":[[7,5]]}
+{"op":"can_see","actor":"$a","target":"$b"}
+= {"visible":false}
+{"op":"use","actor":"$a","action":"dummy.bolt","target":"$b"}
++ attack {"target":"$b","cover":2,"ac":15}
+{"op":"terrain","terrain":"wall","cells":[[7,4],[7,6]]}
+{"op":"use","actor":"$a","action":"dummy.bolt","target":"$b"}
+= {"status":"blocked","error":{"reason":"total_cover"}}
+# around the corner of one: three lines or fewer are half cover
+{"op":"terrain","terrain":"floor","cells":[[7,4],[7,5],[7,6]]}
+{"op":"terrain","terrain":"wall","cells":[[7,6]]}
+{"op":"use","actor":"$a","action":"dummy.bolt","target":"$b"}
++ attack {"target":"$b","cover":0}
+{"op":"terrain","terrain":"floor","cells":[[7,6]]}
+{"op":"terrain","terrain":"wall","cells":[[6,5]]}
+{"op":"place","actor":"$b","at":[8,4]}
+{"op":"use","actor":"$a","action":"dummy.bolt","target":"$b"}
++ attack {"target":"$b","cover":"0..1"}
+# a line that runs along the side of a wall gets through, one between two walls doesn't
+{"op":"terrain","terrain":"floor","cells":[[6,5]]}
+{"op":"place","actor":"$b","at":[5,7]}
+{"op":"terrain","terrain":"wall","cells":[[5,6]]}
+{"op":"can_see","actor":"$a","target":"$b"}
+= {"visible":true}
+{"op":"terrain","terrain":"wall","cells":[[6,6]]}
+{"op":"can_see","actor":"$a","target":"$b"}
+= {"visible":false}
+
+# --- pushed straight away and pulled straight closer
+seed 1
+{"op":"map","map":1,"width":30,"height":20,"grid":"hex"}
+@a {"op":"spawn","monster":"dummy","at":[5,5],"team":1}
+@b {"op":"spawn","monster":"dummy","at":[6,5],"team":2}
+{"op":"push","target":"$b","actor":"$a","feet":10}
++ pushed {"who":"$b","from":[6,5,0,1],"to":[7,5,0,1]}
++ pushed {"who":"$b","from":[7,5,0,1],"to":[8,5,0,1]}
+{"op":"push","target":"$b","actor":"$a","feet":-30}
+{"op":"sheet","actor":"$b"}
+= {"sheet":{"position":[6,5,0,1]}}
+{"op":"place","actor":"$b","at":[6,6]}
+{"op":"push","target":"$b","actor":"$a","feet":15}
+{"op":"sheet","actor":"$b"}
+= {"sheet":{"position":[7,9,0,1]}}
+# between two neighbors the way zigzags, but it leads straight away all the same
+{"op":"place","actor":"$b","at":[5,7]}
+{"op":"push","target":"$b","actor":"$a","feet":20}
++ pushed {"to":[5,9,0,1]}
++ pushed {"to":[5,11,0,1]}
+{"op":"place","actor":"$b","at":[6,5]}
+{"op":"terrain","terrain":"wall","cells":[[8,5]]}
+{"op":"push","target":"$b","actor":"$a","feet":15}
+{"op":"sheet","actor":"$b"}
+= {"sheet":{"position":[7,5,0,1]}}
+
+# --- a charge in a straight line: along a row of cells, or the zigzag between two such ways
+seed 1
+{"op":"map","map":1,"width":30,"height":20,"grid":"hex"}
+@m {"op":"spawn","monster":"minotaur_skeleton","at":[5,5],"team":2,"name":"Minotaur"}
+@a {"op":"spawn","monster":"dummy","at":[11,5],"team":1}
+mark
+dice 20 1
+{"op":"start_combat","choices":{}}
+{"op":"move","actor":"$m","path":[[6,5],[7,5],[8,5],[9,5]]}
+dice 10 1 1 1 1
+{"op":"use","actor":"$m","action":"minotaur_skeleton.gore","target":"$a"}
++ damage {"target":"$a","amount":8}
++ condition {"who":"$a","condition":"prone","active":true}
+back
+{"op":"place","actor":"$a","at":[5,11]}
+dice 20 1
+{"op":"start_combat","choices":{}}
+{"op":"move","actor":"$m","path":[[5,6],[5,7],[5,8],[5,9]]}
+dice 10 1 1 1 1
+{"op":"use","actor":"$m","action":"minotaur_skeleton.gore","target":"$a"}
++ damage {"target":"$a","amount":8}
++ condition {"who":"$a","condition":"prone","active":true}
+# around a bend it doesn't count: only the last 10 feet were straight
+back
+{"op":"place","actor":"$a","at":[9,9]}
+dice 20 1
+{"op":"start_combat","choices":{}}
+{"op":"move","actor":"$m","path":[[6,5],[7,5],[8,6],[8,7]]}
+dice 10 1 1
+{"op":"use","actor":"$m","action":"minotaur_skeleton.gore","target":"$a"}
++ damage {"target":"$a","amount":6}
+- condition {"who":"$a","condition":"prone","active":true}
+
+# --- a long jump: 10 feet for a Strength of 10 after a run-up of 10 feet, straight there
+seed 1
+{"op":"map","map":1,"width":30,"height":20,"grid":"hex"}
+@a {"op":"spawn","monster":"dummy","at":[5,5],"team":1}
+{"op":"start_combat"}
+{"op":"move","actor":"$a","to":[7,5],"jump":true}
+= {"error":{"reason":"cannot_jump_that_far"}}
+{"op":"move","actor":"$a","path":[[5,6],[5,7]]}
+{"op":"move","actor":"$a","to":[5,9],"jump":true}
++ moved {"to":[5,9,0,1],"mode":"jump"}
+
+# --- a creature that grows takes the cells around it, and one that is boxed in makes room
+seed 1
+{"op":"map","map":1,"width":30,"height":20,"grid":"hex"}
+@a {"op":"spawn","monster":"dummy","at":[10,10],"team":1}
+@b {"op":"spawn","monster":"dummy","at":[11,10],"team":1}
+{"op":"apply","target":"$a","effect":"enlarge_reduce.enlarged"}
+{"op":"distance","actor":"$a","target":"$b"}
+= {"feet":5}
+{"op":"sheet","actor":"$a"}
+= {"sheet":{"size":"large"}}
+
+# --- a rider goes where the mount goes; whoever is held in a grapple is dragged along
+seed 1
+{"op":"map","map":1,"width":30,"height":20,"grid":"hex"}
+@horse {"op":"spawn","monster":"warhorse","at":[10,10],"team":1}
+@knight {"op":"spawn","monster":"knight","at":[9,10],"team":1}
+{"op":"mount","actor":"$knight","target":"$horse"}
+{"op":"move","actor":"$knight","path":[[11,10],[11,11],[12,12]]}
++ moved {"who":"$knight","to":[12,12,0,1],"mode":"carried"}
+{"op":"dismount","actor":"$knight"}
+{"op":"distance","actor":"$knight","target":"$horse"}
+= {"feet":5}
+@tough {"op":"spawn","monster":"tough","at":[5,5],"team":1}
+@guard {"op":"spawn","monster":"guard","at":[6,5],"team":2}
+dice 20 5
+{"op":"start_combat","targets":["$tough","$guard"]}
+dice 1
+{"op":"use","actor":"$tough","action":"unarmed_grapple","target":"$guard","choices":{"grapple_save":"str"}}
++ condition {"who":"$guard","condition":"grappled","active":true}
+{"op":"move","actor":"$tough","path":[[5,4],[4,3]]}
++ moved {"who":"$tough","to":[4,3,0,1],"cost":10}
++ pushed {"who":"$guard","to":[5,4,0,1]}

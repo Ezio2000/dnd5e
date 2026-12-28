@@ -33,14 +33,14 @@ u32 list_get(const session *s, i64 handle, const i64 **items)
 i64 point_pack(point p)
 {
     return (i64)((u64)(u16)p.x | (u64)(u16)p.y << 16 | (u64)(u16)p.z << 32 |
-                 (u64)p.map << 48 | (u64)(p.corner & 1) << 56);
+                 (u64)p.map << 48 | (u64)(p.corner & 3) << 56);
 }
 
 point point_unpack(i64 v)
 {
     const u64 u = (u64)v;
     return (point){.x = (i16)(u16)u, .y = (i16)(u16)(u >> 16), .z = (i16)(u16)(u >> 32),
-                   .map = (u8)(u >> 48), .corner = (u8)(u >> 56 & 1)};
+                   .map = (u8)(u >> 48), .corner = (u8)(u >> 56 & 3)};
 }
 
 // --- contexts --------------------------------------------------------------------------------------------------------

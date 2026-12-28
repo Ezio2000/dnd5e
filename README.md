@@ -4,6 +4,7 @@
 
 - **完整。** 12 个职业 1–20 级、9 个种族、339 个法术、330 张怪物与动物数据卡、全部魔法物品，以及战斗、施法、探索、休息、旅行、制作、陷阱、环境、骑乘等规则。逐章清单见[覆盖情况](docs/coverage.md)。
 - **可扩展。** 内核只懂机制，全部内容都用配套的 Grimoire 语言写成，包括 SRD 自身。增加、修改、替换任何内容都不必改动 C 代码；也可以完全不用 SRD，写一套自己的规则。
+- **网格自选。** 每张地图可以是方格，也可以是尖顶或平顶的六边形，同一局里可以混用；移动、占位、掩护、范围与寻路都随之计算。
 - **与前端解耦。** 只有命令、查询、事件、问题四个概念。C 接口与 JSON 接口能力相同，接口能描述自己，TypeScript 类型由此生成。
 - **确定性。** 相同的种子与命令得到相同的对局，可重放、可回滚、可联机校验；任何时刻都能存档，包括等待玩家决定的时候。
 - **经过验证。** 约一万项场景检查逐条对照 SRD 原文，覆盖 95% 以上的内容脚本；每个法术、每件魔法物品、每张数据卡的每个动作都实际执行过；全部场景与大量随机对局在原生与 wasm 上回放，结果逐字节一致。
@@ -19,7 +20,7 @@ import { Engine } from './bindings/js/src/index.js';
 const engine = await Engine.create();
 const game = engine.createSession({ seed: 42 });
 
-game.call({ op: 'map', map: 1, width: 20, height: 12, light: 'bright' });
+game.call({ op: 'map', map: 1, width: 20, height: 12, light: 'bright' });              // grid: 'hex' 则为六边形
 game.call({ op: 'spawn', monster: 'goblin_boss', at: [8, 5, 0, 1], team: 2 });
 await game.resolve({
   op: 'create_character', class: 'wizard', name: '赛弗', at: [3, 5, 0, 1], team: 1,
@@ -83,8 +84,8 @@ echo '{"op":"definition","kind":"spell","id":"fireball"}' | build/release/dnd5e-
 
 | | |
 |---|---|
-| [`examples/browser`](examples/browser) | 浏览器里的战棋小演示：在仓库根目录运行 `python3 -m http.server`，打开 `/examples/browser/` |
-| [`examples/node/arena.mjs`](examples/node/arena.mjs) | 两队怪物在终端里对战：`node examples/node/arena.mjs 7 knight,priest ogre,bugbear_warrior` |
+| [`examples/browser`](examples/browser) | 浏览器里的战棋小演示，可以切换网格：在仓库根目录运行 `python3 -m http.server`，打开 `/examples/browser/` |
+| [`examples/node/arena.mjs`](examples/node/arena.mjs) | 两队怪物在终端里对战：`node examples/node/arena.mjs 7 knight,priest ogre,bugbear_warrior hex` |
 | [`examples/c/skirmish.c`](examples/c/skirmish.c) | 只用 C 接口的小规模战斗 |
 
 ## 文档

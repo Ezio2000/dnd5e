@@ -1,10 +1,17 @@
 // Geometry on the grid: distance, lines, cover, areas of effect, light and sight.
 //
-// All math is exact integer arithmetic. Lines and areas work in "half cells": the center of cell x
-// is 2x+1 and its corners are 2x and 2x+2, so both centers and corners are representable.
+// All math is exact integer arithmetic. Lines and areas work with the plane described in grid.h, in which the middles
+// of cells and their corners have whole coordinates. Lengths there are counted in half cells.
 #include "engine/session.h"
 
 constexpr i32 FT = 5; // feet per cell
+
+static enum grid_kind grid_at(const session *s, point p) { return grid_of(&s->w, p.map); }
+static spot middle_of(enum grid_kind g, point p)
+{
+    p.corner = 0;
+    return spot_of(g, p);
+}
 
 bool same_map(const ent *a, const ent *b)
 {
@@ -17,14 +24,10 @@ i32 space_of(session *s, ent *e)
     return z <= SZ_MEDIUM ? 1 : z - SZ_MEDIUM + 1;
 }
 
-// --- distance: count cells by the shortest route, diagonals included -------------------------------------------------
-static i32 gap(i32 a, i32 an, i32 b, i32 bn)
+// --- distance: count cells by the shortest route, at any angle upwards -----------------------------------------------
+static i32 steps_apart(enum grid_kind g, point a, i32 an, point b, i32 bn)
 {
-    if (a + an <= b)
-        return b - (a + an) + 1;
-    if (b + bn <= a)
-        return a - (b + bn) + 1;
-    return 0;
+    return imax(steps_between(g, a, an, b, bn), gap_between(a.z, an, b.z, bn));
 }
 
 i32 distance_ft(session *s, ent *a, ent *b)
@@ -35,29 +38,21 @@ i32 distance_ft(session *s, ent *a, ent *b)
         return INT32_MAX;
     if (a->pos.map == 0)
         return FT; // without a grid everyone is within reach
-    const i32 an = space_of(s, a), bn = space_of(s, b);
-    const i32 dx = gap(a->pos.x, an, b->pos.x, bn), dy = gap(a->pos.y, an, b->pos.y, bn);
-    const i32 dz = gap(a->pos.z, an, b->pos.z, bn);
-    return imax(imax(dx, dy), dz) * FT;
+    return steps_apart(grid_at(s, a->pos), a->pos, space_of(s, a), b->pos, space_of(s, b)) * FT;
 }
 
 i32 distance_point(session *s, ent *a, point p)
 {
     if (a->pos.map != p.map || p.map == MAP_ELSEWHERE)
         return INT32_MAX;
-    if (p.map == 0)
-        return FT;
-    const i32 n = space_of(s, a);
-    return imax(imax(gap(a->pos.x, n, p.x, 1), gap(a->pos.y, n, p.y, 1)), gap(a->pos.z, n, p.z, 1)) * FT;
+    return p.map == 0 ? FT : steps_apart(grid_at(s, p), a->pos, space_of(s, a), p, 1) * FT;
 }
 
-i32 point_distance(point a, point b)
+i32 point_distance(session *s, point a, point b)
 {
     if (a.map != b.map || a.map == MAP_ELSEWHERE)
         return INT32_MAX;
-    if (a.map == 0)
-        return FT;
-    return imax(imax(iabs(a.x - b.x), iabs(a.y - b.y)), iabs(a.z - b.z)) * FT;
+    return a.map == 0 ? FT : steps_apart(grid_at(s, a), a, 1, b, 1) * FT;
 }
 
 // --- allegiance ------------------------------------------------------------------------------------------------------
@@ -80,14 +75,14 @@ i32 height_at(session *s, point p)
     return c != nullptr ? c->height : 0;
 }
 
-// Does the cell stop movement / sight / effects at level z?
-static bool cell_blocks(session *s, u8 map, i32 x, i32 y, i32 z, bool sight)
+// Does the cell stop movement / sight / effects at this height?
+static bool cell_blocks(session *s, point p, bool sight)
 {
-    const cell *c = map_cell(&s->w, map, x, y);
+    const cell *c = map_cell(&s->w, p.map, p.x, p.y);
     if (c == nullptr)
         return true;
     const terrain_def *t = DB_GET(s->db, terrain, s->db->enum_def[K_TERRAIN][c->terrain]);
-    if (z < c->height)
+    if (p.z < c->height)
         return true; // inside a hill
     return sight ? t->blocks_sight : t->blocks_move && t->cover == 3;
 }
@@ -115,92 +110,137 @@ static bool any_blocking_zone(session *s, bool sight)
     return false;
 }
 
-// Does the segment (in half cells) pass through the open interior of cell (cx, cy)?
-static bool crosses_cell(i32 x0, i32 y0, i32 x1, i32 y1, i32 cx, i32 cy)
+// --- lines -----------------------------------------------------------------------------------------------------------
+// What a cell looks like from its middle: its corners and, for each pair of opposite sides, the direction across them
+// and how far out they are.
+typedef struct outline {
+    u32 corners, sides;
+    i8 corner[6][2], side[3][3];
+} outline;
+
+static const outline SQUARE = {4, 2, {{-1, -1}, {1, -1}, {-1, 1}, {1, 1}}, {{1, 0, 1}, {0, 1, 1}}};
+static const outline HEXAGON = {6, 3, {{0, -2}, {1, -1}, {1, 1}, {0, 2}, {-1, 1}, {-1, -1}},
+                                {{1, 0, 1}, {1, 1, 2}, {1, -1, 2}}};
+
+static const outline *outline_of(enum grid_kind g) { return g == GRID_SQUARE ? &SQUARE : &HEXAGON; }
+
+// Does the line from a to b pass through the open interior of the cell that has its middle there?
+static bool crosses(const outline *o, spot a, spot b, spot middle)
 {
-    const i32 lx = 2 * cx, ly = 2 * cy, hx = lx + 2, hy = ly + 2;
-    if (imax(x0, x1) <= lx || imin(x0, x1) >= hx || imax(y0, y1) <= ly || imin(y0, y1) >= hy)
-        return false;
-    const i32 dx = x1 - x0, dy = y1 - y0;
-    const i32 c0 = dx * (ly - y0) - dy * (lx - x0), c1 = dx * (ly - y0) - dy * (hx - x0);
-    const i32 c2 = dx * (hy - y0) - dy * (lx - x0), c3 = dx * (hy - y0) - dy * (hx - x0);
-    const bool pos = c0 > 0 || c1 > 0 || c2 > 0 || c3 > 0;
-    const bool neg = c0 < 0 || c1 < 0 || c2 < 0 || c3 < 0;
-    return pos && neg;
+    const spot p = from_to(middle, a), q = from_to(middle, b);
+    for (u32 i = 0; i < o->sides; i++) {
+        const i8 *k = o->side[i];
+        const i32 u = k[0] * p.x + k[1] * p.y, v = k[0] * q.x + k[1] * q.y;
+        if (imax(u, v) <= -k[2] || imin(u, v) >= k[2])
+            return false;
+    }
+    bool left = false, right = false; // there are corners on this side of the line
+    for (u32 i = 0; i < o->corners; i++) {
+        const i32 c = (q.x - p.x) * (o->corner[i][1] - p.y) - (q.y - p.y) * (o->corner[i][0] - p.x);
+        left |= c < 0;
+        right |= c > 0;
+    }
+    return left && right;
 }
 
 typedef struct ray {
-    i32 x0, y0, z0, dx, dy, dz;
+    enum grid_kind grid;
     u8 map;
+    spot a, b;
+    i32 z, dz; // where it starts, how much it rises
     bool sight, zones;
 } ray;
 
-static bool blocks_ray(session *s, const ray *r, i32 cx, i32 cy)
+static bool blocks_ray(session *s, const ray *r, spot middle)
 {
-    // Height of the line above this cell, interpolated along the longer axis.
-    const i32 len = imax(iabs(r->dx), iabs(r->dy));
-    const i32 at = iabs(r->dx) >= iabs(r->dy) ? iabs(2 * cx + 1 - r->x0) : iabs(2 * cy + 1 - r->y0);
-    const i32 z = len == 0 ? r->z0 : r->z0 + floor_div(r->dz * imin(at, len), len);
-    return cell_blocks(s, r->map, cx, cy, z, r->sight) ||
-           (r->zones && zone_blocks_cell(s, (point){.x = (i16)cx, .y = (i16)cy, .z = (i16)z, .map = r->map},
-                                         r->sight));
-}
-
-// A line along the seam of two blocked cells, or through the corner where two of them meet, doesn't
-// slip through.
-static bool blocked_at_seam(session *s, const ray *r)
-{
-    const i32 x1 = r->x0 + r->dx, y1 = r->y0 + r->dy;
-    if (r->dy == 0 && (r->y0 & 1) == 0) {
-        for (i32 cx = (imin(r->x0, x1) + 1) >> 1; 2 * cx + 2 <= imax(r->x0, x1); cx++)
-            if (blocks_ray(s, r, cx, r->y0 / 2 - 1) && blocks_ray(s, r, cx, r->y0 / 2))
-                return true;
-    } else if (r->dx == 0 && (r->x0 & 1) == 0) {
-        for (i32 cy = (imin(r->y0, y1) + 1) >> 1; 2 * cy + 2 <= imax(r->y0, y1); cy++)
-            if (blocks_ray(s, r, r->x0 / 2 - 1, cy) && blocks_ray(s, r, r->x0 / 2, cy))
-                return true;
-    } else if (r->dx != 0 && r->dy != 0) {
-        const bool rising = (r->dx > 0) == (r->dy > 0);
-        for (i32 x = (imin(r->x0, x1) + 2) & ~1; x < imax(r->x0, x1); x += 2) {
-            const i32 num = r->dy * (x - r->x0);
-            if (num % r->dx != 0 || ((r->y0 + num / r->dx) & 1) != 0)
-                continue;
-            const i32 cx = x / 2, cy = (r->y0 + num / r->dx) / 2;
-            if (rising ? blocks_ray(s, r, cx - 1, cy) && blocks_ray(s, r, cx, cy - 1)
-                       : blocks_ray(s, r, cx - 1, cy - 1) && blocks_ray(s, r, cx, cy))
-                return true;
-        }
+    point p = cell_of(r->grid, middle, r->map);
+    p.z = (i16)r->z;
+    if (r->dz != 0) { // the height of the line above this cell; on squares along the longer axis
+        const spot way = from_to(r->a, r->b), here = from_to(r->a, middle);
+        const bool square = r->grid == GRID_SQUARE, wide = iabs(way.x) >= iabs(way.y);
+        const i64 len = !square ? dot(r->grid, way, way) : wide ? iabs(way.x) : iabs(way.y);
+        const i64 at = !square ? i64_max(dot(r->grid, here, way), 0) : wide ? iabs(here.x) : iabs(here.y);
+        const i64 rise = r->dz * i64_min(at, len);
+        p.z = (i16)(r->z + (len == 0 ? 0 : rise / len - (rise % len < 0)));
     }
-    return false;
+    return cell_blocks(s, p, r->sight) || (r->zones && zone_blocks_cell(s, p, r->sight));
 }
 
-// Walks the cells between two half-cell points; false when an obstacle interrupts the line. The
-// cells of the two ends don't count.
-static bool trace(session *s, u8 map, i32 x0, i32 y0, i32 z0, i32 x1, i32 y1, i32 z1, bool sight,
-                  point end_a, point end_b, bool zones)
+// The pairs of cells that a line runs between: along the side they share or, on squares, through the corner where they
+// meet. `i` starts at 0.
+static bool next_seam(const ray *r, i32 *i, spot *one, spot *other)
 {
-    const i32 lo_x = imin(x0, x1) >> 1, hi_x = imax(x0, x1) >> 1;
-    const i32 lo_y = imin(y0, y1) >> 1, hi_y = imax(y0, y1) >> 1;
-    const i32 dx = x1 - x0, dy = y1 - y0;
-    const ray r = {x0, y0, z0, dx, dy, z1 - z0, map, sight, zones};
-    for (i32 cy = lo_y; cy <= hi_y; cy++) {
-        // Only the span of cells this row of the segment can touch.
-        i32 from = lo_x, to = hi_x;
-        if (dy != 0) {
-            const i32 ya = iclamp(2 * cy, imin(y0, y1), imax(y0, y1));
-            const i32 yb = iclamp(2 * cy + 2, imin(y0, y1), imax(y0, y1));
-            const i32 xa = x0 + floor_div(dx * (ya - y0), dy), xb = x0 + floor_div(dx * (yb - y0), dy);
-            from = imax(lo_x, (imin(xa, xb) >> 1) - 1);
-            to = imin(hi_x, (imax(xa, xb) >> 1) + 1);
+    const bool back = r->b.x < r->a.x || (r->b.x == r->a.x && r->b.y < r->a.y);
+    const spot a = back ? r->b : r->a, b = back ? r->a : r->b, way = from_to(a, b); // to the right, or down
+    if (r->grid != GRID_SQUARE) { // in three directions lines run along a side, across a cell, along the next side ...
+        if (way.x != 0 && way.x != iabs(way.y))
+            return false;
+        const spot step = {way.x != 0, way.x != 0 ? isign(way.y) : 2};
+        for (; *i < (way.x != 0 ? way.x : way.y / 2); ++*i) {
+            const spot p = {a.x + *i * step.x, a.y + *i * step.y};
+            if (p.y % 3 == 0 || (p.y + step.y) % 3 == 0)
+                continue; // it leads into or out of the middle of a cell
+            *one = (spot){p.x + 1, way.x != 0 ? p.y - step.y : p.y + 1};
+            *other = way.x != 0 ? (spot){p.x, p.y + 2 * step.y} : (spot){p.x - 1, p.y + 1};
+            ++*i;
+            return true;
         }
-        for (i32 cx = from; cx <= to; cx++) {
-            if ((cx == end_a.x && cy == end_a.y) || (cx == end_b.x && cy == end_b.y))
+        return false;
+    }
+    if (way.y == 0 || way.x == 0) {
+        const bool level = way.y == 0;
+        const i32 along = level ? a.x : a.y, end = level ? b.x : b.y, beside = level ? a.y : a.x;
+        const i32 k = ((along + 1) & ~1) + 1 + 2 * (*i)++;
+        *one = level ? (spot){k, beside - 1} : (spot){beside - 1, k};
+        *other = level ? (spot){k, beside + 1} : (spot){beside + 1, k};
+        return (beside & 1) == 0 && k < end;
+    }
+    for (;;) {
+        const i32 x = ((a.x + 2) & ~1) + 2 * (*i)++;
+        if (x >= b.x)
+            return false;
+        const i32 num = way.y * (x - a.x), y = a.y + num / way.x;
+        if (num % way.x != 0 || (y & 1) != 0)
+            continue;
+        const i32 k = isign(way.y);
+        *one = (spot){x - 1, y + k};
+        *other = (spot){x + 1, y - k};
+        return true;
+    }
+}
+
+// Walks the cells between the two ends of a line, which don't count; false when an obstacle interrupts it. Between two
+// blocked cells it doesn't slip through.
+static bool trace(session *s, const ray *r, point end_a, point end_b)
+{
+    const bool square = r->grid == GRID_SQUARE;
+    const outline *o = outline_of(r->grid);
+    const spot a = r->a, way = from_to(a, r->b), here = middle_of(r->grid, end_a), there = middle_of(r->grid, end_b);
+    const i32 left = imin(a.x, r->b.x), right = imax(a.x, r->b.x);
+    const i32 top = imin(a.y, r->b.y), bottom = imax(a.y, r->b.y);
+    const i32 first = square ? top >> 1 : floor_div(top + 1, 3), last = square ? bottom >> 1 : floor_div(bottom + 1, 3);
+    for (i32 row = first; row <= last; row++) {
+        const i32 y = square ? 2 * row + 1 : 3 * row, tall = square ? 1 : 2, odd = square ? 1 : row & 1;
+        i32 from = left, to = right; // only what this row of the line can touch
+        if (way.y != 0) {
+            const i32 ya = iclamp(y - tall, top, bottom), yb = iclamp(y + tall, top, bottom);
+            const i32 xa = a.x + floor_div(way.x * (ya - a.y), way.y), xb = a.x + floor_div(way.x * (yb - a.y), way.y);
+            from = imax(left, imin(xa, xb));
+            to = imin(right, imax(xa, xb) + 1);
+        }
+        for (i32 x = 2 * ((from - odd + 1) >> 1) + odd; x < to + 1; x += 2) {
+            const spot middle = {x, y};
+            if ((x == here.x && y == here.y) || (x == there.x && y == there.y))
                 continue;
-            if (crosses_cell(x0, y0, x1, y1, cx, cy) && blocks_ray(s, &r, cx, cy))
+            if (crosses(o, a, r->b, middle) && blocks_ray(s, r, middle))
                 return false;
         }
     }
-    return !blocked_at_seam(s, &r);
+    spot one, other;
+    for (i32 i = 0; next_seam(r, &i, &one, &other);)
+        if (blocks_ray(s, r, one) && blocks_ray(s, r, other))
+            return false;
+    return true;
 }
 
 bool line_clear(session *s, point a, point b, bool sight)
@@ -209,9 +249,10 @@ bool line_clear(session *s, point a, point b, bool sight)
         return false;
     if (a.map == 0)
         return true;
-    const bool zones = any_blocking_zone(s, sight);
-    return trace(s, a.map, 2 * a.x + 1 - a.corner, 2 * a.y + 1 - a.corner, a.z,
-                 2 * b.x + 1 - b.corner, 2 * b.y + 1 - b.corner, b.z, sight, a, b, zones);
+    const enum grid_kind g = grid_at(s, a);
+    const ray r = {.grid = g, .map = a.map, .a = spot_of(g, a), .b = spot_of(g, b), .z = a.z, .dz = b.z - a.z,
+                   .sight = sight, .zones = any_blocking_zone(s, sight)};
+    return trace(s, &r, a, b);
 }
 
 // The surface of something solid is within view, or reach, if one of the open cells in front of it is.
@@ -219,40 +260,60 @@ bool faces(session *s, point from, point p, bool sight)
 {
     if (line_clear(s, from, p, sight))
         return true;
-    if (from.map != p.map || !cell_blocks(s, p.map, p.x, p.y, p.z, sight))
+    if (from.map != p.map || !cell_blocks(s, p, sight))
         return false;
-    for (i32 i = 0; i < 4; i++) {
-        point q = p;
-        q.x = (i16)(q.x + (i == 0) - (i == 1));
-        q.y = (i16)(q.y + (i == 2) - (i == 3));
-        if (!cell_blocks(s, q.map, q.x, q.y, q.z, sight) && line_clear(s, from, q, sight))
+    point front[6];
+    const u32 n = cells_at_sides(grid_at(s, p), p, front);
+    for (u32 i = 0; i < n; i++)
+        if (!cell_blocks(s, front[i], sight) && line_clear(s, from, front[i], sight))
             return true;
-    }
     return false;
 }
 
 // --- cover: 0 none, 1 half, 2 three-quarters, 3 total ----------------------------------------------------------------
-static u8 creature_cover(session *s, point from, ent_id from_ent, ent *target, i32 tx, i32 ty)
+// Whether a creature could shelter the target at all, wherever exactly it stands.
+static bool may_shelter(session *s, ent *o, point from, ent_id from_ent, const ent *target)
 {
+    if (o->h.id == from_ent || o->h.id == target->h.id || o->dead || o->pos.map != from.map ||
+        o->h.id == target->mount || o->h.id == target->rider || o->carrier != 0)
+        return false;
+    const i32 n = space_of(s, o);
+    return iabs(o->pos.z - target->pos.z) < n || iabs(o->pos.z - from.z) < n;
+}
+
+static bool sheltered_by_somebody(session *s, point cell, point from, ent_id from_ent, const ent *target)
+{
+    FOR_ROWS(&s->w, TB_ENT, ent, o)
+        if (may_shelter(s, o, from, from_ent, target) &&
+            steps_between(grid_at(s, cell), o->pos, space_of(s, o), cell, 1) == 0)
+            return true;
+    return false;
+}
+
+static u8 creature_cover(session *s, point from, ent_id from_ent, ent *target, point to)
+{
+    const enum grid_kind g = grid_at(s, from);
+    const ray r = {.grid = g, .a = spot_of(g, from), .b = spot_of(g, to)};
     // Another creature in between grants Half Cover.
     FOR_ROWS(&s->w, TB_ENT, ent, o) {
-        if (o->h.id == from_ent || o->h.id == target->h.id || o->dead || o->pos.map != from.map ||
-            o->h.id == target->mount || o->h.id == target->rider || o->carrier != 0)
+        if (!may_shelter(s, o, from, from_ent, target))
             continue;
         const i32 n = space_of(s, o);
-        if (iabs(o->pos.z - target->pos.z) >= n && iabs(o->pos.z - from.z) >= n)
-            continue;
-        for (i32 y = 0; y < n; y++)
-            for (i32 x = 0; x < n; x++) {
-                const i32 cx = o->pos.x + x, cy = o->pos.y + y;
-                if ((cx == from.x && cy == from.y) || (cx == tx && cy == ty))
-                    continue;
-                if (crosses_cell(2 * from.x + 1, 2 * from.y + 1, 2 * tx + 1, 2 * ty + 1, cx, cy)) {
-                    const monster_def *m = o->kind == ENT_OBJECT ? stat_block(s, o) : nullptr;
-                    return m != nullptr && m->size >= size_of(s, target) + 1 ? 2 : 1;
-                }
+        for (u32 i = 0; i < space_size(g, n); i++) {
+            const point c = space_cell(g, o->pos, n, i);
+            if ((c.x == from.x && c.y == from.y) || (c.x == to.x && c.y == to.y))
+                continue;
+            if (crosses(outline_of(g), r.a, r.b, spot_of(g, c))) {
+                const monster_def *m = o->kind == ENT_OBJECT ? stat_block(s, o) : nullptr;
+                return m != nullptr && m->size >= size_of(s, target) + 1 ? 2 : 1;
             }
+        }
     }
+    spot one, other; // so do two of them side by side, if the line runs along the side between their hexagons
+    for (i32 i = 0; g != GRID_SQUARE && next_seam(&r, &i, &one, &other);)
+        if (sheltered_by_somebody(s, cell_of(g, one, from.map), from, from_ent, target) &&
+            sheltered_by_somebody(s, cell_of(g, other, from.map), from, from_ent, target))
+            return 1;
     return 0;
 }
 
@@ -262,42 +323,43 @@ u8 cover_between(session *s, point from, ent_id from_ent, ent *target)
         return 3;
     if (from.map == 0)
         return 0;
-    const i32 n = space_of(s, target);
-    const bool zones = any_blocking_zone(s, false);
+    const enum grid_kind g = grid_at(s, from);
+    const outline *o = outline_of(g);
     ent *shooter = E(s, from_ent);
-    const i32 fn = shooter != nullptr ? space_of(s, shooter) : 1;
+    const i32 n = space_of(s, target), fn = shooter != nullptr ? space_of(s, shooter) : 1;
+    ray r = {.grid = g, .map = from.map, .z = from.z, .dz = target->pos.z - from.z,
+             .zones = any_blocking_zone(s, false)};
     u8 best = 3;
     // The attacker uses its most favorable cell and corner; the target its most exposed cell.
-    for (i32 fy = 0; fy < fn && best > 0; fy++)
-        for (i32 fx = 0; fx < fn && best > 0; fx++) {
-            const point f = {.x = (i16)(from.x + fx), .y = (i16)(from.y + fy), .z = from.z, .map = from.map};
-            for (i32 ty = 0; ty < n && best > 0; ty++)
-                for (i32 tx = 0; tx < n && best > 0; tx++) {
-                    const point t = {.x = (i16)(target->pos.x + tx), .y = (i16)(target->pos.y + ty),
-                                     .z = target->pos.z, .map = from.map};
-                    if (f.x == t.x && f.y == t.y) {
-                        best = 0;
-                        break;
-                    }
-                    i32 fewest = 4;
-                    for (i32 c = 0; c < 4 && fewest > 0; c++) {
-                        const i32 ox = 2 * f.x + (c & 1) * 2, oy = 2 * f.y + (c >> 1) * 2;
-                        i32 blocked = 0;
-                        for (i32 k = 0; k < 4; k++)
-                            blocked += !trace(s, from.map, ox, oy, f.z, 2 * t.x + (k & 1) * 2,
-                                              2 * t.y + (k >> 1) * 2, t.z, false, f, t, zones);
-                        fewest = imin(fewest, blocked);
-                    }
-                    u8 cover = fewest == 0 ? 0 : fewest <= 2 ? 1 : fewest == 3 ? 2 : 3;
-                    if (cover == 3 && line_clear(s, f, t, false))
-                        cover = 2;
-                    if (cover < 2)
-                        cover = (u8)imax(cover, creature_cover(s, f, from_ent, target, t.x, t.y));
-                    best = (u8)imin(best, cover);
+    for (u32 i = 0; i < space_size(g, fn) && best > 0; i++) {
+        const point f = space_cell(g, from, fn, i);
+        for (u32 j = 0; j < space_size(g, n) && best > 0; j++) {
+            const point t = space_cell(g, target->pos, n, j);
+            if (f.x == t.x && f.y == t.y) {
+                best = 0;
+                break;
+            }
+            const spot a = spot_of(g, f), b = spot_of(g, t);
+            u32 fewest = o->corners;
+            for (u32 c = 0; c < o->corners && fewest > 0; c++) {
+                u32 blocked = 0;
+                r.a = (spot){a.x + o->corner[c][0], a.y + o->corner[c][1]};
+                for (u32 k = 0; k < o->corners && blocked < fewest; k++) {
+                    r.b = (spot){b.x + o->corner[k][0], b.y + o->corner[k][1]};
+                    blocked += !trace(s, &r, f, t);
                 }
+                fewest = umin(fewest, blocked);
+            }
+            u8 cover = fewest == 0 ? 0 : fewest <= o->corners / 2 ? 1 : fewest < o->corners ? 2 : 3;
+            if (cover == 3 && line_clear(s, f, t, false))
+                cover = 2;
+            if (cover < 2)
+                cover = (u8)imax(cover, creature_cover(s, f, from_ent, target, t));
+            best = (u8)imin(best, cover);
         }
+    }
     const terrain_def *own = terrain_at(s, target->pos);
-    if (own != nullptr && own->cover > best && own->cover < 3 && point_distance(from, target->pos) > FT)
+    if (own != nullptr && own->cover > best && own->cover < 3 && point_distance(s, from, target->pos) > FT)
         best = own->cover;
     FOR_ROWS(&s->w, TB_ZONE, zone, z) {
         const zone_def *d = db_zone(s->db, z->def);
@@ -313,74 +375,67 @@ u8 cover_between(session *s, point from, ent_id from_ent, ent *target)
 }
 
 // --- areas of effect -------------------------------------------------------------------------------------------------
+// Cells belong to an area if their middles do. A cone is as wide as it is long at every point; on hexagons that is all
+// within a sixth of a circle, counted in steps.
 bool area_has_cell(session *s, const area_inst *a, point p)
 {
     if (a->shape == AREA_MAP)
         return a->origin.map == p.map;
     if (a->origin.map == 0 || a->origin.map != p.map)
         return false;
-    for (u32 i = 0; a->gaps != nullptr && i < a->gaps->n_gaps; i++) {
-        const opening g = a->gaps->gaps[i];
-        if (p.x >= g.x && p.x < g.x + g.cells && p.y >= g.y && p.y < g.y + g.cells)
+    for (u32 i = 0; a->gaps != nullptr && i < a->gaps->n_gaps; i++)
+        if (gap_has_cell(s, a->gaps, a->gaps->gaps[i], p))
             return false;
-    }
     const point o = a->origin;
-    // Offsets from the point of origin to the cell's center, in half cells.
-    const i32 ox = 2 * o.x + 1 - o.corner, oy = 2 * o.y + 1 - o.corner;
-    const i32 vx = 2 * p.x + 1 - ox, vy = 2 * p.y + 1 - oy, vz = 2 * (p.z - o.z);
-    const i32 r = 2 * a->size / FT; // size in half cells
+    const enum grid_kind g = grid_at(s, o);
+    // From the point of origin to the middle of the cell, and the way the area points; lengths are in half cells.
+    const spot v = from_to(spot_of(g, o), middle_of(g, p)), d = bearing(g, a->dir_x, a->dir_y);
+    const i32 r = 2 * a->size / FT, vz = 2 * (p.z - o.z);
+    const i64 unit = unit2(g), v2 = dot(g, v, v), d2 = dot(g, d, d), along = dot(g, v, d), aside = cross(v, d);
     switch (a->shape) {
     case AREA_NONE: return p.x == o.x && p.y == o.y;
     case AREA_MAP: return true;
-    case AREA_SPHERE: return vx * vx + vy * vy + vz * vz <= r * r;
+    case AREA_SPHERE: return v2 + unit * vz * vz <= unit * r * r;
     case AREA_CYLINDER:
-        return vx * vx + vy * vy <= r * r && p.z >= o.z - 1 && (p.z - o.z) * FT < imax(a->width, FT);
+        return v2 <= unit * r * r && p.z >= o.z - 1 && (p.z - o.z) * FT < imax(a->width, FT);
     case AREA_CUBE: {
         const i32 n = imax(a->size / FT, 1);
-        const i32 half = (n - 1 + o.corner) / 2; // around the point, as far as an even number of cells allows
-        i32 x0 = o.x - half, y0 = o.y - half;
-        if (a->dir_x != 0 || a->dir_y != 0) {
-            // The origin lies on a face: the cube extends away from it, centered sideways.
-            x0 = a->dir_x > 0 ? o.x + 1 : a->dir_x < 0 ? o.x - n : o.x - n / 2;
-            y0 = a->dir_y > 0 ? o.y + 1 : a->dir_y < 0 ? o.y - n : o.y - n / 2;
-        }
-        return p.x >= x0 && p.x < x0 + n && p.y >= y0 && p.y < y0 + n && p.z >= o.z - (n - 1) / 2 &&
-               p.z <= o.z + n;
+        if (p.z < o.z - (n - 1) / 2 || p.z > o.z + n)
+            return false;
+        if (d2 == 0)
+            return block_has(g, o, n, p);
+        // The origin lies on a face: the cube extends away from it, centered sideways.
+        if (g != GRID_SQUARE)
+            return along > 0 && along * along <= unit * 4 * n * n * d2 && aside * aside <= n * n * d2;
+        const i32 x0 = a->dir_x > 0 ? o.x + 1 : a->dir_x < 0 ? o.x - n : o.x - n / 2;
+        const i32 y0 = a->dir_y > 0 ? o.y + 1 : a->dir_y < 0 ? o.y - n : o.y - n / 2;
+        return p.x >= x0 && p.x < x0 + n && p.y >= y0 && p.y < y0 + n;
     }
     case AREA_CONE: {
-        const i64 dx = a->dir_x, dy = a->dir_y, len2 = dx * dx + dy * dy;
-        const i64 dot = vx * dx + vy * dy, cross = vx * dy - vy * dx;
-        if (dot <= 0 || dot * dot > (i64)r * r * len2)
+        const i64 side = aside < 0 ? -aside : aside;
+        if (along <= 0 || iabs(vz) * 2 > (i32)isqrt((u32)(v2 / unit)) + 2)
             return false;
+        if (g != GRID_SQUARE)
+            return sixths(v) <= 3 * r && 3 * side <= along;
         // Width equals distance: |perpendicular| <= along / 2, with a quarter-cell of tolerance.
-        const i64 side = cross < 0 ? -cross : cross;
-        return 2 * side <= dot + (i64)isqrt((u32)len2) / 2 && 
-               iabs(vz) * 2 <= (i32)isqrt((u32)(vx * vx + vy * vy)) + 2;
+        return along * along <= (i64)r * r * d2 && 2 * side <= along + (i64)isqrt((u32)d2) / 2;
     }
     case AREA_LINE: {
-        const i64 dx = a->dir_x, dy = a->dir_y, len2 = dx * dx + dy * dy;
-        const i64 dot = vx * dx + vy * dy, cross = vx * dy - vy * dx;
-        if (dot <= 0 || dot * dot > (i64)r * r * len2)
-            return false;
-        const i64 w = imax(a->width, FT) / FT; // half the width, in half cells
-        return cross * cross <= w * w * len2 && iabs(vz) <= 2;
+        const i64 w = imax(a->width, FT) / FT; // half the width
+        return along > 0 && along * along <= unit * r * r * d2 && aside * aside <= w * w * d2 && iabs(vz) <= 2;
     }
     case AREA_WALL: { // from the origin along the direction
-        const i64 dx = a->dir_x, dy = a->dir_y, len2 = imax((i32)(dx * dx + dy * dy), 1);
-        const i64 dot = vx * dx + vy * dy, cross = vx * dy - vy * dx;
-        const i64 w = imax(a->thick, FT) / FT; // half the thickness, in half cells
-        return dot >= 0 && dot * dot < (i64)r * r * len2 && cross * cross <= w * w * len2 &&
-               p.z >= o.z && (p.z - o.z) * FT < imax(a->width, FT);
+        const i64 w = imax(a->thick, FT) / FT, len2 = i64_max(d2, 1); // half the thickness
+        return along >= 0 && along * along < unit * r * r * len2 && aside * aside <= w * w * len2 && p.z >= o.z &&
+               (p.z - o.z) * FT < imax(a->width, FT);
     }
     case AREA_RING: { // the outermost cells of a circle
-        const i32 d2 = vx * vx + vy * vy, inner = imax(r - 2 * ceil_div(imax(a->thick, FT), FT), 0);
-        return d2 <= r * r && d2 > inner * inner && p.z >= o.z && (p.z - o.z) * FT < imax(a->width, FT);
+        const i64 inner = imax(r - 2 * ceil_div(imax(a->thick, FT), FT), 0);
+        return v2 <= unit * r * r && v2 > unit * inner * inner && p.z >= o.z && (p.z - o.z) * FT < imax(a->width, FT);
     }
     case AREA_EMANATION: {
         ent *h = E(s, a->host);
-        const i32 n = h != nullptr ? space_of(s, h) : 1;
-        const i32 dx = gap(o.x, n, p.x, 1), dy = gap(o.y, n, p.y, 1), dz = gap(o.z, n, p.z, 1);
-        return imax(imax(dx, dy), dz) * FT <= a->size;
+        return steps_apart(g, o, h != nullptr ? space_of(s, h) : 1, p, 1) * FT <= a->size;
     }
     }
     return false;
@@ -394,18 +449,18 @@ bool area_has_entity(session *s, const area_inst *a, ent *e)
         return true;
     if (e->pos.map == 0) // areas without a grid: only what is attached to a creature is certain
         return a->shape == AREA_EMANATION && a->host != e->h.id && a->host != 0;
+    const enum grid_kind g = grid_at(s, e->pos);
     const i32 n = space_of(s, e);
     for (i32 z = 0; z < n; z++)
-        for (i32 y = 0; y < n; y++)
-            for (i32 x = 0; x < n; x++) {
-                const point p = {.x = (i16)(e->pos.x + x), .y = (i16)(e->pos.y + y),
-                                 .z = (i16)(e->pos.z + z), .map = e->pos.map};
-                if (!area_has_cell(s, a, p))
-                    continue;
-                // Total Cover from the point of origin excludes a location.
-                if (a->shape == AREA_WALL || a->shape == AREA_RING || line_clear(s, a->origin, p, false))
-                    return true;
-            }
+        for (u32 i = 0; i < space_size(g, n); i++) {
+            point p = space_cell(g, e->pos, n, i);
+            p.z = (i16)(p.z + z);
+            if (!area_has_cell(s, a, p))
+                continue;
+            // Total Cover from the point of origin excludes a location.
+            if (a->shape == AREA_WALL || a->shape == AREA_RING || line_clear(s, a->origin, p, false))
+                return true;
+        }
     return false;
 }
 
@@ -462,7 +517,7 @@ u8 light_at(session *s, point p)
                     continue; // magical darkness swallows weaker light
                 u8 lit = 0;
                 if (shines && line_clear(s, z->pos, p, false))
-                    shine(point_distance(z->pos, p), d->light_bright, d->light_dim, &lit);
+                    shine(point_distance(s, z->pos, p), d->light_bright, d->light_dim, &lit);
                 if (d->lit > lit) {
                     const area_inst a = zone_area(s, z);
                     if (area_has_cell(s, &a, p))
@@ -501,9 +556,8 @@ u8 light_at(session *s, point p)
                 dim = imax(dim, m);
             }
         }
-        if (bright + dim > 0 && point_distance(e->pos, p) <= bright + dim &&
-            line_clear(s, e->pos, p, false))
-            shine(point_distance(e->pos, p), bright, dim, &level);
+        if (bright + dim > 0 && point_distance(s, e->pos, p) <= bright + dim && line_clear(s, e->pos, p, false))
+            shine(point_distance(s, e->pos, p), bright, dim, &level);
         if (level >= 3)
             break;
     }
@@ -524,7 +578,7 @@ bool in_sunlight(session *s, ent *e)
         if (db_has_tag(s->db, z->def, sun)) {
             const zone_def *d = db_zone(s->db, z->def);
             const area_inst a = zone_area(s, z);
-            if (area_has_entity(s, &a, e) || point_distance(z->pos, p) <= d->light_bright + d->light_dim)
+            if (area_has_entity(s, &a, e) || point_distance(s, z->pos, p) <= d->light_bright + d->light_dim)
                 return true;
         }
     FOR_ROWS(&s->w, TB_EFFECT, effect, f)
@@ -559,13 +613,14 @@ bool in_sight_line(session *s, ent *a, ent *b)
 {
     if (!same_map(a, b))
         return false;
+    const enum grid_kind g = grid_at(s, a->pos);
     const i32 an = space_of(s, a), bn = space_of(s, b);
-    for (i32 i = 0; i < an * an; i++) {
-        const point p = {.x = (i16)(a->pos.x + i % an), .y = (i16)(a->pos.y + i / an),
-                         .z = (i16)(a->pos.z + an - 1), .map = a->pos.map};
-        for (i32 k = 0; k < bn * bn; k++) {
-            const point q = {.x = (i16)(b->pos.x + k % bn), .y = (i16)(b->pos.y + k / bn),
-                             .z = (i16)(b->pos.z + bn - 1), .map = b->pos.map};
+    for (u32 i = 0; i < space_size(g, an); i++) {
+        point p = space_cell(g, a->pos, an, i);
+        p.z = (i16)(p.z + an - 1);
+        for (u32 k = 0; k < space_size(g, bn); k++) {
+            point q = space_cell(g, b->pos, bn, k);
+            q.z = (i16)(q.z + bn - 1);
             if (line_clear(s, p, q, true))
                 return true;
         }
@@ -642,18 +697,16 @@ bool can_hear(session *s, ent *a, ent *b)
 }
 
 // --- occupancy -------------------------------------------------------------------------------------------------------
-static bool overlaps(session *s, ent *o, i32 x, i32 y, i32 z, i32 n)
+static bool overlaps(session *s, ent *o, point p, i32 n)
 {
-    const i32 on = space_of(s, o);
-    return o->pos.x < x + n && x < o->pos.x + on && o->pos.y < y + n && y < o->pos.y + on &&
-           o->pos.z < z + n && z < o->pos.z + on;
+    return steps_apart(grid_at(s, p), o->pos, space_of(s, o), p, n) == 0;
 }
 
 ent_id entity_at(session *s, point p, ent_id except)
 {
     FOR_ROWS(&s->w, TB_ENT, ent, o)
         if (o->h.id != except && !o->dead && o->pos.map == p.map && o->carrier == 0 &&
-            overlaps(s, o, p.x, p.y, p.z, 1))
+            overlaps(s, o, p, 1))
             return o->h.id;
     return 0;
 }
@@ -678,12 +731,13 @@ bool has_hold(session *s, ent *e, point p)
         if (!gear)
             return false;
     }
+    const enum grid_kind g = grid_at(s, p);
     const i32 n = space_of(s, e);
-    for (i32 y = -1; y <= n; y++)
-        for (i32 x = -1; x <= n; x++) {
-            if (x >= 0 && x < n && y >= 0 && y < n)
-                continue;
+    for (i32 y = -n; y <= n + 1; y++) // all around its space
+        for (i32 x = -n; x <= n + 1; x++) {
             const point q = {.x = (i16)(p.x + x), .y = (i16)(p.y + y), .z = p.z, .map = p.map};
+            if (steps_between(g, p, n, q, 1) != 1)
+                continue;
             const terrain_def *t = terrain_at(s, q);
             if (t != nullptr && (height_at(s, q) > p.z - 1 || (spider && t->blocks_move)))
                 return true;
@@ -726,7 +780,7 @@ bool on_other_plane(session *s, ent *a, ent *b) { return has_flag(s, a, FL_ETHER
 bool cuts_corner(session *s, ent *e, point to)
 {
     const point from = e->pos;
-    if (from.x == to.x || from.y == to.y)
+    if (from.x == to.x || from.y == to.y || grid_at(s, from) != GRID_SQUARE) // hexagons share sides with all neighbors
         return false;
     const point a = {.x = to.x, .y = from.y, .z = from.z, .map = from.map};
     const point b = {.x = from.x, .y = to.y, .z = from.z, .map = from.map};
@@ -750,29 +804,29 @@ bool can_stand(session *s, ent *e, point p, bool ignore_creatures)
 {
     if (p.map == 0 || p.map == MAP_ELSEWHERE)
         return true;
+    const enum grid_kind g = grid_at(s, p);
     const i32 n = space_of(s, e);
     const bool ghost = has_flag(s, e, FL_INCORPOREAL), glides = has_tagged_effect(s, e, "earth_glide");
-    for (i32 y = 0; y < n; y++)
-        for (i32 x = 0; x < n; x++) {
-            const cell *c = map_cell(&s->w, p.map, p.x + x, p.y + y);
-            if (c == nullptr)
+    for (u32 i = 0; i < space_size(g, n); i++) {
+        const point q = space_cell(g, p, n, i);
+        const cell *c = map_cell(&s->w, q.map, q.x, q.y);
+        if (c == nullptr)
+            return false;
+        const terrain_def *t = DB_GET(s->db, terrain, s->db->enum_def[K_TERRAIN][c->terrain]);
+        if ((t->blocks_move && !ghost && !(t->earth && glides)) || p.z < c->height)
+            return false;
+        FOR_ROWS(&s->w, TB_ZONE, zone, z) {
+            const zone_def *d = db_zone(s->db, z->def);
+            if (!d->blocks_move && !d->confines)
+                continue;
+            const area_inst a = zone_barrier(s, z);
+            const bool there = area_has_cell(s, &a, q);
+            if (there ? !d->blocks_move : !d->confines)
+                continue;
+            if (area_has_entity(s, &a, e) != there && zone_affects(s, z, e))
                 return false;
-            const terrain_def *t = DB_GET(s->db, terrain, s->db->enum_def[K_TERRAIN][c->terrain]);
-            if ((t->blocks_move && !ghost && !(t->earth && glides)) || p.z < c->height)
-                return false;
-            const point q = {.x = (i16)(p.x + x), .y = (i16)(p.y + y), .z = p.z, .map = p.map};
-            FOR_ROWS(&s->w, TB_ZONE, zone, z) {
-                const zone_def *d = db_zone(s->db, z->def);
-                if (!d->blocks_move && !d->confines)
-                    continue;
-                const area_inst a = zone_barrier(s, z);
-                const bool there = area_has_cell(s, &a, q);
-                if (there ? !d->blocks_move : !d->confines)
-                    continue;
-                if (area_has_entity(s, &a, e) != there && zone_affects(s, z, e))
-                    return false;
-            }
         }
+    }
     if (ignore_creatures)
         return true;
     const bool tiny = size_of(s, e) == SZ_TINY;
@@ -780,10 +834,10 @@ bool can_stand(session *s, ent *e, point p, bool ignore_creatures)
         if (o->h.id == e->h.id || o->dead || o->pos.map != p.map || o->h.id == e->mount ||
             o->h.id == e->rider || o->carrier != 0 || o->h.id == e->carrier)
             continue;
-        if (!overlaps(s, o, p.x, p.y, p.z, n) || on_other_plane(s, e, o))
+        if (!overlaps(s, o, p, n) || on_other_plane(s, e, o))
             continue;
         if (tiny && size_of(s, o) == SZ_TINY)
-            continue; // four Tiny creatures share a square
+            continue; // four Tiny creatures share a cell
         if (has_flag(s, o, FL_SHARED_SPACE) || has_flag(s, e, FL_SHARED_SPACE))
             continue;
         return false;
@@ -793,12 +847,13 @@ bool can_stand(session *s, ent *e, point p, bool ignore_creatures)
 
 point nearest_free(session *s, ent *e, point p)
 {
+    const enum grid_kind g = grid_at(s, p);
     for (i32 r = 0; r <= 12; r++)
         for (i32 dy = -r; dy <= r; dy++)
             for (i32 dx = -r; dx <= r; dx++) {
-                if (imax(iabs(dx), iabs(dy)) != r)
-                    continue;
                 point q = {.x = (i16)(p.x + dx), .y = (i16)(p.y + dy), .z = p.z, .map = p.map};
+                if (cells_apart(g, p, q) != r)
+                    continue;
                 q.z = (i16)imax(q.z, height_at(s, q));
                 if (can_stand(s, e, q, false))
                     return q;

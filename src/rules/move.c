@@ -189,20 +189,39 @@ static bool approaches_fear(session *s, ent *e, point to)
         ent *src = E(s, f->source);
         if (src == nullptr || src->h.id == e->h.id || !same_map(src, e))
             continue;
-        if (point_distance(src->pos, to) < point_distance(src->pos, e->pos))
+        if (point_distance(s, src->pos, to) < point_distance(s, src->pos, e->pos))
             return true;
     }
     return false;
 }
 
-static void track_straight(ent *e, i32 dx, i32 dy)
+// How many sixths of a circle lie between two of the ways to go on hexagons, numbered from 1. Straight up or down is 7.
+static i32 turns_between(i32 a, i32 b)
 {
-    if (e->turn.dir_x == dx && e->turn.dir_y == dy) {
-        e->turn.straight += STEP;
+    const i32 d = iabs(a - b);
+    return a == b ? 0 : a == 7 || b == 7 ? 3 : imin(d, 6 - d);
+}
+
+static void track_straight(turn_state *t, enum grid_kind g, point from, point to)
+{
+    if (g != GRID_SQUARE) {
+        // Between two of the six ways lies another straight one, along which every second step turns by a sixth and
+        // back. `dir_x` is the way of the last step and `dir_y` that of the one before, from 1.
+        const i32 way = from.x == to.x && from.y == to.y ? 7 : side_crossed(g, from, to) + 1;
+        const bool goes_on = t->straight >= 2 * STEP && way == t->dir_y;
+        const bool second = t->straight >= STEP && t->dir_x > 0 && turns_between(way, t->dir_x) <= 1;
+        t->straight = (i16)(goes_on ? t->straight + STEP : second ? 2 * STEP : STEP);
+        t->dir_y = t->dir_x;
+        t->dir_x = (i8)way;
+        return;
+    }
+    const i32 dx = to.x - from.x, dy = to.y - from.y;
+    if (t->dir_x == dx && t->dir_y == dy) {
+        t->straight += STEP;
     } else {
-        e->turn.dir_x = (i8)dx;
-        e->turn.dir_y = (i8)dy;
-        e->turn.straight = STEP;
+        t->dir_x = (i8)dx;
+        t->dir_y = (i8)dy;
+        t->straight = STEP;
     }
 }
 
@@ -268,7 +287,7 @@ status move_along(session *s, ent_id who, const point *path, u32 n, enum move_mo
             break;
         if (in_combat)
             e->turn.moved = (i16)(e->turn.moved + cost);
-        track_straight(e, to.x - from.x, to.y - from.y);
+        track_straight(&e->turn, grid_of(&s->w, to.map), from, to);
         e->flying = fly;
         e->climbing = climb && to.z > height_at(s, to);
         EMIT(s, MOVED, moved, 0, .who = who, .from = pub(from), .to = pub(to), .cost = cost,
@@ -348,6 +367,18 @@ status keep_saddle(session *s, ent_id rider, bool gone, bool *stays)
     return *stays && !gone ? DND_OK : leave_mount(s, rider, !*stays);
 }
 
+// The way straight away from a place; on squares one of eight.
+static void away_from(enum grid_kind g, point from, point p, i32 *dx, i32 *dy)
+{
+    direction_to(g, from, 1, p, dx, dy);
+    if (g == GRID_SQUARE && iabs(*dx) >= 2 * iabs(*dy))
+        *dy = 0;
+    else if (g == GRID_SQUARE && iabs(*dy) >= 2 * iabs(*dx))
+        *dx = 0;
+    if (*dx == 0 && *dy == 0)
+        *dx = 1; // the same space: pick a direction
+}
+
 status push_entity(session *s, ent_id who, point from, i32 feet, bool toward)
 {
     ent *e = E(s, who);
@@ -368,23 +399,20 @@ status push_entity(session *s, ent_id who, point from, i32 feet, bool toward)
             feet -= 10;
         }
     }
-    for (i32 i = 0; i < feet / STEP; i++) {
+    const enum grid_kind g = grid_of(&s->w, from.map);
+    point start = e->pos, to = start; // where its way begins, where it has got
+    for (i32 i = 0, gone = 0; i < feet / STEP; i++) {
         e = E(s, who);
-        i32 dx = e->pos.x - from.x, dy = e->pos.y - from.y;
-        if (toward) {
-            if (imax(iabs(dx), iabs(dy)) <= 1)
-                break;
-            dx = -dx;
-            dy = -dy;
+        if (toward && cells_apart(g, from, e->pos) <= 1)
+            break;
+        if (g == GRID_SQUARE || e->pos.x != to.x || e->pos.y != to.y) { // on squares every step is aimed anew
+            start = e->pos;
+            gone = 0;
         }
-        if (dx == 0 && dy == 0)
-            dx = 1; // same space: pick a direction
-        if (iabs(dx) >= 2 * iabs(dy))
-            dy = 0;
-        else if (iabs(dy) >= 2 * iabs(dx))
-            dx = 0;
-        point to = {.x = (i16)(e->pos.x + isign(dx)), .y = (i16)(e->pos.y + isign(dy)), .z = e->pos.z,
-                    .map = e->pos.map};
+        i32 dx, dy;
+        away_from(g, from, start, &dx, &dy);
+        to = ahead(g, start, toward ? -dx : dx, toward ? -dy : dy, ++gone);
+        to.z = e->pos.z;
         const i32 ground = height_at(s, to);
         if (ground == to.z + 1)
             break; // a ledge stops the creature

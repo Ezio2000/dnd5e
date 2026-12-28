@@ -27,9 +27,9 @@ typedef struct row_hdr {
 } row_hdr;
 
 typedef struct point {
-    i16 x, y, z; // cells; z counts 5-foot levels above the map's zero plane
+    i16 x, y, z; // cells: column and row; z counts 5-foot levels above the map's zero plane
     u8 map;      // 0 = no grid ("theater of the mind"): everyone there is near everyone else
-    u8 corner;   // areas: the point is the cell's low corner instead of its center
+    u8 corner;   // areas: the point is a corner of the cell instead of its center, see spot_of()
 } point;
 
 constexpr u8 MAP_ELSEWHERE = 0xFF; // banished, on another plane, inside a swallower...
@@ -368,6 +368,10 @@ typedef struct cell {
     u8 flags;
 } cell;
 
+// What the cells of a map look like, see grid.h. Each map has its own kind.
+enum grid_kind : u8 { GRID_SQUARE = DND_GRID_SQUARE, GRID_HEX, GRID_HEX_FLAT, GRID_COUNT };
+static_assert((int)GRID_HEX == DND_GRID_HEX && (int)GRID_HEX_FLAT == DND_GRID_HEX_FLAT);
+
 typedef struct map_rec {
     u32 first;       // offset into the cell table
     u16 w, h;
@@ -375,7 +379,9 @@ typedef struct map_rec {
     bool lair;
     bool strong_wind, heavy_rain, underwater, sunlit;
     u8 used;
+    enum grid_kind grid;
 } map_rec;
+static_assert(sizeof(map_rec) == 16); // no padding, and games saved when all maps had squares still load
 
 enum table_id : u8 {
     TB_ENT, TB_ITEM, TB_EFFECT, TB_ZONE, TB_CAST, TB_KNOWN, TB_USE, TB_CHOICE, TB_CELL, TB_COUNT
@@ -459,7 +465,7 @@ void row_free(world *w, enum table_id t, u32 id);
              var = nullptr)
 
 // --- maps ------------------------------------------------------------------------------------------------------------
-[[nodiscard]] status map_create(world *w, u8 map, u16 width, u16 height, u8 terrain, u8 light);
+[[nodiscard]] status map_create(world *w, u8 map, enum grid_kind grid, u16 width, u16 height, u8 terrain, u8 light);
 [[nodiscard]] const cell *map_cell(const world *w, u8 map, i32 x, i32 y); // nullptr outside
 [[nodiscard]] cell *edit_cell(world *w, u8 map, i32 x, i32 y);            // the only way to change one
 [[nodiscard]] const map_rec *map_info(const world *w, u8 map); // elsewhere: a featureless one

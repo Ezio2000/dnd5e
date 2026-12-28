@@ -60,6 +60,8 @@ static const struct {
     {DND_CMD_TRAVEL, "pace", "fast", FA, 2, false},
     {DND_CMD_MAP, "light", "dark", FC, 1, false}, {DND_CMD_MAP, "light", "dim", FC, 2, false},
     {DND_CMD_MAP, "light", "bright", FC, 3, false},
+    {DND_CMD_MAP, "grid", "square", FD, DND_GRID_SQUARE, false}, {DND_CMD_MAP, "grid", "hex", FD, DND_GRID_HEX, false},
+    {DND_CMD_MAP, "grid", "hex_flat", FD, DND_GRID_HEX_FLAT, false},
     {DND_CMD_READY, "when", "manual", FB, 0, false}, {DND_CMD_READY, "when", "approach", FB, 1, false},
     {DND_CMD_READY, "when", "attack", FB, 2, false}, {DND_CMD_READY, "when", "cast", FB, 3, false},
     {DND_CMD_READY, "when", "move", FB, 4, false},

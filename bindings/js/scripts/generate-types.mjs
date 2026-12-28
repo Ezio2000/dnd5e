@@ -31,8 +31,16 @@ export type EffectId = number;
 export type ZoneId = number;
 /** Id of a rule element, such as 'fireball' or 'goblin_warrior'. */
 export type DefinitionId = string;
-/** Cell x, cell y, elevation in 5-foot steps, map. The last two may be left out where the engine can tell. */
+/**
+ * Column and row of a cell, elevation in 5-foot steps, map. The last two may be left out where the engine can tell.
+ * Areas may be centered on a corner of the cell: 1 is the low corner of a square or the upper one of a hexagon (the left
+ * one on a \`hex_flat\` map), 2 the lower (right) one of a hexagon.
+ */
 export type Point = [x: number, y: number, z?: number, map?: number, corner?: number];
+/**
+ * As one would point on the map; the length doesn't matter. On hexagons x counts half cells and y rows (columns and half
+ * cells on a \`hex_flat\` map): [1, 0], [1, 1], [-1, 1], [-1, 0], [-1, -1] and [1, -1] lead from a \`hex\` cell to its neighbors.
+ */
 export type Direction = [dx: number, dy: number];
 export type Answer = boolean | number | string | Array<number | string>;
 /**

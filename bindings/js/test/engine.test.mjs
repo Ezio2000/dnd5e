@@ -27,6 +27,24 @@ test('commands return events, refusals change nothing', () => {
   s.dispose();
 });
 
+test('every map has a grid of its own', () => {
+  const s = engine.createSession({ seed: 1 });
+  for (const [map, grid] of [[1, undefined], [2, 'hex'], [3, 'hex_flat']]) s.call({ op: 'map', map, width: 20, height: 20, grid });
+  assert.deepEqual([1, 2, 3].map((map) => s.call({ op: 'map_info', map }).grid), ['square', 'hex', 'hex_flat']);
+  const [a, b] = [[5, 5], [9, 10]].map((at) => s.call({ op: 'spawn', monster: 'knight', at }).events.at(-1).who);
+  const feet = [1, 2, 3].map((map) => {
+    for (const [target, x, y] of [[a, 5, 5], [b, 9, 10]]) s.call({ op: 'teleport', target, to: [x, y, 0, map] });
+    return s.call({ op: 'distance', actor: a, target: b }).feet;
+  });
+  assert.deepEqual(feet, [25, 30, 35]);
+  const copy = engine.createSession({ seed: 9 });
+  copy.load(s.save());
+  assert.equal(copy.hash, s.hash);
+  assert.equal(copy.call({ op: 'map_info', map: 2 }).grid, 'hex');
+  assert.equal(s.call({ op: 'map', map: 4, width: 5, height: 5, grid: 'triangle' }).error.parameter, 'grid');
+  for (const session of [s, copy]) session.dispose();
+});
+
 test('equal seeds give equal games, saved games go on where they stopped', () => {
   const play = (s) => {
     const { ogre, goblin } = arena(s);

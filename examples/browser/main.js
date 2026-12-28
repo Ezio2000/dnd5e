@@ -1,5 +1,6 @@
 // A small tactical client. It draws what the engine reports, offers what the engine offers and sends back clicks.
 import { Engine } from '../../bindings/js/src/index.js';
+import { GRIDS, angle, cellAt, center, corners, extent, heading, space } from '../shared/grid.js';
 import { narrate, pretty } from '../shared/narrator.js';
 import { playTurn, quickAnswer } from '../shared/tactics.js';
 
@@ -29,28 +30,41 @@ const isHero = (e) => e?.team === 1;
 
 // --- drawing ---------------------------------------------------------------------------------------------------------
 const canvas = $('map'), pen = canvas.getContext('2d');
-const SPACE = { tiny: 1, small: 1, medium: 1, large: 2, huge: 3, gargantuan: 4 };
 const GROUND = {
   wall: '#141210', undergrowth: '#36422e', rubble: '#4a443c', door_closed: '#6b4a2a', door_locked: '#5a3a22', door_open: '#46382a',
 };
-let terrain;
+const FLOOR = ['#3c3730', '#38332d', '#34302a'];
+let terrain, grid = 'square'; // every map has a grid of its own; this game has one map
 
-// An area as a path: cubes surround their point, walls and lines start from it, everything else is round.
-function outline(z) {
-  const [x, y] = z.position, size = (z.size / 5) * CELL, [dx, dy] = z.direction ?? [1, 0];
+const middle = (x, y) => center(grid, x, y).map((v) => v * CELL);
+
+// Cells as one path; `inset` makes them a little smaller.
+function outlineCells(cells, inset = 0) {
   pen.beginPath();
-  if (z.shape === 'cube') {
-    const half = Math.floor((z.size / 5 - 1) / 2);
-    pen.rect((x - half) * CELL, (y - half) * CELL, size, size);
+  for (const [x, y] of cells) {
+    const [cx, cy] = middle(x, y), scale = CELL - 2 * inset;
+    corners(grid).forEach(([dx, dy], i) => pen[i ? 'lineTo' : 'moveTo'](cx + dx * scale, cy + dy * scale));
+    pen.closePath();
+  }
+}
+
+// An area as a path: cubes surround their point, walls and lines start from it, everything else is round. A cell belongs
+// to it if its middle does.
+function outline(z) {
+  const [cx, cy] = middle(...z.position), n = z.size / 5, size = n * CELL, turn = angle(grid, z.direction ?? [1, 0]);
+  pen.beginPath();
+  if (z.shape === 'cube') { // an even number of cells reaches one further to the right and below
+    const low = (n % 2 === 0 ? (n - 1) / 2 : n / 2) * CELL;
+    pen.rect(cx - low, cy - low, size, size);
     return;
   }
-  const cx = (x + .5) * CELL, cy = (y + .5) * CELL, angle = Math.atan2(dy, dx);
   if (z.shape === 'cone') {
+    const half = grid === 'square' ? .46 : Math.PI / 6;
     pen.moveTo(cx, cy);
-    pen.arc(cx, cy, size, angle - .46, angle + .46);
+    pen.arc(cx, cy, size, turn - half, turn + half);
     pen.closePath();
   } else if (z.shape === 'wall' || z.shape === 'line') {
-    const [ux, uy] = [Math.cos(angle), Math.sin(angle)], [sx, sy] = [-uy * CELL / 2, ux * CELL / 2];
+    const [ux, uy] = [Math.cos(turn), Math.sin(turn)], [sx, sy] = [-uy * CELL / 2, ux * CELL / 2];
     const [ax, ay] = [cx - ux * CELL / 2, cy - uy * CELL / 2], [bx, by] = [ax + ux * size, ay + uy * size];
     pen.moveTo(ax + sx, ay + sy);
     pen.lineTo(bx + sx, by + sy);
@@ -64,18 +78,22 @@ function outline(z) {
 }
 
 function draw() {
-  const scale = window.devicePixelRatio || 1;
-  canvas.width = COLUMNS * CELL * scale;
-  canvas.height = ROWS * CELL * scale;
+  const scale = window.devicePixelRatio || 1, [wide, high] = extent(grid, COLUMNS, ROWS);
+  canvas.width = Math.round(wide * CELL * scale);
+  canvas.height = Math.round(high * CELL * scale);
   pen.setTransform(scale, 0, 0, scale, 0, 0);
   for (let y = 0; y < ROWS; y++)
     for (let x = 0; x < COLUMNS; x++) {
       const kind = terrain.terrain_names[terrain.terrain[y * COLUMNS + x]];
-      pen.fillStyle = GROUND[kind] ?? ((x + y) % 2 ? '#38332d' : '#3c3730');
-      pen.fillRect(x * CELL, y * CELL, CELL, CELL);
+      const [along, across] = grid === 'hex_flat' ? [y, x] : [x, y]; // no two neighbors of the same shade
+      const shade = grid === 'square' ? (x + y) % 2 : (along + across + ((across & 1) + across) / 2) % 3;
+      pen.fillStyle = GROUND[kind] ?? FLOOR[shade];
+      outlineCells([[x, y]]);
+      pen.fill();
     }
   pen.fillStyle = 'rgb(216 178 92 / .16)';
-  for (const [x, y] of reachable) pen.fillRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2);
+  outlineCells(reachable, 1);
+  pen.fill();
   pen.fillStyle = 'rgb(140 120 210 / .22)';
   for (const z of state.zones) {
     outline(z);
@@ -85,11 +103,18 @@ function draw() {
 }
 
 function token(e) {
-  const n = SPACE[e.size] ?? 1, [x, y] = e.position;
-  const cx = (x + n / 2) * CELL, cy = (y + n / 2) * CELL, r = (n * CELL) / 2 - 4;
+  const cells = space(grid, e.position, e.size), middles = cells.map(([x, y]) => middle(x, y));
+  const [cx, cy] = [0, 1].map((k) => middles.reduce((sum, m) => sum + m[k], 0) / cells.length);
+  const r = (Math.sqrt(cells.length) * CELL) / 2 - 4, large = cells.length > 1;
   const down = e.dead || e.hp === 0;
   pen.globalAlpha = down ? .35 : 1;
   pen.fillStyle = isHero(e) ? '#2c4a66' : '#6b322a';
+  if (large) { // the ground it takes up
+    pen.globalAlpha /= 3;
+    outlineCells(cells, 1);
+    pen.fill();
+    pen.globalAlpha *= 3;
+  }
   pen.beginPath();
   pen.arc(cx, cy, r, 0, 7);
   pen.fill();
@@ -103,7 +128,8 @@ function token(e) {
   if (state.combat.turn === e.id) {
     pen.strokeStyle = '#d8b25c';
     pen.lineWidth = 2;
-    pen.strokeRect(x * CELL + 1, y * CELL + 1, n * CELL - 2, n * CELL - 2);
+    outlineCells(cells, 1);
+    pen.stroke();
   }
   if (candidates.includes(e.id)) {
     pen.strokeStyle = '#f2ecdf';
@@ -115,7 +141,7 @@ function token(e) {
     pen.setLineDash([]);
   }
   pen.fillStyle = '#f2ecdf';
-  pen.font = `600 ${n > 1 ? 20 : 15}px system-ui, sans-serif`;
+  pen.font = `600 ${large ? 20 : 15}px system-ui, sans-serif`;
   pen.textAlign = 'center';
   pen.textBaseline = 'middle';
   pen.fillText(down ? '✕' : isHero(e) ? nameOf(e.id)[0] : nameOf(e.id).split(' ').map((w) => w[0]).join('').slice(0, 2), cx, cy);
@@ -281,14 +307,14 @@ async function opponents() {
 canvas.onclick = (event) => {
   const box = canvas.getBoundingClientRect(), me = current();
   if (busy || !isHero(me)) return;
-  const x = Math.floor(((event.clientX - box.left) / box.width) * COLUMNS);
-  const y = Math.floor(((event.clientY - box.top) / box.height) * ROWS);
-  const hit = state.entities.find((e) => !e.dead && x >= e.position[0] && x < e.position[0] + SPACE[e.size]
-    && y >= e.position[1] && y < e.position[1] + SPACE[e.size]);
+  const [wide, high] = extent(grid, COLUMNS, ROWS);
+  const [x, y] = cellAt(grid, ((event.clientX - box.left) / box.width) * wide, ((event.clientY - box.top) / box.height) * high);
+  if (x < 0 || y < 0 || x >= COLUMNS || y >= ROWS) return;
+  const hit = state.entities.find((e) => !e.dead && space(grid, e.position, e.size).some(([i, j]) => i === x && j === y));
   if (aiming?.where === 'creature') {
     if (hit) perform({ ...aiming.request, target: hit.id });
   } else if (aiming) {
-    const direction = [Math.sign(x - me.position[0]), Math.sign(y - me.position[1])];
+    const direction = heading(grid, me.position, [x, y]);
     perform({ ...aiming.request, ...(aiming.fromSelf ? { direction } : {}), at: [x, y, 0, 1] });
   } else if (reachable.some(([cx, cy]) => cx === x && cy === y)) {
     perform({ op: 'move', actor: me.id, to: [x, y] });
@@ -311,7 +337,8 @@ async function begin() {
     for (const e of response.events) if (e.type === 'entity_added') names.set(e.who, e.name);
     return response.events.find((e) => e.type === 'entity_added')?.who;
   };
-  run({ op: 'map', map: 1, width: COLUMNS, height: ROWS, terrain: 'floor', light: 'bright' });
+  grid = $('grid').value;
+  run({ op: 'map', map: 1, width: COLUMNS, height: ROWS, terrain: 'floor', light: 'bright', grid });
   run({ op: 'terrain', terrain: 'wall', cells: [[11, 0], [11, 1], [11, 2], [11, 3], [11, 9], [11, 10], [12, 10], [13, 10]].map((c) => [...c, 0, 1]) });
   run({ op: 'terrain', terrain: 'undergrowth', cells: [[7, 5], [7, 6], [8, 5], [8, 6], [15, 7], [15, 8], [16, 7]].map((c) => [...c, 0, 1]) });
   for (const h of HEROES) {
@@ -326,11 +353,14 @@ async function begin() {
 }
 
 for (const name of Object.keys(FOES)) $('foes').append(element('option', name));
+for (const [value, name] of Object.entries(GRIDS)) $('grid').append(element('option', name, { value }));
+const wished = new URLSearchParams(location.search).get('grid');
+if (wished in GRIDS) $('grid').value = wished;
 try {
   engine = await Engine.create();
   $('restart').disabled = false;
   $('restart').onclick = begin;
-  $('foes').onchange = begin;
+  $('foes').onchange = $('grid').onchange = begin;
   window.addEventListener('resize', () => state && draw());
   await begin();
 } catch (error) {

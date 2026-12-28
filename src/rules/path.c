@@ -8,7 +8,7 @@ constexpr i32 STEP = 5;
 // What a creature brings to every step it takes and whatever could be in its way, looked up once.
 typedef struct obstacle {
     point pos;
-    i32 n;        // cells per side
+    i32 n;        // cells across
     bool solid;   // can't be passed
     bool slows;
     bool perilous; // can be entered, but nobody would unless told to
@@ -19,7 +19,9 @@ typedef struct zone_edge {
     bool blocks, confines, inside;
 } zone_edge;
 typedef struct walker {
-    i32 n;
+    enum grid_kind grid;
+    i32 n;        // cells across
+    u32 cells;    // that it takes up
     bool ghost, water_walk, fast_climb, sure_footed, crawls, ice_walk, earth_glide;
     bool swims, climbs;
     bool careful; // looks for a way on its own
@@ -55,6 +57,7 @@ static i32 grapple_drag(session *s, ent *e)
 static status walker_open(session *s, ent *e, walker *w)
 {
     *w = (walker){
+        .grid = grid_of(&s->w, e->pos.map),
         .n = space_of(s, e),
         .ghost = has_flag(s, e, FL_INCORPOREAL),
         .water_walk = has_flag(s, e, FL_WATER_WALK),
@@ -67,6 +70,7 @@ static status walker_open(session *s, ent *e, walker *w)
         .climbs = speed_of(s, e, MM_CLIMB) > 0,
         .drag = grapple_drag(s, e),
     };
+    w->cells = space_size(w->grid, w->n);
     const table_state *t = s->w.hdr->t;
     w->bytes = t[TB_ZONE].live * sizeof(zone_edge) + t[TB_ENT].live * sizeof(obstacle) + 1;
     w->mem = mem_realloc(&s->alloc, nullptr, 0, w->bytes);
@@ -100,23 +104,21 @@ static void walker_close(session *s, walker *w) { mem_free(&s->alloc, w->mem, w-
 
 static bool footprint_clear(session *s, const walker *w, point to, bool *difficult)
 {
-    for (i32 y = 0; y < w->n; y++)
-        for (i32 x = 0; x < w->n; x++) {
-            const point q = {.x = (i16)(to.x + x), .y = (i16)(to.y + y), .z = to.z, .map = to.map};
-            const terrain_def *t = terrain_at(s, q);
-            if (t == nullptr || (t->blocks_move && !w->ghost && !(t->earth && w->earth_glide)) || q.z < height_at(s, q))
+    for (u32 k = 0; k < w->cells; k++) {
+        const point q = space_cell(w->grid, to, w->n, k);
+        const terrain_def *t = terrain_at(s, q);
+        if (t == nullptr || (t->blocks_move && !w->ghost && !(t->earth && w->earth_glide)) || q.z < height_at(s, q))
+            return false;
+        for (u32 i = 0; i < w->n_edges; i++) {
+            const zone_edge *z = &w->edges[i];
+            if ((z->blocks || z->confines) && area_has_cell(s, &z->area, q) != z->inside &&
+                (z->inside ? z->confines : z->blocks))
                 return false;
-            for (u32 i = 0; i < w->n_edges; i++) {
-                const zone_edge *z = &w->edges[i];
-                if ((z->blocks || z->confines) && area_has_cell(s, &z->area, q) != z->inside &&
-                    (z->inside ? z->confines : z->blocks))
-                    return false;
-            }
         }
+    }
     for (u32 i = 0; i < w->n_obst; i++) {
         const obstacle *o = &w->obst[i];
-        if (!(o->pos.x < to.x + w->n && to.x < o->pos.x + o->n && o->pos.y < to.y + w->n &&
-              to.y < o->pos.y + o->n && o->pos.z < to.z + w->n && to.z < o->pos.z + o->n))
+        if (!spaces_meet(w->grid, o->pos, o->n, to, w->n) || o->pos.z >= to.z + w->n || to.z >= o->pos.z + o->n)
             continue;
         if (o->solid || (o->perilous && w->careful))
             return false;
@@ -134,13 +136,13 @@ static step_info step_cost(session *s, const walker *w, point from, point to, en
                        (to.z > height_at(s, to) || (to.z != from.z && from.z > height_at(s, from)));
     step_info r = {.cost = STEP, .mode = MM_WALK};
     const i32 dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
-    if (from.map != to.map || imax(imax(iabs(dx), iabs(dy)), iabs(dz)) != 1)
+    if (from.map != to.map || imax(cells_apart(w->grid, from, to), iabs(dz)) != 1)
         return r;
     bool difficult = false;
     if (!footprint_clear(s, w, to, &difficult))
         return r;
-    // Diagonal movement can't cut the corner of something that fills its space.
-    if (dx != 0 && dy != 0 && !w->ghost) {
+    // Diagonal movement can't cut the corner of something that fills its space. Hexagons know no diagonals.
+    if (dx != 0 && dy != 0 && !w->ghost && w->grid == GRID_SQUARE) {
         const point a = {.x = (i16)(from.x + dx), .y = from.y, .z = from.z, .map = from.map};
         const point b = {.x = from.x, .y = (i16)(from.y + dy), .z = from.z, .map = from.map};
         const terrain_def *ta = terrain_at(s, a), *tb = terrain_at(s, b);
@@ -346,18 +348,31 @@ static status survey_open(session *s, ent *e, const point *dest, enum move_mode 
     return DND_OK;
 }
 
-static i32 gap_cells(i32 a, i32 n, i32 b) { return a + n <= b ? b - (a + n) + 1 : b < a ? a - b : 0; }
-
 // Steps to the goal if nothing were in the way; 0 = there.
 static i32 steps_left(const survey *v, point p, const goal *g)
 {
     if (g == nullptr)
         return 0;
     const i32 n = g->within > 0 ? v->w.n : 1;
-    i32 gap = imax(gap_cells(p.x, n, g->at.x), gap_cells(p.y, n, g->at.y));
+    i32 gap = steps_between(v->w.grid, p, n, g->at, 1);
     if (v->layered)
-        gap = imax(gap, gap_cells(p.z, n, g->at.z));
+        gap = imax(gap, gap_between(p.z, n, g->at.z, 1));
     return imax(gap - g->within, 0);
+}
+
+// What makes a step less straight than another one that is just as long: on squares every diagonal, on hexagons, where
+// there are many ways of the same length, being more than half a cell off the direct line.
+static i32 detour(const survey *v, point p, point q, const goal *g)
+{
+    const i32 aslant = (q.x != p.x) + (q.y != p.y), up = v->layered && q.z != p.z;
+    if (v->w.grid == GRID_SQUARE)
+        return aslant + up - 1;
+    if (g == nullptr)
+        return (aslant != 0) + up - 1;
+    const spot from = spot_of(v->w.grid, v->e->pos);
+    const spot way = from_to(from, spot_of(v->w.grid, g->at)), here = from_to(from, spot_of(v->w.grid, q));
+    const i64 aside = cross(here, way);
+    return (aslant != 0) + up - 1 + (aside * aside > dot(v->w.grid, way, way));
 }
 
 // Whether a creature that moves this way would take the step at all.
@@ -395,6 +410,8 @@ static u32 explore(survey *v, const goal *g, i32 feet)
             if ((dx | dy | dz) == 0 || x < v->x0 || x >= v->x0 + v->wide || y < v->y0 || y >= v->y0 + v->deep)
                 continue;
             point q = {.x = (i16)x, .y = (i16)y, .z = (i16)(p.z + dz), .map = p.map};
+            if (v->w.grid != GRID_SQUARE && cells_apart(v->w.grid, p, q) > 1)
+                continue;
             if (!v->layered)
                 q.z = (i16)height_at(s, q);
             else if (q.z < v->low || q.z >= v->low + v->layers)
@@ -402,8 +419,7 @@ static u32 explore(survey *v, const goal *g, i32 feet)
             if (!conceivable(v, p, q))
                 continue;
             const step_info st = step_cost(s, &v->w, p, q, gait);
-            const i32 turns = (dx != 0) + (dy != 0) + (v->layered && dz != 0) - 1;
-            const i32 cost = v->cost[here] + st.cost * PATH_SCALE + turns;
+            const i32 cost = v->cost[here] + st.cost * PATH_SCALE + detour(v, p, q, g);
             const u32 there = node_at(v, q);
             if (!st.ok || cost >= v->cost[there] || (feet >= 0 && cost / PATH_SCALE > feet))
                 continue;

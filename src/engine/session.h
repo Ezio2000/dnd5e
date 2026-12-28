@@ -9,7 +9,7 @@
 // written in direct style, yet the game can stop, be saved or be rolled back at any decision.
 #pragma once
 
-#include "world/world.h"
+#include "world/grid.h"
 
 typedef struct dnd_session session;
 
@@ -522,7 +522,7 @@ void set_temp_hp(session *s, ent *e, i32 n); // likewise
 [[nodiscard]] bool same_map(const ent *a, const ent *b);
 [[nodiscard]] i32 distance_ft(session *s, ent *a, ent *b);      // INT32_MAX on different maps
 [[nodiscard]] i32 distance_point(session *s, ent *a, point p);
-[[nodiscard]] i32 point_distance(point a, point b);
+[[nodiscard]] i32 point_distance(session *s, point a, point b);
 [[nodiscard]] bool is_ally(session *s, const ent *a, const ent *b);
 [[nodiscard]] bool is_enemy(session *s, const ent *a, const ent *b);
 [[nodiscard]] bool line_clear(session *s, point a, point b, bool sight);
@@ -541,7 +541,7 @@ void set_temp_hp(session *s, ent *e, i32 n); // likewise
 [[nodiscard]] point nearest_free(session *s, ent *e, point p);
 [[nodiscard]] point to_point(session *s, dnd_point p, ent_id near); // no map given: that of the creature
 [[nodiscard]] ent_id entity_at(session *s, point p, ent_id except);
-[[nodiscard]] i32 space_of(session *s, ent *e); // cells per side
+[[nodiscard]] i32 space_of(session *s, ent *e); // how many cells it is wide
 
 typedef struct area_shape_inst {
     enum area_shape shape;
@@ -633,10 +633,13 @@ typedef struct zone_args {
 [[nodiscard]] bool zone_covers(session *s, const zone *z, ent *e);
 [[nodiscard]] area_inst zone_area(session *s, const zone *z);
 [[nodiscard]] area_inst zone_barrier(session *s, const zone *z); // the part that still stands in the way
+[[nodiscard]] bool gap_has_cell(session *s, const zone *z, opening g, point p);
+// Hexagons: the cells that a gap takes out of the area, one after the other. `i` starts at 0.
+[[nodiscard]] bool next_in_gap(session *s, const zone *z, opening g, u32 *i, point *p);
 [[nodiscard]] status open_gap(session *s, zone_id id, point at, i32 cells, bool *done); // cells = 0: a section
 [[nodiscard]] status wall_section(session *s, point at, ent_id *out); // the object to strike there, 0 = none
 [[nodiscard]] status section_falls(session *s, ent_id who);
-// A square of n × n cells turns into other terrain (-1 = as it is) or sinks; whoever stands there falls.
+// The ground turns into other terrain (-1 = as it is) or sinks, n cells across; whoever stands there falls.
 [[nodiscard]] status change_ground(session *s, point p, i32 n, i32 terrain, i32 depth);
 [[nodiscard]] status tidy_ground(session *s); // doors that aren't there any more
 [[nodiscard]] bool zone_affects(session *s, zone *z, ent *e);

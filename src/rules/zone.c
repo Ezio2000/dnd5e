@@ -108,12 +108,17 @@ status may_teleport(session *s, ent_id who, point to, bool *ok)
 bool line_crosses(session *s, const zone *z, point a, point b)
 {
     const area_inst area = zone_area(s, z);
+    const enum grid_kind g = grid_of(&s->w, a.map);
     const i32 dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
-    const i32 steps = imax(imax(iabs(dx), iabs(dy)), iabs(dz));
+    const i32 steps = imax(cells_apart(g, a, b), iabs(dz));
     for (i32 i = 1; i < steps; i++) {
         point p = a;
-        p.x = (i16)(a.x + floor_div(2 * dx * i + steps, 2 * steps));
-        p.y = (i16)(a.y + floor_div(2 * dy * i + steps, 2 * steps));
+        if (g == GRID_SQUARE) {
+            p.x = (i16)(a.x + floor_div(2 * dx * i + steps, 2 * steps));
+            p.y = (i16)(a.y + floor_div(2 * dy * i + steps, 2 * steps));
+        } else {
+            p = on_the_way(g, a, b, i, steps);
+        }
         p.z = (i16)(a.z + floor_div(2 * dz * i + steps, 2 * steps));
         if (area_has_cell(s, &area, p))
             return true;
@@ -371,13 +376,58 @@ status zone_exempt(session *s, zone_id id, ent_id who)
 }
 
 // --- walls that can be breached --------------------------------------------------------------------------------------
-// Sections are counted along the wall, from where it begins.
+// Sections are counted along the wall, from where it begins. On squares they are square as well.
 static opening section_around(session *s, const zone *z, point p)
 {
     const i32 n = db_zone(s->db, z->def)->section_cells;
+    if (grid_of(&s->w, z->pos.map) != GRID_SQUARE)
+        return (opening){.x = p.x, .y = p.y, .cells = (u16)n}; // any of its cells will do
     const i32 x = z->pos.x - (z->dir_x < 0 ? n - 1 : 0), y = z->pos.y - (z->dir_y < 0 ? n - 1 : 0);
     return (opening){.x = (i16)(x + floor_div(p.x - x, n) * n), .y = (i16)(y + floor_div(p.y - y, n) * n),
                      .cells = (u16)n};
+}
+
+// On hexagons: the number of the section, `n` cells long, that a cell of a wall belongs to. That of a round one is
+// counted around its middle.
+static i32 section_no(session *s, const zone *z, point p, i32 n)
+{
+    const enum grid_kind g = grid_of(&s->w, p.map);
+    if (z->shape == AREA_WALL) {
+        const spot v = from_to(spot_of(g, z->pos), spot_of(g, p)), d = bearing(g, z->dir_x, z->dir_y);
+        const i64 along = i64_max(dot(g, v, d), 0);
+        return (i32)isqrt((u32)(along * along / i64_max((i64)4 * n * n * unit2(g) * dot(g, d, d), 1)));
+    }
+    const i32 away = cells_apart(g, z->pos, p);
+    return away == 0 ? 0 : place_on_ring(g, z->pos, p) * (z->size / 5) / (away * n);
+}
+
+bool gap_has_cell(session *s, const zone *z, opening g, point p)
+{
+    const enum grid_kind grid = grid_of(&s->w, p.map);
+    if (grid == GRID_SQUARE)
+        return p.x >= g.x && p.x < g.x + g.cells && p.y >= g.y && p.y < g.y + g.cells;
+    const point at = {.x = g.x, .y = g.y, .z = p.z, .map = p.map};
+    const zone_def *d = db_zone(s->db, z->def);
+    return d->section != 0 && g.cells == d->section_cells
+               ? section_no(s, z, at, g.cells) == section_no(s, z, p, g.cells)
+               : block_has(grid, at, g.cells, p);
+}
+
+bool next_in_gap(session *s, const zone *z, opening g, u32 *i, point *p)
+{
+    area_inst whole = zone_area(s, z);
+    whole.gaps = nullptr;
+    const map_rec *m = map_info(&s->w, whole.origin.map);
+    const i32 r = 2 * g.cells + z->thick / 5; // no cell of it is further away
+    const i32 x = imax(g.x - r, 0), y = imax(g.y - r, 0);
+    const i32 wide = imin(g.x + r, m->w - 1) - x + 1, high = imin(g.y + r, m->h - 1) - y + 1;
+    while (wide > 0 && high > 0 && *i < (u32)(wide * high)) {
+        const i32 k = (i32)(*i)++;
+        *p = (point){.x = (i16)(x + k % wide), .y = (i16)(y + k / wide), .z = whole.origin.z, .map = whole.origin.map};
+        if (gap_has_cell(s, z, g, *p) && area_has_cell(s, &whole, *p))
+            return true;
+    }
+    return false;
 }
 
 status wall_section(session *s, point at, ent_id *out)
@@ -391,8 +441,7 @@ status wall_section(session *s, point at, ent_id *out)
             continue;
         const opening g = section_around(s, z, at);
         FOR_ROWS(&s->w, TB_ENT, ent, e) {
-            if (e->section_of != id || e->pos.x < g.x || e->pos.x >= g.x + g.cells || e->pos.y < g.y ||
-                e->pos.y >= g.y + g.cells)
+            if (e->section_of != id || !gap_has_cell(s, z, g, e->pos))
                 continue;
             *out = e->h.id;
             const point was = e->pos;
@@ -419,18 +468,28 @@ status wall_section(session *s, point at, ent_id *out)
 
 status change_ground(session *s, point p, i32 n, i32 terrain, i32 depth)
 {
-    const i32 x0 = p.x - (n - 1) / 2, y0 = p.y - (n - 1) / 2;
-    for (i32 y = y0; y < y0 + n; y++)
-        for (i32 x = x0; x < x0 + n; x++) {
-            cell *k = edit_cell(&s->w, p.map, x, y);
+    const enum grid_kind g = grid_of(&s->w, p.map);
+    const map_rec *m = map_info(&s->w, p.map);
+    const bool square = g == GRID_SQUARE; // otherwise every cell is reported by itself
+    const def_id becomes = terrain >= 0 ? s->db->enum_def[K_TERRAIN][terrain & 63] : 0;
+    p.corner = square ? 0 : p.corner;
+    for (i32 y = imax(p.y - n, 0); y <= p.y + n && y < m->h; y++)
+        for (i32 x = imax(p.x - n, 0); x <= p.x + n && x < m->w; x++) {
+            const point q = {.x = (i16)x, .y = (i16)y, .z = p.z, .map = p.map};
+            cell *k = block_has(g, p, n, q) ? edit_cell(&s->w, p.map, x, y) : nullptr;
             if (k == nullptr)
                 continue;
             if (terrain >= 0)
                 k->terrain = (u8)terrain;
             k->height = (i8)iclamp(k->height - depth / 5, -128, 127);
+            if (!square)
+                EMIT(s, TERRAIN_CHANGED, terrain_changed, 0, .at = {q.x, q.y, q.z, q.map, 0}, .size = 5,
+                     .terrain = becomes, .depth = depth);
         }
-    EMIT(s, TERRAIN_CHANGED, terrain_changed, 0, .at = {(i16)x0, (i16)y0, p.z, p.map, 0}, .size = n * 5,
-         .terrain = terrain >= 0 ? s->db->enum_def[K_TERRAIN][terrain & 63] : 0, .depth = depth);
+    if (square)
+        EMIT(s, TERRAIN_CHANGED, terrain_changed, 0,
+             .at = {(i16)(p.x - (n - 1) / 2), (i16)(p.y - (n - 1) / 2), p.z, p.map, 0}, .size = n * 5,
+             .terrain = becomes, .depth = depth);
     TRY(tidy_ground(s));
     if (depth <= 0)
         return DND_OK;
@@ -467,8 +526,13 @@ status open_gap(session *s, zone_id id, point at, i32 cells, bool *done)
     const opening g = cells > 0 ? (opening){.x = at.x, .y = at.y, .cells = (u16)imin(cells, UINT8_MAX)}
         : section_around(s, z, at);
     z->gaps[z->n_gaps++] = g;
-    EMIT(s, ZONE_BREACHED, zone_breached, z->def, .zone = (i32)id, .at = {g.x, g.y, z->pos.z, z->pos.map, 0},
-         .size = g.cells * 5);
+    const bool square = grid_of(&s->w, z->pos.map) == GRID_SQUARE; // otherwise every cell is reported by itself
+    if (square)
+        EMIT(s, ZONE_BREACHED, zone_breached, z->def, .zone = (i32)id, .at = {g.x, g.y, z->pos.z, z->pos.map, 0},
+             .size = g.cells * 5);
+    point p;
+    for (u32 i = 0; !square && next_in_gap(s, z, g, &i, &p);)
+        EMIT(s, ZONE_BREACHED, zone_breached, z->def, .zone = (i32)id, .at = {p.x, p.y, p.z, p.map, 0}, .size = 5);
     for (u32 i = 0; i < n && (z = zone_get(&s->w, id)) != nullptr; i++) {
         ent *e = E(s, inside[i]);
         if (e != nullptr && !zone_covers(s, z, e))
@@ -493,10 +557,11 @@ status section_falls(session *s, ent_id who)
 // --- lifecycle -------------------------------------------------------------------------------------------------------
 static u32 cells_inside(session *s, const area_inst *a, ent *e, point at)
 {
+    const enum grid_kind g = grid_of(&s->w, at.map);
     const i32 n = space_of(s, e);
     u32 k = 0;
-    for (i32 i = 0; i < n * n; i++)
-        k += area_has_cell(s, a, (point){.x = (i16)(at.x + i % n), .y = (i16)(at.y + i / n), .z = at.z, .map = at.map});
+    for (u32 i = 0; i < space_size(g, n); i++)
+        k += area_has_cell(s, a, space_cell(g, at, n, i));
     return k;
 }
 
@@ -507,19 +572,20 @@ static status expel(session *s, zone_id id)
     zone *z = zone_get(&s->w, id);
     const area_inst area = zone_area(s, z);
     const point here = z->pos;
+    const enum grid_kind g = grid_of(&s->w, area.origin.map);
     z->pos.map = 0; // no obstacle yet
     FOR_ROWS(&s->w, TB_ENT, ent, e) {
-        const i32 n = space_of(s, e);
         const u32 in = e->dead || e->pos.map != area.origin.map ? 0 : cells_inside(s, &area, e, e->pos);
-        if (in == 0 || in == (u32)(n * n))
+        if (in == 0 || in == space_size(g, space_of(s, e)))
             continue;
         const point from = e->pos;
         point best = from;
-        i32 way = INT32_MAX;
+        i64 way = INT64_MAX;
         for (i32 i = 0; i < 25 * 25; i++) {
             point to = {.x = (i16)(from.x - 12 + i % 25), .y = (i16)(from.y - 12 + i / 25), .z = from.z,
                         .map = from.map};
-            const i32 dx = to.x - from.x, dy = to.y - from.y, d = dx * dx + dy * dy;
+            const spot v = from_to(spot_of(g, from), spot_of(g, to));
+            const i64 d = dot(g, v, v);
             if (d >= way || map_cell(&s->w, to.map, to.x, to.y) == nullptr)
                 continue;
             to.z = (i16)imax(to.z, height_at(s, to));
@@ -528,7 +594,7 @@ static status expel(session *s, zone_id id)
                 way = d;
             }
         }
-        if (way == INT32_MAX)
+        if (way == INT64_MAX)
             continue;
         EMIT(s, PUSHED, pushed, z->def, .who = e->h.id, .from = {from.x, from.y, from.z, from.map, 0},
              .to = {best.x, best.y, best.z, best.map, 0});

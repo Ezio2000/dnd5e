@@ -1,6 +1,9 @@
 // Runs scenario files: games written down as JSON requests with expectations in between.
 //
-//   scenario [--transcript OUT] [-v] FILE...
+//   scenario [--transcript OUT] [-v] [--on hex|hex_flat] FILE...
+//
+// With --on, maps of squares become maps of hexagons. Many a distance is another one there, so nobody looks at the
+// expectations; but no script may fail, whatever comes of the requests.
 //
 // Each file starts from a fresh session, and every request has to leave a sound state behind. Lines are
 //   # comment
@@ -35,6 +38,7 @@ typedef struct runner {
     const char *file;
     int line, checks, failures;
     bool verbose, keep_going;
+    const char *grid; // --on
     FILE *transcript;
     variable vars[128];
     u32 n_vars;
@@ -42,6 +46,7 @@ typedef struct runner {
     void *marked;   // saved game to go back to
     usize marked_len;
     bool unchecked; // it failed and nobody has said that this was expected
+    bool serious;   // even --on doesn't excuse this
     arena mem;
     const json *last;
     const json *earlier[512]; // responses before it that belong to the same `auto` request
@@ -50,6 +55,8 @@ typedef struct runner {
 
 static void failed(runner *r, const char *what, const char *detail)
 {
+    if (r->grid != nullptr && !r->serious)
+        return;
     r->failures++;
     fprintf(stderr, "%s:%d: %s: %s\n", r->file, r->line, what, detail);
     if (r->response != nullptr)
@@ -199,9 +206,35 @@ static bool pending(const runner *r)
     return r->last != nullptr && sv_is(json_str(r->last, "status"), "pending");
 }
 
+static void default_answer(runner *r, bool eager);
+
+static const char *on_hexagons(runner *r, const char *text)
+{
+    static char other[32'768];
+    if (strstr(text, "\"op\":\"map\"") == nullptr || strstr(text, "\"grid\"") != nullptr || text[0] != '{')
+        return text;
+    snprintf(other, sizeof other, "{\"grid\":\"%s\",%s", r->grid, text + 1);
+    return other;
+}
+
+static void judge(runner *r)
+{
+    const char *fault = dnd_pending(r->s) == nullptr ? world_fault(&r->s->w, r->db) : nullptr;
+    r->serious = true;
+    if (fault != nullptr)
+        failed(r, "the state is broken", fault);
+    if (r->grid != nullptr && r->last != nullptr && sv_is(json_str(r->last, "status"), "script_error"))
+        failed(r, "script error", "");
+    r->serious = false;
+}
+
 static void send(runner *r, const char *text, bool same)
 {
     settle_last(r);
+    for (u32 i = 0; r->grid != nullptr && !same && pending(r) && i < 500; i++)
+        default_answer(r, true); // the answers in the file may be about something else
+    if (r->grid != nullptr)
+        text = on_hexagons(r, text);
     if (pending(r) && strstr(text, "\"answer\"") == nullptr && strstr(text, "\"cancel\"") == nullptr &&
         strstr(text, "_game\"") == nullptr)
         failed(r, "nobody answered the question before", text);
@@ -242,9 +275,7 @@ static void send(runner *r, const char *text, bool same)
         else if (sv_is(type, "zone_added"))
             bind(r, "last", json_int(e, "zone", 0));
     }
-    const char *fault = dnd_pending(r->s) == nullptr ? world_fault(&r->s->w, r->db) : nullptr;
-    if (fault != nullptr)
-        failed(r, "the state is broken", fault);
+    judge(r);
 }
 
 static void request(runner *r, const char *text) { send(r, text, false); }
@@ -547,6 +578,8 @@ int main(int argc, char **argv)
             r.verbose = true;
         } else if (strcmp(argv[i], "-k") == 0) {
             r.keep_going = true;
+        } else if (strcmp(argv[i], "--on") == 0 && i + 1 < argc) {
+            r.grid = argv[++i];
         } else if (strcmp(argv[i], "--transcript") == 0 && i + 1 < argc) {
             r.transcript = fopen(argv[++i], "wb");
         } else {

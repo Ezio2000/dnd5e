@@ -15,8 +15,10 @@ static const op_doc COMMANDS[] = {
     {"zone", "zone:@zone! at:point direction:direction target:creature actor:creature seconds:int dc:int level:int",
      "Puts an area into the world: a trap, a cloud, the weather of a map. target = what it moves with, actor = "
      "whose it is."},
-    {"map", "map:int! width:int! height:int! terrain:@terrain light:dark|dim|bright",
-     "Creates (or replaces) a map of 5-foot cells. Maps have numbers from 1."},
+    {"map", "map:int! width:int! height:int! terrain:@terrain light:dark|dim|bright grid:square|hex|hex_flat",
+     "Creates (or replaces) a map of 5-foot cells. Maps have numbers from 1, and each has a grid of its own: squares, "
+     "hexagons in rows of which the odd ones are shifted to the right by half a cell (hex), or hexagons in columns of "
+     "which the odd ones are shifted down (hex_flat)."},
     {"terrain", "terrain:@terrain cells:points! map:int height:int light:int",
      "Changes cells: their terrain, their elevation in 5-foot steps, their light (0 = as the map, 1 dark, 2 dim, "
      "3 bright)."},
@@ -137,7 +139,7 @@ static const op_doc QUERIES[] = {
      "Answers the pending decision: true/false, a label, an index, a number, \"#ID\", or a list of them."},
     {"cancel", "", "Takes back the command that asks, with everything it did so far."},
     {"state", "", "Clock, combat, creatures, areas and items on the ground."},
-    {"map_info", "map:int light:bool", "Terrain, elevation and, on request, light of every cell."},
+    {"map_info", "map:int light:bool", "Grid, terrain, elevation and, on request, light of every cell."},
     {"sheet", "actor:creature!", "Everything about a creature."},
     {"actions", "actor:creature!", "What a creature can do now, and why not."},
     {"attacks", "actor:creature!", "Attack bonus and damage with each weapon."},

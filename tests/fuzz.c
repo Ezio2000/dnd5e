@@ -16,10 +16,14 @@ static void fatal(const char *what)
     abort();
 }
 
-static dnd_session *new_game(u64 seed)
+static dnd_session *new_game(u64 seed, enum grid_kind grid)
 {
-    static const char *const opening[] = {
+    static const char *const maps[] = {
         "{\"op\":\"map\",\"map\":1,\"width\":16,\"height\":12,\"terrain\":\"floor\",\"light\":\"bright\"}",
+        "{\"op\":\"map\",\"map\":1,\"width\":16,\"height\":12,\"grid\":\"hex\"}",
+        "{\"op\":\"map\",\"map\":1,\"width\":16,\"height\":12,\"grid\":\"hex_flat\"}"};
+    const char *const opening[] = {
+        maps[grid],
         "{\"op\":\"spawn\",\"monster\":\"mage\",\"at\":[3,3,0,1],\"team\":1}",
         "{\"op\":\"spawn\",\"monster\":\"young_red_dragon\",\"at\":[9,5,0,1],\"team\":2}",
         "{\"op\":\"spawn\",\"monster\":\"knight\",\"at\":[4,6,0,1],\"team\":1}",
@@ -47,7 +51,7 @@ static dnd_session *new_game(u64 seed)
 // --- targets ---------------------------------------------------------------------------------------------------------
 static void requests(const u8 *data, usize size)
 {
-    dnd_session *s = new_game(1);
+    dnd_session *s = new_game(1, (enum grid_kind)(size % GRID_COUNT));
     for (usize at = 0; at < size;) { // one request per line
         const u8 *end = memchr(data + at, '\n', size - at);
         const usize n = end != nullptr ? (usize)(end - data) - at : size - at;
@@ -162,6 +166,11 @@ static const char *const REQUESTS[] = {
     "{\"op\":\"damage\",\"target\":3,\"dice\":\"2d6+3\",\"type\":\"cold\"}",
     "{\"op\":\"zone\",\"zone\":\"hidden_pit\",\"at\":[4,6,0,1],\"level\":11}",
     "{\"op\":\"terrain\",\"terrain\":\"wall\",\"cells\":[[1,1,0,1],[2,1,0,1]],\"height\":2}",
+    "{\"op\":\"map\",\"map\":2,\"width\":9,\"height\":7,\"grid\":\"hex_flat\"}",
+    "{\"op\":\"teleport\",\"target\":3,\"to\":[4,4,0,2]}",
+    "{\"op\":\"push\",\"target\":3,\"at\":[4,5,0,1],\"feet\":30}",
+    "{\"op\":\"zone\",\"zone\":\"wall_of_ice.barrier\",\"at\":[8,0,0,1],\"direction\":[1,3],\"seconds\":60}",
+    "{\"op\":\"damage\",\"at\":[8,0,0,1],\"dice\":\"99\",\"type\":\"force\"}",
     "{\"op\":\"set\",\"target\":1,\"property\":\"hp\",\"value\":0}",
     "{\"op\":\"give_item\",\"target\":1,\"item\":\"flame_tongue\",\"base\":\"longsword\",\"quantity\":2}",
     "{\"op\":\"apply\",\"target\":3,\"effect\":\"poisoned\",\"seconds\":60,\"dc\":12}",
@@ -248,11 +257,13 @@ static void fuzz_saves(void)
     static usize size;
     static alignas(max_align_t) u8 copy[1 << 21];
     if (file == nullptr) {
-        dnd_session *s = new_game(3);
+        dnd_session *s = new_game(3, GRID_HEX);
         static const char *const play[] = {
             "{\"op\":\"apply\",\"target\":3,\"effect\":\"poisoned\",\"seconds\":600}", "{\"op\":\"start_combat\"}",
             "{\"op\":\"cast\",\"actor\":1,\"spell\":\"fly\",\"target\":1,\"force\":true}", "{\"op\":\"cancel\"}",
-            "{\"op\":\"zone\",\"zone\":\"extreme_cold\",\"at\":[0,0,0,1]}"};
+            "{\"op\":\"zone\",\"zone\":\"extreme_cold\",\"at\":[0,0,0,1]}",
+            "{\"op\":\"zone\",\"zone\":\"wall_of_ice.shell\",\"at\":[8,5,0,1]}",
+            "{\"op\":\"damage\",\"at\":[10,5,0,1],\"dice\":\"99\",\"type\":\"force\"}"};
         for (u32 i = 0; i < countof(play); i++)
             (void)dnd_call(s, play[i], strlen(play[i]));
         if (dnd_save(s, nullptr, 0, &size) != DND_OK || size > sizeof copy || (file = malloc(size)) == nullptr ||

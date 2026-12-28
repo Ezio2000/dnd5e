@@ -225,7 +225,7 @@ FN(distance_to)
     *ret = x != nullptr ? distance_point(c->s, x, point_unpack(a[1])) : INT32_MAX;
     return DND_OK;
 }
-FN(feet_between) { *ret = point_distance(point_unpack(a[0]), point_unpack(a[1])); return DND_OK; }
+FN(feet_between) { *ret = point_distance(c->s, point_unpack(a[0]), point_unpack(a[1])); return DND_OK; }
 FN(dead_for)
 {
     const ent *e = who(c, a[0]);
@@ -239,14 +239,15 @@ FN(side_of) // -1 or 1 for the two sides of a wall (inside and outside of a ring
     const ent *e = who(c, a[1]);
     if (z == nullptr || e == nullptr)
         return DND_OK;
-    const i64 vx = 2 * (e->pos.x - z->pos.x) + z->pos.corner, vy = 2 * (e->pos.y - z->pos.y) + z->pos.corner;
+    const enum grid_kind g = grid_of(&c->s->w, z->pos.map);
+    const spot v = from_to(spot_of(g, z->pos), spot_of(g, e->pos)), d = bearing(g, z->dir_x, z->dir_y);
     if (z->shape == AREA_WALL) {
-        const i64 cross = vx * z->dir_y - vy * z->dir_x, len2 = (i64)z->dir_x * z->dir_x + (i64)z->dir_y * z->dir_y;
-        *ret = cross * cross <= len2 ? 0 : cross < 0 ? -1 : 1;
+        const i64 aside = cross(v, d);
+        *ret = aside * aside <= dot(g, d, d) ? 0 : aside < 0 ? -1 : 1;
         return DND_OK;
     }
-    const i64 r = z->size / 5, d2 = vx * vx + vy * vy; // a ring half as wide as the area, in half cells
-    *ret = d2 > r * r ? 1 : d2 > (r - 2) * (r - 2) ? 0 : -1;
+    const i64 r = z->size / 5, v2 = dot(g, v, v); // a ring half as wide as the area, in half cells
+    *ret = v2 > unit2(g) * r * r ? 1 : v2 > unit2(g) * (r - 2) * (r - 2) ? 0 : -1;
     return DND_OK;
 }
 FN(senses_truly) // perceives by Blindsight or Truesight, which illusions don't fool
@@ -323,11 +324,13 @@ FN(on_terrain)
 FN(terrain_near)
 {
     const point p = point_unpack(a[0]);
+    const enum grid_kind g = grid_of(&c->s->w, p.map);
     const i32 r = (i32)i64_max(a[2], 0) / 5;
     for (i32 y = p.y - r; y <= p.y + r && *ret == 0; y++)
         for (i32 x = p.x - r; x <= p.x + r && *ret == 0; x++) {
             const cell *k = map_cell(&c->s->w, p.map, x, y);
-            *ret = k != nullptr && k->terrain == a[1];
+            *ret = k != nullptr && k->terrain == a[1] &&
+                   cells_apart(g, p, (point){.x = (i16)x, .y = (i16)y}) <= r;
         }
     return DND_OK;
 }
@@ -539,8 +542,8 @@ FN(creatures_in_line) // from a creature toward a point
     ent_id ids[256];
     u32 n = 0;
     if (e != nullptr && (e->pos.x != to.x || e->pos.y != to.y)) {
-        const area_inst area = {.shape = AREA_LINE, .origin = e->pos, .dir_x = 2 * (to.x - e->pos.x),
-                                .dir_y = 2 * (to.y - e->pos.y), .size = (i32)a[2], .width = (i32)a[3]};
+        area_inst area = {.shape = AREA_LINE, .origin = e->pos, .size = (i32)a[2], .width = (i32)a[3]};
+        direction_to(grid_of(&c->s->w, e->pos.map), e->pos, 1, to, &area.dir_x, &area.dir_y);
         n = area_entities(c->s, &area, ids, countof(ids));
         u32 k = 0;
         for (u32 i = 0; i < n; i++)

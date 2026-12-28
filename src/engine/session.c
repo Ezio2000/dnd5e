@@ -226,7 +226,8 @@ const dnd_decision *dnd_pending(const dnd_session *s)
 // Without a height, a point lies on the ground.
 point answer_point(session *s, const dnd_decision *d, const i64 *v, u32 n)
 {
-    point p = {.x = (i16)v[0], .y = (i16)v[1], .map = d->origin.map, .corner = (u8)(n > 3 ? v[3] & 1 : 0)};
+    point p = {.x = (i16)v[0], .y = (i16)v[1], .map = d->origin.map};
+    p.corner = n > 3 ? corner_named(grid_of(&s->w, p.map), v[3]) : 0;
     p.z = (i16)(n > 2 ? v[2] : height_at(s, p));
     return p;
 }

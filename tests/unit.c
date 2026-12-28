@@ -684,7 +684,8 @@ static dnd_session *wilderness(u32 seed, rng *dice) // hills, water and trees, w
     dnd_content *c = srd_content();
     dnd_session *s = nullptr;
     CHECK(dnd_session_create(c, &(dnd_config){.seed = seed}, &s) == DND_OK);
-    (void)dnd_submit(s, &(dnd_command){.type = DND_CMD_MAP, .point.map = 1, .a = 24, .b = 20});
+    (void)dnd_submit(s, &(dnd_command){.type = DND_CMD_MAP, .point.map = 1, .a = 24, .b = 20,
+                                       .d = (i32)(seed / 2 % GRID_COUNT)});
     for (u32 i = 0; i < 120; i++) {
         const dnd_point p = {(i16)below(dice, 24), (i16)below(dice, 20), 0, 1, 0};
         (void)dnd_submit(s, &(dnd_command){.type = DND_CMD_TERRAIN, .path = &p, .path_count = 1,
@@ -703,7 +704,7 @@ static dnd_session *wilderness(u32 seed, rng *dice) // hills, water and trees, w
 static void test_paths(void) // what a way is said to cost is what it costs to go there
 {
     u32 found = 0;
-    for (u32 seed = 1; seed <= 4; seed++) {
+    for (u32 seed = 1; seed <= 6; seed++) {
         rng dice;
         rng_seed(&dice, seed, 0);
         dnd_session *s = wilderness(seed, &dice);

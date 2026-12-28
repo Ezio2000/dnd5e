@@ -93,11 +93,19 @@ typedef dnd_status (*dnd_host_fn)(void *user, const int64_t *args, uint32_t coun
 typedef uint32_t dnd_id;  // entity, item, effect or zone handle; 0 = none
 typedef uint32_t dnd_def; // definition in the content database; 0 = none
 
-// A place on a map: cell coordinates, z in 5-foot levels. map 0 is "nowhere".
+// The cells of a map are 5 feet wide: squares or hexagons. Each map has a grid of its own.
+typedef enum dnd_grid {
+    DND_GRID_SQUARE,
+    DND_GRID_HEX,     // standing on a corner, in rows; the odd ones are shifted to the right by half a cell
+    DND_GRID_HEX_FLAT // lying on a side, in columns; the odd ones are shifted down by half a cell
+} dnd_grid;
+
+// A place on a map: column and row of a cell, z in 5-foot levels. map 0 is "nowhere".
 typedef struct dnd_point {
     int16_t x, y, z;
     uint8_t map;
-    uint8_t corner; // areas of effect: centered on the cell's low corner instead of its middle
+    uint8_t corner; // areas of effect: centered on a corner of the cell instead of its middle. 1 = the low corner of a
+                    // square or the upper one of a hexagon (if it lies flat the left one), 2 = its lower (right) one
 } dnd_point;
 
 // -------------------------------------------------------------------------------------------------
@@ -106,7 +114,8 @@ typedef struct dnd_point {
 #define DND_COMMAND_LIST(X)                                                                        \
     /* setting the scene */                                                                        \
     X(ZONE, "zone")                     /* def=zone, point, dir, actor=source, a=seconds, b=dc */  \
-    X(MAP, "map")                       /* point.map, a=width, b=height, def=terrain, c=light */   \
+    X(MAP, "map")                       /* point.map, a=width, b=height, def=terrain, c=light,     \
+                                           d=grid (dnd_grid) */                                    \
     X(TERRAIN, "terrain")               /* def=terrain, path=cells, a=height, b=light,             \
                                            point.map=map of cells without one */                   \
     X(SPAWN, "spawn")                   /* def=monster, point, text=name, a=team, b=controller */  \
@@ -232,7 +241,8 @@ typedef struct dnd_command {
     X(OPTION, "option")         /* answer: indices into options, min..max of them */               \
     X(ENTITIES, "entities")     /* answer: entity ids out of options, min..max of them */          \
     X(POINT, "point")           /* answer: x, y, z [, corner] */                                   \
-    X(DIRECTION, "direction")   /* answer: dx, dy (any nonzero vector) */                          \
+    X(DIRECTION, "direction")   /* answer: dx, dy (any nonzero vector); on hexagons dx counts half \
+                                   cells and dy rows, if they lie flat dx columns and dy half cells */ \
     X(NUMBER, "number")         /* answer: a number in min..max */                                 \
     X(DICE, "dice")             /* answer: `min` results of a die with `max` sides */
 
@@ -355,7 +365,8 @@ typedef enum dnd_area_shape {
     X(CRAFTED, crafted, DND_E(who) DND_D(item_type) DND_N(days) DND_N(cost_cp))                    \
     X(DISCOVERED, discovered, DND_E(who) DND_I(zone) DND_D(zone_type)) /* a hidden trap */         \
     X(TERRAIN_CHANGED, terrain_changed, DND_P(at) DND_N(size) DND_D(terrain) DND_I(depth))         \
-        /* a square of `size` feet starting at `at` became `terrain` or sank by `depth` feet */    \
+        /* a square of `size` feet starting at `at` (each hexagon by itself) became `terrain` or   \
+           sank by `depth` feet */                                                                 \
     X(PRESET_IGNORED, preset_ignored, DND_E(who) DND_S(prompt)) /* it wasn't a legal answer */     \
     X(NOTE, note, DND_E(who) DND_S(key) DND_D(rule) DND_N(value))                                  \
     X(NARRATIVE, narrative, DND_E(who) DND_D(rule) DND_S(text))

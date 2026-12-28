@@ -8,6 +8,10 @@ endfunction()
 dnd_test_program(unit unit.c)
 add_test(NAME unit COMMAND unit)
 
+dnd_test_program(grid grid.c)
+target_link_libraries(grid PRIVATE m)
+add_test(NAME grid COMMAND grid)
+
 dnd_test_program(soak soak.c)
 add_test(NAME soak COMMAND soak --games 8 --steps 300)
 
@@ -16,6 +20,11 @@ file(GLOB SCENARIOS CONFIGURE_DEPENDS scenarios/*.txt)
 foreach(file ${SCENARIOS})
   get_filename_component(name ${file} NAME_WE)
   add_test(NAME scenario.${name} COMMAND scenario ${file})
+endforeach()
+# Everything once more on hexagons, except for the scripts that are broken on purpose.
+list(FILTER SCENARIOS EXCLUDE REGEX broken_rules)
+foreach(grid hex hex_flat)
+  add_test(NAME scenarios.on_${grid} COMMAND scenario --on ${grid} ${SCENARIOS})
 endforeach()
 
 dnd_test_program(fuzz fuzz.c)

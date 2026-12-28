@@ -1,8 +1,9 @@
 // Plays random games: any class against any monster, random legal (and illegal) commands, random
-// answers. Looks for crashes, broken invariants, refused commands that changed something, saves that
-// don't round-trip and replays that don't repeat themselves.
+// answers, on squares and on hexagons. Looks for crashes, broken invariants, refused commands that
+// changed something, saves that don't round-trip and replays that don't repeat themselves.
 //
 //   soak [--games N] [--seed S] [--steps N] [--log] [--stats] [--monster ID] [--class ID] [--item ID]
+//        [--grid 0|1|2]
 #include "engine/session.h"
 
 // The engine's point and the public one have the same layout.
@@ -14,10 +15,10 @@ static dnd_point pub(point p) { return (dnd_point){p.x, p.y, p.z, p.map, p.corne
 
 static struct {
     u64 seed;
-    int games, steps;
+    int games, steps, grid;
     bool log, stats;
     const char *monster, *class, *item;
-} opt = {.seed = 1, .games = 20, .steps = 400};
+} opt = {.seed = 1, .games = 20, .steps = 400, .grid = -1};
 
 typedef struct player {
     u64 rng;
@@ -545,6 +546,7 @@ static void play(const dnd_content *db, u64 seed, u64 *hash, u64 *commands)
     if (opt.log)
         fprintf(stderr, "--- game %llu\n", (unsigned long long)seed);
     dnd_command c = {.type = DND_CMD_MAP, .a = 24, .b = 20, .c = 1 + (i32)rnd(&p, 3), .point = {.map = 1},
+                     .d = opt.grid >= 0 ? opt.grid : (i32)(seed % GRID_COUNT),
                      .def = chance(&p, 15) ? random_def(&p, K_TERRAIN, nullptr) : db_find(db, K_TERRAIN, "floor")};
     if (run(&p, &c) != DND_OK)
         broken("cannot make a map", dnd_last_error(s).reason);
@@ -623,6 +625,8 @@ int main(int argc, char **argv)
             opt.steps = atoi(v);
         else if (strcmp(argv[i], "--seed") == 0)
             opt.seed = strtoull(v, nullptr, 0);
+        else if (strcmp(argv[i], "--grid") == 0)
+            opt.grid = atoi(v);
         else if (strcmp(argv[i], "--monster") == 0)
             opt.monster = v;
         else if (strcmp(argv[i], "--class") == 0)
