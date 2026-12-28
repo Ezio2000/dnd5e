@@ -15,6 +15,13 @@ const sheet = session.call({ op: 'sheet', actor: 1 }).sheet;
 console.log(sheet.abilities['str']!.modifier, hp);
 const done = await session.resolve({ op: 'end_turn' }, async (d: Decision, _seen: GameEvent[]) => (d.kind === 'confirm' ? true : [0]));
 console.log(done.status === 'ok');
+const ahead = session.preview({ op: 'attack', actor: 1, target: 2 });
+console.log(ahead.chances?.[0]?.percent, ahead.events.length, state.combat.sharing?.length, state.zones[0]?.cells?.[0]);
+const way = session.call({ op: 'path', actor: 1, target: 2 });
+if (way.found) session.call({ op: 'move', actor: 1, path: way.path });
+await Engine.create({ rules: 'crpg' });
+// @ts-expect-error no such rules
+await Engine.create({ rules: 'chess' });
 // @ts-expect-error an unknown operation
 session.call({ op: 'fly_to_the_moon' });
 // @ts-expect-error a missing parameter

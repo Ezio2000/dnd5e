@@ -793,6 +793,7 @@ static void write_effect_def(jw *w, session *s, const effect_def *d)
     when_nonzero(w, "minimum_level", d->min_level);
     write_text(w, s, "requires", d->requires_text);
     when_true(w, "repeatable", d->repeatable);
+    when_true(w, "innate", d->innate);
     when_true(w, "magical", d->magical);
     when_nonzero(w, "maximum_stacks", d->max_stacks);
     if (d->dur.kind == DUR_TIME)
@@ -833,6 +834,27 @@ static void write_zone_def(jw *w, session *s, const zone_def *d)
     }
     when_nonzero(w, "bright_light", d->light_bright);
     when_nonzero(w, "dim_light", d->light_dim);
+    when_true(w, "surface", d->surface);
+    when_true(w, "hazard", d->hazard);
+    write_text(w, s, "element", d->element);
+    when_nonzero(w, "seconds", d->lasts);
+    write_def(w, s, "leaves", d->leaves);
+    if (d->reactions.n > 0) {
+        jw_key(w, "reactions");
+        jw_open(w, '[');
+        for (u32 i = 0; i < d->reactions.n; i++) {
+            const reaction *r = &d->reactions.p[i];
+            jw_open(w, '{');
+            write_text(w, s, "to", r->element);
+            when_true(w, "stays", r->stays);
+            when_true(w, "spreads", r->spreads);
+            write_def(w, s, "becomes", r->becomes);
+            write_def(w, s, "releases", r->releases);
+            when_nonzero(w, "seconds", r->lasts);
+            jw_close(w, '}');
+        }
+        jw_close(w, ']');
+    }
     write_named(w, s, "actions", d->actions.p, d->actions.n, sizeof(def_id));
 }
 
@@ -854,7 +876,7 @@ static void write_table_def(jw *w, session *s, const table_def *d)
     jw_close(w, ']');
 }
 
-static void write_terrain_def(jw *w, const terrain_def *d)
+static void write_terrain_def(jw *w, session *s, const terrain_def *d)
 {
     static const char *const covers[] = {"none", "half", "three_quarters", "total"};
     when_true(w, "blocks_movement", d->blocks_move);
@@ -869,6 +891,8 @@ static void write_terrain_def(jw *w, const terrain_def *d)
     if (d->cover > 0)
         JW_STR(w, "cover", covers[d->cover & 3]);
     when_nonzero(w, "obscured", d->obscured);
+    write_def(w, s, "surface", d->surface);
+    when_true(w, "bottomless", d->bottomless);
 }
 
 static void write_small_defs(jw *w, session *s, const defn *q)
@@ -950,7 +974,7 @@ static void write_details(jw *w, session *s, def_id id)
     case K_SPECIES: write_species_def(w, s, q->data); break;
     case K_BACKGROUND: write_background_def(w, s, q->data); break;
     case K_TABLE: write_table_def(w, s, q->data); break;
-    case K_TERRAIN: write_terrain_def(w, q->data); break;
+    case K_TERRAIN: write_terrain_def(w, s, q->data); break;
     default: write_small_defs(w, s, q); break;
     }
 }

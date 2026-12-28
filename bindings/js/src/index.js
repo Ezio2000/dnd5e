@@ -195,6 +195,14 @@ class Session {
     return this.#native.call(request);
   }
 
+  /**
+   * What would come of a command if all went well for its actor: its events and the chance of every roll. Nothing
+   * happens. For the pointer that hovers over an enemy.
+   */
+  preview(command) {
+    return this.call({ op: 'preview', command });
+  }
+
   /** Like call(), but whatever the engine asks along the way goes to `decide`, and all events come back together. */
   async resolve(request, decide) {
     let response = this.call(request);

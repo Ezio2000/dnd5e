@@ -47,7 +47,7 @@
  "chances": [{"kind": "attack", "who": 1, "against": 2, "percent": 65, "advantage": 0, "bonus": 5, "target_number": 13}]}
 ```
 
-局面、骰子与存档都不受影响。C 接口是 `dnd_preview()` 与 `dnd_chances()`。
+局面、骰子与存档都不受影响。C 接口是 `dnd_preview()` 与 `dnd_chances()`，JavaScript 是 `session.preview(command)`。
 
 ### 六边形地图
 
@@ -317,6 +317,8 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 `actions` 的每一项带有 `available` 与 `reason`（不可用的原因）、`target`、`range`、`area` 等，足以生成菜单；`or_point` 表示选生物或选地点都可以，`no_target` 表示附近没有合适的目标，`triggered` 表示它是对某事的反应，引擎会在时机到来时询问。
 
 `definition` 与 `definitions` 就是图鉴：法术、怪物、物品、职业等的全部机械数据，`kind` 可取：`ability` `skill` `damage_type` `school` `creature_type` `language` `mastery` `terrain` `tag` `resource` `effect` `action` `zone` `spell` `item` `monster` `class` `subclass` `species` `background` `table` `option` `fn` `service` `vehicle` `biome`。
+
+地表与云雾的条目（`zone`）写明它的 `element`、持续的 `seconds`，以及 `reactions`：遇到什么（`to`）变成什么（`becomes`）、是否蔓延、上方升起什么（`releases`）。
 
 ### 事件
 

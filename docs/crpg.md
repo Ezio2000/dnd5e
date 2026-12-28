@@ -89,7 +89,7 @@ dnd_content_add_crpg(content);     // 在 SRD 之后，自己的内容之前
 **点击敌人：走近并攻击。** `path` 可以直接指向生物，路线停在够得着它的地方，并且会绕开火焰与陷坑：
 
 ```js
-const { path, cost, movement_left } = game.query({ op: 'path', actor, target: enemy });
+const { path, cost, movement_left } = game.call({ op: 'path', actor, target: enemy });
 if (cost <= movement_left) {
   if (path.length > 0) await game.resolve({ op: 'move', actor, path }, ask);
   await game.resolve({ op: 'attack', actor, target: enemy, item: sword }, ask);
@@ -99,8 +99,8 @@ if (cost <= movement_left) {
 **悬停：命中率与后果。** 任何命令都能[预览](api.md#预览)。返回的事件里能看到推下悬崖落在哪里、一把火会烧着哪些格子、这条路会挨谁的借机攻击：
 
 ```js
-const { events, chances } = game.query({ op: 'preview', command: { op: 'use', actor, action: 'shove', target: enemy } });
-const percent = chances.at(0)?.percent;                         // 没有掷骰就没有这一项
+const { events, chances } = game.preview({ op: 'use', actor, action: 'shove', target: enemy });
+const percent = chances?.at(0)?.percent;                        // 没有掷骰就没有这一项
 const lands = events.filter((e) => e.type === 'pushed').at(-1)?.to;
 ```
 

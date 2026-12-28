@@ -117,6 +117,30 @@ test('packs add and patch content; scripts call JavaScript', async () => {
   custom.dispose();
 });
 
+test('the bundled house rules, and looking ahead', async () => {
+  const crpg = await Engine.create({ rules: 'crpg' });
+  const s = crpg.createSession({ seed: 5 });
+  s.call({ op: 'map', map: 1, width: 60, height: 40, grid: 'free' });
+  s.call({ op: 'terrain', map: 1, terrain: 'chasm', from: [30, 0], to: [57, 39] });
+  s.call({ op: 'spawn', monster: 'guard', at: [5, 10], team: 1 });
+  s.call({ op: 'spawn', monster: 'goblin_warrior', at: [27, 10], team: 2 });
+  const { found, path } = s.call({ op: 'path', actor: 1, target: 2 });
+  assert.ok(found);
+  assert.equal(s.call({ op: 'move', actor: 1, path }).status, 'ok');
+  const before = s.hash;
+  const shove = { op: 'use', actor: 1, action: 'shove', target: 2 };
+  const { events, chances } = s.preview(shove);
+  assert.ok(events.some((e) => e.type === 'note' && e.key === 'lost_in_the_depths'));
+  assert.ok(chances[0].percent > 0 && chances[0].percent < 100);
+  assert.equal(s.hash, before);
+  assert.equal(s.preview({ op: 'use', actor: 1, action: 'leap', at: [59, 10] }).status, 'out_of_range');
+  const water = s.call({ op: 'definition', kind: 'zone', id: 'water_surface' });
+  assert.ok(water.reactions.some((r) => r.to === 'cold' && r.becomes === 'ice_surface'));
+  s.dispose();
+  crpg.dispose();
+  await assert.rejects(Engine.create({ rules: 'chess' }), TypeError);
+});
+
 test('mistakes in content are reported with their place', async () => {
   await assert.rejects(
     Engine.create({ packs: { 'broken.grim': 'spell oops "Oops" {\n  level 1\n  use { dance(target) }\n}' } }),

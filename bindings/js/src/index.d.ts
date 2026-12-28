@@ -125,6 +125,8 @@ export interface EntitySummary {
   rider?: EntityId;
   summoner?: EntityId;
   position: Point;
+  /** Degrees, clockwise from the east; only where it matters (option `sight_cones`). */
+  facing?: number;
   conditions?: DefinitionId[];
   concentration?: DefinitionId;
 }
@@ -143,6 +145,8 @@ export interface ZoneSummary {
   direction?: Direction;
   /** What is missing from it, such as breached sections of a wall: squares of cells, or single hexagons. */
   gaps?: Array<{ position: Point; size: number }>;
+  /** Surfaces: what they cover, as runs of cells along a row. */
+  cells?: Array<[x: number, y: number, count: number]>;
   seconds_left?: number;
 }
 
@@ -151,6 +155,8 @@ export interface CombatSummary {
   round?: number;
   turn?: EntityId;
   order?: Array<{ entity: EntityId; initiative: number }>;
+  /** Allies who take their turns together and haven't ended them yet (option `shared_turns`). */
+  sharing?: EntityId[];
 }
 
 export interface StateResponse extends QueryResponse {
@@ -162,8 +168,11 @@ export interface StateResponse extends QueryResponse {
 }
 
 export interface MapInfoResponse extends QueryResponse {
-  /** Squares, hexagons in rows (odd ones shifted to the right), or in columns (odd ones shifted down). */
-  grid: 'square' | 'hex' | 'hex_flat';
+  /**
+   * Squares, hexagons in rows (odd ones shifted to the right) or in columns (odd ones shifted down), or none: creatures
+   * stand wherever they like, measured in feet.
+   */
+  grid: 'square' | 'hex' | 'hex_flat' | 'free';
   width: number;
   height: number;
   /** Names of the numbers in `terrain`. */
@@ -257,6 +266,10 @@ export interface TargetSpec {
   who?: 'ally' | 'enemy' | 'other' | 'willing' | 'chosen';
   any_number?: true;
   count?: number;
+  /** Nobody at all will do, too. */
+  optional?: true;
+  /** A point in space will do as well as a creature: give `at` instead of `target`. */
+  or_point?: true;
   seen?: true;
   unlimited_range?: true;
   range?: number;
@@ -334,9 +347,28 @@ export interface Definition {
   [member: string]: unknown;
 }
 
+/** A roll that a command would lead to. */
+export interface Chance {
+  kind: 'attack' | 'save' | 'check';
+  who: EntityId;
+  against?: EntityId;
+  /** That whoever rolls succeeds. */
+  percent: number;
+  /** 1 Advantage, -1 Disadvantage. */
+  advantage: number;
+  bonus: number;
+  target_number: number;
+  cause?: DefinitionId;
+}
+
+export interface PreviewResponse extends CommandResponse {
+  chances?: Chance[];
+}
+
 export interface QueryResponses {
   answer: CommandResponse;
   cancel: CommandResponse;
+  preview: PreviewResponse;
   state: StateResponse;
   map_info: MapInfoResponse;
   sheet: SheetResponse;
@@ -373,6 +405,11 @@ export interface Session {
   call<const R extends Request>(request: R): ResponseTo<R>;
   /** call() for JSON text, for servers and workers that only pass requests on. */
   callText(request: string): string;
+  /**
+   * What would come of a command if all went well for its actor: its events and the chance of every roll. Nothing
+   * happens. Refused commands have no `chances`.
+   */
+  preview(command: CommandRequest): PreviewResponse;
   /**
    * Like call(), but whatever the engine asks along the way goes to `decide`; undefined takes the command back.
    * All events come back together.
