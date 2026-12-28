@@ -377,7 +377,7 @@ static opening section_around(session *s, const zone *z, point p)
     const i32 n = db_zone(s->db, z->def)->section_cells;
     const i32 x = z->pos.x - (z->dir_x < 0 ? n - 1 : 0), y = z->pos.y - (z->dir_y < 0 ? n - 1 : 0);
     return (opening){.x = (i16)(x + floor_div(p.x - x, n) * n), .y = (i16)(y + floor_div(p.y - y, n) * n),
-                     .cells = (u8)n};
+                     .cells = (u16)n};
 }
 
 status wall_section(session *s, point at, ent_id *out)
@@ -464,7 +464,7 @@ status open_gap(session *s, zone_id id, point at, i32 cells, bool *done)
     ent_id inside[128];
     const area_inst area = zone_area(s, z);
     const u32 n = area_entities(s, &area, inside, countof(inside));
-    const opening g = cells > 0 ? (opening){.x = at.x, .y = at.y, .cells = (u8)imin(cells, UINT8_MAX)}
+    const opening g = cells > 0 ? (opening){.x = at.x, .y = at.y, .cells = (u16)imin(cells, UINT8_MAX)}
         : section_around(s, z, at);
     z->gaps[z->n_gaps++] = g;
     EMIT(s, ZONE_BREACHED, zone_breached, z->def, .zone = (i32)id, .at = {g.x, g.y, z->pos.z, z->pos.map, 0},

@@ -287,8 +287,9 @@ constexpr u32 ZONE_HITS = 24;
 // Part of an area that has been burned or broken away: a square of cells, at every height.
 typedef struct opening {
     i16 x, y;
-    u8 cells;
+    u16 cells;
 } opening;
+static_assert(sizeof(opening) == 3 * sizeof(i16)); // assigned as a whole: padding would find its way into the hash
 constexpr u32 ZONE_GAPS = 16;
 constexpr u32 OF_THE_GROUND = UINT32_MAX; // ent.section_of: a door, a piece of a wall and the like
 
