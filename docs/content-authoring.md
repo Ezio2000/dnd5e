@@ -212,7 +212,7 @@ zone acid_mist "Acid Mist" {
 }
 ```
 
-在脚本中用 `create_zone(acid_mist, at: point)` 放置；`on: self` 让它跟随生物。`affects allies|enemies|others|chosen` 限定影响谁。区域也可以有动作、光照、墙体（`blocks_move`、`blocks_sight`、`cover total`）；加上 `expels`，区域出现时把只有一部分在内的生物推到外面，力场笼就是这样。`create_zone(ward, var: 值)` 在区域生效之前就给它的第一个变量赋值，之后再改用 `set_zone_var`。陷阱是 `secret` 的区域，用 `detect perception 15` 说明如何发现。
+在脚本中用 `create_zone(acid_mist, at: point)` 放置；`on: self` 让它跟随生物。`affects allies|enemies|others|chosen` 限定影响谁。区域也可以有动作、光照、墙体（`blocks_move`、`blocks_sight`、`cover total`）；加上 `expels`，区域出现时把只有一部分在内的生物推到外面，力场笼就是这样。墙可以打穿：`section 10 ice_wall_section` 说明每 10 尺一段由哪个物体（`object`，带有 AC、生命值、抗性）代表，它被摧毁时墙上留下缺口；脚本用 `breach(zone, point, 尺数)` 直接开口，如蛛网烧掉的一块。写了 `endures` 的区域在法术维持到时限后永久留存（石墙）。`create_zone(ward, var: 值)` 在区域生效之前就给它的第一个变量赋值，之后再改用 `set_zone_var`。陷阱是 `secret` 的区域，用 `detect perception 15` 说明如何发现。
 
 ## 物品
 

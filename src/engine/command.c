@@ -38,7 +38,7 @@ bool parse_dice(const char *text, dice_t *out)
 }
 
 // Without a map, a place is on that of the creature concerned, or on the first one.
-static point to_point(session *s, dnd_point p, ent_id near)
+point to_point(session *s, dnd_point p, ent_id near)
 {
     const ent *e = E(s, near);
     const bool placed = e != nullptr && e->pos.map != 0 && e->pos.map != MAP_ELSEWHERE;
@@ -391,19 +391,22 @@ static status roll_command(session *s, const dnd_command *c)
 static status harm_command(session *s, const dnd_command *c)
 {
     ent *t;
-    TRY(need_entity(s, c->target, &t));
+    ent_id target = c->target;
+    if (target == 0 && c->has_point) // a wall
+        TRY(wall_section(s, to_point(s, c->point, 0), &target));
+    TRY(need_entity(s, target, &t));
     dice_t d;
     if (c->text == nullptr || !parse_dice(c->text, &d))
         return refuse(s, DND_E_ARG, "bad_dice_expression", 0, 0, 0);
     if (c->type == DND_CMD_HEAL) {
         i32 n = 0;
         TRY(roll_dice(s, c->actor, "healing", d, &n));
-        return heal(s, c->target, c->actor, n, 0, false, nullptr);
+        return heal(s, target, c->actor, n, 0, false, nullptr);
     }
     const u32 type = c->def != 0 && db_def(s->db, c->def)->kind == K_DAMAGE
                          ? db_index(s->db, c->def)
                          : db_index(s->db, s->db->wk.force);
-    return deal_simple(s, c->target, c->actor, d, type, 0, false, nullptr);
+    return deal_simple(s, target, c->actor, d, type, 0, false, nullptr);
 }
 
 static status apply_command(session *s, const dnd_command *c)

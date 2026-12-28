@@ -785,6 +785,17 @@ static status time_is_up(session *s, effect *f)
     return DND_OK;
 }
 
+static status zone_time_is_up(session *s, zone *z)
+{
+    if (!db_zone(s->db, z->def)->endures)
+        return zone_remove(s, z->h.id);
+    z->expires = NEVER; // from now on it just stands there
+    z->until = UNTIL_NONE;
+    const cast_id cast = z->cast;
+    z->cast = 0;
+    return cast_release(s, cast);
+}
+
 status eff_expire_turn(session *s, ent_id who, bool start)
 {
     FOR_ROWS(&s->w, TB_EFFECT, effect, f)
@@ -792,7 +803,7 @@ status eff_expire_turn(session *s, ent_id who, bool start)
             TRY(time_is_up(s, f));
     FOR_ROWS(&s->w, TB_ZONE, zone, z)
         if (turn_expired(s, z->until, &z->until_skip, z->until_ent, z->anchor, z->expires, who, start))
-            TRY(zone_remove(s, z->h.id));
+            TRY(zone_time_is_up(s, z));
     return DND_OK;
 }
 
@@ -810,7 +821,7 @@ status eff_expire_time(session *s)
             TRY(time_is_up(s, f));
     FOR_ROWS(&s->w, TB_ZONE, zone, z)
         if (z->expires <= now && !waits_for_turn(s, z->anchor))
-            TRY(zone_remove(s, z->h.id));
+            TRY(zone_time_is_up(s, z));
     if (s->w.hdr->combat.active)
         return DND_OK;
     // Outside combat nobody takes turns: what lasts until some turn is over as soon as time passes.

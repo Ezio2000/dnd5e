@@ -16,7 +16,7 @@ console.log(done.status === 'ok');
 // @ts-expect-error an unknown operation
 session.call({ op: 'fly_to_the_moon' });
 // @ts-expect-error a missing parameter
-session.call({ op: 'attack', actor: 1 });
+session.call({ op: 'use', actor: 1 });
 // @ts-expect-error a wrong word
 session.call({ op: 'move', actor: 1, to: [1, 2], mode: 'teleport' });
 try { await Engine.create({ srd: false }); } catch (e) { if (e instanceof ContentError) console.log(e.diagnostics[0]?.line); }

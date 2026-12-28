@@ -227,6 +227,7 @@ typedef enum mod_op mod_op;
     X(MAX_HP_SAFE, "max_hp_safe")         /* the Hit Point maximum can't be reduced */             \
     X(HEALED_MAX, "healed_to_maximum")    /* healing dice show their maximum for this creature */  \
     X(NO_ACTION, "no_action")             /* no actions, but Bonus Actions and Reactions */        \
+    X(ONLY_DASH, "only_dash")             /* no actions but Dash and those its effects grant */    \
     X(NO_MAGIC_ACTION, "no_magic_action")                                                          \
     X(CANT_ATTACK, "cant_attack")                                                                  \
     X(CANT_BE_MOVED, "cant_be_moved")     /* neither pushed nor teleported */                      \

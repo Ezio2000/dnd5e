@@ -16,6 +16,8 @@
 
 **空间。** 地图由 5 尺格组成。位置是 `[x, y, z, 地图]`，`z` 以 5 尺为一级：省略 `z` 即地面，移动时则保持在空中或水中的现有高度；省略地图即该生物所在的地图，没有则为 1 号。体型大的生物以坐标最小的一格定位。距离按格计算，斜向同价。地图编号 0 表示不用网格（“剧场式”）：大家彼此相邻，攻击与法术照常进行。 范围以所给的点为中心：球与圆柱按半径，立方体按边长；边长为偶数格时，多出的一格在坐标较大的一侧。锥形、直线与从自身发出的立方体由施放者的位置沿 `direction` 展开。
 
+**墙。** 法术造成的墙是区域。冰墙、石墙可以打穿：`attack`、`cast`（可以物体为目标的法术）与 `damage` 用 `at` 指明墙上的一格，引擎便在那里放一个代表这段墙的物体，此后也可以用它的编号攻击；它的生命值降为 0 时发出 `zone_breached`，这一段从此可以通行。`state` 的 `zones[].gaps` 列出所有缺口。
+
 **命令要么成功，要么什么都不发生。** 不合规则的命令返回负的状态码与原因（如 `out_of_range`、`action_already_used`），局面保持不变。
 
 **问题。** 命令执行到需要决定时会停下提问（`pending`）。用 `answer` 继续，用 `cancel` 整个撤回。等待期间仍可查询、可存档。
@@ -126,7 +128,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `join_combat` | **target**：生物 | 让新来者掷先攻加入。 |
 | `end_turn` | — | 结束当前回合，进入下一个。 |
 | `move` | **actor**：生物，to：位置，path：位置列表，mode：`walk` / `climb` / `swim` / `fly` / `burrow`，jump：布尔 | 沿最省的路线移动到 `to`，或沿指定的 `path`，或一次跳跃（`jump`）。不指明 `mode` 时由生物自行选择：通常步行；身在空中、目标在空中或步行到不了时飞行（须有飞行速度）；水下一律游动。 |
-| `attack` | **actor**：生物，**target**：生物，item：物品，ammunition：物品，mode：`two_handed` / `thrown` / `light` / `improvised`（可为列表） | 用武器攻击；不写 `item` 即徒手打击。`mode` 可以是列表，如 `["thrown","light"]`；`improvised` 表示不按武器本来的用法使用，如抡起弓打人。怪物数据卡上的攻击用 `use`。 |
+| `attack` | **actor**：生物，target：生物，at：位置，item：物品，ammunition：物品，mode：`two_handed` / `thrown` / `light` / `improvised`（可为列表） | 用武器攻击；不写 `item` 即徒手打击。不写 `target` 而写 `at`，则攻击该处的一段墙（见“空间”）。`mode` 可以是列表，如 `["thrown","light"]`；`improvised` 表示不按武器本来的用法使用，如抡起弓打人。怪物数据卡上的攻击用 `use`。 |
 | `use` | **actor**：生物，**action**：`action`，target：生物，targets：生物列表，at：位置，direction：方向，item：物品，force：布尔 | 执行动作、附赠动作或自由动作，来源可以是生物自己、它的物品或周围环境。`force` 忽略缺失的触发条件。 |
 | `cast` | **actor**：生物，**spell**：`spell`，level：整数，ritual：布尔，target：生物，targets：生物列表，at：位置，direction：方向，item：物品，force：布尔 | 以 `level` 环法术位施法；给出 `item` 时由物品施放。`force` 免除法术位与成分。 |
 | `ready` | **actor**：生物，action：`action`，item：物品，spell：`spell`，level：整数，when：`manual` / `approach` / `attack` / `cast` / `move`，range：整数，target：生物，trigger：文本 | 准备动作、武器攻击（`action` 为 `attack`，`item` 为武器）或法术，都不写则准备移动；等待 `when` 所述的事在 `range` 尺内发生，`target` 表示只等待这一个生物。 |
@@ -185,7 +187,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 |---|---|---|
 | `check` | **actor**：生物，**skill**：文本，ability：`ability`，tool：`item`，task：`tag`，dc：整数，advantage：整数，sight：布尔，hearing：布尔，at：位置，target：生物 | 属性检定。`skill` 也接受属性或工具；`tool` 为辅助的工具；`task` 说明目的（如 `climb`）；`sight`、`hearing` 表示依赖视觉、听觉，`at` 为所看的地方。 |
 | `save` | **actor**：生物，**ability**：文本，dc：整数，advantage：整数，effect：`effect`，target：生物 | 豁免检定。`effect` 为所要抵御的效果（如 `poisoned`，影响对特定状态的优势），`target` 为迫使它豁免的生物。 |
-| `damage` | **target**：生物，**dice**：骰式，type：`damage_type`，actor：生物 | 造成伤害。 |
+| `damage` | target：生物，at：位置，**dice**：骰式，type：`damage_type`，actor：生物 | 对生物、物体或 `at` 处的一段墙造成伤害。 |
 | `heal` | **target**：生物，**dice**：骰式，actor：生物 | 恢复生命值。 |
 | `apply` | **target**：生物，**effect**：`effect`，seconds：整数，dc：整数，stacks：整数，actor：生物 | 施加状态或其他效果，不做豁免。`dc` 是日后豁免的难度，省略时取 `actor` 的法术豁免 DC，没有则为 10。 |
 | `unapply` | **target**：生物，**effect**：`effect` | 结束状态或其他效果。 |
@@ -284,6 +286,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 | `zone_added` | `zone` `zone_type` `source` `at` `shape` `size` `width` `dir_x` `dir_y` | 区域出现 |
 | `zone_moved` | `zone` `at` `dir_x` `dir_y` | 区域移动或转向 |
 | `zone_removed` | `zone` | 区域消失 |
+| `zone_breached` | `zone` `at` `size` | 区域缺了一块：自 `at` 起边长 `size` 尺的方块，如墙的一段被打穿 |
 | `form_changed` | `who` `form` | 变形 |
 | `resource` | `who` `resource` `used` `maximum` | 资源使用量变化 |
 | `spell_slot` | `who` `level` `left` `pact` | 法术位变化 |

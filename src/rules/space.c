@@ -97,7 +97,7 @@ static bool zone_blocks_cell(session *s, point p, bool sight)
     FOR_ROWS(&s->w, TB_ZONE, zone, z) {
         const zone_def *d = db_zone(s->db, z->def);
         if ((sight ? d->blocks_sight : d->blocks_line)) {
-            const area_inst a = zone_area(s, z);
+            const area_inst a = zone_barrier(s, z);
             if (area_has_cell(s, &a, p))
                 return true;
         }
@@ -300,6 +300,11 @@ bool area_has_cell(session *s, const area_inst *a, point p)
         return a->origin.map == p.map;
     if (a->origin.map == 0 || a->origin.map != p.map)
         return false;
+    for (u32 i = 0; a->gaps != nullptr && i < a->gaps->n_gaps; i++) {
+        const opening g = a->gaps->gaps[i];
+        if (p.x >= g.x && p.x < g.x + g.cells && p.y >= g.y && p.y < g.y + g.cells)
+            return false;
+    }
     const point o = a->origin;
     // Offsets from the point of origin to the cell's center, in half cells.
     const i32 ox = 2 * o.x + 1 - o.corner, oy = 2 * o.y + 1 - o.corner;
@@ -698,6 +703,29 @@ bool is_underwater(session *s, ent *e)
 // One of them walks the Border Ethereal: they don't get in each other's way.
 bool on_other_plane(session *s, ent *a, ent *b) { return has_flag(s, a, FL_ETHEREAL) != has_flag(s, b, FL_ETHEREAL); }
 
+bool cuts_corner(session *s, ent *e, point to)
+{
+    const point from = e->pos;
+    if (from.x == to.x || from.y == to.y)
+        return false;
+    const point a = {.x = to.x, .y = from.y, .z = from.z, .map = from.map};
+    const point b = {.x = from.x, .y = to.y, .z = from.z, .map = from.map};
+    const terrain_def *ta = terrain_at(s, a), *tb = terrain_at(s, b);
+    if (ta == nullptr || tb == nullptr || ta->blocks_move || tb->blocks_move)
+        return true;
+    FOR_ROWS(&s->w, TB_ZONE, zone, z) { // walls of magic: only where two of their cells meet
+        const zone_def *d = db_zone(s->db, z->def);
+        if (!d->blocks_move && !d->confines)
+            continue;
+        const area_inst area = zone_barrier(s, z);
+        const bool in = area_has_entity(s, &area, e);
+        if ((in ? d->confines : d->blocks_move) && area_has_cell(s, &area, a) != in &&
+            area_has_cell(s, &area, b) != in && zone_affects(s, z, e))
+            return true;
+    }
+    return false;
+}
+
 bool can_stand(session *s, ent *e, point p, bool ignore_creatures)
 {
     if (p.map == 0 || p.map == MAP_ELSEWHERE)
@@ -717,11 +745,11 @@ bool can_stand(session *s, ent *e, point p, bool ignore_creatures)
                 const zone_def *d = db_zone(s->db, z->def);
                 if (!d->blocks_move && !d->confines)
                     continue;
-                const area_inst a = zone_area(s, z);
+                const area_inst a = zone_barrier(s, z);
                 const bool there = area_has_cell(s, &a, q);
                 if (there ? !d->blocks_move : !d->confines)
                     continue;
-                if (zone_covers(s, z, e) != there && zone_affects(s, z, e))
+                if (area_has_entity(s, &a, e) != there && zone_affects(s, z, e))
                     return false;
             }
         }

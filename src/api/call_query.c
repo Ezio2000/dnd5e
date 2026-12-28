@@ -110,6 +110,17 @@ static void zone_summary(jw *w, session *s, const zone *z)
         jw_int(w, z->dir_y);
         jw_close(w, ']');
     }
+    if (z->n_gaps > 0) {
+        jw_key(w, "gaps");
+        jw_open(w, '[');
+        for (u32 i = 0; i < z->n_gaps; i++) {
+            jw_open(w, '{');
+            write_point(w, "position", (dnd_point){z->gaps[i].x, z->gaps[i].y, z->pos.z, z->pos.map, 0});
+            JW_INT(w, "size", z->gaps[i].cells * 5);
+            jw_close(w, '}');
+        }
+        jw_close(w, ']');
+    }
     if (z->expires != NEVER)
         JW_INT(w, "seconds_left", z->expires - s->w.hdr->time);
     jw_close(w, '}');

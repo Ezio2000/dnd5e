@@ -3137,13 +3137,6 @@ auto {"op":"cast","actor":"$me","spell":"wall_of_ice","at":[23,20,0,1]}
 + d20_test {"kind":"save","who":"$ogre","ability":"dex","target_number":25}
 + damage {"target":"$ogre","damage_type":"cold"}
 + pushed {"who":"$ogre"}
-auto {"op":"end_turn"}
-auto {"op":"end_turn"}
-auto {"op":"end_turn"}
-auto {"op":"end_turn"}
-auto {"op":"end_turn"}
-auto {"op":"use","actor":"$me","action":"wall_of_ice.barrier.breach","target":"$ogre"}
-+ zone_added {"zone_type":"wall_of_ice.frigid_air"}
 auto {"op":"end_concentration","actor":"$me"}
 + concentration {"who":"$me","active":false}
 # Wall of Stone
@@ -3201,6 +3194,10 @@ auto {"op":"end_turn"}
 + d20_test {"kind":"save","who":"$zombie","ability":"dex","target_number":25}
 + effect_gained {"who":"$zombie","effect":"web.stuck","seconds":3600}
 + condition {"who":"$zombie","condition":"restrained","active":true}
+auto {"op":"end_turn"}
+auto {"op":"end_turn"}
+auto {"op":"use","actor":"$me","action":"web.webs.catch_fire","target":"$ogre"}
++ zone_added {"zone_type":"web.burning"}
 auto {"op":"end_concentration","actor":"$me"}
 + concentration {"who":"$me","active":false}
 + effect_lost {"who":"$ogre","effect":"web.stuck"}

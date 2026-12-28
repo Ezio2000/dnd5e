@@ -387,7 +387,7 @@ status push_entity(session *s, ent_id who, point from, i32 feet, bool toward)
         const i32 ground = height_at(s, to);
         if (ground == to.z + 1)
             break; // a ledge stops the creature
-        if (!can_stand(s, e, to, false))
+        if (!can_stand(s, e, to, false) || cuts_corner(s, e, to))
             break;
         s->shoving++;
         const status moved = relocate(s, who, to, true);

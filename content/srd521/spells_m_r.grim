@@ -678,7 +678,7 @@ spell prismatic_wall "Prismatic Wall" {
   components V S
   range 60
   duration 10 minutes
-  area wall 90 30
+  target point
   use {
     let friends = both(self, pick(creatures_near(self, 1000), 15, "who_may_pass", optional: true))
     choose "wall_shape" {

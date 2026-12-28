@@ -27,6 +27,7 @@ status spawn(session *s, const spawn_args *a, ent_id *out)
     e->created = e->last_long_rest = s->w.hdr->time;
     e->breath = -1;
     e->summoner = a->summoner;
+    e->section_of = a->section_of;
     const i32 level = a->use != nullptr ? a->use->slot : a->level;
     e->summon_level = (i8)level;
     // Stat blocks that belong to a spell scale with it and borrow the caster's numbers.
@@ -56,7 +57,7 @@ status spawn(session *s, const spawn_args *a, ent_id *out)
     e = E(s, who);
     e->hp_base = imax(hp, 1);
     e->pos = a->at;
-    if (a->at.map != 0 && a->at.map != MAP_ELSEWHERE)
+    if (a->at.map != 0 && a->at.map != MAP_ELSEWHERE && !a->exact)
         e->pos = nearest_free(s, e, a->at);
     for (u32 i = 0; i < m->traits.n; i++)
         TRY(grant_effect(s, who, m->traits.p[i].def, a->monster, m->traits.p[i].args, nullptr));

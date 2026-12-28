@@ -186,7 +186,7 @@
 | ent | `hp`: int, `max_hp`: int, `temp_hp`: int, `ac`: int, `level`: int, `cr`: int, `pb`: int, `speed`: int, `size`: size, `type`: ctype, `str`: int, `dex`: int, `con`: int, `int`: int, `wis`: int, `cha`: int, `exhaustion`: int, `dead`: bool, `bloodied`: bool, `is_object`: bool, `is_pc`: bool, `point`: point, `concentrating`: bool, `concentration`: spell, `inspired`: bool, `moved_this_turn`: int, `hit_dice`: int, `summoner`: ent, `armor`: int, `has_shield`: bool, `flying`: bool, `in_water`: bool, `underwater`: bool, `spell_mod`: int, `spell_dc`: int, `spell_attack`: int, `in_combat`: bool, `cr8`: int, `weight`: int, `load`: int, `stat_block`: monster, `mount`: ent |
 | item | `bonus`: int, `damage_type`: damage, `charges`: int, `def`: itemdef, `is_magic`: bool, `holder`: ent, `equipped`: bool, `hooded`: bool |
 | eff | `source`: ent, `target`: ent, `def`: effect, `level`: int, `is_magic`: bool, `spell`: spell, `dc`: int, `stacks`: int |
-| zone | `source`: ent, `point`: point, `host`: ent, `secret`: bool, `level`: int |
+| zone | `source`: ent, `point`: point, `host`: ent, `secret`: bool, `size`: int, `level`: int |
 | spell | `level`: int, `school`: school, `concentration`: bool, `ritual`: bool, `cost`: int |
 | monster | `cr`: int, `cr8`: int, `size`: size, `type`: ctype, `hp`: int, `fly_speed`: int, `swim_speed`: int |
 
@@ -200,7 +200,7 @@
 
 用于 `flag x` 或 `flags [x y]`。
 
-`cant_act` `no_reaction` `no_bonus_action` `no_concentration` `speed_zero` `cant_speak` `cant_see` `cant_hear` `devils_sight` `cant_cast` `crawl_only` `unaware` `unseen` `cant_approach_source` `cant_harm_source` `no_opportunity` `cant_opportunity` `ignore_difficult` `hover` `breathe_water` `cant_breathe_air` `no_breath` `water_walk` `spider_climb` `evasion` `no_heal` `no_crit_against` `incorporeal` `ethereal` `free_movement` `no_divination` `no_sleep` `maximize_healing` `ignore_loading` `no_close_range_penalty` `no_long_range_penalty` `ignore_cover` `two_weapon_fighting` `cast_in_armor` `somatic_with_hands_full` `cant_move` `controlled` `antimagic` `silenced` `no_teleport` `shared_space` `enterable` `climb_free` `one_action_or_bonus` `one_attack` `move_or_act` `siege` `no_fall_damage` `max_hp_safe` `healed_to_maximum` `no_action` `no_magic_action` `cant_attack` `cant_be_moved` `sees_invisible` `sees_ethereal` `revealed_to_source` `sealed` `untargetable` `no_shapechange` `inside_source` `shield_hovers`
+`cant_act` `no_reaction` `no_bonus_action` `no_concentration` `speed_zero` `cant_speak` `cant_see` `cant_hear` `devils_sight` `cant_cast` `crawl_only` `unaware` `unseen` `cant_approach_source` `cant_harm_source` `no_opportunity` `cant_opportunity` `ignore_difficult` `hover` `breathe_water` `cant_breathe_air` `no_breath` `water_walk` `spider_climb` `evasion` `no_heal` `no_crit_against` `incorporeal` `ethereal` `free_movement` `no_divination` `no_sleep` `maximize_healing` `ignore_loading` `no_close_range_penalty` `no_long_range_penalty` `ignore_cover` `two_weapon_fighting` `cast_in_armor` `somatic_with_hands_full` `cant_move` `controlled` `antimagic` `silenced` `no_teleport` `shared_space` `enterable` `climb_free` `one_action_or_bonus` `one_attack` `move_or_act` `siege` `no_fall_damage` `max_hp_safe` `healed_to_maximum` `no_action` `only_dash` `no_magic_action` `cant_attack` `cant_be_moved` `sees_invisible` `sees_ethereal` `revealed_to_source` `sealed` `untargetable` `no_shapechange` `inside_source` `shield_hovers`
 
 ## 武器属性
 
@@ -496,6 +496,8 @@
 | `spare(z:zone, t:ents)` | The zone never affects these creatures. |
 | `set_zone_var(z:zone, slot:int, value:var)` | Writes a variable of a zone. |
 | `get_zone_var(z:zone, slot:int) -> var` | Reads a variable of a zone. |
+| `breach(z:zone, at:point, feet:int=0) -> bool` | Takes a square out of a zone: a hole burned into a web, or a section of a wall (feet = 0). |
+| `zone_at(p:point, tag:str) -> zone` | A zone with this tag that covers the point. |
 | `end_zones(p:point, feet:int, tag:str) -> bool` | Ends zones with a tag that reach into a sphere. |
 | `dispel_light(z:zone, level:int)` | Ends spells of light up to a level that touch the zone. |
 | `dispel_darkness(z:zone, level:int)` | Ends magical darkness up to a level that touches the zone. |

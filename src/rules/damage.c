@@ -418,6 +418,8 @@ status kill_entity(session *s, ent_id who, ent_id killer, def_id cause)
     if (e != nullptr && e->form != 0) // shape-shifters revert when they die
         TRY(eff_remove(s, e->form_eff));
     e = E(s, who);
+    if (e != nullptr && e->section_of != 0)
+        return section_falls(s, who);
     if (e != nullptr && e->summoner != 0 && e->summon_cast != 0)
         return remove_entity(s, who);
     return DND_OK;
@@ -428,7 +430,7 @@ status destroy_body(session *s, ent_id who, ent_id by, def_id cause)
 {
     ent *e = E(s, who);
     if (e == nullptr || e->kind == ENT_OBJECT)
-        return remove_entity(s, who);
+        return e != nullptr && e->section_of != 0 ? section_falls(s, who) : remove_entity(s, who);
     TRY(kill_entity(s, who, by, cause));
     e = E(s, who);
     if (e == nullptr || !e->dead)

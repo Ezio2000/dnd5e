@@ -449,6 +449,18 @@ static status pick_entities(session *s, use_ctx *u, const dnd_command *cmd)
         count = MAX_TARGETS;
     count = iclamp(count, 1, MAX_TARGETS);
     const def_id cause = u->spell != 0 ? u->spell : u->action;
+    dnd_command wall;
+    if (cmd != nullptr && cmd->has_point && cmd->target_count == 0 && cmd->target == 0 &&
+        (g->kind == TGT_ANY || g->kind == TGT_OBJECT)) {
+        ent_id section = 0;
+        TRY(wall_section(s, to_point(s, cmd->point, u->actor), &section));
+        a = E(s, u->actor);
+        if (section != 0) {
+            wall = *cmd;
+            wall.target = section;
+            cmd = &wall;
+        }
+    }
     if (cmd != nullptr && (cmd->target_count > 0 || cmd->target != 0)) {
         const u32 n = cmd->target_count > 0 ? cmd->target_count : 1;
         if (n > (u32)count)
@@ -486,6 +498,23 @@ static status pick_entities(session *s, use_ctx *u, const dnd_command *cmd)
         TRY(ask_entities(s, u->actor, "targets", cause, list, n, g->repeat ? max : nobody_will_do ? 0 : 1, max,
                          g->repeat, u->targets, &u->n));
     return u->n == 0 && g->or_point ? pick_place(s, u, cmd, false) : DND_OK;
+}
+
+// Which way a wall runs from its point: a spell that may take other shapes asks only once it turns out to be one.
+status ask_wall_direction(session *s, use_ctx *u, def_id cause, i32 size, i32 width)
+{
+    if (u->has_dir || u->point.map == 0)
+        return DND_OK;
+    const dnd_decision q = {.kind = DND_DECIDE_DIRECTION, .entity = u->actor, .prompt = "wall_direction",
+                            .def = cause, .origin = {u->point.x, u->point.y, u->point.z, u->point.map, 0},
+                            .area_shape = AREA_WALL, .area_size = size, .area_width = width};
+    i64 v[2] = {};
+    u32 n = 0;
+    TRY(ask(s, &q, v, 2, &n));
+    u->dir_x = iclamp((i32)v[0], -1'000, 1'000);
+    u->dir_y = iclamp((i32)v[1], -1'000, 1'000);
+    u->has_dir = true;
+    return DND_OK;
 }
 
 static status pick_place(session *s, use_ctx *u, const dnd_command *cmd, bool direction)
@@ -566,19 +595,7 @@ static status pick_place(session *s, use_ctx *u, const dnd_command *cmd, bool di
         }
         u->point = last;
     }
-    if (direction && wall && !u->has_dir && a->pos.map != 0) {
-        const dnd_decision q = {.kind = DND_DECIDE_DIRECTION, .entity = u->actor, .prompt = "wall_direction",
-                                .def = cause, .origin = {u->point.x, u->point.y, u->point.z, u->point.map, 0},
-                                .area_shape = (u32)g->area.shape, .area_size = u->area_size,
-                                .area_width = u->area_width};
-        i64 v[2] = {};
-        u32 n = 0;
-        TRY(ask(s, &q, v, 2, &n));
-        u->dir_x = iclamp((i32)v[0], -1'000, 1'000);
-        u->dir_y = iclamp((i32)v[1], -1'000, 1'000);
-        u->has_dir = true;
-    }
-    return DND_OK;
+    return direction && wall ? ask_wall_direction(s, u, cause, u->area_size, u->area_width) : DND_OK;
 }
 
 static status pick_area(session *s, use_ctx *u, const dnd_command *cmd)

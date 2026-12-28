@@ -917,6 +917,15 @@ spell tsunami "Tsunami" {
     vars power = 5
     area wall 300 300 50
     on appear { save_half(who, str, 6d10 bludgeoning) }
+    inside { // one moves only by swimming, and only with an Athletics check
+      cap speed.walk 0 when !has(self, afloat)
+      cap speed.swim 0 when !has(self, afloat)
+      cap speed.fly 0 when !has(self, afloat)
+      free_action struggle "Swim against the Wave" {
+        turn_only; uses 1 per turn
+        use { if check(self, athletics, dc) { apply(self, afloat, until: end_of(self), free: true) } }
+      }
+    }
     on turn_start as source {
       let force_left = power
       drift_zone(zone, 50, carry: true)
@@ -924,6 +933,7 @@ spell tsunami "Tsunami" {
     }
     on turn_end as source { power -= 1; if power <= 0 { end_spell() } }
   }
+  effect afloat "Keeping Afloat" { }
 }
 
 spell unseen_servant "Unseen Servant" {
@@ -993,7 +1003,7 @@ spell wall_of_fire "Wall of Fire" {
   components V S M "a piece of charcoal"
   range 120
   duration concentration 1 minute
-  area wall 60 20 1
+  target point
   use {
     let side = 1
     choose "wall_shape" {
@@ -1044,12 +1054,12 @@ spell wall_of_force "Wall of Force" {
   components V S M "a shard of glass"
   range 120
   duration concentration 10 minutes
-  area wall 100 10 1
+  target point
   use {
     choose "wall_shape" { "panels" { create_zone(barrier) } "dome_or_globe" { create_zone(shell) } }
   }
-  zone barrier "Wall of Force" { tags [undispellable spans_planes]; area wall 100 10 1; blocks_move; blocks_line; on appear { push(who, 5) } }
-  zone shell "Wall of Force (Globe)" { tags [undispellable spans_planes]; area ring 10 20 1; blocks_move; blocks_line; on appear { push(who, 5) } }
+  zone barrier "Wall of Force" { tags [magical_force undispellable spans_planes]; area wall 100 10 1; blocks_move; blocks_line; on appear { push(who, 5) } }
+  zone shell "Wall of Force (Globe)" { tags [magical_force undispellable spans_planes]; area ring 10 20 1; blocks_move; blocks_line; on appear { push(who, 5) } }
 }
 
 spell wall_of_ice "Wall of Ice" {
@@ -1057,35 +1067,33 @@ spell wall_of_ice "Wall of Ice" {
   components V S M "a piece of quartz"
   range 120
   duration concentration 10 minutes
-  area wall 100 10 1
+  target point
   use {
     choose "wall_shape" { "panels" { create_zone(barrier) } "dome_or_globe" { create_zone(shell) } }
   }
   zone barrier "Wall of Ice" {
-    text "Each 10-foot section has AC 12 and 30 Hit Points, Immunity to Cold, Poison and Psychic damage and Vulnerability to Fire damage."
     area wall 100 10 1
     blocks_move
     blocks_sight
-    ac 12
-    hp 30
+    section 10 ice_wall_section
+    once_per_turn
     on appear { save_half(who, dex, (10 + 2 * up)d6 cold); push(who, 5) }
-    free_action breach "Wall of Ice: A Section Is Destroyed" { target point; range unlimited; use { create_zone(frigid_air, at: point) } }
+    on enter|step_inside { save_half(who, con, (5 + up)d6 cold) } // only where a section has fallen: frigid air
   }
   zone shell "Wall of Ice (Globe)" {
-    text "Each 10-foot section has AC 12 and 30 Hit Points, Immunity to Cold, Poison and Psychic damage and Vulnerability to Fire damage."
     area ring 10 20 1
     blocks_move
     blocks_sight
-    ac 12
-    hp 30
-    on appear { save_half(who, dex, (10 + 2 * up)d6 cold); push(who, 5) }
-    free_action breach "Wall of Ice: A Section Is Destroyed" { target point; range unlimited; use { create_zone(frigid_air, at: point) } }
-  }
-  zone frigid_air "Frigid Air" {
-    area cube 10
+    section 10 ice_wall_section
     once_per_turn
+    on appear { save_half(who, dex, (10 + 2 * up)d6 cold); push(who, 5) }
     on enter|step_inside { save_half(who, con, (5 + up)d6 cold) }
   }
+}
+object ice_wall_section "Wall of Ice (10-Foot Section)" {
+  size medium; ac 12; hp 30; speed 0; abilities 1 1 10 1 1 1
+  immune [cold poison psychic]
+  vulnerable [fire]
 }
 
 spell wall_of_stone "Wall of Stone" {
@@ -1094,20 +1102,29 @@ spell wall_of_stone "Wall of Stone" {
   range 120
   duration concentration 10 minutes
   area wall 100 10 1
-  use { create_zone(barrier) }
-  zone barrier "Wall of Stone" {
-    text "Ten 10-foot panels, each with AC 15 and 180 Hit Points (90 for thin 10-by-20-foot panels). Permanent if Concentration lasts the full duration."
-    tags [nonmagical_wall]
-    vars since = now
-    area wall 100 10 1
-    blocks_move
-    blocks_sight
-    ac 15
-    hp 180
-    on appear { push(who, 5) }
-    on end when now - since >= 10 minutes { create_zone(lasting_wall, at: zone.point) }
+  use {
+    choose "wall_panels" {
+      "thick" { create_zone(barrier) }
+      "thin_and_high" { create_zone(high_barrier) }
+      "thin_and_long" { create_zone(long_barrier) }
+    }
   }
-  zone lasting_wall "Stone Wall" { area wall 100 10 1; blocks_move; blocks_sight; ac 15; hp 180 }
+  // Sustained for the full duration, the wall is there to stay.
+  zone barrier "Wall of Stone" { area wall 100 10 1; blocks_move; blocks_sight; section 10 stone_panel; endures; on appear { push(who, 5) } }
+  zone high_barrier "Wall of Stone (20 Feet High)" {
+    area wall 100 20 1; blocks_move; blocks_sight; section 10 thin_stone_panel; endures; on appear { push(who, 5) }
+  }
+  zone long_barrier "Wall of Stone (200 Feet Long)" {
+    area wall 200 10 1; blocks_move; blocks_sight; section 20 thin_stone_panel; endures; on appear { push(who, 5) }
+  }
+}
+object stone_panel "Wall of Stone (Panel)" {
+  size medium; ac 15; hp 180; speed 0; abilities 1 1 10 1 1 1
+  immune [poison psychic]
+}
+object thin_stone_panel "Wall of Stone (Thin Panel)" {
+  size medium; ac 15; hp 90; speed 0; abilities 1 1 10 1 1 1
+  immune [poison psychic]
 }
 
 spell wall_of_thorns "Wall of Thorns" {
@@ -1115,7 +1132,7 @@ spell wall_of_thorns "Wall of Thorns" {
   components V S M "a handful of thorns"
   range 120
   duration concentration 10 minutes
-  area wall 60 10 5
+  target point
   use {
     choose "wall_shape" { "straight" { create_zone(brush) } "circle" { create_zone(ring_of_brush) } }
   }
@@ -1151,8 +1168,9 @@ spell warding_bond "Warding Bond" {
     on damaged when amount > 0 {
       let kind: damage = damage_types()[0]
       damage(source, typed(amount, kind))
-      if source.hp == 0 { end }
     }
+    on zero_hp as observer when target == source { end }
+    on gained as observer when that.def == bonded && that.target == source { end } // cast again on either of them
     on turn_start|turn_end when distance(self, source) > 60 { end }
     on turn_end as source when distance(self, source) > 60 { end }
   }
@@ -1189,7 +1207,7 @@ spell web "Web" {
     if item_is(item, cloak_of_arachnida) { create_zone(webs, at: beside(point, 20, pick_direction())) } // twice the area
   }
   zone webs "Web" {
-    text "Webs that aren't anchored collapse at the start of your next turn. A 5-foot Cube exposed to fire burns away in 1 round, dealing 2d4 Fire damage."
+    text "Webs that aren't anchored collapse at the start of your next turn."
     area cube 20
     affects any when !tagged(who, "web_walker")
     obscured light
@@ -1197,6 +1215,22 @@ spell web "Web" {
     once_per_turn
     on enter|start_inside when !has(who, stuck) { if !save(who, dex) { apply(who, stuck) } }
     on leave { remove(who, stuck) }
+    inside {
+      on damaged when damage_type@fire in damage_types() {
+        create_zone(burning, at: self.point, dur: 1 round, size: 5 * max(1, self.size - 1), var: zone)
+      }
+    }
+    free_action catch_fire "Web: A Part Is Exposed to Fire" {
+      target point; range unlimited
+      use { create_zone(burning, at: point, dur: 1 round, var: zone) }
+    }
+  }
+  zone burning "Burning Web" {
+    vars web: zone
+    area cube 5
+    light 5 5
+    on start_inside { damage(who, 2d4 fire) }
+    on end { breach(web, zone.point, zone.size) }
   }
   effect stuck "Stuck in a Web" {
     while restrained
@@ -1228,9 +1262,10 @@ spell wind_walk "Wind Walk" {
   effect wisp "Wind Walk" {
     set speed.fly 300
     cap speed.walk 0
-    flags [hover cant_attack cant_cast]
+    flags [hover only_dash cant_attack cant_cast]
     resist [bludgeoning piercing slashing]
     immune_condition prone
+    on end { if self.flying { apply(self, feather_fall.drifting, dur: 1 minute, free: true) } }
     action take_shape "Wind Walk: Return to Normal Form" {
       magic
       use { apply(self, condensing, dur: 1 minute); remove(self, wisp) }
@@ -1297,11 +1332,16 @@ spell wish "Wish" {
       }
       "resistance" {
         let kind = pick_damage()
-        each t in both(self, pick(creatures_near(self, 1000000) where can_see(self, it), 9, "wish_targets", optional: true)) {
+        each t in pick(both(self, creatures_near(self, 1000000) where can_see(self, it)), 10, "wish_targets", optional: true) {
           apply(t, granted_resistance, var: kind, free: true)
         }
       }
-      "spell_immunity" { note("wish_spell_immunity_8_hours") }
+      "spell_immunity" {
+        let which = pick_any_spell(9)
+        each t in pick(both(self, creatures_near(self, 1000000) where can_see(self, it)), 10, "wish_targets", optional: true) {
+          apply(t, proof_against_one_spell, var: which, dur: 8 hours, free: true)
+        }
+      }
       "sudden_learning" { note("wish_replace_a_feat") }
       "roll_redo" { note("wish_reroll_a_recent_die") }
       "reshape_reality" { note("wish_reshape_reality") }
@@ -1313,6 +1353,7 @@ spell wish "Wish" {
     }
   }
   effect granted_resistance "Wish: Resistance" (kind) { duration dispelled; multi; resist by kind }
+  effect proof_against_one_spell "Wish: Immunity to a Spell" (which) { tags [proof_against_spell]; multi }
   effect strain "Strain of the Wish" {
     on after_cast when cast_slot > 0 { damage(self, (cast_slot)d10 necrotic, always: true) }
   }

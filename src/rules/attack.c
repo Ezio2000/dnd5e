@@ -650,7 +650,12 @@ status attack_command(session *s, const dnd_command *c)
         return refuse(s, DND_E_NOT_FOUND, "no_such_creature", 0, c->actor, 0);
     if (c->def != 0)
         return use_action(s, c->actor, c->def, c);
-    attack_req r = {.attacker = c->actor, .target = c->target, .item = c->item, .ammo = (item_id)c->b,
+    ent_id target = c->target;
+    if (target == 0 && c->has_point) { // a wall
+        TRY(wall_section(s, to_point(s, c->point, c->actor), &target));
+        e = E(s, c->actor);
+    }
+    attack_req r = {.attacker = c->actor, .target = target, .item = c->item, .ammo = (item_id)c->b,
                     .two_hands = (c->a & 1) != 0, .thrown = (c->a & 2) != 0, .extra_light = (c->a & 4) != 0,
                     .improvised = (c->a & 8) != 0};
     if (r.item != 0) {

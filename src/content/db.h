@@ -339,8 +339,9 @@ typedef struct zone_def {
     code_ref var_init[EFFECT_VARS];
     var_decl vars[EFFECT_VARS];
     SLICE(def_id) actions; // actions the creator gains while it exists
-    i16 ac;                // destructible barriers
-    num hp;
+    def_id section;        // a wall that can be breached: the object that stands for each of its sections
+    u8 section_cells;      // ... and how many cells wide they are
+    bool endures;          // a spell sustained for its full duration leaves it standing for good
 } zone_def;
 
 typedef struct trait_ref {

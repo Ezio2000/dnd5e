@@ -78,10 +78,12 @@ static status walker_open(session *s, ent *e, walker *w)
         const zone_def *d = db_zone(s->db, z->def);
         // Proof against planar travel: there is no way in or out through the Ethereal Plane either.
         const bool proof = d->bars_teleport && has_flag(s, e, FL_ETHEREAL);
-        if (proof || ((d->difficult > 1 || d->blocks_move || d->confines) && zone_affects(s, z, e)))
-            w->edges[w->n_edges++] = (zone_edge){.area = zone_area(s, z), .difficult = proof ? 1 : d->difficult,
+        if (proof || ((d->difficult > 1 || d->blocks_move || d->confines) && zone_affects(s, z, e))) {
+            const area_inst a = zone_barrier(s, z);
+            w->edges[w->n_edges++] = (zone_edge){.area = a, .difficult = proof ? 1 : d->difficult,
                                                  .blocks = proof || d->blocks_move, .confines = d->confines,
-                                                 .inside = zone_covers(s, z, e)};
+                                                 .inside = area_has_entity(s, &a, e)};
+        }
     }
     FOR_ROWS(&s->w, TB_ENT, ent, o) {
         if (o->h.id == e->h.id || o->dead || o->pos.map != e->pos.map || o->h.id == e->mount ||
@@ -144,6 +146,12 @@ static step_info step_cost(session *s, const walker *w, point from, point to, en
         const terrain_def *ta = terrain_at(s, a), *tb = terrain_at(s, b);
         if (ta == nullptr || tb == nullptr || ta->blocks_move || tb->blocks_move)
             return r;
+        for (u32 i = 0; i < w->n_edges; i++) { // nor slip through a wall of magic where two of its cells meet
+            const zone_edge *z = &w->edges[i];
+            if ((z->inside ? z->confines : z->blocks) && area_has_cell(s, &z->area, a) != z->inside &&
+                area_has_cell(s, &z->area, b) != z->inside)
+                return r;
+        }
     }
     const terrain_def *t = terrain_at(s, to);
     const bool below = map_info(&s->w, to.map)->underwater, grounded = !flying && (!below || to.z <= height_at(s, to));

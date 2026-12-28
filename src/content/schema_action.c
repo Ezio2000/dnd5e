@@ -483,10 +483,11 @@ bool zone_prop(cc *c, sv key, void *data)
         z->lit = cc_accept_id(c, "dim") ? 2 : (cc_accept_id(c, "bright"), 3);
     } else if (sv_is(key, "vars") || sv_is(key, "var")) {
         parse_vars(c, z->vars, z->var_init, &z->n_vars);
-    } else if (sv_is(key, "ac")) {
-        z->ac = (i16)cc_range(c, INT16_MIN, INT16_MAX);
-    } else if (sv_is(key, "hp")) {
-        z->hp = cc_num(c, CX_USE);
+    } else if (sv_is(key, "section")) { // section FEET OBJECT: an attack on the wall strikes one of these
+        z->section_cells = (u8)(cc_range(c, 5, 20) / 5);
+        z->section = cc_ref(c, K_MONSTER);
+    } else if (sv_is(key, "endures")) {
+        z->endures = true;
     } else if (sv_is(key, "action") || sv_is(key, "bonus_action") || sv_is(key, "free_action") ||
                sv_is(key, "reaction")) {
         const def_id id = parse_def_or_ref(c, K_ACTION, nullptr);

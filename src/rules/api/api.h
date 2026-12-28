@@ -105,5 +105,6 @@ static inline bool kept_out(rctx *c, i64 target)
     const use_ctx *u = own_use(c);
     ent *t = who(c, target);
     return u != nullptr && t != nullptr &&
-           shielded_from(c->s, u->actor, magic_now(c), u->sp != nullptr ? u->sp->level : -1, t);
+           (shielded_from(c->s, u->actor, magic_now(c), u->sp != nullptr ? u->sp->level : -1, t) ||
+            proof_against(c->s, t, u->spell));
 }

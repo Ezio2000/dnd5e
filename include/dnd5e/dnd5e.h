@@ -328,6 +328,7 @@ typedef enum dnd_area_shape {
       DND_N(size) DND_N(width) DND_N(dir_x) DND_N(dir_y))                                          \
     X(ZONE_MOVED, zone_moved, DND_N(zone) DND_P(at) DND_N(dir_x) DND_N(dir_y))                     \
     X(ZONE_REMOVED, zone_removed, DND_N(zone))                                                     \
+    X(ZONE_BREACHED, zone_breached, DND_N(zone) DND_P(at) DND_N(size))                             \
     X(FORM_CHANGED, form_changed, DND_E(who) DND_D(form))                                          \
     X(RESOURCE, resource, DND_E(who) DND_D(resource) DND_N(used) DND_N(maximum))                   \
     X(SPELL_SLOT, spell_slot, DND_E(who) DND_N(level) DND_N(left) DND_B(pact))                     \

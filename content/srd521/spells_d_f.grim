@@ -192,9 +192,15 @@ spell disintegrate "Disintegrate" {
   level 6; school transmutation; classes [sorcerer wizard]
   components V S M "a lodestone and dust"
   range 60
-  target any seen
+  target any seen or_point
   use {
-    if target.is_object {
+    if target == none { // a creation of magical force
+      let work = zone_at(point, "magical_force")
+      let enclosed = creatures_at(point, 5) where has(it, resilient_sphere.enclosed)
+      if work != none { end_zone(work) }
+      else if count(enclosed) > 0 { remove(enclosed[0], resilient_sphere.enclosed) }
+      else { refuse("nothing_to_disintegrate") }
+    } else if target.is_object {
       if target.size <= large { destroy(target) } else { damage(target, (10 + 3 * up)d6 + 40 force) }
     } else if !save(target, dex) {
       damage(target, (10 + 3 * up)d6 + 40 force)
@@ -1023,7 +1029,7 @@ spell forcecage "Forcecage" {
     choose "forcecage" { "cage" { create_zone(cage) } "box" { create_zone(box) } }
   }
   zone cage "Forcecage (Cage)" {
-    tags [undispellable spans_planes]
+    tags [magical_force undispellable spans_planes]
     area cube 20
     blocks_move
     confines
@@ -1031,7 +1037,7 @@ spell forcecage "Forcecage" {
     expels
   }
   zone box "Forcecage (Box)" {
-    tags [undispellable spans_planes]
+    tags [magical_force undispellable spans_planes]
     area cube 10
     blocks_move
     confines

@@ -161,6 +161,7 @@ typedef struct ent {
     bool independent;  // as a mount: ignores its rider's control
     u32 acted_round;   // round in which it acted on its rider's turn
     ent_id carrier;   // creature this one is attached to or inside of; it moves along
+    u32 section_of;   // object: the section of this wall (a zone) that somebody has struck
     // survival clock
     i64 stable_until;  // a Stable creature regains 1 Hit Point at this time
     u32 slot_turn;     // turn in which a spell slot was last expended to cast
@@ -283,6 +284,13 @@ typedef struct cast_rec {
 
 constexpr u32 ZONE_HITS = 24;
 
+// Part of an area that has been burned or broken away: a square of cells, at every height.
+typedef struct opening {
+    i16 x, y;
+    u8 cells;
+} opening;
+constexpr u32 ZONE_GAPS = 16;
+
 typedef struct zone {
     row_hdr h;
     def_id def;
@@ -298,7 +306,8 @@ typedef struct zone {
     bool secret;     // nobody has noticed it yet
     bool ethereal;   // created on the Ethereal Plane
     i16 dc, atk;
-    i32 hp;
+    u8 n_gaps;
+    opening gaps[ZONE_GAPS];
     u8 until, until_skip;
     ent_id until_ent;
     ent_id anchor;

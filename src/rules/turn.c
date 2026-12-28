@@ -79,6 +79,10 @@ static status cost_step(session *s, ent *e, enum cost_kind k, i32 n, bool magic,
         return DND_OK;
     if (k == COST_ACTION && has_flag(s, e, FL_NO_ACTION))
         return refuse(s, DND_E_NO_ACTION, "cannot_take_actions", 0, who, 0);
+    const defn *giver = db_def(s->db, db_def(s->db, action)->parent);
+    if (k == COST_ACTION && has_flag(s, e, FL_ONLY_DASH) && action != s->db->wk.dash &&
+        !(giver->kind == K_EFFECT && giver->cat == CAT_EFFECT))
+        return refuse(s, DND_E_NO_ACTION, "only_the_dash_action", action, who, 0);
     if (k == COST_BONUS && has_flag(s, e, FL_NO_BONUS))
         return refuse(s, DND_E_NO_BONUS, "cannot_take_bonus_actions", 0, who, 0);
     if (!s->w.hdr->combat.active || !e->in_combat) { // nobody counts actions, but there is one Reaction to each event

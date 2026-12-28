@@ -615,7 +615,7 @@ spell blade_barrier "Blade Barrier" {
   components V S
   range 90
   duration concentration 10 minutes
-  area wall 100 20 5
+  target point
   use {
     choose "wall_shape" { "straight" { create_zone(blades) } "ring" { create_zone(ring_of_blades) } }
   }

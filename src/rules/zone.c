@@ -10,6 +10,16 @@ area_inst zone_area(session *s, const zone *z)
     const ent *h = E(s, z->host);
     if (h != nullptr)
         a.origin = h->pos;
+    // Where a section of a wall has fallen one still passes through the wall: Wall of Ice leaves frigid air behind.
+    if (db_zone(s->db, z->def)->section == 0)
+        a.gaps = z;
+    return a;
+}
+
+area_inst zone_barrier(session *s, const zone *z)
+{
+    area_inst a = zone_area(s, z);
+    a.gaps = z;
     return a;
 }
 
@@ -49,6 +59,18 @@ bool shielded_from(session *s, ent_id source, bool magic, i32 spell_level, ent *
         i32 most = 0;
         if (num_eval(&c, d->wards, &most) == DND_OK && spell_level <= most)
             return true;
+    }
+    return false;
+}
+
+bool proof_against(session *s, const ent *t, def_id spell)
+{
+    const str_id tag = spell != 0 ? str_find(&s->db->strings, SV("proof_against_spell")) : 0;
+    for (eff_id id = tag != 0 ? t->eff_first : 0; id != 0;) {
+        const effect *f = eff_get(&s->w, id);
+        if (f->vars[0] == spell && db_has_tag(s->db, f->def, tag))
+            return true;
+        id = f->next;
     }
     return false;
 }
@@ -115,12 +137,12 @@ static bool zone_reaches(session *s, zone *z, ent *e)
 {
     const zone_def *d = db_zone(s->db, z->def);
     const ent *src = E(s, z->source);
-    if (!shares_plane(s, z, e))
+    if (!shares_plane(s, z, e) || e->section_of == z->h.id)
         return false;
     if (z->cast != 0 && !d->antimagic) {
         const cast_rec *k = cast_get(&s->w, z->cast);
         const i32 level = k != nullptr && k->spell != 0 ? db_spell(s->db, k->spell)->level : -1;
-        if (shielded_from(s, z->source, true, level, e))
+        if (shielded_from(s, z->source, true, level, e) || (k != nullptr && proof_against(s, e, k->spell)))
             return false;
     }
     for (u32 i = 0; i < z->exempt_n; i++)
@@ -346,6 +368,79 @@ status zone_exempt(session *s, zone_id id, ent_id who)
     return sync_inside(s, id, who, false);
 }
 
+// --- walls that can be breached --------------------------------------------------------------------------------------
+// Sections are counted along the wall, from where it begins.
+static opening section_around(session *s, const zone *z, point p)
+{
+    const i32 n = db_zone(s->db, z->def)->section_cells;
+    const i32 x = z->pos.x - (z->dir_x < 0 ? n - 1 : 0), y = z->pos.y - (z->dir_y < 0 ? n - 1 : 0);
+    return (opening){.x = (i16)(x + floor_div(p.x - x, n) * n), .y = (i16)(y + floor_div(p.y - y, n) * n), .cells = (u8)n};
+}
+
+status wall_section(session *s, point at, ent_id *out)
+{
+    *out = 0;
+    FOR_ROWS(&s->w, TB_ZONE, zone, z) {
+        const zone_def *d = db_zone(s->db, z->def);
+        const zone_id id = z->h.id;
+        const area_inst wall = zone_barrier(s, z);
+        if (d->section == 0 || *out != 0 || !area_has_cell(s, &wall, at))
+            continue;
+        const opening g = section_around(s, z, at);
+        FOR_ROWS(&s->w, TB_ENT, ent, e) {
+            if (e->section_of != id || e->pos.x < g.x || e->pos.x >= g.x + g.cells || e->pos.y < g.y || e->pos.y >= g.y + g.cells)
+                continue;
+            *out = e->h.id;
+            const point was = e->pos;
+            e->pos = at; // the same damaged section, struck elsewhere
+            if (was.x != at.x || was.y != at.y || was.z != at.z)
+                EMIT(s, MOVED, moved, z->def, .who = e->h.id, .from = {was.x, was.y, was.z, was.map, 0},
+                     .to = {at.x, at.y, at.z, at.map, 0}, .mode = "placed");
+        }
+        if (*out == 0) {
+            TRY(spawn(s, &(spawn_args){.monster = d->section, .at = at, .level = z->level, .average_hp = true,
+                                       .exact = true, .section_of = id}, out));
+        }
+    }
+    return DND_OK;
+}
+
+status open_gap(session *s, zone_id id, point at, i32 cells, bool *done)
+{
+    *done = false;
+    zone *z = zone_get(&s->w, id);
+    if (z == nullptr || z->n_gaps == ZONE_GAPS)
+        return DND_OK;
+    const area_inst left = zone_barrier(s, z);
+    if (!area_has_cell(s, &left, at))
+        return DND_OK;
+    *done = true;
+    ent_id inside[128];
+    const area_inst area = zone_area(s, z);
+    const u32 n = area_entities(s, &area, inside, countof(inside));
+    const opening g = cells > 0 ? (opening){.x = at.x, .y = at.y, .cells = (u8)imin(cells, UINT8_MAX)} : section_around(s, z, at);
+    z->gaps[z->n_gaps++] = g;
+    EMIT(s, ZONE_BREACHED, zone_breached, z->def, .zone = (i32)id, .at = {g.x, g.y, z->pos.z, z->pos.map, 0},
+         .size = g.cells * 5);
+    for (u32 i = 0; i < n && (z = zone_get(&s->w, id)) != nullptr; i++) {
+        ent *e = E(s, inside[i]);
+        if (e != nullptr && !zone_covers(s, z, e))
+            TRY(settle_pair(s, id, inside[i], true, false, false));
+    }
+    return DND_OK;
+}
+
+// The object that stood for a section of a wall has been destroyed.
+status section_falls(session *s, ent_id who)
+{
+    const ent *e = E(s, who);
+    const zone_id wall = e->section_of;
+    const point at = e->pos;
+    TRY(remove_entity(s, who));
+    bool done;
+    return open_gap(s, wall, at, 0, &done);
+}
+
 // --- lifecycle ------------------------------------------------------------------------------------------------------
 static u32 cells_inside(session *s, const area_inst *a, ent *e, point at)
 {
@@ -462,16 +557,14 @@ status zone_create(session *s, const zone_args *a, zone_id *out)
     z->anchor = current_turn(s) != 0 ? current_turn(s) : source;
     rctx c = ctx_for_zone(s, z);
     c.use = a->use;
-    i32 size = a->size, width = 0, hp = 0;
+    i32 size = a->size, width = 0;
     if (size == 0 && a->use != nullptr && a->use->how != nullptr)
         size = a->use->how->area;
     if (size == 0)
         TRY(num_eval(&c, d->area.size, &size));
     TRY(num_eval(&c, d->area.width, &width));
-    TRY(num_eval(&c, d->hp, &hp));
     z->size = (i16)size;
     z->width = (i16)width;
-    z->hp = hp;
     for (u32 i = 0; i < d->n_vars; i++)
         TRY(vm_run(&c, d->var_init[i], &z->vars[i]));
     if (a->var != 0)
@@ -514,6 +607,9 @@ status zone_remove(session *s, zone_id id)
         return DND_OK;
     const cast_id cast = z->cast;
     const def_id def = z->def;
+    FOR_ROWS(&s->w, TB_ENT, ent, e)
+        if (e->section_of == id)
+            TRY(remove_entity(s, e->h.id));
     row_free(&s->w, TB_ZONE, id);
     EMIT(s, ZONE_REMOVED, zone_removed, def, .zone = (i32)id);
     FOR_ROWS(&s->w, TB_EFFECT, effect, f)

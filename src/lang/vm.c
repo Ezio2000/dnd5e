@@ -495,6 +495,7 @@ static i64 prop_get(session *s, enum prop_id p, i64 ref)
     case P_Z_POINT: return z != nullptr ? point_pack(z->pos) : 0;
     case P_Z_HOST: return z != nullptr ? z->host : 0;
     case P_Z_SECRET: return z != nullptr && z->secret;
+    case P_Z_SIZE: return z != nullptr ? z->size : 0;
     case P_Z_LEVEL: return z != nullptr ? z->level : 0;
     case P_S_LEVEL: return ref != 0 ? db_spell(db, (def_id)ref)->level : 0;
     case P_S_SCHOOL: return ref != 0 ? db_spell(db, (def_id)ref)->school : NO_INDEX;

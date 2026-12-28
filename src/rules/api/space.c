@@ -412,6 +412,13 @@ FN(create_zone)
         z.at = u->point;
     else if (e != nullptr)
         z.at = e->pos;
+    const area_spec *area = &db_zone(s->db, z.def)->area;
+    if (u != nullptr && u->has_point && area->shape == AREA_WALL && a[6] == 0) {
+        i32 size = 0, width = 0;
+        TRY(num_eval(c, area->size, &size));
+        TRY(num_eval(c, area->width, &width));
+        TRY(ask_wall_direction(s, u, cause_of(c), size, width));
+    }
     if (u != nullptr && u->has_dir) {
         z.dir_x = u->dir_x;
         z.dir_y = u->dir_y;
@@ -563,8 +570,13 @@ FN(drift_zone) // moves a zone away from its creator (Cloudkill), and those insi
     const ent *e = z != nullptr ? E(c->s, z->source) : nullptr;
     if (e == nullptr)
         return DND_OK;
-    i32 dx = isign(z->pos.x - e->pos.x);
-    const i32 dy = isign(z->pos.y - e->pos.y), cells = (i32)a[1] / 5;
+    i32 dx = isign(z->pos.x - e->pos.x), dy = isign(z->pos.y - e->pos.y);
+    const i32 cells = (i32)a[1] / 5;
+    if (z->shape == AREA_WALL) { // broadside on
+        const i32 side = (z->pos.x - e->pos.x) * z->dir_y - (z->pos.y - e->pos.y) * z->dir_x;
+        dx = isign(z->dir_y) * (side < 0 ? -1 : 1);
+        dy = -isign(z->dir_x) * (side < 0 ? -1 : 1);
+    }
     if (dx == 0 && dy == 0)
         dx = 1;
     ent_id inside[128];
@@ -687,6 +699,23 @@ static bool overlaps(const zone *z, i32 more, point p, i32 reach)
 static status end_zone_or_spell(session *s, const zone *z)
 {
     return z->cast != 0 ? cast_end(s, z->cast) : zone_remove(s, z->h.id);
+}
+FN(breach)
+{
+    bool done;
+    TRY(open_gap(c->s, (zone_id)a[0], point_unpack(a[1]), (i32)a[2] / 5, &done));
+    *ret = done;
+    return DND_OK;
+}
+FN(zone_at)
+{
+    session *s = c->s;
+    FOR_ROWS(&s->w, TB_ZONE, zone, z) {
+        const area_inst area = zone_barrier(s, z);
+        if (*ret == 0 && db_has_tag(s->db, z->def, (str_id)a[1]) && area_has_cell(s, &area, point_unpack(a[0])))
+            *ret = z->h.id;
+    }
+    return DND_OK;
 }
 FN(end_zones) // zones with a tag that reach into a sphere: wind disperses fog, light dispels darkness
 {
@@ -920,6 +949,9 @@ static const builtin TABLE[] = {
     {"spare", 0, "z:zone, t:ents", spare, "The zone never affects these creatures."},
     {"set_zone_var", 0, "z:zone, slot:int, value:var", set_zone_var, "Writes a variable of a zone."},
     {"get_zone_var", 0, "z:zone, slot:int -> var", get_zone_var, "Reads a variable of a zone."},
+    {"breach", 0, "z:zone, at:point, feet:int=0 -> bool", breach,
+     "Takes a square out of a zone: a hole burned into a web, or a section of a wall (feet = 0)."},
+    {"zone_at", 0, "p:point, tag:str -> zone", zone_at, "A zone with this tag that covers the point."},
     {"end_zones", 0, "p:point, feet:int, tag:str -> bool", end_zones, "Ends zones with a tag that reach into a sphere."},
     {"dispel_light", 0, "z:zone, level:int", dispel_light, "Ends spells of light up to a level that touch the zone."},
     {"dispel_darkness", 0, "z:zone, level:int", dispel_darkness, "Ends magical darkness up to a level that touches the zone."},

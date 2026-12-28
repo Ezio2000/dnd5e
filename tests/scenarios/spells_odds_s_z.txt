@@ -94,3 +94,221 @@ dice 2
 + zone_added {"zone_type":"symbol.active_glyph"}
 + effect_gained {"who":"$ogre","effect":"symbol.dread"}
 - damage {}
+
+# --- Storm of Vengeance: thunder, acid, six bolts, hail, then a freezing gale; what the thunder did ends with it
+back
+{"op":"place","actor":"$c","at":[110,38]}
+dice 1 1 1 1
+{"op":"cast","actor":"$c","spell":"storm_of_vengeance","at":[20,10]}
++ damage {"target":"$ogre","damage_type":"thunder"}
++ effect_gained {"who":"$ogre","effect":"storm_of_vengeance.deafened_by_thunder"}
+{"op":"set","target":"$ogre","property":"hp","value":68}
+{"op":"start_combat","targets":["$c"]}
++ damage {"target":"$ogre","damage_type":"acid"}
+{"op":"set","target":"$ogre","property":"hp","value":68}
+{"op":"end_turn","choices":{"lightning_targets":["$ogre"]}}
++ d20_test {"kind":"save","who":"$ogre","ability":"dex"}
+{"op":"set","target":"$ogre","property":"hp","value":68}
+{"op":"end_turn"}
++ damage {"target":"$ogre","damage_type":"bludgeoning"}
+{"op":"set","target":"$ogre","property":"hp","value":68}
+{"op":"end_turn"}
++ zone_added {"zone_type":"storm_of_vengeance.gale"}
++ damage {"target":"$ogre","damage_type":"cold"}
+{"op":"end_combat"}
+{"op":"end_concentration","actor":"$c"}
++ effect_lost {"who":"$ogre","effect":"storm_of_vengeance.deafened_by_thunder"}
+
+# --- Time Stop is over as soon as it touches somebody else
+back
+dice 4
+{"op":"start_combat","targets":["$c","$ogre"]}
+{"op":"cast","actor":"$c","spell":"time_stop"}
++ effect_gained {"who":"$c","effect":"time_stop.outside_time"}
+
+# --- Vicious Mockery: Disadvantage on the next attack roll only
+back
+{"op":"place","actor":"$ogre","at":[11,10]}
+dice 1
+{"op":"cast","actor":"$c","spell":"vicious_mockery","target":"$ogre"}
++ effect_gained {"who":"$ogre","effect":"vicious_mockery.rattled"}
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$c"}
++ d20_test {"kind":"attack","advantage":-1}
+{"op":"use","actor":"$ogre","action":"ogre.greatclub","target":"$c"}
++ d20_test {"kind":"attack","advantage":0}
+
+# --- Warding Bond: what hurts one hurts the other; cast on the caster it ends the first one
+back
+{"op":"cast","actor":"$c","spell":"warding_bond","target":"$guard"}
+{"op":"damage","target":"$guard","dice":"9","type":"fire"}
++ damage {"target":"$guard","amount":4,"resisted":true}
++ damage {"target":"$c","damage_type":"fire","amount":4}
+@other {"op":"spawn","monster":"caster","at":[11,10],"team":1,"name":"Other"}
+{"op":"cast","actor":"$other","spell":"warding_bond","target":"$c"}
++ effect_lost {"who":"$guard","effect":"warding_bond.bonded"}
++ effect_gained {"who":"$c","effect":"warding_bond.bonded"}
+{"op":"damage","target":"$other","dice":"200","type":"fire"}
++ effect_lost {"who":"$c","effect":"warding_bond.bonded"}
+
+# --- Tsunami: one swims only with an Athletics check, and the wave carries on
+back
+dice 6 6 6 6 6 6 6 6 6 6 1
+{"op":"cast","actor":"$c","spell":"tsunami","at":[18,0],"direction":[0,1]}
++ damage {"target":"$ogre","damage_type":"bludgeoning"}
+{"op":"set","target":"$ogre","property":"hp","value":68}
+dice 20 1
+{"op":"start_combat","targets":["$ogre","$c"]}
+{"op":"move","actor":"$ogre","to":[19,10]}
+= {"status":"!ok"}
+dice 20
+{"op":"use","actor":"$ogre","action":"tsunami.wave.struggle"}
++ effect_gained {"who":"$ogre","effect":"tsunami.afloat"}
+{"op":"move","actor":"$ogre","to":[19,10]}
++ moved {"who":"$ogre"}
+{"op":"end_turn"}
++ zone_moved {}
++ pushed {"who":"$ogre"}
+
+# --- Wind Walk: clouds fly 300 feet, may only Dash or change back, and come down gently
+back
+{"op":"cast","actor":"$c","spell":"wind_walk","choices":{"bring_along":["$guard"]}}
++ effect_gained {"who":"$guard","effect":"wind_walk.wisp"}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"speeds":{"walk":0,"fly":300}}}
+dice 20 1
+{"op":"start_combat","targets":["$guard","$ogre"]}
+{"op":"use","actor":"$guard","action":"dodge"}
+= {"error":{"reason":"only_the_dash_action"}}
+{"op":"use","actor":"$guard","action":"dash","choices":{"dash":"special_speed"}}
+{"op":"end_combat"}
+{"op":"move","actor":"$guard","to":[9,10,12],"mode":"fly"}
+{"op":"use","actor":"$c","action":"wind_walk.wisp.take_shape"}
++ effect_gained {"who":"$c","effect":"wind_walk.condensing"}
+{"op":"advance_time","seconds":60}
++ effect_gained {"who":"$c","effect":"wind_walk.solid"}
+{"op":"use","actor":"$c","action":"wind_walk.solid.become_cloud"}
+{"op":"advance_time","seconds":60}
++ effect_gained {"who":"$c","effect":"wind_walk.wisp"}
+{"op":"advance_time","seconds":28800}
++ effect_lost {"who":"$guard","effect":"wind_walk.wisp"}
+- damage {"target":"$guard"}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"position":[9,10,0,1]}}
+
+# --- Wind Wall: small fliers don't get through, nor do arrows
+back
+@bat {"op":"spawn","monster":"bat","at":[20,20,2],"team":2,"name":"Bat"}
+{"op":"place","actor":"$bat","at":[17,14,2]}
+{"op":"cast","actor":"$c","spell":"wind_wall","at":[15,9],"direction":[0,1]}
+{"op":"move","actor":"$bat","path":[[16,14,2],[15,14,2],[14,14,2]],"mode":"fly"}
+= {"status":"!ok"}
+@bow {"op":"give_item","target":"$guard","item":"longbow"}
+@arrows {"op":"give_item","target":"$guard","item":"arrow","quantity":20}
+{"op":"attack","actor":"$guard","target":"$ogre","item":"$bow"}
++ attack {"hit":false}
+
+# --- Wall of Fire as a ring that burns outward
+back
+dice 6
+{"op":"cast","actor":"$c","spell":"wall_of_fire","at":[20,20],"choices":{"wall_shape":"ring","hot_side":"outward"}}
++ zone_added {"zone_type":"wall_of_fire.ring_of_flames"}
+{"op":"place","actor":"$ogre","at":[24,20]}
+dice 20 1
+{"op":"start_combat","targets":["$ogre","$c"]}
+{"op":"end_turn"}
++ damage {"target":"$ogre","damage_type":"fire"}
+
+# --- Wall of Thorns: 7d8 when it grows, 7d8 for pushing through, 4 feet of movement for each foot
+back
+{"op":"set","target":"$ogre","property":"hp","value":68}
+dice 1 1 1 1 1 1 1 20
+{"op":"cast","actor":"$c","spell":"wall_of_thorns","at":[20,5],"direction":[0,1],"choices":{"wall_shape":"straight"}}
++ damage {"target":"$ogre","damage_type":"piercing","amount":3}
+{"op":"place","actor":"$ogre","at":[23,10]}
+{"op":"advance_time","seconds":6}
+{"op":"path","actor":"$ogre","to":[20,10]}
+= {"cost":30}
+dice 1 1 1 1 1 1 1 20
+{"op":"move","actor":"$ogre","path":[[22,10],[21,10],[20,10]]}
++ damage {"target":"$ogre","damage_type":"slashing","amount":3}
+
+# --- Wall of Force around somebody
+back
+{"op":"place","actor":"$guard","at":[30,20]}
+{"op":"cast","actor":"$c","spell":"wall_of_force","at":[30,20],"choices":{"wall_shape":"dome_or_globe"}}
+{"op":"move","actor":"$guard","to":[35,20]}
+= {"status":"!ok"}
+
+# --- Web: out of the webs, or free with a Strength (Athletics) check
+back
+dice 1
+{"op":"cast","actor":"$c","spell":"web","at":[20,10]}
++ zone_added {"zone_type":"web.webs"}
+{"op":"apply","target":"$ogre","effect":"web.stuck","actor":"$c","dc":17}
+dice 20
+{"op":"use","actor":"$ogre","action":"web.stuck.break_free"}
++ effect_lost {"who":"$ogre","effect":"web.stuck"}
+
+# --- Wish: health for everybody, lasting resistance, immunity to one spell; it may never work again
+back
+{"op":"damage","target":"$guard","dice":"5","type":"fire"}
+{"op":"set","target":"$guard","property":"exhaustion","value":3}
+dice 100
+{"op":"cast","actor":"$c","spell":"wish","choices":{"wish":"instant_health","wish_targets":["$guard"]}}
++ healing {"target":"$guard","amount":5}
++ effect_gained {"who":"$c","effect":"wish.strain"}
+- effect_gained {"effect":"wish.burned_out"}
+{"op":"sheet","actor":"$guard"}
+= {"sheet":{"exhaustion":null}}
+back
+dice 4 4 1
+{"op":"cast","actor":"$c","spell":"wish","choices":{"wish":"spell_immunity","spell":"fire_bolt","wish_targets":["$guard","$c"]}}
++ effect_gained {"who":"$guard","effect":"wish.proof_against_one_spell","seconds":28800}
++ effect_gained {"who":"$c","effect":"wish.burned_out"}
+dice 19
+{"op":"cast","actor":"$c","spell":"fire_bolt","target":"$guard"}
+- damage {"target":"$guard"}
+{"op":"cast","actor":"$c","spell":"wish"}
+= {"status":"!ok"}
+back
+dice 100
+{"op":"cast","actor":"$c","spell":"wish","choices":{"wish":"resistance","damage_type":"cold","wish_targets":["$guard"]}}
+{"op":"damage","target":"$guard","dice":"8","type":"cold"}
++ damage {"target":"$guard","amount":4,"resisted":true}
+
+# --- A draconic spirit of level 5: two rends and a breath
+back
+{"op":"place","actor":"$ogre","at":[13,13]}
+@dragon {"op":"cast","actor":"$c","spell":"summon_dragon","at":[13,10],"choices":{"damage_type":"cold"}}
++ entity_added {"name":"Draconic Spirit"}
+dice 15 6
+{"op":"use","actor":"$dragon","action":"draconic_spirit.rend","target":"$ogre"}
++ damage {"target":"$ogre","damage_type":"piercing"}
+dice 1 6 6
+{"op":"use","actor":"$dragon","action":"draconic_spirit.breath","direction":[0,1]}
++ damage {"target":"$ogre","damage_type":"cold"}
+
+# --- Symbols: death, discord, pain, sleep, stunning
+back
+{"op":"cast","actor":"$c","spell":"symbol","at":[11,10],"choices":{"symbol":"sleep"}}
+{"op":"place","actor":"$c","at":[60,30]}
+{"op":"place","actor":"$guard","at":[60,31]}
+dice 2
+{"op":"move","actor":"$ogre","to":[12,10]}
++ effect_gained {"who":"$ogre","effect":"symbol.slumber","seconds":600}
+{"op":"damage","target":"$ogre","dice":"1","type":"fire"}
++ effect_lost {"who":"$ogre","effect":"symbol.slumber"}
+back
+{"op":"cast","actor":"$c","spell":"symbol","at":[11,10],"choices":{"symbol":"death"}}
+{"op":"place","actor":"$c","at":[60,30]}
+{"op":"place","actor":"$guard","at":[60,31]}
+dice 1 1 1 1 1 1 1 1 1 1 2
+{"op":"move","actor":"$ogre","to":[12,10]}
++ damage {"target":"$ogre","damage_type":"necrotic","amount":10}
+back
+{"op":"cast","actor":"$c","spell":"symbol","at":[11,10],"choices":{"symbol":"stunning"}}
+{"op":"place","actor":"$c","at":[60,30]}
+{"op":"place","actor":"$guard","at":[60,31]}
+dice 2
+{"op":"move","actor":"$ogre","to":[12,10]}
++ effect_gained {"who":"$ogre","effect":"stunned","seconds":60}

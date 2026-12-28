@@ -308,6 +308,7 @@ enum field_id : u8 {
     X(Z_POINT, "point", VT_ZONEI, VT_POINT)                                                        \
     X(Z_HOST, "host", VT_ZONEI, VT_ENT)                                                            \
     X(Z_SECRET, "secret", VT_ZONEI, VT_BOOL)                                                       \
+    X(Z_SIZE, "size", VT_ZONEI, VT_INT) /* in feet */                                              \
     X(Z_LEVEL, "level", VT_ZONEI, VT_INT)                                                          \
     X(S_LEVEL, "level", VT_DEF + K_SPELL, VT_INT)                                                  \
     X(S_SCHOOL, "school", VT_DEF + K_SPELL, VT_DEF + K_SCHOOL)                                     \

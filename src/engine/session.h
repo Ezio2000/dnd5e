@@ -536,7 +536,9 @@ void set_temp_hp(session *s, ent *e, i32 n); // likewise
 [[nodiscard]] i32 height_at(session *s, point p);
 [[nodiscard]] const terrain_def *terrain_at(session *s, point p);
 [[nodiscard]] bool can_stand(session *s, ent *e, point p, bool ignore_creatures);
+[[nodiscard]] bool cuts_corner(session *s, ent *e, point to); // a diagonal step past something that fills its space
 [[nodiscard]] point nearest_free(session *s, ent *e, point p);
+[[nodiscard]] point to_point(session *s, dnd_point p, ent_id near); // no map given: that of the creature
 [[nodiscard]] ent_id entity_at(session *s, point p, ent_id except);
 [[nodiscard]] i32 space_of(session *s, ent *e); // cells per side
 
@@ -546,6 +548,7 @@ typedef struct area_shape_inst {
     i32 dir_x, dir_y;
     i32 size, width, thick; // feet
     ent_id host;
+    const zone *gaps;       // ... which are missing from it
 } area_inst;
 [[nodiscard]] bool area_has_cell(session *s, const area_inst *a, point p);
 [[nodiscard]] bool area_has_entity(session *s, const area_inst *a, ent *e);
@@ -618,6 +621,7 @@ typedef struct zone_args {
     i64 var;      // its first variable, 0 = as the definition says
 } zone_args;
 [[nodiscard]] status zone_create(session *s, const zone_args *a, zone_id *out);
+[[nodiscard]] status ask_wall_direction(session *s, use_ctx *u, def_id cause, i32 size, i32 width);
 [[nodiscard]] status zone_remove(session *s, zone_id id);
 [[nodiscard]] status zone_move(session *s, zone_id id, point to);
 [[nodiscard]] status discover_zones(session *s, ent_id who, u32 skill, i32 total, i32 feet, u32 *found);
@@ -627,6 +631,10 @@ typedef struct zone_args {
 [[nodiscard]] status zones_turn(session *s, ent_id who, bool start);
 [[nodiscard]] bool zone_covers(session *s, const zone *z, ent *e);
 [[nodiscard]] area_inst zone_area(session *s, const zone *z);
+[[nodiscard]] area_inst zone_barrier(session *s, const zone *z); // the part that still stands in the way
+[[nodiscard]] status open_gap(session *s, zone_id id, point at, i32 cells, bool *done); // cells = 0: a section
+[[nodiscard]] status wall_section(session *s, point at, ent_id *out); // the object to strike there, 0 = none
+[[nodiscard]] status section_falls(session *s, ent_id who);
 [[nodiscard]] bool zone_affects(session *s, zone *z, ent *e);
 [[nodiscard]] status zone_exempt(session *s, zone_id id, ent_id who); // spares one creature
 [[nodiscard]] status zone_turn(session *s, zone_id id, i32 dir_x, i32 dir_y);
@@ -635,6 +643,7 @@ typedef struct zone_args {
 // Nothing the source does gets through: a sealed sphere, antimagic (for magic), or a ward against
 // spells of the given level (-1 = not a spell) cast from outside.
 [[nodiscard]] bool shielded_from(session *s, ent_id source, bool magic, i32 spell_level, ent *t);
+[[nodiscard]] bool proof_against(session *s, const ent *t, def_id spell); // Wish: immunity to a single spell
 // Whether teleporting is possible; crossing some boundaries takes a saving throw.
 [[nodiscard]] status may_teleport(session *s, ent_id who, point to, bool *ok);
 
@@ -826,6 +835,8 @@ typedef struct spawn_args {
     const effect *by;
     i32 level;
     bool average_hp;
+    bool exact;       // right there, even in the middle of a wall ...
+    zone_id section_of; // ... of which it stands for a section
 } spawn_args;
 [[nodiscard]] status spawn(session *s, const spawn_args *a, ent_id *out);
 [[nodiscard]] status remove_entity(session *s, ent_id who);

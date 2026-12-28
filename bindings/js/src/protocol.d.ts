@@ -222,11 +222,12 @@ export interface MoveRequest {
   choices?: Choices;
 }
 
-/** Attacks with a weapon, or with an Unarmed Strike when no item is named. Several modes may be given as a list; improvised = used contrary to its design, such as a bow swung like a club. */
+/** Attacks with a weapon, or with an Unarmed Strike when no item is named; at = the section of a wall to strike instead of a target. Several modes may be given as a list; improvised = used contrary to its design, such as a bow swung like a club. */
 export interface AttackRequest {
   op: 'attack';
   actor: EntityId;
-  target: EntityId;
+  target?: EntityId;
+  at?: Point;
   item?: ItemId;
   ammunition?: ItemId;
   mode?: ('two_handed' | 'thrown' | 'light' | 'improvised') | Array<'two_handed' | 'thrown' | 'light' | 'improvised'>;
@@ -602,10 +603,11 @@ export interface SaveRequest {
   choices?: Choices;
 }
 
-/** Deals damage. */
+/** Deals damage to a creature, an object or the section of a wall at a point. */
 export interface DamageRequest {
   op: 'damage';
-  target: EntityId;
+  target?: EntityId;
+  at?: Point;
   dice: string;
   type?: DefinitionId;
   actor?: EntityId;
@@ -1176,6 +1178,13 @@ export interface ZoneRemovedEvent extends EventBase {
   zone: number;
 }
 
+export interface ZoneBreachedEvent extends EventBase {
+  type: 'zone_breached';
+  zone: number;
+  at: Point;
+  size: number;
+}
+
 export interface FormChangedEvent extends EventBase {
   type: 'form_changed';
   who?: EntityId;
@@ -1425,6 +1434,7 @@ export type GameEvent =
   | ZoneAddedEvent
   | ZoneMovedEvent
   | ZoneRemovedEvent
+  | ZoneBreachedEvent
   | FormChangedEvent
   | ResourceEvent
   | SpellSlotEvent

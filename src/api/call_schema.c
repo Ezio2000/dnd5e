@@ -42,8 +42,10 @@ static const op_doc COMMANDS[] = {
     {"move", "actor:creature! to:point path:points mode:walk|climb|swim|fly|burrow jump:bool",
      "Moves along the cheapest path, along a given one, or in a single jump. Without a mode a creature goes on foot, or "
      "flies if it is in the air, wants to be there or won't get there on foot; under water it swims."},
-    {"attack", "actor:creature! target:creature! item:item ammunition:item mode:two_handed|thrown|light|improvised*",
-     "Attacks with a weapon, or with an Unarmed Strike when no item is named. Several modes may be given as a list; "
+    {"attack", "actor:creature! target:creature at:point item:item ammunition:item "
+     "mode:two_handed|thrown|light|improvised*",
+     "Attacks with a weapon, or with an Unarmed Strike when no item is named; at = the section of a wall to strike "
+     "instead of a target. Several modes may be given as a list; "
      "improvised = used contrary to its design, such as a bow swung like a club."},
     {"use", "actor:creature! action:@action! target:creature targets:creatures at:point direction:direction "
      "item:item force:bool",
@@ -111,7 +113,8 @@ static const op_doc COMMANDS[] = {
      "place looked at."},
     {"save", "actor:creature! ability:text! dc:int advantage:int effect:@effect target:creature",
      "Makes a saving throw. effect = what it is meant to avert, target = who forces it."},
-    {"damage", "target:creature! dice:dice! type:@damage_type actor:creature", "Deals damage."},
+    {"damage", "target:creature at:point dice:dice! type:@damage_type actor:creature",
+     "Deals damage to a creature, an object or the section of a wall at a point."},
     {"heal", "target:creature! dice:dice! actor:creature", "Restores Hit Points."},
     {"apply", "target:creature! effect:@effect! seconds:int dc:int stacks:int actor:creature",
      "Puts a condition or another effect on a creature."},

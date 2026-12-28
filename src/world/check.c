@@ -182,7 +182,8 @@ static bool creature_sound(const checker *c, const ent *e)
             !bools(&e->cls[i], &(const u16){offsetof(class_level, exchanged)}, 1))
             return false;
     const ent *m = ent_get(c->w, e->mount), *r = ent_get(c->w, e->rider);
-    return (e->mount == 0 || (m != nullptr && m->rider == e->h.id)) &&
+    return (e->section_of == 0 || (e->kind == ENT_OBJECT && zone_get(c->w, e->section_of) != nullptr)) &&
+           (e->mount == 0 || (m != nullptr && m->rider == e->h.id)) &&
            (e->rider == 0 || (r != nullptr && r->mount == e->h.id)) &&
            (e->carrier == 0 || ent_get(c->w, e->carrier) != nullptr);
 }
@@ -224,7 +225,7 @@ static bool zone_sound(const checker *c, const zone *z)
     static const u16 flags[] = {offsetof(zone, secret), offsetof(zone, ethereal)};
     return BOOLS(z, flags) && z->def != 0 && of_kind(c, z->def, K_ZONE) && z->shape <= AREA_MAP &&
            z->n_hit <= ZONE_HITS && z->exempt_n <= countof(z->exempt) && z->until <= UNTIL_DAWN && when(z->expires) &&
-           z->size >= 0 && z->width >= 0 && z->thick >= 0 && amount(z->hp);
+           z->size >= 0 && z->width >= 0 && z->thick >= 0 && z->n_gaps <= ZONE_GAPS;
 }
 
 // Nothing may carry, contain or depend on itself, not even in a roundabout way.
