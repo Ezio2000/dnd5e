@@ -458,7 +458,7 @@ DND_API dnd_status dnd_content_add(dnd_content *c, const char *name, const char 
 DND_API dnd_status dnd_content_add_srd(dnd_content *c); // the bundled SRD 5.2.1 packs
 // Bundled house rules on top of the SRD, for games that play like a computer role-playing game: surfaces that react,
 // high ground, shoving and leaping as Bonus Actions, shared turns, camps... Add them after the SRD.
-DND_API dnd_status dnd_content_add_crpg(dnd_content *c);
+DND_API dnd_status dnd_content_add_bg3_house(dnd_content *c);
 // Makes `name(...)` callable from scripts. `signature`: "a:int, target:ent -> bool".
 DND_API dnd_status dnd_content_add_function(dnd_content *c, const char *name, const char *signature,
                                             dnd_host_fn fn, void *user);

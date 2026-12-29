@@ -394,7 +394,7 @@ async function begin() {
 }
 
 try {
-  engine = await Engine.create({ rules: 'crpg' });
+  engine = await Engine.create({ rules: 'bg3_house' });
   $('restart').disabled = false;
   $('restart').onclick = begin;
   requestAnimationFrame(draw);

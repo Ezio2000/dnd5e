@@ -103,7 +103,7 @@
 dnd_content *content;
 dnd_content_create(NULL, &content);        // NULL：默认分配器
 dnd_content_add_srd(content);              // 内置的 SRD 5.2.1
-dnd_content_add_crpg(content);             // 可选：内置的电脑角色扮演式玩法
+dnd_content_add_bg3_house(content);             // 可选：内置的《博德之门 3》式玩法
 dnd_content_add(content, "my.grim", text, length);
 if (dnd_content_link(content) != DND_OK)   // 逐条查看诊断
     for (uint32_t i = 0; i < dnd_content_diagnostic_count(content); i++) {
@@ -428,7 +428,7 @@ dnd_content_add_function(content, "moon_phase", "day:int -> int", moon_phase, ca
 
 ## 可选规则
 
-用 `option` 命令修改，随存档保存。内置的 `crpg` 规则包给其中许多项换了默认值，见[电脑角色扮演式玩法](crpg.md)。
+用 `option` 命令修改，随存档保存。内置的 `bg3_house` 规则包给其中许多项换了默认值，见[《博德之门 3》式玩法](bg3_house.md)。
 
 | 名称 | 默认 | 含义 |
 |---|---|---|

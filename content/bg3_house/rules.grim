@@ -2,9 +2,9 @@
 // conducts, allies act together, bonus actions shove and leap, and a night's rest takes supplies.
 //
 // Everything here sits on top of the SRD: options are set, some conditions and actions are patched, others are new. It
-// describes how such games work in general, in words of its own. docs/crpg.md tells what there is.
+// describes how such games work in general, in words of its own. docs/bg3_house.md tells what there is.
 
-pack crpg "Computer Role-Playing Rules" { license "CC-BY-4.0" }
+pack bg3_house "Computer Role-Playing Rules" { license "CC-BY-4.0" }
 
 // --- the pace of the game --------------------------------------------------------------------------------------------
 patch option initiative_die = 4          // small differences, so that allies often act side by side

@@ -1,21 +1,21 @@
-# 电脑角色扮演式玩法
+# 《博德之门 3》式玩法
 
 SRD 是给桌面准备的：先攻逐人轮流，推人要占用攻击，跳跃算在移动里，地上的油只是“困难地形”。电脑上的 D&D（《博德之门 3》是最有名的例子）节奏更快，也更看重场景：盟友一起行动，附赠动作用来推撞与跳跃，水会导电、油会起火，高处占便宜，长休要带够补给。
 
-引擎自带一套这样的规则，叫 `crpg`。它是普通的内容包（[`content/crpg/`](../content/crpg)），叠在 SRD 之上，随时可以不用、修改，或者只挑其中一部分。
+引擎自带一套这样的规则，叫 `bg3_house`。它是普通的内容包（[`content/bg3_house/`](../content/bg3_house)），叠在 SRD 之上，随时可以不用、修改，或者只挑其中一部分。
 
 ## 启用
 
 ```js
-const engine = await Engine.create({ rules: 'crpg' });
+const engine = await Engine.create({ rules: 'bg3_house' });
 ```
 
 ```c
 dnd_content_add_srd(content);
-dnd_content_add_crpg(content);     // 在 SRD 之后，自己的内容之前
+dnd_content_add_bg3_house(content);     // 在 SRD 之后，自己的内容之前
 ```
 
-命令行工具加 `--crpg`。之后的一切命令、查询、事件照旧，见[接口](api.md)。
+命令行工具加 `--bg3_house`。之后的一切命令、查询、事件照旧，见[接口](api.md)。
 
 最合适的地图是[自由地图](api.md#自由地图)（`"grid":"free"`）：以尺计量、任意走位、地形高低起伏。方格与六边形同样可以用，所有规则都成立。
 
@@ -84,7 +84,7 @@ dnd_content_add_crpg(content);     // 在 SRD 之后，自己的内容之前
 
 ## 接到前端
 
-[`examples/crpg`](../examples/crpg) 是一个可以玩的场景：在仓库根目录运行 `python3 -m http.server`，打开 `/examples/crpg/`。它的对手（[`foresight.js`](../examples/shared/foresight.js)）不懂任何规则，只是把能做的事逐一预览一遍，挑后果最好的做，因此自己就会把人推下悬崖、射爆油桶。
+[`examples/bg3_house`](../examples/bg3_house) 是一个可以玩的场景：在仓库根目录运行 `python3 -m http.server`，打开 `/examples/bg3_house/`。它的对手（[`foresight.js`](../examples/shared/foresight.js)）不懂任何规则，只是把能做的事逐一预览一遍，挑后果最好的做，因此自己就会把人推下悬崖、射爆油桶。
 
 以下只用到通用接口，换成 SRD 规则也一样工作。
 
@@ -125,6 +125,6 @@ patch action leg_strike { uses 3 per long }
 patch zone burning_surface { lasts 5 rounds }
 ```
 
-只想要其中几样时，不必启用整套规则：把 [`content/crpg/`](../content/crpg) 里需要的文件当作自己的包载入（`surfaces.grim` 与 `rules.grim` 互相依赖），或者照着写。地表、`innate` 效果与可选规则的写法见[编写内容](content-authoring.md#地表)。
+只想要其中几样时，不必启用整套规则：把 [`content/bg3_house/`](../content/bg3_house) 里需要的文件当作自己的包载入（`surfaces.grim` 与 `rules.grim` 互相依赖），或者照着写。地表、`innate` 效果与可选规则的写法见[编写内容](content-authoring.md#地表)。
 
 本项目与《博德之门 3》及其开发商没有关系；这套规则只借鉴了这类游戏通行的玩法，没有使用其中的文字或素材。

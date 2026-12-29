@@ -14,7 +14,7 @@ add_test(NAME grid COMMAND grid)
 
 dnd_test_program(soak soak.c)
 add_test(NAME soak COMMAND soak --games 8 --steps 300)
-add_test(NAME soak.crpg COMMAND soak --games 8 --steps 300 --crpg)
+add_test(NAME soak.bg3_house COMMAND soak --games 8 --steps 300 --bg3_house)
 
 dnd_test_program(scenario scenario.c)
 file(GLOB SCENARIOS CONFIGURE_DEPENDS scenarios/*.txt)
@@ -28,8 +28,8 @@ foreach(grid hex hex_flat free)
   add_test(NAME scenarios.on_${grid} COMMAND scenario --on ${grid} ${SCENARIOS})
 endforeach()
 # ... and by the bundled house rules.
-add_test(NAME scenarios.crpg COMMAND scenario --crpg ${SCENARIOS})
-add_test(NAME scenarios.crpg_on_free COMMAND scenario --crpg --on free ${SCENARIOS})
+add_test(NAME scenarios.bg3_house COMMAND scenario --bg3_house ${SCENARIOS})
+add_test(NAME scenarios.bg3_house_on_free COMMAND scenario --bg3_house --on free ${SCENARIOS})
 
 dnd_test_program(fuzz fuzz.c)
 add_test(NAME fuzz.requests COMMAND fuzz requests --runs 400)

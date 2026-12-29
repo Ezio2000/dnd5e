@@ -27,7 +27,7 @@ for (const o of session.call({ op: 'definitions', kind: 'option' }).definitions)
   if (!api.includes(`\`${o.id}\``)) problems.push(`api.md doesn't list the option ${o.id}`);
 
 let examples = 0;
-for (const [file, rules] of [['content-authoring.md'], ['../README.md'], ['crpg.md', 'crpg']]) {
+for (const [file, rules] of [['content-authoring.md'], ['../README.md'], ['bg3_house.md', 'bg3_house']]) {
   const packs = [...read(file).matchAll(/```grim\n([\s\S]*?)```/g)].map((m, i) => ({ name: `${file} example ${i + 1}`, text: m[1] }));
   examples += packs.length;
   try {

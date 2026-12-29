@@ -32,8 +32,8 @@ export interface EngineOptions {
   wasm?: WasmSource | Promise<WasmSource>;
   /** false leaves out the bundled SRD 5.2.1 content. */
   srd?: boolean;
-  /** 'crpg' adds the bundled house rules for games that play like a computer role-playing game. Default 'srd'. */
-  rules?: 'srd' | 'crpg';
+  /** 'bg3_house' adds the bundled house rules for games that play like a computer role-playing game. Default 'srd'. */
+  rules?: 'srd' | 'bg3_house';
   /** More content; later packs may patch or override earlier ones. */
   packs?: Record<string, string> | Array<{ name: string; text: string }>;
   /** Functions callable from content scripts. */

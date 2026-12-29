@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { build, wish } from '../../../examples/crpg/scene.js';
+import { build, wish } from '../../../examples/bg3_house/scene.js';
 import { ideas, playAhead, worth } from '../../../examples/shared/foresight.js';
 import { GRIDS, cellAt, center, heading, space } from '../../../examples/shared/grid.js';
 import { quickAnswer } from '../../../examples/shared/tactics.js';
@@ -54,7 +54,7 @@ test('what the examples draw is what the engine means, on every grid', async () 
 });
 
 test('the ambush at the pass can be fought, and whoever looks ahead sees the abyss', async () => {
-  const engine = await Engine.create({ rules: 'crpg' });
+  const engine = await Engine.create({ rules: 'bg3_house' });
   const s = engine.createSession({ seed: 4 });
   const run = (request) => {
     const response = s.resolveSync(request, (d) => wish(d) ?? quickAnswer(d));

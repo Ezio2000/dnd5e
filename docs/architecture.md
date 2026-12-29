@@ -124,7 +124,7 @@ attack ─ 准备：武器、熟练、射程、掩护、弹药
 
 | 测试 | 内容 |
 |---|---|
-| `tests/scenarios/*.txt` | 约一万项检查，按规则条文书写的可读剧本：固定骰子、发出命令、核对事件与局面。`*_catalogue*.txt` 由脚本生成，把每个法术、每件魔法物品、每张数据卡的每个动作各用一次。全部剧本还在六边形与自由地图上、按 `crpg` 规则各跑一遍（`scenario --on free --crpg`），那时只看脚本有没有出错、局面是否完好 |
+| `tests/scenarios/*.txt` | 约一万项检查，按规则条文书写的可读剧本：固定骰子、发出命令、核对事件与局面。`*_catalogue*.txt` 由脚本生成，把每个法术、每件魔法物品、每张数据卡的每个动作各用一次。全部剧本还在六边形与自由地图上、按 `bg3_house` 规则各跑一遍（`scenario --on free --bg3_house`），那时只看脚本有没有出错、局面是否完好 |
 | `tests/unit.c` | 基础层、语言语义、诊断、接口、每一个分配点上的内存耗尽 |
 | `tests/grid.c` | 三种网格与自由地图的几何：距离、占位、直线、视线、范围与一个用浮点数写的朴素模型逐一比较 |
 | `tests/soak.c` | 随机角色、怪物、物品在各种网格上、按两种规则的长时间对战；每条命令后检查整个局面 |
@@ -137,7 +137,7 @@ attack ─ 准备：武器、熟练、射程、掩护、弹药
 include/dnd5e/dnd5e.h   公共接口（C99 / C++11 可用）
 src/                    引擎，见上图
 content/srd521/         SRD 5.2.1 内容
-content/crpg/           叠在它之上的另一套玩法，见 crpg.md
+content/bg3_house/           叠在它之上的另一套玩法，见 bg3_house.md
 bindings/js/            JavaScript / TypeScript 绑定
 tools/                  grimc（检查内容）、grimdoc（生成语言参考）、dnd5e-cli（逐行 JSON）
 examples/               C、Node、浏览器示例

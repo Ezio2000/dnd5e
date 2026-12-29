@@ -1,5 +1,5 @@
 # The bundled house rules: what covers the ground, what hangs in the air, and what spells and flasks do to it.
-rules crpg
+rules bg3_house
 | monster caster "Caster" {
 |   size medium; type humanoid; alignment "Neutral"
 |   ac 12; init +2; hp 200 16d8+128

@@ -4,7 +4,7 @@
 
 - **完整。** 12 个职业 1–20 级、9 个种族、339 个法术、330 张怪物与动物数据卡、全部魔法物品，以及战斗、施法、探索、休息、旅行、制作、陷阱、环境、骑乘等规则。逐章清单见[覆盖情况](docs/coverage.md)。
 - **可扩展。** 内核只懂机制，全部内容都用配套的 Grimoire 语言写成，包括 SRD 自身。增加、修改、替换任何内容都不必改动 C 代码；也可以完全不用 SRD，写一套自己的规则。
-- **桌面与电脑两种玩法。** 默认按 SRD 裁决；启用内置的 `crpg` 规则包，就是《博德之门 3》那类游戏的玩法：盟友共享回合，附赠动作推撞与跳跃，高地优势，油会起火、水会导电，投掷、涂抹、潜行与武器技，营地补给。见[电脑角色扮演式玩法](docs/crpg.md)。
+- **桌面与电脑两种玩法。** 默认按 SRD 裁决；启用内置的 `bg3_house` 规则包，就是《博德之门 3》那类游戏的玩法：盟友共享回合，附赠动作推撞与跳跃，高地优势，油会起火、水会导电，投掷、涂抹、潜行与武器技，营地补给。见[《博德之门 3》式玩法](docs/bg3_house.md)。
 - **网格自选，也可以没有网格。** 每张地图可以是方格、尖顶或平顶的六边形，也可以是以尺计量、地形高低起伏、任意走位的自由地图，同一局里可以混用；移动、占位、掩护、范围与寻路都随之计算。
 - **与前端解耦。** 只有命令、查询、事件、问题四个概念。C 接口与 JSON 接口能力相同，接口能描述自己，TypeScript 类型由此生成。
 - **确定性。** 相同的种子与命令得到相同的对局，可重放、可回滚、可联机校验；任何时刻都能存档，包括等待玩家决定的时候。
@@ -18,7 +18,7 @@ JavaScript / TypeScript（浏览器、Node、任何有 WebAssembly 的地方）�
 ```js
 import { Engine } from './bindings/js/src/index.js';
 
-const engine = await Engine.create();                                                   // { rules: 'crpg' } 则是另一种玩法
+const engine = await Engine.create();                                                   // { rules: 'bg3_house' } 则是另一种玩法
 const game = engine.createSession({ seed: 42 });
 
 game.call({ op: 'map', map: 1, width: 20, height: 12, light: 'bright' });              // grid: 'hex' 则为六边形，'free' 则不分格子
@@ -86,14 +86,14 @@ echo '{"op":"definition","kind":"spell","id":"fireball"}' | build/release/dnd5e-
 | | |
 |---|---|
 | [`examples/browser`](examples/browser) | 浏览器里的战棋小演示，可以切换网格：在仓库根目录运行 `python3 -m http.server`，打开 `/examples/browser/` |
-| [`examples/crpg`](examples/crpg) | 用 `crpg` 规则在自由地图上打一场伏击：共享回合、推下深渊、点燃油桶，指针所到之处都能预览后果。同样启动后打开 `/examples/crpg/` |
+| [`examples/bg3_house`](examples/bg3_house) | 用 `bg3_house` 规则在自由地图上打一场伏击：共享回合、推下深渊、点燃油桶，指针所到之处都能预览后果。同样启动后打开 `/examples/bg3_house/` |
 | [`examples/node/arena.mjs`](examples/node/arena.mjs) | 两队怪物在终端里对战：`node examples/node/arena.mjs 7 knight,priest ogre,bugbear_warrior hex` |
 | [`examples/c/skirmish.c`](examples/c/skirmish.c) | 只用 C 接口的小规模战斗 |
 
 ## 文档
 
 - [接口](docs/api.md)：命令、查询、事件、问题、可选规则、存档
-- [电脑角色扮演式玩法](docs/crpg.md)：`crpg` 规则包有什么，前端怎么接
+- [《博德之门 3》式玩法](docs/bg3_house.md)：`bg3_house` 规则包有什么，前端怎么接
 - [编写内容](docs/content-authoring.md)：从第一个法术到职业、怪物、陷阱
 - [语言参考](docs/language-reference.md)：全部事件、字段、数值、函数
 - [架构](docs/architecture.md)：引擎如何工作，如何保证一致

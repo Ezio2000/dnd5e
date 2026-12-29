@@ -1,5 +1,5 @@
 # The bundled house rules: a fight in which friends act together, and what comes after it.
-rules crpg
+rules bg3_house
 {"op":"map","map":1,"width":24,"height":12}
 @ann auto {"op":"create_character","class":"fighter","level":1,"name":"Ann","at":[3,3],"team":1,"choices":{"species":"dwarf","background":"soldier","ability_method":"manual","abilities.str":16,"abilities.dex":12,"abilities.con":14,"abilities.int":10,"abilities.wis":10,"abilities.cha":10,"increase_by_two":"con","increase_by_one":"dex"}}
 @wim auto {"op":"create_character","class":"wizard","level":3,"name":"Wim","at":[3,5],"team":1,"choices":{"species":"dwarf","background":"soldier","ability_method":"manual","abilities.str":10,"abilities.dex":12,"abilities.con":14,"abilities.int":16,"abilities.wis":10,"abilities.cha":10,"increase_by_two":"con","increase_by_one":"dex"}}

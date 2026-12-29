@@ -48,12 +48,12 @@ export class Engine {
    * @param {object} [options]
    * @param options.wasm where the module comes from; by default dnd5e.wasm next to this package
    * @param options.srd  false leaves out the bundled SRD 5.2.1 content
-   * @param options.rules 'crpg' adds the bundled house rules for games that play like a computer role-playing game
+   * @param options.rules 'bg3_house' adds the bundled house rules for games that play like a computer role-playing game
    * @param options.packs more content, as { name: text } or [{ name, text }]; later packs may patch earlier ones
    * @param options.functions functions callable from scripts: { name: { signature: 'a:int -> int', call } }
    */
   static async create({ wasm = '../dnd5e.wasm', srd = true, rules = 'srd', packs, functions } = {}) {
-    if (rules !== 'srd' && rules !== 'crpg') throw new TypeError(`there are no rules called '${rules}'`);
+    if (rules !== 'srd' && rules !== 'bg3_house') throw new TypeError(`there are no rules called '${rules}'`);
     const engine = new Engine();
     const instance = await WebAssembly.instantiate(await compile(wasm), {
       dnd5e: { host_call: (...args) => engine.#hostCall(...args) },
@@ -73,7 +73,7 @@ export class Engine {
     };
     try {
       if (srd) check(x.dnd_content_add_srd(this.#content));
-      if (rules === 'crpg') check(x.dnd_content_add_crpg(this.#content));
+      if (rules === 'bg3_house') check(x.dnd_content_add_bg3_house(this.#content));
       functions.forEach(([name, { signature, call }], id) => {
         this.#functions[id] = call;
         const args = [this.#put(encoder.encode(`${name}\0`)), this.#put(encoder.encode(`${signature}\0`))];

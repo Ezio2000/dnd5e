@@ -118,8 +118,8 @@ test('packs add and patch content; scripts call JavaScript', async () => {
 });
 
 test('the bundled house rules, and looking ahead', async () => {
-  const crpg = await Engine.create({ rules: 'crpg' });
-  const s = crpg.createSession({ seed: 5 });
+  const bg3_house = await Engine.create({ rules: 'bg3_house' });
+  const s = bg3_house.createSession({ seed: 5 });
   s.call({ op: 'map', map: 1, width: 60, height: 40, grid: 'free' });
   s.call({ op: 'terrain', map: 1, terrain: 'chasm', from: [30, 0], to: [57, 39] });
   s.call({ op: 'spawn', monster: 'guard', at: [5, 10], team: 1 });
@@ -137,7 +137,7 @@ test('the bundled house rules, and looking ahead', async () => {
   const water = s.call({ op: 'definition', kind: 'zone', id: 'water_surface' });
   assert.ok(water.reactions.some((r) => r.to === 'cold' && r.becomes === 'ice_surface'));
   s.dispose();
-  crpg.dispose();
+  bg3_house.dispose();
   await assert.rejects(Engine.create({ rules: 'chess' }), TypeError);
 });
 

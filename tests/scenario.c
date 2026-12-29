@@ -1,14 +1,14 @@
 // Runs scenario files: games written down as JSON requests with expectations in between.
 //
-//   scenario [--transcript OUT] [-v] [--on hex|hex_flat|free] [--crpg] FILE...
+//   scenario [--transcript OUT] [-v] [--on hex|hex_flat|free] [--bg3_house] FILE...
 //
 // With --on, maps of squares become maps of hexagons, or free ones five times as large. Many a distance is another one
 // there, so nobody looks at the expectations; but no script may fail, whatever comes of the requests. The same goes for
-// --crpg, which plays the files by the bundled house rules.
+// --bg3_house, which plays the files by the bundled house rules.
 //
 // Each file starts from a fresh session, and every request has to leave a sound state behind. Lines are
 //   # comment
-//   rules crpg                    the bundled house rules hold in this file; before anything else
+//   rules bg3_house                    the bundled house rules hold in this file; before anything else
 //   | monster ...                 content of the file's own, on top of all that; before the first request
 //   seed N                        start over with other dice
 //   {"op":...}                    a request; it must succeed unless an expectation follows
@@ -41,7 +41,7 @@ typedef struct runner {
     int line, checks, failures;
     bool verbose, keep_going;
     const char *grid; // --on
-    bool crpg;        // --crpg
+    bool bg3_house;        // --bg3_house
     bool loose;       // either of them: the expectations don't count
     jw wider;         // the request as it is made there
     FILE *transcript;
@@ -522,11 +522,11 @@ static void expect(runner *r, const char *text)
 }
 
 // The SRD, the house rules if they are wanted and, if there is any, the content that comes with the file.
-static dnd_content *compile(const char *name, bool crpg, const char *pack, usize len)
+static dnd_content *compile(const char *name, bool bg3_house, const char *pack, usize len)
 {
     dnd_content *db = nullptr;
     if (dnd_content_create(nullptr, &db) != DND_OK || dnd_content_add_srd(db) != DND_OK ||
-        (crpg && dnd_content_add_crpg(db) != DND_OK) ||
+        (bg3_house && dnd_content_add_bg3_house(db) != DND_OK) ||
         (len > 0 && dnd_content_add(db, name, pack, len) != DND_OK) || dnd_content_link(db) != DND_OK) {
         for (uint32_t i = 0; i < dnd_content_diagnostic_count(db); i++) {
             const dnd_diagnostic d = dnd_content_diagnostic(db, i);
@@ -538,7 +538,7 @@ static dnd_content *compile(const char *name, bool crpg, const char *pack, usize
 }
 
 // Lines that start with "| ", without that, and whether the house rules are asked for.
-static char *read_pack(FILE *f, usize *len, bool *crpg)
+static char *read_pack(FILE *f, usize *len, bool *bg3_house)
 {
     static char line[16'384];
     char *pack = nullptr;
@@ -547,8 +547,8 @@ static char *read_pack(FILE *f, usize *len, bool *crpg)
         const usize n = strlen(line);
         if (line[0] == '#' || line[0] == '\n' || line[0] == '\r')
             continue;
-        if (strncmp(line, "rules crpg", 10) == 0) {
-            *crpg = true;
+        if (strncmp(line, "rules bg3_house", 15) == 0) {
+            *bg3_house = true;
             continue;
         }
         if (line[0] != '|')
@@ -574,15 +574,16 @@ static void run_file(runner *r, const char *path)
     r->file = path;
     r->line = 0;
     usize pack_len = 0;
-    bool crpg = r->crpg;
-    char *pack = read_pack(f, &pack_len, &crpg);
+    bool bg3_house = r->bg3_house;
+    char *pack = read_pack(f, &pack_len, &bg3_house);
     const dnd_content *usual = r->db;
     const char *name = strrchr(path, '/') != nullptr ? strrchr(path, '/') + 1 : path;
-    dnd_content *own = pack != nullptr || crpg != r->crpg ? compile(name, crpg, pack, pack_len) : nullptr;
+    const bool usual_rules = bg3_house == r->bg3_house;
+    dnd_content *own = pack != nullptr || !usual_rules ? compile(name, bg3_house, pack, pack_len) : nullptr;
     if (own != nullptr) {
         r->db = own;
-        if (r->transcript != nullptr && crpg)
-            fprintf(r->transcript, "rules crpg\n");
+        if (r->transcript != nullptr && bg3_house)
+            fprintf(r->transcript, "rules bg3_house\n");
         if (r->transcript != nullptr) {
             jw w = {.alloc = &r->s->alloc};
             jw_str(&w, (sv){pack, (u32)pack_len});
@@ -661,11 +662,11 @@ static void run_file(runner *r, const char *path)
 
 int main(int argc, char **argv)
 {
-    bool crpg = false;
+    bool bg3_house = false;
     for (int i = 1; i < argc; i++)
-        crpg |= strcmp(argv[i], "--crpg") == 0;
-    dnd_content *db = compile("", crpg, nullptr, 0);
-    runner r = {.db = db, .crpg = crpg, .loose = crpg};
+        bg3_house |= strcmp(argv[i], "--bg3_house") == 0;
+    dnd_content *db = compile("", bg3_house, nullptr, 0);
+    runner r = {.db = db, .bg3_house = bg3_house, .loose = bg3_house};
     const dnd_config cfg = {.seed = 1};
     if (dnd_session_create(db, &cfg, &r.s) != DND_OK)
         return 2;
@@ -678,7 +679,7 @@ int main(int argc, char **argv)
         } else if (strcmp(argv[i], "--on") == 0 && i + 1 < argc) {
             r.grid = argv[++i];
             r.loose = true;
-        } else if (strcmp(argv[i], "--crpg") == 0) {
+        } else if (strcmp(argv[i], "--bg3_house") == 0) {
             continue;
         } else if (strcmp(argv[i], "--transcript") == 0 && i + 1 < argc) {
             r.transcript = fopen(argv[++i], "wb");

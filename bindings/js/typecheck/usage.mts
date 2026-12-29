@@ -19,7 +19,7 @@ const ahead = session.preview({ op: 'attack', actor: 1, target: 2 });
 console.log(ahead.chances?.[0]?.percent, ahead.events.length, state.combat.sharing?.length, state.zones[0]?.cells?.[0]);
 const way = session.call({ op: 'path', actor: 1, target: 2 });
 if (way.found) session.call({ op: 'move', actor: 1, path: way.path });
-await Engine.create({ rules: 'crpg' });
+await Engine.create({ rules: 'bg3_house' });
 // @ts-expect-error no such rules
 await Engine.create({ rules: 'chess' });
 // @ts-expect-error an unknown operation

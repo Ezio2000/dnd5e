@@ -1,7 +1,7 @@
 // grimc — checks Grimoire content packs.
 //
 //   grimc file.grim ...          check packs on top of the bundled SRD
-//   grimc --crpg file.grim ...   ... and of the bundled house rules
+//   grimc --bg3_house file.grim ...   ... and of the bundled house rules
 //   grimc --bare file.grim ...   check packs on their own
 //   grimc --list KIND            list the definitions of a kind in the bundled SRD
 #include <string.h>
@@ -13,7 +13,7 @@ int main(int argc, char **argv)
 {
     static const char *const kinds[] = {"spell", "monster", "item", "effect", "action",
                                         "zone", "class", "subclass", "species", "background"};
-    bool bare = false, crpg = false;
+    bool bare = false, bg3_house = false;
     const char *list = nullptr;
     char **texts = calloc((size_t)argc + 1, sizeof *texts);
     int n_texts = 0, exit_code = 0;
@@ -25,11 +25,11 @@ int main(int argc, char **argv)
     for (int i = 1; i < argc; i++)
         bare |= strcmp(argv[i], "--bare") == 0;
     for (int i = 1; i < argc; i++)
-        crpg |= strcmp(argv[i], "--crpg") == 0;
-    if (!bare && (dnd_content_add_srd(c) != DND_OK || (crpg && dnd_content_add_crpg(c) != DND_OK)))
+        bg3_house |= strcmp(argv[i], "--bg3_house") == 0;
+    if (!bare && (dnd_content_add_srd(c) != DND_OK || (bg3_house && dnd_content_add_bg3_house(c) != DND_OK)))
         exit_code = 2;
     for (int i = 1; i < argc && exit_code == 0; i++) {
-        if (strcmp(argv[i], "--bare") == 0 || strcmp(argv[i], "--crpg") == 0)
+        if (strcmp(argv[i], "--bare") == 0 || strcmp(argv[i], "--bg3_house") == 0)
             continue;
         if (strcmp(argv[i], "--list") == 0 && i + 1 < argc) {
             list = argv[++i];

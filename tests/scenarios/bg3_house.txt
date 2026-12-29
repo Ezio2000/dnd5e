@@ -1,5 +1,5 @@
 # The bundled house rules: heights, shoving, leaping, throwing, dipping, helping, hiding and the special moves of weapons.
-rules crpg
+rules bg3_house
 {"op":"map","map":1,"width":24,"height":12}
 {"op":"terrain","map":1,"terrain":"floor","from":[0,0],"to":[5,11],"height":2}
 {"op":"terrain","map":1,"terrain":"chasm","from":[20,0],"to":[23,11]}

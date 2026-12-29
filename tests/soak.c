@@ -3,7 +3,7 @@
 // commands that changed something, saves that don't round-trip and replays that don't repeat themselves.
 //
 //   soak [--games N] [--seed S] [--steps N] [--log] [--stats] [--monster ID] [--class ID] [--item ID]
-//        [--grid 0|1|2|3] [--crpg]
+//        [--grid 0|1|2|3] [--bg3_house]
 #include "engine/session.h"
 
 // The engine's point and the public one have the same layout.
@@ -16,7 +16,7 @@ static dnd_point pub(point p) { return (dnd_point){p.x, p.y, p.z, p.map, p.corne
 static struct {
     u64 seed;
     int games, steps, grid;
-    bool log, stats, crpg;
+    bool log, stats, bg3_house;
     const char *monster, *class, *item;
 } opt = {.seed = 1, .games = 20, .steps = 400, .grid = -1};
 
@@ -628,8 +628,8 @@ int main(int argc, char **argv)
             opt.stats = true;
             continue;
         }
-        if (strcmp(argv[i], "--crpg") == 0) {
-            opt.crpg = true;
+        if (strcmp(argv[i], "--bg3_house") == 0) {
+            opt.bg3_house = true;
             continue;
         }
         if (strcmp(argv[i], "--games") == 0)
@@ -650,7 +650,7 @@ int main(int argc, char **argv)
     }
     dnd_content *db = nullptr;
     if (dnd_content_create(nullptr, &db) != DND_OK || dnd_content_add_srd(db) != DND_OK ||
-        (opt.crpg && dnd_content_add_crpg(db) != DND_OK) || dnd_content_link(db) != DND_OK)
+        (opt.bg3_house && dnd_content_add_bg3_house(db) != DND_OK) || dnd_content_link(db) != DND_OK)
         broken("content", "doesn't link");
     u64 commands = 0;
     for (int i = 0; i < opt.games; i++) {
